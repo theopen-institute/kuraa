@@ -540,7 +540,7 @@ interface ShownType {
  * false), by name.
  */
 interface ShownProperties {
-    /** Where they are kept, in a phrase for people: 'in the file, as its custom properties'. */
+    /** Where they are kept, in a phrase for people: 'in the file, as its properties'. */
     where: string;
     /** The fields in one of its files' bytes ({} for none); null where the bytes are not a file it reads. Never throws. */
     read(bytes: Uint8Array): Promise<Record<string, unknown> | null>;

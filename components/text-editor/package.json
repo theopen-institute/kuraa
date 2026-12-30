@@ -39,7 +39,7 @@
       "editor.plugins": "1.4",
       "editor.overTitle": "1.1",
       "editor.underTitle": "1.0",
-      "editor.embed": "1.1"
+      "editor.embed": "1.2"
     },
     "may": [
       "workspace.live",

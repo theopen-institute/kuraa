@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-231 not decided and 375 left for later, in 324 records.
+228 not decided and 372 left for later, in 322 records.
 
 - [Writing in the editor](#writing-in-the-editor): 24
-- [Formats and files](#formats-and-files): 32
+- [Formats and files](#formats-and-files): 29
 - [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 104
+- [The window](#the-window): 101
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
@@ -178,13 +178,11 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0199-word-comments-imported.md#not-yet)):
 
 - Tracked changes kept as suggestions, rather than accepted: Kuraa has no suggestions yet.
-- Comments in OpenDocument files.
 
 ### [0209](0209-images-a-format-shown-as-they-are.md) Images: a format shown as they are, added to a folder, opened from a document
 
 *Not decided* ([Not decided](0209-images-a-format-shown-as-they-are.md#not-decided)):
 
-- SVGs as pictures (above): shown, with their code one step away, or kept as Text has them.
 - Comments on a place in an image: A PDF's passages have them since 0202, through places its view names (`FilePlaces`, `FormatViewContext.offer`).
 
 ### [0213](0213-search-finds-text-in-pdfs.md) Search finds text in PDFs
@@ -237,10 +235,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here.
 
 ### [0766](0766-fields-and-settings-for-every-file.md) Fields and settings for every file
-
-*Not decided* ([Not decided](0766-fields-and-settings-for-every-file.md#not-decided)):
-
-- An Office file's built-in properties (its title, author, subject, keywords: `docProps/core.xml`, `meta.xml`'s Dublin Core) as the fields that mean the same everywhere: shown and set with its custom ones, or left to Word.
 
 *Later* ([Later](0766-fields-and-settings-for-every-file.md#later)):
 
@@ -619,18 +613,11 @@ not listed. See the [index](README.md) for the records themselves.
 - A file's own times (on disk) for a document never committed.
 - A move not counted as a change (git says how alike the two are; the history's `changes` does not pass it on yet).
 
-### [0168](0168-the-sidebar-put-away.md) The sidebar put away
-
-*Later* ([Not yet](0168-the-sidebar-put-away.md#not-yet)):
-
-- Putting it away by dragging its edge, or a width of its own.
-
 ### [0178](0178-panes-and-tabs.md) Panes and tabs
 
 *Later* ([Not yet](0178-panes-and-tabs.md#not-yet)):
 
 - A tab kept open when the file is opened in another pane too (as editors pin tabs); tabs moved by the keyboard.
-- Floating windows; a pane locked so the file tree's clicks never go to it.
 - Research files of the workspace's own (PDFs, web pages, images) as tabs: a component's page (0179) can be one now.
 - The Source view's place, and where a document was in a past version shown in its tab.
 
@@ -959,12 +946,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A component drawing its own row in the list.
 - Something put off until later (Remind me tomorrow).
-
-### [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) Ten more open questions, on books, files' fields, and things done by hand
-
-*Not decided* ([Not decided](1115-ten-more-open-questions-books-fields-and-gestures.md#not-decided)):
-
-- ⌘F in the Text view before anything in it is clicked: it does nothing yet, as the cursor is in no document.
 
 ## Rendering, export and publishing
 

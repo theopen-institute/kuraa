@@ -20,6 +20,7 @@ function commands(o: { menu?: FormatMenuCommand[]; readOnly?: boolean; conflicts
   const doc = { command } as unknown as OpenDocument;
   const state = testShellState({ layout: shallowRef(L.single({ kind: 'file', path: 'a.md' })) });
   const ctx: AppCommandsContext = {
+    hasSource: () => !o.lines,
     activeTab: () => null,
     stillThere: () => true,
     newDocumentKeys: () => undefined,

@@ -247,7 +247,7 @@ const { layout, lookups: paneLookups, tabOf, pathOf, path, status, viewing, sour
 // is open; what the core asks of a document before it is open, held for it (documentTabs.ts).
 const docs = useDocumentTabs({
   layout,
-  sourceIn,
+  sourceIn: (group) => sourceIn(group) && !pictureOf(pathOf(group)),
   formatBar: () => formatBar.shown.value,
   known: () => fh.known.value,
   isDraft: (p) => drafts.value.has(p),
@@ -446,6 +446,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   elsewhere: () => importElsewhere.value,
   filesApi: () => filesApi.value,
   showFolder: (folder, view, how) => showFolder(folder, view, how?.in),
+  showFiles: (paths, view, how) => showFiles(paths, view, how?.in),
   showPage: (feature, page, arg, o) => showPage(feature, page, arg, o),
   mainPage: () => mainPage.value,
   settingsOpen: () => settingsOpen.value,
@@ -473,6 +474,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   type: () => type.value,
   viewing: () => viewing.value,
   document: () => activeDoc.value,
+  folderEditor: () => folderEditor(),
   shownAt: (p) => shownAt(p),
   historyKey,
   marksAsked,
@@ -645,8 +647,8 @@ async function openAtText(p: string, at?: { from: number; to: number }, how?: Op
   else view(null);
   // Shown once it is open (held by the shell until then); in a file shown as it is (0511: a PDF), once its view offers
   // its places.
-  if (at && shownAt(p)) revealMatch(p, at);
-  else if (at) docs.reveal(p, { kind: 'range', from: at.from, to: at.to });
+  if (at && !typeAt(p) && shownAt(p)) revealMatch(p, at);
+  else if (at) revealText(p, { kind: 'range', from: at.from, to: at.to });
 }
 /** Items features add to the open document's ⋯ menu, each given the document as its surface gave it (0094, 0423 §3). */
 const featureMenu = () => (path.value && type.value ? fh.documentMenu(path.value, type.value, showSource.value, activeDoc.value) : { panels: [], groups: [] });
@@ -661,11 +663,11 @@ function openDocMenu(e: MouseEvent) {
 async function openMatch(p: string, target: MatchTarget) {
   if (p !== path.value) select(p);
   else view(null);
-  if (shownAt(p)) {
+  if (!typeAt(p) && shownAt(p)) {
     revealMatch(p, target);
     return;
   }
-  docs.reveal(p, { kind: 'match', match: target });
+  revealText(p, { kind: 'match', match: target });
 }
 
 
@@ -716,7 +718,7 @@ const fileOps = useFileOps({
 function showConflicts(next: string) {
   select(next);
   view(null);
-  docs.reveal(next, { kind: 'conflict' });
+  revealText(next, { kind: 'conflict' });
 }
 
 /**
@@ -940,7 +942,7 @@ useAppKeys({
 
 // What the main area shows in a document's place: a folder in a component's view (0096), files chosen together
 // (0150), a component's page (0179); the way back from a document in a set (0167) or in a document (0574) (folderViews.ts).
-const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf } = useFolderViews({
+const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor } = useFolderViews({
   fh,
   openTarget: (target, o) => openTarget(target, o),
   openFolderTab: (target, how) => openFolderTab(target, how),
@@ -984,7 +986,7 @@ onBeforeUnmount(
 // A new document opened with the cursor at the start of its text (0303), once it is open: asked of the shell, which holds it.
 watch(textFocus, (p) => {
   if (!p) return;
-  docs.reveal(p, { kind: 'start' });
+  revealText(p, { kind: 'start' });
   textFocus.value = null;
 });
 
@@ -1187,17 +1189,28 @@ useKeptPage({
 });
 
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
-const { shownAt, shownMountOf, revealMatch, shownView } = useShownFiles({
+const { shownAt, pictureOf, shownMountOf, revealMatch, shownView } = useShownFiles({
   shownTypes,
   views: () => allViews.value,
+  typeAt,
   fileAt,
   nameOf,
   placeOf: (tab) => tabPlace(tab)?.shown,
   keepPlace: (tab, place) => keepPlace(tab, { shown: place }),
   startFeatures: (p, type, places, layer) => fh.shownFile(p, type, places, layer),
 });
-/** The open document's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
-const type = computed(() => typeAt(path.value));
+/** Whether a pane shows a file of code as its picture (1116: an SVG): not once switched to its code, nor a past version. */
+const pictured = (group: string) => !!pictureOf(pathOf(group)) && !sourceIn(group) && !paneLookups.paneOf(group).viewing;
+/** The open document's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it; none while it is shown as its picture. */
+const type = computed(() => (pictured(layout.value.active) ? undefined : typeAt(path.value)));
+/** Whether what is open can be switched to its source, and back: not a file of lines, but where it has a picture. */
+const hasSource = computed(() => !!path.value && (!!pictureOf(path.value) || (!!type.value && !type.value.lines)));
+/** A place in a file's text gone to (documentTabs.ts), its code shown for it where it opens as its picture. */
+function revealText(p: string, at: Parameters<typeof docs.reveal>[1]) {
+  // Once the pane shows it, which lets go of how the file before it was seen.
+  if (pictureOf(p)) void nextTick(() => path.value === p && (showSource.value = true));
+  docs.reveal(p, at);
+}
 /** The file Settings › Document is of: the open document, or a file shown as it is (0766: its fields, its permissions). */
 const settingsPath = computed(() => (path.value && !viewing.value && !drafts.value.has(path.value) && (type.value || shownAt(path.value)) ? path.value : null));
 // The open document's own note beside the app's, one shown at a time; the document's going with it (notices.ts).
@@ -1365,6 +1378,7 @@ const { core, commandList } = useAppCommands({
   type: () => type.value,
   viewing: () => viewing.value,
   fileShown: () => !!(path.value && !type.value && shownAt(path.value)),
+  hasSource: () => hasSource.value,
   document: () => activeDoc.value,
   showSource,
   formatBar: formatBar.shown,
@@ -1401,6 +1415,7 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   shownMountOf,
   docs,
   sourceIn,
+  pictured,
   readOnlyIn,
   accessOf,
   view,
@@ -1621,7 +1636,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
            closed too, unseen, to come and go with the page (1037). -->
       <div v-if="navDrawer" class="nav-scrim" aria-hidden="true" data-testid="nav-scrim" @click="setNavHidden(true)" />
       <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away (nor a drawer, 0294). -->
-      <WidthDivider v-if="layoutMount && !navHidden && !navDrawer && !navAway" class="nav-divider" :column="navWidth" side="left" :label="S.app.navigationWidth" data-testid="nav-divider" />
+      <WidthDivider v-if="layoutMount && !navHidden && !navDrawer && !navAway" class="nav-divider" :column="navWidth" side="left" :label="S.app.navigationWidth" :away="setNavHidden" data-testid="nav-divider" />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
       <!-- The window's row, short (0565): on a Mac's window, navigation put away, the room for the window's buttons alone,
            over the panes' top left; the page beside it running to the window's top. -->
@@ -1859,6 +1874,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       :name="fileName"
       :type="type ?? null"
       :status="status"
+      :has-source="hasSource"
       :show-source="showSource"
       :format-bar="formatBar.shown.value"
       :feature-menu="featureMenu()"

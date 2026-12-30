@@ -98,6 +98,9 @@ export const S = {
   listFound: (n: number, more: boolean) => (more ? `The first ${count(n, 'file', 'files')} found.` : n === 1 ? '1 file found.' : `${count(n, 'file', 'files')} found.`),
   listNothing: 'Nothing found.',
   refresh: 'Refresh',
+  /** What is found, its documents shown together in the main area, as those chosen in the file list are (1116). */
+  together: 'Open together',
+  togetherOff: 'Turn on One text in Settings → Components to open documents together.',
   topLevel: 'top level',
   sortBy: (column: string) => `Sort by ${column}`,
   details: 'Details',

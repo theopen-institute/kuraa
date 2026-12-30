@@ -15,7 +15,7 @@
 //
 // And two services, which a page part asks for by its token (`ctx.service(EDITOR_EMBED)`, 0468, its manifest naming it):
 //
-//   editor.embed 1.1       an editor of the core's inside a contribution: a document's, live, or text that is no file
+//   editor.embed 1.2       an editor of the core's inside a contribution: a document's, live, or text that is no file
 //                          (1.1: one of several shown as one text, and when it is open)
 //   shown.view 1.1         a file shown as it is, by its format's view: a workspace's, or bytes from elsewhere; a
 //                          layer of the component's over each of its pages (1.1, 0426 H9)
@@ -50,8 +50,8 @@ export const POINTS = Object.freeze({
   'editor.overTitle': '1.1', // contribution point
   'editor.underTitle': '1.0', // contribution point
   // editor.embed 1.1 (1115): the documents a view shows as one text (`EmbedOptions.together`), and when an editor is open
-  // (`EmbeddedEditor.opened`).
-  'editor.embed': '1.1', // service point
+  // (`EmbeddedEditor.opened`). 1.2 (1116): an editor's command done in it (`EmbeddedEditor.run`).
+  'editor.embed': '1.2', // service point
 } as const);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -460,6 +460,8 @@ export interface EmbeddedEditor {
    * @since editor.embed 1.1
    */
   readonly opened: Promise<boolean>;
+  /** An editor's command (a feature's, by its ids) done in it, as its keys do: whether it could be. @since editor.embed 1.2 */
+  run(feature: string, id: string): boolean;
   /** Taken down: its room left, its element emptied. */
   destroy(): void;
 }

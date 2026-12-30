@@ -6,6 +6,7 @@
 import type { Ref } from 'vue';
 import type { DocumentType, TypeRegistry } from '@kuraa-writer/kernel';
 import type { NameInFiles, OpenDocument, OpenIn } from '@kuraa-writer/page-kit';
+import type { EditorCommandRun } from './folderViews.js';
 import type { FeatureSettings, Json } from '@kuraa-writer/feature-kit';
 import type { HostApi } from './api.js';
 import type { DeviceBudget } from './budget.js';
@@ -14,7 +15,7 @@ import type { NavigationApp } from './navigation.js';
 import type { ShellState } from './shellState.js';
 
 /** What the features' runtime is given as App.vue had it: passed through. */
-type Given = Omit<FeatureHostOptions, 'hub' | 'api' | 'ready' | 'notify' | 'budget' | 'onBudget' | 'you' | 'author' | 'nameInFiles' | 'openFile' | 'onCommandListChange' | 'moveFile' | 'deleteFile' | 'filesChanged' | 'showPage' | 'shownPage' | 'order' | 'place' | 'newFile' | 'addFiles' | 'documentShown' | 'documentPath' | 'versionShown' | 'fileShown' | 'committed' | 'marksChanged' | 'panelAsked' | 'documentView' | 'runEditorCommand' | 'showNavigation' | 'hideNavigation' | 'navigationShown' | 'typeOf' | 'runInfo'>;
+type Given = Omit<FeatureHostOptions, 'hub' | 'api' | 'ready' | 'notify' | 'budget' | 'onBudget' | 'you' | 'author' | 'nameInFiles' | 'openFile' | 'onCommandListChange' | 'moveFile' | 'deleteFile' | 'filesChanged' | 'showPage' | 'shownPage' | 'order' | 'place' | 'newFile' | 'addFiles' | 'documentShown' | 'documentPath' | 'versionShown' | 'fileShown' | 'committed' | 'marksChanged' | 'panelAsked' | 'documentView' | 'editorShown' | 'runEditorCommand' | 'showNavigation' | 'hideNavigation' | 'navigationShown' | 'typeOf' | 'runInfo'>;
 
 /** What the shared state does not give. */
 export interface FeatureAppParts extends Given {
@@ -44,6 +45,8 @@ export interface FeatureAppParts extends Given {
   type: () => DocumentType | undefined;
   viewing: () => unknown;
   document: () => OpenDocument | null;
+  /** What the folder view shown does an editor's commands with, where it has editors in it (1116). */
+  folderEditor: () => EditorCommandRun | null;
   shownAt: (p: string) => unknown;
   /** Goes up as the history moves, and as features' marks on files change (0093). */
   historyKey: Ref<number>;
@@ -59,7 +62,7 @@ export interface FeatureAppParts extends Given {
 }
 
 export function makeFeatureApp(state: ShellState, parts: FeatureAppParts): FeatureHostOptions {
-  const { budget, you, nameInFiles, openAtText, commandListeners, filesApi, showPage, mainPage, settingsOpen, closeSettings, nav, type, viewing, document, shownAt, historyKey, marksAsked, docMenu, navHidden, setNavHidden, registry, hostRegistry, ...given } = parts;
+  const { budget, you, nameInFiles, openAtText, commandListeners, filesApi, showPage, mainPage, settingsOpen, closeSettings, nav, type, viewing, document, folderEditor, shownAt, historyKey, marksAsked, docMenu, navHidden, setNavHidden, registry, hostRegistry, ...given } = parts;
   const path = () => state.path.value;
   return {
     ...given,
@@ -134,7 +137,9 @@ export function makeFeatureApp(state: ShellState, parts: FeatureAppParts): Featu
     showNavigation: () => setNavHidden(false),
     hideNavigation: () => setNavHidden(true),
     navigationShown: () => !navHidden(),
-    runEditorCommand: (feature, id) => document()?.run(feature, id),
+    // In the open document's editor, or in one of the folder view's shown (1116).
+    editorShown: () => !!(path() && type() && !viewing()) || !!folderEditor(),
+    runEditorCommand: (feature, id) => (path() ? !viewing() && document()?.run(feature, id) : folderEditor()?.(feature, id)),
     // A feature's marks on files changed (0093): navigation asks for them again.
     marksChanged: () => void marksAsked.value++,
     // A file's type (0123): as the file list says it, else as its name says it, among the types the host has on.

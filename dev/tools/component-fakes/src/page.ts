@@ -113,7 +113,7 @@ export interface FakePageContext extends PageContext, FakeDrags {
   /** The surfaces it opened and closed. */
   readonly surfaces: { did: 'open' | 'close'; id: string; arg?: Json }[];
   /** What it showed in the main area or in Settings. */
-  readonly shown: ({ folder: string; view?: string } | { page: string; arg: Json } | { settings: SettingsPlace })[];
+  readonly shown: ({ folder: string; view?: string } | { files: string[]; view?: string } | { page: string; arg: Json } | { settings: SettingsPlace })[];
   readonly moments: Moment[];
   /** Its `files.changed()` and `files.marksChanged()`, in order. */
   readonly changes: ('files' | 'marks')[];
@@ -407,6 +407,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       open: (surfaceId, arg) => void rec.surfaces.push({ did: 'open', id: surfaceId, ...(arg === undefined ? {} : { arg }) }),
       close: (surfaceId) => void rec.surfaces.push({ did: 'close', id: surfaceId }),
       showFolder: (folder, view) => (rec.shown.push({ folder, ...(view ? { view } : {}) }), true),
+      showFiles: (paths, view) => (rec.shown.push({ files: [...paths], ...(view ? { view } : {}) }), true),
       showPage: (page, arg) => (rec.shown.push((shownPage = { page, arg })), true),
       shownPage: () => shownPage,
       waysToOpen: () => (['here', 'tab', 'beside', 'side-peek', 'center-peek'] as const).map((w) => ({ in: w, name: w, menu: w, also: [] })),

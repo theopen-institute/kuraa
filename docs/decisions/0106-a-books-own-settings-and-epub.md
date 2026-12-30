@@ -5,7 +5,7 @@ area: formats
 # 0106 · A book's own settings, and EPUB
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).
+> Changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
 <!-- /made -->
 
 **Status: built.** Compile ([0093](0093-order-and-compile-over-folders.md)) makes EPUB as well as

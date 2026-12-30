@@ -360,6 +360,19 @@ test('search saves a search under a name, offers it while nothing is typed, and 
   await list.getByTestId(`saved-row:${path('a')}`).getByTestId('saved-open').click();
   await expect(page.getByTestId('editor')).toContainText(`Gulls${id} cry.`);
 
+  // Every document found, as one text (1116), in the file list's order: from the results, and from the list.
+  const texts = page.locator('[data-testid^="one-text:"]');
+  await input.fill(`gulls${id}`);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 3 files.');
+  await panel.getByTestId('search-together').click();
+  await expect(texts).toHaveCount(3);
+  await expect(page.getByTestId(`one-text:${path('b')}`)).toContainText(`Gulls${id} cry.`);
+  await input.fill('');
+  await item.hover();
+  await item.getByTestId('search-saved-list').click();
+  await list.getByTestId('saved-together').click();
+  await expect(texts).toHaveCount(2);
+
   // Taken away.
   await expect(item).toBeVisible();
   await item.hover();

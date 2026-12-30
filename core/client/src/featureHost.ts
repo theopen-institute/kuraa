@@ -110,6 +110,8 @@ export interface FeatureHostOptions {
   moveFile(from: string, to: string): Promise<void>;
   /** Show a folder in the main area, in a folder view (0096, 0142): whether it was. */
   showFolder?(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
+  /** Show several files together, in a folder view that offers selections (0150): whether they were. */
+  showFiles?(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
   /** A feature's page in the main area (0179), and the one shown. */
   showPage?(feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }): boolean;
   shownPage?(feature: string): { page: string; arg: Json } | null;
@@ -141,6 +143,7 @@ export interface FeatureHostOptions {
   /** Keys a component names (its own command's, an editor module's), as they are now (0526); as named if not known. */
   shownKeys?(keys: string): string;
   /** Do a feature's `editor` command in the open document (its `editor.plugins` contribution's `commands`). */
+  editorShown?(): boolean;
   runEditorCommand?(feature: string, id: string): boolean | undefined;
   /** What the open workspace's host runs, and where (0368): `kuraa.running`'s (1000 M2). */
   runInfo?(): RunInfo | undefined;
@@ -234,6 +237,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     keyLabel: (keys: string) => keyLabel(shownKeys(keys)),
     moveFile: (from, to) => o.moveFile(from, to),
     showFolder: (folder, view, how) => o.showFolder?.(folder, view, how) ?? false,
+    showFiles: (paths, view, how) => o.showFiles?.(paths, view, how) ?? false,
     showPage: (feature, page, arg, opts) => o.showPage?.(feature, page, arg, opts) ?? false,
     shownPage: (feature) => o.shownPage?.(feature) ?? null,
     waysToOpen: () => o.waysToOpen?.() ?? [],

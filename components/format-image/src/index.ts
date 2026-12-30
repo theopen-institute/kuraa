@@ -9,8 +9,8 @@ import { cleanImage } from './clean.js';
 
 /**
  * The kinds it shows, by extension: those every engine the app runs in draws (the desktop app's WebKit too). An SVG
- * is text too, and Text, a document type, opens it as its code (edited together, merged by lines), as a document
- * type wins a file; this shows one only on a host that lacks Text.
+ * is text too: Text, a document type, has it (its code edited together, merged by lines), and the page shows its picture
+ * first, by this one's view, its code one step away (1116).
  */
 export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'] as const;
 

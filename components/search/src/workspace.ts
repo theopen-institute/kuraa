@@ -42,7 +42,7 @@ interface Entry {
  * what is indexed, or how, changes, and what was kept at an older one is let go (`migrate`), to be made again.
  */
 export const KEPT = 'index';
-export const KEPT_FORMAT = 3;
+export const KEPT_FORMAT = 4;
 /** Kept this long after the index last changed, and as the workspace closes. */
 const KEEP_AFTER_MS = 30_000;
 

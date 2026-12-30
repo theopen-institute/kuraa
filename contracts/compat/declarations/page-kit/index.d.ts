@@ -1292,7 +1292,7 @@ interface SyncStateService {
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.2";
     readonly 'kuraa.page.files': "1.10";
-    readonly 'kuraa.page.window': "1.4";
+    readonly 'kuraa.page.window': "1.5";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.9";
     readonly 'editor.footer': "1.0";
@@ -1301,7 +1301,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.3";
     readonly 'shell.settings': "1.3";
-    readonly 'shell.tabs': "2.3";
+    readonly 'shell.tabs': "2.4";
     readonly 'shell.document-surface': "1.1";
     readonly 'shell.views': "1.4";
     readonly 'shell.popup-menus': "1.0";
@@ -2459,6 +2459,15 @@ interface PageWindow extends FeatureWindow {
     showFolder(folder: string, view?: string, o?: {
         in?: OpenIn;
     }): boolean;
+    /**
+     * Several files shown together in the main area (0150), as those chosen in the file list are: in a folder view that
+     * offers selections (`view` as `feature:view`, else the one last shown for a selection, else the first). Whether they
+     * were: false where no component gives one.
+     * @since kuraa.page.window 1.5
+     */
+    showFiles(paths: string[], view?: string, o?: {
+        in?: OpenIn;
+    }): boolean;
     /** One of its pages shown in the main area, in a document's place, with what it is to show (0179): whether it was. */
     showPage(page: string, arg: Json, o?: {
         in?: OpenIn;
@@ -3065,6 +3074,11 @@ interface FolderTabFrame {
     }[];
     /** This view's own key (`feature:view`). */
     viewKey(): string;
+    /**
+     * Said by a view that has editors in it (documents as one text): an editor's command (find's ⌘F) done in the one
+     * worked in last, or its first, for when the focus is in none; whether it could be. @since shell.tabs 2.4
+     */
+    editorCommands(run: (feature: string, id: string) => boolean): void;
     readonly navigation: TabNavigation;
 }
 /** What a page's tab is given (0179): what it shows, as `showPage` was given it. @since shell.tabs 2.0 */

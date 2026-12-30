@@ -388,6 +388,13 @@ export interface PageDrag {
 export interface PageWindow extends FeatureWindow {
   /** A folder ('' the top level) shown in the main area, in a folder view (0142): whether it was. */
   showFolder(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
+  /**
+   * Several files shown together in the main area (0150), as those chosen in the file list are: in a folder view that
+   * offers selections (`view` as `feature:view`, else the one last shown for a selection, else the first). Whether they
+   * were: false where no component gives one.
+   * @since kuraa.page.window 1.5
+   */
+  showFiles(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
   /** One of its pages shown in the main area, in a document's place, with what it is to show (0179): whether it was. */
   showPage(page: string, arg: Json, o?: { in?: OpenIn }): boolean;
   /** The page of its own shown in the main area, and what it shows, if one is (0179). */

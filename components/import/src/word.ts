@@ -4,7 +4,7 @@
 // folders), or kept whole. A part's heading is its document's title; the
 // headings below it move up a level, as a document's own headings go below its
 // title (0093). What comes before the first heading is a document of its own.
-// A Word document's comments (0199) go with the document their words are in,
+// A Word or OpenDocument text's comments (0199, 1116) go with the document their words are in,
 // as comments on those words; one on a heading a document is titled by, on
 // the whole document; its replies, and whether its thread is resolved, with it.
 import { parse } from 'yaml';
@@ -52,7 +52,7 @@ const MARKS = /⟦(\/?)c:([^⟧\s]+)⟧/g;
 /** The comments a text's marks begin. */
 const startsIn = (s: string) => [...s.matchAll(MARKS)].filter((m) => !m[1]).map((m) => m[2]!);
 
-/** A comment the host's convert found in a Word document (0199). */
+/** A comment the host's convert found in a Word document (0199), or an OpenDocument one (1116). */
 export interface WordComment {
   id: string;
   body: string;
@@ -62,6 +62,8 @@ export interface WordComment {
   replyTo?: string;
   /** Its thread is resolved. */
   resolved?: boolean;
+  /** The program it was written in: 'Word' where unsaid. */
+  source?: string;
 }
 
 /** A comment that begins a thread, with its replies. */
@@ -79,7 +81,7 @@ function threadsOf(comments: readonly WordComment[]): Thread[] {
 
 /** A thread as a comment to make, on the words it quotes or (null) the whole document. */
 const imported = (c: Thread, quote: ImportedComment['quote']): ImportedComment => ({
-  body: c.body, author: c.author, date: c.date, quote, source: 'Word',
+  body: c.body, author: c.author, date: c.date, quote, source: c.source ?? 'Word',
   ...(c.replies.length ? { replies: c.replies.map(({ body, author, date }) => ({ body, author, date })) } : {}),
   ...(c.resolved ? { resolved: true } : {}),
 });

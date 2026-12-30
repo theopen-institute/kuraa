@@ -1,0 +1,52 @@
+---
+status: done
+area: interface
+changes: [0093, 0106, 0142, 0148, 0150, 0168, 0178, 0199, 0209, 0766, 1115]
+---
+# 1116 · Ten more open questions, on finding, pictures, sets and books' chapters
+
+> Ten more of the questions the records had left to the owner, each answered as it was recommended.
+
+**Status: decided by the owner (2026-12-30): *"Yes"*, to building the ten as recommended. Built.**
+
+## What is decided
+
+1. **⌘F in the Text view before anything in it is clicked** ([1115](1115-ten-more-open-questions-books-fields-and-gestures.md))
+   opens the bar over all its documents, as it does with the cursor in one of them. So do an editor's other commands:
+   they are done in the document last written in, else the first shown. *Built.*
+2. **What a search finds can be opened together** ([0150](0150-files-chosen-together.md)): **Open together**, above the
+   results and on a saved search's list, shows every document found as one text, in the file list's order, as files
+   chosen there are. Offered for two documents or more; PDFs and other files found are passed over. *Built.*
+3. **A book's chapters numbered in words, or on a line of their own** ([0106](0106-a-books-own-settings-and-epub.md)):
+   choices in the book's Export, under Numbering.
+4. **A book's top folders as its parts** ([0106](0106-a-books-own-settings-and-epub.md),
+   [0093](0093-order-and-compile-over-folders.md)): *Part I* on a page of its own, the chapters numbered on through
+   them. A choice, off at first.
+5. **An SVG file opens as its picture** ([0209](0209-images-a-format-shown-as-they-are.md)), its code one step away: **Source** on its
+   menu (⌥⌘S), as a document's. What leads to a line of it (a search's result, a conflict) opens its code there. It
+   stays a file of lines: edited together, merged and searched as before. *Built.*
+6. **A document set shown as a board** ([0142](0142-document-sets.md)): a column for each value of a choice, a document
+   dragged to another column given that value.
+7. **An Office file's own title, author, subject and keywords are fields** like its others
+   ([0766](0766-fields-and-settings-for-every-file.md)): shown and changed in its settings, and used in sets, Search and
+   the outline. They are kept where Word and LibreOffice keep them. *Built.*
+8. **Comments in an OpenDocument text come with it** ([0199](0199-word-comments-imported.md)) as it is imported, as
+   Word's do: on the words they were on, with their replies, and those resolved marked so. *Built.*
+9. **The sidebar is put away by dragging its edge** ([0168](0168-the-sidebar-put-away.md)) to less than half its least
+   width. Brought back, it is as wide as it was. *Built.*
+10. **No floating windows, and no pane locked against the file list's clicks** ([0178](0178-panes-and-tabs.md)): peeks
+    ([0490](0490-peeks-over-the-page.md)) and a document in a window of its own
+    ([1016](1016-the-ways-of-opening-one-list.md)) do most of it. *Decided against; nothing to build.*
+
+## Faults found
+
+- An open right-click menu closed by itself when the file list moved under it, as files came. It closes on the person's own
+  scrolling only.
+
+## What to know
+
+- `kuraa.page.window` 1.5 (`showFiles`), `shell.tabs` 2.4 (`editorCommands`) and `editor.embed` 1.2 (`run`): each only adds. The search index is made again
+  once, as an Office file's own properties are read into it now.
+- An SVG's **History** is offered while its code is shown, not its picture.
+- An Office file's title does not take the place of its name in the file list.
+- An OpenDocument comment on words deleted under tracked changes goes with them.

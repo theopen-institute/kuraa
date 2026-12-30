@@ -86,6 +86,11 @@ const sorted = computed(() => {
     return s.down ? compare(y, x) : compare(x, y);
   });
 });
+/** Its documents shown together (1116), as those chosen in the file list are: offered for two or more. */
+const documents = computed(() => rows.value.map((r) => r.path).filter((p) => props.ctx.files.typeOf(p)?.prose));
+function openTogether(e: MouseEvent) {
+  if (!props.ctx.window.showFiles(documents.value, undefined, { in: openIn(e) })) props.ctx.notify(S.togetherOff, 'warn');
+}
 const ariaSort = (by: string) => (sort.value?.by !== by ? 'none' : sort.value.down ? 'descending' : 'ascending');
 const columns = computed(() => [{ by: 'title', label: S.listTitle }, { by: 'folder', label: S.listFolder }, ...keys.value.map((k) => ({ by: k, label: propertyName(k, properties.value.value ?? null) }))]);
 </script>
@@ -98,6 +103,7 @@ const columns = computed(() => [{ by: 'title', label: S.listTitle }, { by: 'fold
       <span v-if="result?.problem" class="search-saved-count search-problem" data-testid="saved-problem">{{ result.problem }}</span>
       <span v-else-if="result" class="search-saved-count" data-testid="saved-count">{{ result.files.length ? S.listFound(result.files.length, result.truncated) : S.listNothing }}</span>
       <span v-else-if="loading" class="search-saved-count">{{ S.searching }}</span>
+      <button v-if="documents.length > 1" type="button" class="search-save" data-testid="saved-together" @click="openTogether">{{ S.together }}</button>
       <button type="button" class="search-saved-refresh" :disabled="loading" data-testid="saved-refresh" @click="load">{{ S.refresh }}</button>
     </header>
     <div v-if="error" class="banner warn" role="alert" data-testid="error">

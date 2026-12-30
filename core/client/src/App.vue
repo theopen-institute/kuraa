@@ -100,7 +100,7 @@ import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, withException, withoutExceptions } from './features.js';
 import { contributedTo, providersFor } from './pointsInUse.js';
-import { backupEntry, copiesEntry, notKeptEntry, recoveryEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
+import { CORE_RECOVERY, backupEntry, copiesEntry, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
@@ -381,7 +381,7 @@ const shellState = provideShellState(makeShellState({
 }));
 // Who you are as the page starts (whoYouAre.ts): known from the hub where this browser kept no name (0402), a name it
 // kept alone held back (0637), your identity made (0038), signing in again (0402), your recovery key's sign (0949).
-const { askingWho, awayName, recoveryHere, askRecovery, useSettings } = useWhoYouAre({
+const { askingWho, awayName, useSettings } = useWhoYouAre({
   settings,
   given: { overrides: props.overrides, defaults: props.defaults },
   hubKnown,
@@ -791,10 +791,6 @@ const { openIn: openInWorkspace, copyLink } = useExternalOpen({
 
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
 const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, openYourServer, hostSettingsSaved } = useSettingsWindow({ docMenu });
-// Your recovery key asked again as Settings closes, the window or the first-run dialog, where it may have been saved.
-watch(() => settingsOpen.value || editingSettings.value, (open, was) => {
-  if (was && !open) askRecovery();
-});
 
 
 /**
@@ -1455,7 +1451,6 @@ const ownNotifications = useOwnNotifications(() => {
   const backup = backupWanted.value;
   return [
     ...(update ? [updateEntry(update, () => (notice.value = update.notice))] : []),
-    ...(recoveryHere.value ? [recoveryEntry(() => openSettingsAt({ section: 'you', open: 'save-recovery' }))] : []),
     ...(notKept.length ? [notKeptEntry(notKept.length, () => (notKeptShown.value = notKept), () => seeNotKept(notKept))] : []),
     // Of the open workspace's copies (1074), and its backup where it is a copy with none (1077): in the mark.
     ...copiesNow.value.map((n) => copiesEntry(n, { dismissed: isCopiesDismissed(copiesKey(n)), see: () => openSettings('workspace'), dismiss: () => dismissCopies(copiesKey(n)) })),
@@ -1468,9 +1463,22 @@ const allNotifications = computed(() => [...ownNotifications.listed.value, ...no
  * its document opened, in its workspace, where it is about one. About nothing that opens: false, and from the mark
  * where no list shows them, what it says said again.
  */
+/**
+ * Buttons of the hub's own notifications that the window does itself, by the notification's key and the button's id:
+ * what opens something of the window's (Settings), which no host can.
+ */
+const windowAnswers: Record<string, Record<string, () => void>> = {
+  [CORE_RECOVERY]: { save: () => void openSettingsAt({ section: 'you', open: 'save-recovery' }) },
+};
 function openNotification(n: NotificationListed, from: 'mark' | 'list' = 'mark'): boolean {
   if (ownNotifications.own(n.key)) {
     ownNotifications.open(n.key);
+    return true;
+  }
+  // One whose button is the window's: opened, it is its first button's.
+  const answer = Object.values(windowAnswers[n.key] ?? {})[0];
+  if (answer) {
+    answer();
     return true;
   }
   void notifications.seen([n.key]);
@@ -1500,6 +1508,11 @@ const notificationsService: PageNotificationsService = {
     if (ownNotifications.own(key)) {
       listOpen?.close('done');
       return ownNotifications.act(key, action);
+    }
+    const answer = windowAnswers[key]?.[action];
+    if (answer) {
+      listOpen?.close('done');
+      return answer();
     }
     const n = notifications.listed.value.find((l) => l.key === key);
     if (n) await pressNotification(n, action);

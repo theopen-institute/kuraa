@@ -237,8 +237,6 @@ export const shellStrings = {
     updateReadySignTip: (version: string) => `Kuraa ${version} is ready. Restart to install it.`,
     updateHeldSign: 'Update waiting',
     updateHeldSignTip: (version: string) => `Kuraa ${version} is waiting for your servers to update`,
-    /** In the window's row, while your recovery key is on this device only (0577, 0949): pressed, Save it… in Settings › You. */
-    recoverySign: 'Save recovery key',
     /** What waits, and how many more with it (1114 §1): "Update ready +2". */
     waitingAndMore: (first: string, more: number) => `${first} +${more}`,
     /** After the bar's urgent thing, how many more are urgent (1114 §3). */

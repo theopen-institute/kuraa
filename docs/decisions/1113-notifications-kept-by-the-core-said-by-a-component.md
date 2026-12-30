@@ -305,7 +305,12 @@ read state checked in the extension, and other providers than Apple's until ther
    fact and answers its buttons raises it, a workspace's host or the window, and the person sees one list either
    way. Separate copies, a claim of ownership and a backup wanted are in the mark, as the window's own
    (1114's step 2). Sync trouble that has lasted an hour is the core's condition, raised by the hub as it looks
-   (1114's step 2). Left: the recovery key from the hub, a newer server; and the host's
+   (1114's step 2). Your recovery key on this device only is the hub's condition (owner, 2026-12-30), of no
+   workspace (`core::recovery`, of the kind that needs you): raised and withdrawn wherever the hub reads who you
+   are (at its start, as the window asks, as the key is saved), so dismissed it stays dismissed and the system says
+   it once; its Save it… is the window's to do, as it opens Settings (`windowAnswers` in App.vue: the buttons of the
+   hub's own that open something of the window's). An update stays the window's: it is the app's, and what its
+   buttons do is this window's. Left: a newer server; and the host's
    routes the moved bars asked, which no page asks now.*
 5. The comments' notifications worked out from changes, in the host half until §7 gives background parts. *Built:
    someone else's comment on a document of yours, and their reply to a comment of yours, raised from what a merge

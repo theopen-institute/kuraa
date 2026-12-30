@@ -14,7 +14,11 @@ import { S } from './strings.js';
 /** Their keys in the list begin so: no hub's does (a hub's are `source:workspace:key`). */
 const OWN = 'page::';
 export const OWN_UPDATE = `${OWN}update`;
-export const OWN_RECOVERY = `${OWN}recovery`;
+/**
+ * Your recovery key on this device only, as the hub raises it (1113 §5: the core's, of no workspace). Its button is
+ * the window's to do (`windowAnswers`).
+ */
+export const CORE_RECOVERY = 'core::recovery';
 export const OWN_NOT_KEPT = `${OWN}notkept`;
 export const OWN_BACKUP = `${OWN}backup`;
 /** One for each thing said of the workspace's copies, by what it is dismissed by. */
@@ -52,9 +56,6 @@ export function updateEntry(w: UpdateWaiting, say: () => void): OwnEntry {
 }
 
 /** Your recovery key on this device only (0577, 0949): Save it…, in Settings › You. */
-export function recoveryEntry(save: () => void): OwnEntry {
-  return { key: OWN_RECOVERY, kind: 'recovery', title: S.app.recoverySign, body: S.account.recoveryHere, actions: [{ id: 'save', label: S.account.saveRecovery, run: save }] };
-}
 
 /** Changes of yours that were not kept, in `files` files not yet seen here (1084): work of yours at risk, so urgent; See them…; dismissed, they are seen. */
 export function notKeptEntry(files: number, see: () => void, seen: () => void): OwnEntry {

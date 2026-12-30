@@ -12,6 +12,8 @@ import type { DeletedElsewhere } from './incoming-deletions.js';
 export const NEEDS_KIND = 'needs';
 export const HELD_KEY = 'held';
 export const HISTORY_KEY = 'history';
+/** Your recovery key on this device only (0949): raised by the hub, of no workspace; its button is the window's. */
+export const RECOVERY_KEY = 'recovery';
 /** The core's kind for files deleted on another device. */
 export const DELETIONS_KIND = 'deletions';
 /** The key of one deletion told, by its id; and its id again. */
@@ -57,6 +59,21 @@ export function historyCondition(): NotificationGiven {
     importance: 'urgent',
     title: 'This device’s copy of the history is damaged',
     body: 'Your files are fine, and your other devices have the whole history. Kuraa tries to mend it each day.',
+  };
+}
+
+/**
+ * Your recovery key is on this device only (0577, 0949): until it is saved elsewhere. Save it… is done by the window
+ * (it opens Settings › You), so nobody answers it here.
+ */
+export function recoveryCondition(): NotificationGiven {
+  return {
+    key: RECOVERY_KEY,
+    kind: NEEDS_KIND,
+    nature: 'condition',
+    title: 'Save recovery key',
+    body: 'Your recovery key is only on this device. Lose the device and you lose both.',
+    actions: [{ id: 'save', label: 'Save it…' }],
   };
 }
 

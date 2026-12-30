@@ -13,6 +13,11 @@ export interface PersonScope {
   readonly pairings: Pairings;
   /** Your identity changed (made, imported, a key revoked): said by every workspace that syncs now. */
   personChanged(): Promise<void>;
+  /**
+   * Where your recovery key is, as just read with who you are (null: no identity here): a hub keeps "only on this
+   * device" in its list of notifications while it is so (1113 §5).
+   */
+  recoverySeen?(state: 'here' | 'saved' | 'missing' | null): void;
   /** The signing keys the workspaces know to be this identity's. */
   knownKeys(id: string): Promise<string[]>;
   /** What the workspaces know of this identity's keys (0433: your devices, by name, in Account), together. */

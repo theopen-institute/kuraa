@@ -980,8 +980,8 @@ nearly to the window's: [1116](../decisions/1116-ten-more-open-questions-picture
 the right of its foot; put away, the button that brings it back is at the window's lower left, and on a Mac the window's
 buttons at the page's top left, before ‹ and › ([0728](../decisions/0728-the-sidebars-button-back-at-its-foot.md)). At the window's lower right, what waits for you, in a word
 ([1114](../decisions/1114-notifications-shown-a-mark-its-list-and-one-bar.md)): **Update ready** while an update waits,
-which says it again, else **Save recovery key** while your recovery key is on this computer only, which opens its **Save
-it…** in Settings › You ([0947](../decisions/0949-a-recovery-key-not-saved-waits-for-you.md)), else what a component says
+which says it again, else **Save recovery key** while your recovery key is on this computer only, with **Save
+it…** in the list, which opens it in Settings › You ([0947](../decisions/0949-a-recovery-key-not-saved-waits-for-you.md)), else what a component says
 needs you; with **+2** after it where two more wait or are new, and **2 new** where nothing waits and two things
 happened that you have not seen. Pressed, it opens the list: under **Needs you**, what waits, each with its own
 buttons and **Dismiss** (dismissed, it leaves the mark and stays in the list while it is true); under **New**, what

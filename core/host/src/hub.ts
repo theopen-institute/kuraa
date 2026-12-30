@@ -59,6 +59,7 @@ import { hubProfile, type HubProfile } from './hub-profile.js';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { Notices } from './notices.js';
 import type { NotificationList } from './notificationList.js';
+import { RECOVERY_KEY, recoveryCondition } from './host-conditions.js';
 import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
@@ -319,7 +320,7 @@ export class Hub implements HubServed, HubParts {
       early: (id) => this.table.earlyOf(id), whenEarly: (id) => this.table.whenEarly(id), shown: (id) => this.noteShown(id),
     });
     this.person = new HubPerson({
-      o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
+      o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, recoverySeen: (state) => this.recoverySeen(state), you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
       peerOptions: () => this.peerOptions(), opaque: () => this.opaque, deviceName: () => this.device.deviceName(), rootFollowsPerson: () => this.rootFollowsPerson(), log: (m) => this.log(m),
       accountServer: () => void this.giving.accountServer.run(),
       keptBy: async (workspace) => {
@@ -438,6 +439,14 @@ export class Hub implements HubServed, HubParts {
    * System notifications component), which decide what becomes a notification.
    */
   readonly notices: Notices;
+
+  /** Your recovery key on this device only (0949): a condition of the core's, of no workspace, while it is so. */
+  private recoverySeen(state: 'here' | 'saved' | 'missing' | null): void {
+    if (!this.notifications) return;
+    const core = this.services.core(null);
+    if (state === 'here') core.raise(recoveryCondition());
+    else core.withdraw(RECOVERY_KEY);
+  }
 
   /** The device's list of notifications (1113 §1), raised into by the core and the components; none on a server. */
   get notifications(): NotificationList | null {
@@ -665,6 +674,10 @@ export class Hub implements HubServed, HubParts {
     if (this.o.settings || this.renderPage || Object.keys(this.optionsGiven).length) await this.components.loadComponents();
     // The notifications kept from before (1113 §3), before any workspace opens and raises its own.
     await this.services.loadNotifications();
+    // Your recovery key, where it is on this device only: said from the start, and as it is read again.
+    if (this.profile.hasPerson && this.notifications) {
+      void this.keys.readPerson().then(async (p) => this.recoverySeen(p ? await this.keys.recoveryState() : null)).catch(() => undefined);
+    }
     if (this.o.folder) {
       const name = basename(this.root);
       // One folder: no list to save.

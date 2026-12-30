@@ -42,13 +42,13 @@ test('a duplicate of a workspace that is backed up asks for an address of its ow
     // Not in the original; in the copy, wherever you are in it.
     await page.goto(`${h.url}/?token=${h.token}&name=Ada&workspace=${workspace.id}`);
     await expect(page.getByTestId('workspace-switcher')).toBeVisible({ timeout: 20_000 });
-    // Among what waits in the window's mark (1114), after your recovery key: one more in the copy.
+    // Among what waits in the window's mark (1114), with your recovery key (the hub's, after the window's own): one more in the copy.
     const mark = page.getByTestId('window-waiting');
     const row = page.getByTestId('notification-row').filter({ hasText: 'No backup' });
     await expect(mark).toHaveText('Save recovery key');
     await page.getByTestId('workspace-switcher').click();
     await page.getByTestId(`workspace:${copy.id}`).click();
-    await expect(mark).toHaveText('Save recovery key +1', { timeout: 20_000 });
+    await expect(mark).toHaveText('No backup +1', { timeout: 20_000 });
     await mark.click();
     await expect(row).toContainText('This copy has no backup');
     await page.screenshot({ path: test.info().outputPath('mark.png') });

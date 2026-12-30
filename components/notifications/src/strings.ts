@@ -1,6 +1,8 @@
 // System notifications' words (0391).
 export const S = {
   label: 'System notifications',
+  /** The device's one switch (1114 §7): whether it interrupts you. */
+  here: 'Notifications on this device',
   allow: 'Allow notifications…',
   allowed: 'Notifications are allowed.',
   notAllowed: 'Turn notifications on for Kuraa in the system’s settings.',

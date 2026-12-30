@@ -111,7 +111,7 @@ export interface HubServed {
  */
 export interface HubParts {
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, past versions, its features and slots. */
-  readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'updateLooks' | 'setUpdateLooks' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'personHere' | 'setPersonHere' | 'deviceSlots' | 'setDeviceSlot' | 'componentOptions' | 'setComponentOptions'>;
+  readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'updateLooks' | 'setUpdateLooks' | 'notificationsHere' | 'setNotificationsHere' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'personHere' | 'setPersonHere' | 'deviceSlots' | 'setDeviceSlot' | 'componentOptions' | 'setComponentOptions'>;
   /** Reports of what went wrong (0936, hub-reports.ts): one sent, or given as a file. */
   readonly reports: Pick<HubReports, 'send' | 'asFile' | 'whereTo'>;
   /** What the workspaces here take on the disk (0742). */
@@ -378,6 +378,8 @@ const deviceRoutes: HubRoute[] = [
   served(HUB_DEVICE.saving, 'token', async ({ parts }) => parts.device.saveChoices()),
   // The device's notifications (1113, 1114), its person's: the list, and what they make of each.
   served(HUB_NOTIFICATIONS.list, 'yours', async ({ parts }) => ({ notifications: await parts.listedNotifications() })),
+  served(HUB_NOTIFICATIONS.here, 'owner', async ({ parts }) => parts.device.notificationsHere()),
+  served(HUB_NOTIFICATIONS.setHere, 'owner', async ({ parts, body: read }) => parts.device.setNotificationsHere(await read(z.unknown()))),
   served(HUB_NOTIFICATIONS.kinds, 'yours', async ({ parts }) => ({ groups: parts.notifications ? parts.notices.groups() : [] })),
   served(HUB_NOTIFICATIONS.seen, 'yours', async ({ parts, body: read }) => {
     const { keys } = await read(z.object({ keys: z.array(z.string().max(600)).max(EVENTS_MOST) }, { error: 'The notifications seen, by their keys (keys)' }));

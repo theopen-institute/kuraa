@@ -340,6 +340,8 @@ export interface FakePageNotifications extends PageNotificationsService {
  */
 export function fakePageNotifications(list: readonly NotificationListed[] = [], workspaces: { [key: string]: string } = {}, kinds: readonly NoticeKindGroup[] = []): FakePageNotifications {
   let now = [...list];
+  /** *Notifications on this device*, as the part turned it. */
+  let here: boolean | null = true;
   const told = listeners<[readonly NotificationListed[]]>();
   const done: FakePageNotifications['done'] = [];
   const set = (to: readonly NotificationListed[]) => told.tell((now = [...to]));
@@ -358,6 +360,8 @@ export function fakePageNotifications(list: readonly NotificationListed[] = [], 
     },
     act: async (key, action) => void done.push({ call: 'act', key, action }),
     kinds: async () => kinds,
+    here: async () => here,
+    setHere: async (on) => void (here = on),
     open: (key) => {
       done.push({ call: 'open', key });
       return !!now.find((n) => n.key === key)?.about?.path;

@@ -124,6 +124,22 @@ describe("the hub's notices (0628)", () => {
     expect([...(await n.wanted(['done', 'acme.cloud.synced']))]).toEqual(['done', 'acme.cloud.synced']);
   });
 
+  it('tells no listener anything while the device does not interrupt its person, and still asks which kinds are wanted (1114 §7)', async () => {
+    const heard: NoticeEvent[] = [];
+    const a = defineHost({ id: 'a', contributes: [contribute(NOTICES, { heard: (event) => void heard.push(event), wanted: (kind) => kind.id !== 'done' })] });
+    let interrupts = false;
+    const n = new Notices({ features: [a], manifests: [listens('a', { uses: { 'kuraa.notices': '1.2' } })], on: () => true, interrupts: () => interrupts, platform: NO_PLATFORM, you: async () => null, tellPages: () => false, log: () => undefined });
+    const event: NoticeEvent = { kind: 'said', workspace: null, notice: { kind: 'update', title: 'Kuraa 9 is ready' } };
+    expect(n.listening).toBe(false);
+    await n.tell(event);
+    expect(heard).toEqual([]);
+    expect([...(await n.wanted(['done', 'update']))]).toEqual(['update']);
+    interrupts = true;
+    expect(n.listening).toBe(true);
+    await n.tell(event);
+    expect(heard).toHaveLength(1);
+  });
+
   it('gives null for notify where the device has no app, none of the settings where none are kept, and logs what a listener throws', async () => {
     const throws = defineHost({ id: 'throws', contributes: [contribute(NOTICES, { heard: () => Promise.reject(new Error('no')) })] });
     const after = listening('after');

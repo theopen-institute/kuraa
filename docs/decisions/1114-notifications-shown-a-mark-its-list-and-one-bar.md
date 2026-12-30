@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar, and today's bars moved but for separate copies and a backup wanted; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5; of step 6, the kinds' switches.**
+**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar, and today's bars moved but for separate copies and a backup wanted; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5; step 6 but for the switches on each component's own page.**
 
 ## What there is
 
@@ -143,12 +143,22 @@ this device* is on.
    pages none of a kind not wanted, and keeps no event of one, so that nothing is new on the day it is turned on
    again; a condition is kept while true and given again then. What needs you (`needs`) has no switch and is never
    asked about (my reading of 1113 §1's "some notifications must be seen"). With the component off there are no
-   switches and every kind is wanted. Left: **Notifications on this device** (today the component's own switch for
-   the device, which takes the list with it: it wants a setting of the device's that the list does not depend on);
-   the same switches on each component's own page (1027); "not worked out" (a part asking whether its kind is
+   switches and every kind is wanted. **Notifications on this device**: a setting of the device's, kept by its hub
+   (`/hub/api/notifications/here`, its owner's to change), on unless turned off; off, the hub tells the notices'
+   listeners nothing (no system notification, nothing told to pages not in front) and looks for nothing to tell,
+   and the list stays; drawn first among the switches, where the page is the device's owner's. The component is
+   still a device's (Components › Device), and off there it takes the list with it: whether it becomes a person's,
+   now that the device has a switch of its own, is not decided. Left: the same switches on each component's own
+   page (1027); "not worked out" (a part asking whether its kind is
    wanted before it works anything out); the window's own (an update, the recovery key), which no switch reaches
    until the hub raises them.*
 7. The number on the icon.
+
+## Not decided
+
+- Whether the Notifications component becomes a person's (on for you everywhere) rather than a device's, now that
+  *Notifications on this device* is a switch of the device's own: today, off in Components › Device, it takes the
+  list with it on that device.
 
 ## Later
 

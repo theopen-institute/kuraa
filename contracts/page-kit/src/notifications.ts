@@ -43,6 +43,14 @@ export interface PageNotificationsService {
    * who draws their switches. Empty where the device keeps no list. @since kuraa.page.notifications 1.1
    */
   kinds(): Promise<readonly NoticeKindGroup[]>;
+  /**
+   * Whether this device interrupts its person (1114 §7: *Notifications on this device*: the system's notifications);
+   * the list stays either way. Null where it is not this page's to say (the device keeps no settings of its own, or
+   * the page is not its owner's). @since kuraa.page.notifications 1.1
+   */
+  here(): Promise<boolean | null>;
+  /** That turned on or off, for the device: kept at once. Rejects where it is not this page's to say. @since kuraa.page.notifications 1.1 */
+  setHere(on: boolean): Promise<void>;
 }
 
 /** `kuraa.page.notifications` 1.x, a service point of the core's, always given: the device's notifications. @since kuraa.page.notifications 1.0 */

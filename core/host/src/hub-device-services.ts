@@ -38,6 +38,8 @@ export interface DeviceServicesPort {
   list(): HubWorkspace[];
   /** Whether a feature's contributions are read here (0427 §6). */
   runsHere(id: string): boolean;
+  /** Whether this device interrupts its person (1114 §7: *Notifications on this device*). */
+  interrupts(): boolean;
   /** Whether a person's feature is on for the person here, as they switched it; any other's always (1000 R7). */
   onForYou(id: string): boolean;
   /** Your settings' keeper (0205), where the hub keeps it. */
@@ -87,6 +89,7 @@ export class DeviceServices {
       // A device's feature (0417 §10) where this device has it on, any other where it is here. Not a server's: whose
       // they are is its people's, each told on their own devices.
       on: (id) => this.p.profile.usesDeviceServices && this.p.runsHere(id),
+      interrupts: () => this.p.interrupts(),
       platform: p.platform,
       // Whose they are (0479): a click opens them as their person's, and signing out clears theirs alone.
       person: () => this.personWord,

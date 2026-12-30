@@ -36,10 +36,32 @@ export function withdrawnOf(message: unknown): string | null {
  */
 function mountSettings(el: HTMLElement, ctx: PageContext, list: PageNotificationsService | null): () => void {
   el.classList.add('notifications-settings');
+  let stopped = false;
+  // Notifications on this device (1114 §7), the device's: whether it interrupts you; the list stays. Where it is
+  // this page's to say.
+  const here = document.createElement('label');
+  here.className = 'pref-check';
+  here.hidden = true;
+  const hereBox = document.createElement('input');
+  hereBox.type = 'checkbox';
+  hereBox.dataset.testid = 'notifications-here';
+  hereBox.addEventListener('change', () => {
+    const on = hereBox.checked;
+    void list?.setHere(on).catch(() => (hereBox.checked = !on));
+  });
+  here.append(hereBox, ` ${S.here}`);
+  el.append(here);
+  void list?.here().then(
+    (on) => {
+      if (on === null || stopped) return;
+      hereBox.checked = on;
+      here.hidden = false;
+    },
+    () => undefined,
+  );
   const kinds = document.createElement('div');
   el.append(kinds);
   let boxes: (readonly [NoticeKindDeclared, HTMLInputElement])[] = [];
-  let stopped = false;
   void list?.kinds().then(
     (groups) => {
       if (stopped) return;

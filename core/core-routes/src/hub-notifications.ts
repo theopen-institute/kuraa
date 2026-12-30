@@ -13,6 +13,10 @@ export interface NotificationsView {
 export const HUB_NOTIFICATIONS = {
   /** The list as it stands; empty where the hub keeps none (a server's). */
   list: coreRoute({ method: 'GET', path: '/hub/api/notifications', reply: wire<NotificationsView>() }),
+  /** Whether this device interrupts its person (1114 §7: *Notifications on this device*); 404 where the hub keeps no settings of its own. */
+  here: coreRoute({ method: 'GET', path: '/hub/api/notifications/here', reply: wire<{ on: boolean }>() }),
+  /** Turned on or off, by the device's owner: kept at once. */
+  setHere: coreRoute({ method: 'PUT', path: '/hub/api/notifications/here', body: wire<{ on: boolean }>(), reply: wire<{ on: boolean }>() }),
   /** The kinds its person may turn off (1114 §7), by the component that declares them, the core's first. */
   kinds: coreRoute({ method: 'GET', path: '/hub/api/notifications/kinds', reply: wire<{ groups: NoticeKindGroup[] }>() }),
   /** These seen (1114 §2, §4: the list opened, the thing itself looked at), by their keys in the list: no longer new. The list as it then stands. */

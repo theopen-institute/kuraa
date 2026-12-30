@@ -161,6 +161,27 @@ export class DeviceSettings {
     return this.p.o.settings?.current.lookForUpdates !== false;
   }
 
+  /** Whether this device interrupts its person (1114 §7): it does, unless turned off here. */
+  interrupts(): boolean {
+    return this.p.o.settings?.current.notificationsHere !== false;
+  }
+
+  /** *Notifications on this device* as Settings shows it (1114 §7). */
+  notificationsHere(): { on: boolean } {
+    if (!this.p.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
+    return { on: this.interrupts() };
+  }
+
+  /** *Notifications on this device* turned on or off (1114 §7): kept at once, nothing opened again. */
+  async setNotificationsHere(given: unknown): Promise<{ on: boolean }> {
+    if (!this.p.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
+    const parsed = z.object({ on: z.boolean() }).safeParse(given);
+    if (!parsed.success) throw new HttpError(400, 'Notifications on this device are on or off (on: true or false).');
+    const store = this.p.o.settings;
+    await this.p.serial(() => store.save({ ...store.saved, notificationsHere: parsed.data.on }));
+    return this.notificationsHere();
+  }
+
   /** Looking for updates as Settings shows it (0964): on or off, and whether this hub has components to look for. */
   updateLooks(): UpdateLooks {
     if (!this.p.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');

@@ -719,7 +719,8 @@ its kind as declared (`declared`, `kuraa.notices` 1.1), and reads whether it is 
 declared)`. The person's switches are a listener's to keep: one that has `wanted(kind, ways)` (`kuraa.notices` 1.2)
 is asked which kinds the person wants, and a kind it says is not wanted is none at all on the device (not in its
 list, an event of it not kept). The kinds to draw switches for, by component, are the page's
-`kuraa.page.notifications` service's `kinds()` (1.1). The core's kind `needs` (what needs the person) is never asked
+`kuraa.page.notifications` service's `kinds()` (1.1); `here()` and `setHere(on)` read and change whether the device
+interrupts its person at all: off, no listener is told anything. The core's kind `needs` (what needs the person) is never asked
 about and has no switch.
 
 A notice is said once and forgotten. What the person should be able to come back to is a notification, raised into the

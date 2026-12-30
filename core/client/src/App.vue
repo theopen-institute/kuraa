@@ -1482,6 +1482,8 @@ const notificationsService: PageNotificationsService = {
   },
   workspaceOf: (key) => elsewhereName(allNotifications.value.find((l) => l.key === key)),
   kinds: async () => (await hubApi.value?.notifications.kinds()) ?? [],
+  here: async () => (await hubApi.value?.notifications.here()) ?? null,
+  setHere: async (on) => void (await hubApi.value?.notifications.setHere(on)),
 };
 // The list (1114 §2), drawn by the first part in use that contributes one (`notificationLists`), in a popover from
 // the mark; a sheet at a phone's width. Opened again while open, it closes.

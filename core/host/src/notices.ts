@@ -20,6 +20,11 @@ export interface NoticesOptions {
   manifests: readonly unknown[];
   /** Whether a feature is in use on this device now (a device's as switched here, 0417 §10); false for every one on a server. */
   on(id: string): boolean;
+  /**
+   * Whether this device interrupts its person (1114 §7: *Notifications on this device*); absent: it does. Off, no
+   * listener is told anything; which kinds are wanted is still asked, as the list stays.
+   */
+  interrupts?(): boolean;
   /** The device's platform, as its app offers it to the host. */
   platform: Platform;
   /** Whose they are, on a device several people are signed in on (0479): `SystemNotification.person`. */
@@ -83,7 +88,7 @@ export class Notices {
 
   /** Whether any feature in use on the device listens now: where none does, the hub looks for nothing to tell. */
   get listening(): boolean {
-    return this.all.some((l) => this.o.on(l.id));
+    return this.o.interrupts?.() !== false && this.all.some((l) => this.o.on(l.id));
   }
 
   /** What a listener may do, and whose it is; the person's settings read through `yours`, once for those who ask together. */
@@ -136,6 +141,7 @@ export class Notices {
 
   /** Tell every listener in use of an event, one after another; what one throws is logged. */
   async tell(said: NoticeEvent): Promise<void> {
+    if (this.o.interrupts?.() === false) return;
     const now = this.all.filter((l) => this.o.on(l.id));
     if (!now.length) return;
     // A notice said, with its kind as declared (1113 §4), for the listener to read whether it is off until turned on.

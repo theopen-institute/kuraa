@@ -202,6 +202,18 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     expect(kept()).toEqual([`sites:${ws}:unpublished`]);
     off.clear();
     expect(await given()).toEqual([`sites:${ws}:unpublished`]);
+    // Notifications on this device (1114 §7), the device's: on unless turned off, by its owner; kept.
+    const hereAt = async (on?: boolean) => {
+      const r = await fetch(`${h.url}/hub/api/notifications/here`, { ...(on === undefined ? {} : { method: 'PUT', body: JSON.stringify({ on }) }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      return [r.status, ((await r.json()) as { on?: boolean }).on];
+    };
+    expect(await hereAt()).toEqual([200, true]);
+    expect(h.hub.notices.listening).toBe(true);
+    expect(await hereAt(false)).toEqual([200, false]);
+    expect(h.hub.notices.listening).toBe(false);
+    // The list stays.
+    expect(await given()).toEqual([`sites:${ws}:unpublished`]);
+    expect(await hereAt(true)).toEqual([200, true]);
     // On again, an event of the kind is kept: what happened while it was off is not there.
     part!.notifications.raise({ key: 'published/2', kind: 'sites.published', title: 'Published again', at: Date.now() });
     await new Promise((r) => setTimeout(r, 50));

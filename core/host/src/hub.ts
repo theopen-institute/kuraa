@@ -372,7 +372,7 @@ export class Hub implements HubServed, HubParts {
     if (this.profile.hasPerson) identityUnderApp(!!o.platform);
     this.services = new DeviceServices({
       o, profile: this.profile, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
-      list: () => this.list(), runsHere: (id) => this.device.runsHere(id), onForYou: (id) => this.device.onForYou(id, this.o.you ? this.choices : null), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
+      list: () => this.list(), runsHere: (id) => this.device.runsHere(id), interrupts: () => this.device.interrupts(), onForYou: (id) => this.device.onForYou(id, this.o.you ? this.choices : null), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
       yourServers: () => this.giving.yourServers(),
       ownIds: async () => new Map((await this.nodes.held()).map((h) => [h.entry.id, h.workspace])),
       settingsKeys: async () => {

@@ -33,6 +33,21 @@ export class HubNotifications {
     }
   }
 
+  /** Whether this device interrupts its person (1114 §7); null where the hub does not say (it keeps no settings, or the page is not its owner's). */
+  async here(): Promise<boolean | null> {
+    try {
+      return (await this.hub.call(HUB_NOTIFICATIONS.here)).on;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
+  /** *Notifications on this device* turned on or off: kept at once. */
+  async setHere(on: boolean): Promise<boolean> {
+    return (await this.hub.call(HUB_NOTIFICATIONS.setHere, { body: { on } })).on;
+  }
+
   /** These seen, by their keys (the list opened, the thing itself looked at): the list as it then stands. */
   async seen(keys: readonly string[]): Promise<NotificationListed[]> {
     return (await this.hub.call(HUB_NOTIFICATIONS.seen, { body: { keys: [...keys] } })).notifications;

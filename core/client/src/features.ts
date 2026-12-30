@@ -871,7 +871,7 @@ export async function forThisWorkspace<A, T>(current: () => A, ask: (api: A) => 
 const NO_SYNC_STATE: SyncStateService = Object.freeze({ now: () => null, onChange: () => () => undefined });
 
 /** The device's notifications where the app gives none (a test's page): none, and nothing made of them. */
-const NO_NOTIFICATIONS: PageNotificationsService = Object.freeze({ kinds: async () => [], now: () => [], onChange: () => () => undefined, seen: async () => undefined, dismiss: async () => undefined, act: async () => undefined, open: () => false, workspaceOf: () => null });
+const NO_NOTIFICATIONS: PageNotificationsService = Object.freeze({ kinds: async () => [], here: async () => null, setHere: async () => undefined, now: () => [], onChange: () => () => undefined, seen: async () => undefined, dismiss: async () => undefined, act: async () => undefined, open: () => false, workspaceOf: () => null });
 
 /** Formats and block renderers where the app gives none (a test's page): no editor module, no language, nothing drawn. */
 const NO_FORMATS: FormatsService = Object.freeze({ editor: () => null, format: () => null, source: () => null, type: () => null, languages: () => ({}), onChange: () => () => undefined });

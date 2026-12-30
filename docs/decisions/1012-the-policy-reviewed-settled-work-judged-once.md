@@ -86,4 +86,6 @@ did, until they are updated.
 ## Not decided
 
 - Whether 2 is built before 0.37, whose protocol is raised anyway, or 0.37 goes out without it.
+  *Settled by [1013](1013-one-log-read-from-the-top.md), in its place.*
 - Whether a server may settle while the owner is away (0903, *Later*): it would choose the order, and nothing else.
+  *Settled: said in [1021](1021-the-writer-is-the-device-its-owner-says.md) too, and kept there.*

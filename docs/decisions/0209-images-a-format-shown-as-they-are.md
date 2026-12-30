@@ -113,3 +113,4 @@ bar). Without ⌥ the pane opens it, as before (0178). One rule for both: ⌥ pu
 - **An image changed while shown** (written by another program, or pulled) is shown as it was until it is opened
   again, as 0198 has it for a PDF. The file list itself is told of changes with no document open since
   [0204](0204-a-change-feed-for-every-page.md)'s change feed, which the view could also listen to.
+  *Done in [0204](0204-a-change-feed-for-every-page.md): a changed file on show is drawn again.*

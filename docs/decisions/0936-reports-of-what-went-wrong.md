@@ -76,3 +76,4 @@ All steps built.
 - The workspaces' Health (0744) in a report: their facts, not only their names.
 - On a device several people use (0402), a report holds the one log the device keeps, so the others' lines too. *Done in [0998](0998-a-report-holds-its-persons-lines-alone.md).*
 - The `kuraa` host run from a terminal keeps no log file: its reports hold the page's console alone.
+  *Done in [1000](1000-what-the-review-of-21-december-found.md) (S1).*

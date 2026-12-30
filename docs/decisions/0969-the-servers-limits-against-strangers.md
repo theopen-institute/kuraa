@@ -89,7 +89,7 @@ changes: [0400, 0702, 0709, 0805, 0936]
   `accounts.json` whose `key` does not begin `vault1:`. S-4 is closed without dropping them (a waiting passkey reaches
   neither). Dropped, a server device from before 0709 could no longer be sealed by its person's passkeys (they would make
   it again from the app), nor an account's key from before by its first passkey with a PRF. Recommended: the owner checks
-  their servers, then they go.
+  their servers, then they go. *Settled by [0980](0980-transitions-due-at-0-36-dropped.md).*
 
 ## Later
 

@@ -47,4 +47,5 @@ any device that knew them not to read it, the devices that follow it knowingly t
 
 - A device that cannot tell a beginning's maker is the primary device (`missed`: it was away while the role
   changed) still joins again by a link. Its copy is kept (0883).
+  *Done in [1102](1102-the-beginning-the-owner-stands-by.md).*
 - What a server's join, a link or a space's change lost at a beginning is still only said. *Done for a space's change in [1065](1065-let-in-before-leaving.md).*

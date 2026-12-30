@@ -63,3 +63,5 @@ mattering. The wording of `notLetIn` keeps "them" where it should say "you"; lef
 - Whether a member showing the link it came in by (`joinedProof`, 0136), to a device that has not heard its join,
   should be let in by it there too, as a stranger is. It is welcomed as before: its join counts by the admit of the
   device that let it in, which gossip brings.
+  *Settled by [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md): a join carries the word that let
+  its holder in.*

@@ -41,7 +41,7 @@ export { keptWord, keptWordHolds, keyToVouch, type KeptSaid } from './peers/inde
 /** A folder's own key store (0709): a server device, its keys sealed by its person's passkeys. */
 export { useFolderKeyStore } from './folderStores.js';
 export { moveCredentialsToStore } from './credentials.js';
-export { forgetHeld, signingPair, SIGNING, storedPair } from './storedKeys.js';
+export { forgetHeld, forgetKeyFile, signingPair, SIGNING, storedPair } from './storedKeys.js';
 export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './peers/index.js';
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */
 export { StaticFiles } from './static-files.js';

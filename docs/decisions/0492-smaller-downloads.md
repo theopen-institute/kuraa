@@ -5,6 +5,10 @@ changes: [0052, 0196]
 ---
 # 0492 · Smaller downloads: a server for each platform, no source map, Mermaid fetched
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1104](1104-small-open-items-the-host.md).
+<!-- /made -->
+
 **Status: built.** Changes [0052](0052-the-server-updates-itself.md)'s one server archive for every platform, and
 where the desktop app and servers get Mermaid ([0196](0196-components-from-elsewhere.md) step 12); fetches Mermaid as
 [0475](0475-a-dagitty-block-edited-from-its-drawing.md) fetches DAGitty and [0135](0135-a-smaller-desktop-download.md) Typst's compiler.
@@ -89,6 +93,7 @@ The page is in every desktop download, every code update and the server, so each
   that may not, and downloads nothing at a person's asking. *Decided against: a server renders for devices that may not.*
 - Mermaid's served files are not kept by the browser (`no-cache`, as every download's): each page loads what it uses
   again from the host. Mostly a computer's own host; worth a look if a server's browsers find it slow.
+  *Done in [1104](1104-small-open-items-the-host.md).*
 
 ## Tried, and untried
 

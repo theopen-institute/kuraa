@@ -37,5 +37,7 @@ Decided:
 
 - A device removed as lost or stolen (0916) joins again as a new copy: work it had not sent stays in the copy before,
   and is not brought over.
+  *Settled by [1056](1056-a-workspaces-secret-that-stays.md): a device removed as lost is as any other, and its
+  unsent work is put back.*
 - Work refused for another reason, in a file never taken in, is still said nowhere in the app.
   *Done in [1084](1084-changes-not-kept-said-wherever-you-are.md).*

@@ -55,6 +55,7 @@ takes none of its old log in as another's.
 - The old log stays in the device's own store, and on its carriers, while its person reads the space. Let go of it
   once the new log's first snapshot is held by every carrier, and no past version the device let go of (0756) is read
   from it.
+  *Done in [0868](0868-sealed-packs-on-refs-of-their-own.md) (step 7): a log goes once a chain holds its work.*
 - The old log's blocks lent to carriers (0756, `lent`, `lentChecks`) are no longer audited once the device has moved to
   a new log. *Decided against: what the device needs of the old log is checked another way. Each past version it
   let go of into it is in its let-go list with that place and challenges of its own, asked of the carriers by the

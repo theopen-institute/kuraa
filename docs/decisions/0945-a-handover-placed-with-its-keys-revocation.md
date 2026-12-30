@@ -49,3 +49,4 @@ Three things were left.
 
 - The handover first in the tail, and its revocation more than 500 records after it: placed without it still, as
   waiting would never mend it.
+  *Settled by [1052](1052-a-persons-devices-are-the-persons-to-say.md): a handover is no operation of the log.*

@@ -833,7 +833,8 @@ export class LibgitRepository implements Repository {
   }
 
   async writeCommit(o: { tree: string; parents: string[]; message: string; author?: Signature; committer?: Signature; sign?: (raw: Buffer) => Buffer | Promise<Buffer>; gitSigns?: boolean }): Promise<string> {
-    // Signed by git's own settings (commit.gpgSign): only the git program does that. The person's own settings alone
+    // Where git's own settings ask for signing (commit.gpgSign), by the git program, though it signs none by that
+    // setting yet (0968, *Not decided*). The person's own settings alone
     // (0968): a repository's own, as a folder someone else made brings it, never sends a commit to the program.
     if (!o.sign && o.gitSigns !== false && this.program && (await this.program.signs())) {
       return this.program.writeCommit(o);

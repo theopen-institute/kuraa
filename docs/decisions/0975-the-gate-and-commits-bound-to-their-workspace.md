@@ -104,7 +104,7 @@ change of what commits carry allowed. Built.**
   change what it changes. No device was seen to need it; said here in case one does.
 - **A workspace claimed (0753) keeps its ID.** A commit made in the copy left behind, after the claim, names the same
   workspace: caught by the policy it names (the old one's, never held in the claim), unless the history is judged
-  whole.
+  whole. *Settled by [1069](1069-a-fork-is-a-workspace-of-its-own.md): a fork has an ID of its own.*
 
 ## Later
 

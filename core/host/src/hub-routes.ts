@@ -564,7 +564,7 @@ const yoursRoutes: HubRoute[] = [
     await you.startHere();
     return { ok: true as const };
   }),
-  // A server device asking your computers for them (0467), as you confirm with your passkey.
+  // A server device asking your computers for them (0467).
   served(HUB_YOURS.ask, 'yours', async ({ parts, res }) => {
     const now = await parts.yourWorkspaces.serverDeviceAskYours();
     return now ?? refused(res, 404, NOT_KEPT);

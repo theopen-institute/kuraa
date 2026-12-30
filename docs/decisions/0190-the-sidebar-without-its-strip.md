@@ -88,3 +88,4 @@ the top level, and ＋ makes a document at once.
 Whether the magnifier should be above the other views too, searching what they show. Whether the
 views in the menu should have their icons. Whether the bar should say where in the files one is (a
 folder's way back), which "very light navigation" might come to mean.
+*Settled by [0276](0276-the-sidebars-views-as-peers.md).*

@@ -97,6 +97,8 @@ never did). Merges run in the background, at sync, so this is not felt.
 - A file renamed and changed outside Kuraa (in a terminal, another git program) is not followed:
   the other side's change to it is kept under the old name, beside the renamed file. Git would have
   guessed it.
+  *Partly built in [0800](0800-a-move-made-in-the-file-browser.md) and [1104](1104-small-open-items-the-host.md);
+  left: one committed by another git program.*
 - A folder renamed outside Kuraa: files the other side added in it stay in the old folder.
 - 0151's oldest git (2.38, for `merge-tree --write-tree`) is no longer needed for merging; it stands
   until what else needs a newer git is checked. *Done in [0346](0346-libgit2-the-hosts-only-git.md).*

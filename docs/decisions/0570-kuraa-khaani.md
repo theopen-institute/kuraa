@@ -266,6 +266,8 @@ a project may name one library, a Zotero group, whose items alone are then found
 Observations of links with comments) is to be said as shapes, [0586](0586-shapes.md): Khaani's six kinds are
 its first, and Khaani reads concept maps through its checker from its step 1. Observation data's shape (5) will be
 one too.
+  *Partly built in [0598](0598-an-observations-date-and-location.md); left: who was there, and the rest as the owner
+  settles it.*
 
 ## Why
 

@@ -83,3 +83,4 @@ nowhere. It is read now.
 - Word's own threads (replies under the comment they answer), which pandoc does not write.
 - Resolved comments marked resolved; comments' dates.
 - An option in Export for it, beside the panel's button.
+  *Partly built in [0999](0999-a-books-comments-in-word.md); left: the same where one document is exported.*

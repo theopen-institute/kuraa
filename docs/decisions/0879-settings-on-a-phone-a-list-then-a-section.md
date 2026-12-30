@@ -58,3 +58,4 @@ phone's spec (`touch.spec.ts`) goes to the list, a row, back and another row.
 
 - Whether the phone's back gesture (the browser's back, the Android back button) should take the list back before it
   closes the window, as the browser trail does for a page opened in a section.
+  *Partly built in [0992](0992-back-in-settings-by-a-swipe.md); left: the browser's Back and Android's button.*

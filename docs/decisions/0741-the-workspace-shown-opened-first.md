@@ -49,3 +49,7 @@ than before.
 ## Later
 
 - The half second before the page is drawn: the app's start and the host's (not yet measured), the page's own code.
+  *Done in [0981](0981-a-start-timed-and-the-iphones-host-started-first.md),
+  [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) and
+  [0910](0910-the-first-screen-loads-less.md); what is left of it is in
+  [1100](1100-the-page-starts-as-it-was-left.md).*

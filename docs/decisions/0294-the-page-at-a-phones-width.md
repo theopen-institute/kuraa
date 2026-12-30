@@ -59,3 +59,6 @@ drag, a formatting bar above the keyboard, the on-screen keyboard (`visualViewpo
 (the page does not yet ask for `viewport-fit=cover`, so a browser keeps it clear of the notch), and a browser
 project in WebKit at a phone's size. Whether the drawer should be opened by a swipe from the left edge. Whether
 sheets should be dragged taller or shorter.
+*Done in [0309](0309-a-long-press-for-a-right-click.md), [0312](0312-move-to.md),
+[0314](0314-the-keyboard-and-the-notch.md), [0315](0315-a-formatting-bar-on-touch-screens.md),
+[0318](0318-a-fingers-targets.md) and [0345](0345-sheets-pinches-and-what-hover-showed.md).*

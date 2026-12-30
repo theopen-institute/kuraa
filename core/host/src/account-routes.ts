@@ -12,7 +12,7 @@ import { servedBy, withStatus, type CoreAnswer, type Route, type Served } from '
 import { ACCOUNT, type AccountServer, type CoreRoute, type PersonInfo } from '@kuraa-writer/core-routes';
 import { answerKept } from './pairing-routes.js';
 import { takeAnswer } from './vouchAnswer.js';
-import { hostPerson, keysDo, keysKept, personChanged, personKeys, youSource, type PersonGate } from './person-acts.js';
+import { hostPerson, keysDo, keysKept, keptToSay, personChanged, personKeys, youSource, type PersonGate } from './person-acts.js';
 import { body, given } from './input.js';
 import { HttpError } from './base/errors.js';
 import type { PersonHere } from './person-scope.js';
@@ -107,7 +107,8 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     // Or signed in before the server named its X-Wing key (0871), or your own key (1041): signing in again names it.
     if (again && (!before.identity || !(before.removed || before.xwingUnnamed || before.identity.keyToSignIn))) throw new HttpError(409, 'This device was not removed. There is nothing to sign in to again.');
     const offered = await keys.requestKey();
-    const kept = keys.keptSaid(offered);
+    // The key it has already, unless it was removed (keptToSay), as when it is let in by its words.
+    const kept = await keptToSay(host, offered);
     // Its X-Wing key too, with its key's word for it, for the identity there to name as it vouches (0870).
     // And what it has of your own sealing key (1041): the statement kept, and a key for the identity there to name where it has none.
     const personKey = await (await loadPersonKey()).offerPersonKey(before.identity?.id ?? null, host.keys.file);

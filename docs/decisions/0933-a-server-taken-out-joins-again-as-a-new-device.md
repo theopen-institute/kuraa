@@ -6,7 +6,7 @@ changes: [0099]
 # 0933 · A server taken out joins again as a new device
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1065](1065-let-in-before-leaving.md).
+> Changed by [1065](1065-let-in-before-leaving.md) and [1104](1104-small-open-items-the-host.md).
 <!-- /made -->
 
 > Changes [0099](0099-servers.md), whose server keeps one device key for each workspace, so that a join tried again is
@@ -55,5 +55,7 @@ out, invited back while its copy is kept, then taken out again and invited back 
 - A server whose copy was deleted before this was built still keeps the old key, and fails to join again in the same
   way. Its operator can delete `server-data/devices/<workspace>.json` by hand; a carry was not made, as a key kept for a
   workspace not held may also be one still in (a workspace taken off the server by hand), which a join should keep.
+  *Done in [1104](1104-small-open-items-the-host.md): the join lets go of it once the link's maker says it is out.*
 - A server device (a person's, 0170) keeps device keys the same way, sealed in its store, and is not given
   `forgetDeviceKey`: whether one taken out by others can come back is not looked at here.
+  *Done in [1104](1104-small-open-items-the-host.md): it could not, and now can.*

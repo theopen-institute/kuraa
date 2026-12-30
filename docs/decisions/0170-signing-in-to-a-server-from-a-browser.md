@@ -253,4 +253,6 @@ key, editing live through the gateway, signing out and in, and the app's Setting
   does (the DHT, as its server is told to); a room between a seat and a laptop is not yet tested.
 - **A server taken out of a workspace**: its seats there lose the copy they sync from. Whether they
   then reach members directly, or stop, saying why.
+  *Settled by [0702](0702-one-holder-and-devices.md): a server device is its person's own device and syncs by
+  itself.*
 - **How many seats at once** a small server holds, and whether copies have a limit on disk.

@@ -73,6 +73,7 @@ On this Mac's workspaces, read with this and with main: no difference.
 - Junk kept out of the limits (finding 5): heads only of operations judged; those passed over let go of first; an
   allowance apart for keys that are no one's. *The heads and the allowance done in
   [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md); what a device keeps is known and left for now, by the owner (its Later).*
+  *Done in [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md).*
 - A checkpoint that names its signing key and is signed by it (finding 6). *Done in
   [0940](0940-a-checkpoint-is-its-signing-keys.md).*
 - A handover made final (finding 7): proposed, the giver's checkpoints on a branch beside the one placing their

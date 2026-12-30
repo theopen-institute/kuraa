@@ -33,3 +33,4 @@ changes: [0064, 0309, 0318, 0546]
   that set of 388 documents, and the processor slowed six times, a letter typed in its *New document…* took 11 ms and one
   in a title 41 (60 before 5). The phone runs its own host and had just synced after three days away, which was not tried.
 - The sidebar on a phone opening behind the page, the page slid aside, in place of over it (0294): the tester asked twice.
+  *Done in [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md).*

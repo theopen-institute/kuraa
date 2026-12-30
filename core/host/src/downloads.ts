@@ -8,7 +8,7 @@
 // or not code runs here. Kept once per device (DeviceDownloads, the Device's: 0831 R7): one download (or removal) of
 // each at a time, for every host on it, whoever asks for one under way joining it; and every host's listeners told as
 // one changes.
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DOWNLOAD_ID, SERVED_FILE, type Download, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
 import type { ToolInfo, ToolResult } from './tools.js';
@@ -292,13 +292,20 @@ export async function serveDownloadFile(downloads: (id: string) => Download | un
   const path = await d.served(file).catch(() => null);
   if (!path) return notFound();
   let body: Buffer;
+  let etag: string;
   try {
+    const { size, mtimeMs } = await stat(path);
+    etag = `W/"${size.toString(36)}-${Math.floor(mtimeMs).toString(36)}"`;
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, { etag, 'cache-control': 'no-cache' }).end();
+      return true;
+    }
     body = await readFile(path);
     // eslint-disable-next-line kuraa/read-not-absent -- 404
   } catch {
     return notFound();
   }
-  res.writeHead(200, { 'content-type': SERVED_TYPES[file.slice(file.lastIndexOf('.') + 1)]!, 'content-length': body.length, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+  res.writeHead(200, { 'content-type': SERVED_TYPES[file.slice(file.lastIndexOf('.') + 1)]!, 'content-length': body.length, 'cache-control': 'no-cache', etag, 'x-content-type-options': 'nosniff' });
   res.end(req.method === 'HEAD' ? undefined : body);
   return true;
 }

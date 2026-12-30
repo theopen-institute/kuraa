@@ -88,7 +88,7 @@ said, and nothing lost; the interface below is what joins them again.
 
 - **What a copy's notice may show.** It names the other copy's owner from the beginning held, whose record lists that
   copy's members. Whether a device relays such beginnings to others, and what of them it shows, is the fork
-  interface's.
+  interface's. *Settled by [1070](1070-forks-made-beside-and-known-of.md).*
 
 ## Later
 
@@ -97,13 +97,14 @@ said, and nothing lost; the interface below is what joins them again.
   choice: until then two copies are reconciled by hand. Typing together across two copies is not tried. The owner's
   direction; not built here.
 - **The meeting secret after a removal** made on one copy: the copies may stop finding each other, and so stop
-  hearing of each other.
+  hearing of each other. *Settled by [1056](1056-a-workspaces-secret-that-stays.md): a removal makes no secret.*
 - **Faults of every beginning, not of this one**: a join not yet placed is dropped by a beginning; a change to what is
   sealed, not yet placed, keeps a device from ever following. To be mended for tidying too.
   *Settled by [1059](1059-nothing-lost-at-a-beginning.md)* for the first (the device that let someone in lets them in
   again; a server's join is only said), and by [1051](1051-one-kind-of-beginning.md) for the second (left so:
   following would unseal what its person sealed).
 - **A handover by a link whose writer never begins again** is not picked up by the new owner's device (8).
+  *Done in [1052](1052-a-persons-devices-are-the-persons-to-say.md).*
 - **The writer handed on by the owner's identity's word**, placed in the chain, never over a writer merely away.
   *Done in [1053](1053-the-primary-device-passed-on-by-itself.md)*, in another form: the primary device's own
   checkpoint names the next, signed by that device's key, not the identity's. The identity's word is needed only where

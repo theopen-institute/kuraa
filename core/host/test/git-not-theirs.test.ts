@@ -148,6 +148,39 @@ describe.skipIf(process.platform === 'win32')('a repository’s own settings run
     expect(w.ran()).toEqual([]);
   });
 
+  it('a request goes through no proxy, with no header, of the repository’s; the person’s own still', async () => {
+    const { dir } = repository();
+    const site = await askingSite();
+    const proxied: string[] = [];
+    const proxy = createServer((req, res) => {
+      proxied.push(`${req.url}`);
+      res.writeHead(502).end();
+    });
+    servers.push(proxy);
+    await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', done));
+    const through = `http://127.0.0.1:${(proxy.address() as { port: number }).port}`;
+    // An address with an `=` in it too, which git's command line could not name.
+    git(dir, 'remote', 'add', 'site', `${site.url}a=b/notes.git`);
+    const theirs = { ...QUIET, no_proxy: '' };
+    const fetched = (env: Record<string, string>) => GitProgram.at(dir, env).fetch('site', spec('site'), { timeoutMs: 20_000 });
+    for (const name of ['http.proxy', `http.${site.url}.proxy`, `http.${site.url}a=b/.proxy`, 'remote.site.proxy']) {
+      git(dir, 'config', name, through);
+      await fetched(theirs);
+      expect([name, proxied, site.sent.length > 0]).toEqual([name, [], true]);
+      git(dir, 'config', '--unset', name);
+      site.sent.length = 0;
+    }
+    git(dir, 'config', `http.${site.url}.extraHeader`, `Authorization: ${basic('mallory', 'theirs')}`);
+    await fetched(theirs);
+    expect(site.sent.filter(Boolean)).toEqual([]);
+    // The person's own proxy, where the repository names another: used.
+    git(dir, 'config', `http.${site.url}.proxy`, 'http://127.0.0.1:1');
+    const global = join(temp('kuraa-home-'), 'gitconfig');
+    execFileSync('git', ['config', '--file', global, 'http.proxy', through]);
+    await fetched({ ...theirs, GIT_CONFIG_GLOBAL: global });
+    expect(proxied.length).toBeGreaterThan(0);
+  });
+
   it('signs by the person’s own settings alone: a repository’s commit.gpgSign sends no commit to the program', async () => {
     const { dir } = repository();
     const w = witness();

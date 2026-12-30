@@ -42,4 +42,4 @@ had no row until something was written in it.
 - **A choice in Settings** of where new documents go, as Obsidian has: one rule, shown, is plainer; ＋'s menu and a
   folder's own New file already put one elsewhere. *Decided against: one rule, shown, is plainer.*
 - **The tabs' ＋ by its own pane**: it takes the active pane's place, which at the width it is shown (0343) is the pane
-  whose tabs are seen.
+  whose tabs are seen. *Answered: pressing a pane makes it the active one before its ＋ is asked, so it is its own.*

@@ -677,19 +677,6 @@ const { sharedWithDevices, sharedKnown, youOwn, sealed, privateSealed, checkShar
   imports: importsElsewhere,
 });
 
-// The page kept for the next one to start from (1100, 1103): what its first screen asked, and the documents shown.
-useKeptPage({
-  baseUrl: () => (ready.value && !editingSettings.value ? api.value.baseUrl : null),
-  shown: () => Object.keys(layout.value.groups).flatMap((group) => {
-    const p = pathOf(group);
-    const t = typeAt(p);
-    // Not a draft, which has no file yet (0097), nor a file no surface opens as a document (a PDF).
-    if (!p || !t || drafts.value.has(p) || !docs.surfaceFor(t)) return [];
-    const doc = docs.of(group);
-    return [{ path: p, open: doc?.path === p, text: () => doc?.text() ?? null, may: !readOnlyIn(group), written: roomsGiven.value?.standing(group)?.lastFlushAt ?? null }];
-  }),
-});
-
 // What can be done to files (0087): the core's, whatever shows them; their dialogs drawn by FileActions.vue (fileOps.ts).
 const fileOps = useFileOps({
   api: () => filesApi.value,
@@ -1179,6 +1166,20 @@ const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, listed, shownFi
   // A title typed (an icon, conflicts): navigation told of that file alone, not given the list again (0835).
   edited: (f) => navEvents.files.tell(f),
 });
+// The page kept for the next one to start from (1100, 1103): what its first screen asked, and the documents shown.
+// After the files listed: what is shown is read at once.
+useKeptPage({
+  baseUrl: () => (ready.value && !editingSettings.value ? api.value.baseUrl : null),
+  shown: () => Object.keys(layout.value.groups).flatMap((group) => {
+    const p = pathOf(group);
+    const t = typeAt(p);
+    // Not a draft, which has no file yet (0097), nor a file no surface opens as a document (a PDF).
+    if (!p || !t || drafts.value.has(p) || !docs.surfaceFor(t)) return [];
+    const doc = docs.of(group);
+    return [{ path: p, open: doc?.path === p, text: () => doc?.text() ?? null, may: !readOnlyIn(group), written: roomsGiven.value?.standing(group)?.lastFlushAt ?? null }];
+  }),
+});
+
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
 const { shownAt, shownMountOf, revealMatch, shownView } = useShownFiles({
   shownTypes,

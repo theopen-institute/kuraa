@@ -5,7 +5,8 @@
 // - fetching from and pushing to remotes with the person's own credential helpers and SSH settings (`fetch`, `push`);
 // - serving git itself by git's protocol (`serveHttp`, http-backend);
 // - tidying the repository as git does after a fetch (`tidy`, gc --auto);
-// - commits git's own settings sign (`commit.gpgSign`: `writeCommit`, GPG).
+// - commits where the person's git settings ask for signing (`commit.gpgSign`: `writeCommit`), though git's
+//   `commit-tree` signs none by that setting (0968, *Not decided*).
 //
 // The rest of a repository is libgit2's: the program as a whole repository is the tests' measure of libgit2
 // (core/host/test/programRepository.ts), not the host's.
@@ -37,6 +38,14 @@ const THEIRS = new Set(['system', 'global', 'command']);
 
 /** git's words for true, as `--type=bool` reads them (a setting with no value is true). */
 const TRUE = /^(true|yes|on|1|)$/i;
+
+/**
+ * What says where a request over HTTPS goes, what goes with it, and whether the site is who it says (0968), each with
+ * the value that says nothing: a folder someone made could otherwise send a backup, its token and all, through a
+ * proxy of theirs whose certificate it lets pass. A remote's own `proxy` is `http.proxy` for it.
+ */
+const GOES_BY = { sslverify: 'true', proxy: '', extraheader: '', cookiefile: '', curloptresolve: '' };
+const GOING = `^(http\\.(.*\\.)?(${Object.keys(GOES_BY).join('|')})|remote\\..*\\.proxy)$`;
 
 /** A text as sh reads it as one word. */
 const quoted = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
@@ -82,15 +91,19 @@ export class GitProgram {
    * git cannot say whose a setting is (before git 2.26). `env`: what the command that uses them runs with.
    */
   async personal(pattern: string, env?: Record<string, string>): Promise<[string, string][]> {
+    return (await this.settings(pattern, env)).theirs;
+  }
+
+  /** The settings whose names match `pattern`: the person's own (personal), and the repository's. */
+  private async settings(pattern: string, env?: Record<string, string>): Promise<{ theirs: [string, string][]; repositorys: [string, string][] }> {
+    const out = { theirs: [] as [string, string][], repositorys: [] as [string, string][] };
     const r = await this.git.run(['config', '--show-scope', '-z', '--get-regexp', pattern], { allowFail: true, ...(env ? { env } : {}) });
-    if (r.code !== 0) return [];
+    if (r.code !== 0) return out;
     const parts = r.stdout.split('\0');
-    const out: [string, string][] = [];
     for (let i = 0; i + 1 < parts.length; i += 2) {
-      if (!THEIRS.has(parts[i]!)) continue;
       const entry = parts[i + 1]!;
       const nl = entry.indexOf('\n');
-      out.push(nl < 0 ? [entry, ''] : [entry.slice(0, nl), entry.slice(nl + 1)]);
+      (THEIRS.has(parts[i]!) ? out.theirs : out.repositorys).push(nl < 0 ? [entry, ''] : [entry.slice(0, nl), entry.slice(nl + 1)]);
     }
     return out;
   }
@@ -117,7 +130,7 @@ export class GitProgram {
     ];
   }
 
-  /** A commit as git makes it with its own settings, signed where they say to (`commit.gpgSign`): only the program signs with GPG. */
+  /** A commit as git makes it with its own settings. Not signed by `commit.gpgSign`, which `commit-tree` does not read (0968). */
   async writeCommit(o: { tree: string; parents: string[]; message: string; author?: Signature; committer?: Signature }): Promise<string> {
     const who = (s: Signature | undefined, role: 'AUTHOR' | 'COMMITTER'): Record<string, string> => (s ? {
       [`GIT_${role}_NAME`]: s.name, [`GIT_${role}_EMAIL`]: s.email, [`GIT_${role}_DATE`]: `@${s.time} ${s.zone}`,
@@ -156,12 +169,34 @@ export class GitProgram {
     return ['-c', 'credential.helper=', ...helpers.flatMap(([k, v]) => ['-c', `${k}=${v}`]), ...(login ? ['-c', `credential.helper=${LOGIN_HELPER}`] : [])];
   }
 
+  /**
+   * The repository's own settings of where a request goes (GOES_BY; 0968), each answered under its own name, as one for
+   * an address beats a general one wherever it is said: said to be nothing, then as the person's own settings have it,
+   * for that name or in general. By the environment, which takes a name with an `=` in it as a command line does not.
+   */
+  private async goingAsTheirs(env: Record<string, string>): Promise<void> {
+    const { theirs, repositorys } = await this.settings(GOING, env);
+    const said = [...new Set(repositorys.map(([name]) => name))].flatMap((name) => {
+      const key = name.slice(name.lastIndexOf('.') + 1) as keyof typeof GOES_BY;
+      const own = [name, `http.${key}`].map((n) => theirs.filter(([k]) => k === n)).find((found) => found.length) ?? [];
+      return [GOES_BY[key], ...own.map(([, value]) => value)].map((value) => [name, value] as const);
+    });
+    let n = Number(env.GIT_CONFIG_COUNT ?? process.env.GIT_CONFIG_COUNT ?? 0);
+    for (const [name, value] of said) {
+      Object.assign(env, { [`GIT_CONFIG_KEY_${n}`]: name, [`GIT_CONFIG_VALUE_${n}`]: value });
+      n += 1;
+    }
+    if (said.length) env.GIT_CONFIG_COUNT = String(n);
+  }
+
   private async network(args: string[], o: NetworkOptions): Promise<NetworkResult> {
     // A token the person gave Kuraa for the site (0285): a helper after theirs (git asks each in turn, until one
     // answers), so their own still comes first.
     const env: Record<string, string> = { ...o.env };
     const confined = o.confined ? confine(env) : [];
-    const r = await this.git.run([...confined, ...(await this.reaching(env, o.login)), ...args], {
+    const reaching = await this.reaching(env, o.login);
+    await this.goingAsTheirs(env);
+    const r = await this.git.run([...confined, ...reaching, ...args], {
       allowFail: true,
       env,
       timeoutMs: o.timeoutMs,

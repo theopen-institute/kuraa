@@ -18,13 +18,13 @@ const download = (served?: Download['served']): Download => ({
   present: async () => ({ size: 1, at: '' }), fetch: async () => undefined, remove: async () => undefined, served,
 });
 
-async function ask(d: Download | undefined, url: string, method = 'GET') {
+async function ask(d: Download | undefined, url: string, method = 'GET', headers: Record<string, string> = {}) {
   const out = { status: 0, headers: {} as Record<string, string>, body: '' };
   const res = {
     writeHead(status: number, headers: Record<string, string>) { out.status = status; out.headers = headers; return res; },
     end(body?: string | Buffer) { out.body = body ? String(body) : ''; },
   } as unknown as ServerResponse;
-  const answered = await serveDownloadFile((id) => (id === d?.id ? d : undefined), { url, method } as IncomingMessage, res, () => false);
+  const answered = await serveDownloadFile((id) => (id === d?.id ? d : undefined), { url, method, headers } as unknown as IncomingMessage, res, () => false);
   return { answered, ...out };
 }
 
@@ -33,6 +33,13 @@ describe('a download’s files served to pages', () => {
     const r = await ask(download(async (f) => (f === 'lib.js' ? lib : null)), '/downloads/lib/lib.js?x=1');
     expect(r).toMatchObject({ answered: true, status: 200, body: 'window.lib = 1;' });
     expect(r.headers).toMatchObject({ 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+  });
+
+  it('sends it once, and says it is the same where the browser has it', async () => {
+    const d = download(async () => lib);
+    const { etag } = (await ask(d, '/downloads/lib/lib.js')).headers;
+    expect(await ask(d, '/downloads/lib/lib.js', 'GET', { 'if-none-match': etag! })).toMatchObject({ answered: true, status: 304, body: '' });
+    expect((await ask(d, '/downloads/lib/lib.js', 'GET', { 'if-none-match': 'W/"another"' })).status).toBe(200);
   });
 
   it('leaves other paths to the rest of the host', async () => {

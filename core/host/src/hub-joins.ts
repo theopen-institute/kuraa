@@ -507,20 +507,24 @@ export class HubJoins {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
           const given = this.p.peerOptions();
           const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, lan } = given;
-          const deviceKey = this.p.o.deviceKeyFor ? await this.p.o.deviceKeyFor(workspace) : undefined;
+          const { deviceKeyFor, forgetDeviceKey } = this.p.o;
+          const deviceKey = await deviceKeyFor?.(workspace);
           // Whom it is for (a server device's, 0170: its own person, or their word for its key, never this computer's; and which computer it is).
           const oneKey = deviceKey ? undefined : await this.p.deviceKeyFrom(workspace);
-          const joinAs = (deviceKeyFrom: string | undefined) => joinWorkspace({ ...(deviceKeyFrom ? { deviceKeyFrom } : {}), signal: this.p.signal, dir, invitation, ...(this.p.o.joinPace?.lookMs ? { timeoutMs: this.p.o.joinPace.lookMs } : {}), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, ...(given.dialThisComputer ? { dialThisComputer: true } : {}), keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor(), pastVersions: this.p.pastVersions() });
+          const joinAs = (as: Pick<Parameters<typeof joinWorkspace>[0], 'deviceKey' | 'deviceKeyFrom'>) => joinWorkspace({ ...as, signal: this.p.signal, dir, invitation, ...(this.p.o.joinPace?.lookMs ? { timeoutMs: this.p.o.joinPace.lookMs } : {}), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, ...(given.dialThisComputer ? { dialThisComputer: true } : {}), keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor(), pastVersions: this.p.pastVersions() });
           // Turned away as removed under the device's one key (1040): joined as a new device, under a key of the
           // workspace's own, as a removed copy joined again ever was (0730). Noted, so its other ways in do the same,
           // only on the word of the device that made the link: while joining any device is answered, and the note was
           // kept for good on the word of whichever said so, one taken out itself, or a stranger on the link's topic.
-          joined = await joinAs(oneKey).catch(async (err: Error) => {
-            if (!oneKey || !(err instanceof LinkRefused && err.removed)) throw err;
+          // One given its key for the workspace (deviceKeyFor: a server, a server device) lets go of that, on the same word.
+          joined = await joinAs(deviceKey ? { deviceKey } : oneKey ? { deviceKeyFrom: oneKey } : {}).catch(async (err: Error) => {
+            if (!(err instanceof LinkRefused && err.removed) || !(oneKey || (deviceKeyFor && forgetDeviceKey && err.byMaker))) throw err;
             this.p.log(`[${id}] this device's key was said to be removed from the workspace${err.byMaker ? '' : ', by a device that did not make the link'}: joining as a new device`);
-            if (err.byMaker) await this.p.deviceKeyOut(workspace);
+            if (oneKey && err.byMaker) await this.p.deviceKeyOut(workspace);
             await removeHalfJoined(dir);
-            return joinAs(undefined);
+            if (oneKey) return joinAs({});
+            await forgetDeviceKey!(workspace);
+            return joinAs({ deviceKey: await deviceKeyFor!(workspace) });
           });
         } catch (err) {
           // Leave nothing half-made behind.

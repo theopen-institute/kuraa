@@ -321,12 +321,15 @@ export function textEdit(base: Base, want: Paragraph[], { empties = false } = {}
       const b = shown[bs + k]!;
       const w = want[ws + k]!;
       if (b.style !== w.style) styles.push({ paragraph: keyOf(b), style: w.style });
-      for (const c of hunksBy([...b.text], [...w.text])) {
+      const chars = [...b.text];
+      // Compared by whole characters, an emoji one; the page has an id for each UTF-16 unit, an emoji two.
+      const unit = (n: number) => b.start + chars.slice(0, n).join('').length;
+      for (const c of hunksBy(chars, [...w.text])) {
         const [cs, cl] = c.base;
         const [xs, xl] = c.other;
-        for (let j = 0; j < cl; j++) deletes.push(base.ids[b.start + cs + j]!);
+        deletes.push(...base.ids.slice(unit(cs), unit(cs + cl)));
         if (!xl) continue;
-        const after = cs > 0 ? base.ids[b.start + cs - 1]! : b.start > 0 ? base.ids[b.start - 1]! : null;
+        const after = cs > 0 ? base.ids[unit(cs) - 1]! : b.start > 0 ? base.ids[b.start - 1]! : null;
         const text = [...w.text].slice(xs, xs + xl).join('');
         if (after === lastOf(b)) endsNow.set(b.start, `new:${inserts.length}:${text.length - 1}`);
         inserts.push({ after, text });

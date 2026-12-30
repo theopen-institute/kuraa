@@ -5,6 +5,10 @@ changes: [0373, 0109, 0082]
 ---
 # 0800 · A move made in the file browser is a move: what is kept beside a document goes with it
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1104](1104-small-open-items-the-host.md).
+<!-- /made -->
+
 Extends [0373](0373-files-changed-outside-committed.md) (files changed outside the app, committed), which took a file
 renamed or moved in Finder or Explorer as one gone and one new, and nothing more; and
 [0109](0109-a-documents-own-files.md) and [0082](0082-annotations.md), whose companions and own files follow a move made
@@ -83,4 +87,4 @@ says it too. Nothing is moved or removed on a guess ([0723](0723-devices-confirm
 ## Later
 
 - **By a document's id** (0182's `kuraa-document-id`): a document edited and renamed at once, matched by the id in its
-  header where it has one.
+  header where it has one. *Done in [1104](1104-small-open-items-the-host.md).*

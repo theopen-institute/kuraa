@@ -311,8 +311,10 @@ export function editableFields(f: Fact, conditions: readonly Condition[], set: r
     if (!key || c.from || out.some((x) => x.key === key)) continue;
     const field = headerField(f, key, set);
     if (!field) continue;
-    const p = set?.find((x) => x.key === field);
     const had = fieldOf(f.fields, field) ?? null;
+    const declared = set?.find((x) => x.key === field);
+    // A date with a time of day is changed as it is written, so that its time is not lost with its day.
+    const p = declared?.type === 'date' && typeof had === 'string' && had.trim() !== dayOf(had) ? undefined : declared;
     const { value, imputed } = p ? valueOf({ fields: f.fields }, p) : { value: (Array.isArray(had) ? had.map(String) : had) as Value, imputed: false };
     out.push({ key, field, value, ...(imputed ? { imputed: true } : {}), ...(p ? { kind: p.type } : field !== key && key === 'tag' ? { kind: 'tags' } : {}), ...(p?.options.length ? { options: p.options } : {}) });
   }

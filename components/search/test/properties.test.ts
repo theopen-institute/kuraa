@@ -230,6 +230,10 @@ describe('what is kept and shown', () => {
       { key: 'due', field: 'due', value: '2026-11-20' },
       { key: 'label', field: 'label', value: 'Chapter' },
     ]);
+    // A set's date with a time of day: as it is written, its time not lost.
+    const dated: Property[] = [{ key: 'due', name: 'Due', type: 'date', default: null, options: [], finishes: false }];
+    expect(editableFields(fact({ fields: { due: '2026-11-20 14:30' } }), take('due:2026-11').conditions, dated)).toEqual([{ key: 'due', field: 'due', value: '2026-11-20 14:30' }]);
+    expect(editableFields(fact({ fields: { due: '2026-11-20' } }), take('due:2026-11').conditions, dated)).toEqual([{ key: 'due', field: 'due', value: '2026-11-20', kind: 'date' }]);
     // Typed in another case: the header's own name for it.
     expect(editableFields(fact({ fields: { priority: 'High' } }), take('Priority:high').conditions, null)).toEqual([{ key: 'Priority', field: 'priority', value: 'High' }]);
     // Keywords and tags both: which is meant cannot be told. A file that is no document: not here.

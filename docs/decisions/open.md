@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 599 left for later, in 442 records.
+358 not decided and 595 left for later, in 438 records.
 
-- [Writing in the editor](#writing-in-the-editor): 41
-- [Formats and files](#formats-and-files): 63
+- [Writing in the editor](#writing-in-the-editor): 40
+- [Formats and files](#formats-and-files): 62
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 158
+- [The window](#the-window): 153
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 149
-- [Identity, keys and permissions](#identity-keys-and-permissions): 194
+- [Identity, keys and permissions](#identity-keys-and-permissions): 193
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 74
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 73
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -171,12 +171,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Tried in the desktop app by hand: two windows writing in one document, ⌘W, signing out with one open.
 - Such windows opened again at the next start.
 
-### [1019](1019-documents-open-as-formatted-text-or-source.md) Documents open as formatted text, or as source
-
-*Later* ([Later](1019-documents-open-as-formatted-text-or-source.md#later)):
-
-- The cursor kept at the same words when a document is switched between its text and its source.
-
 ## Formats and files
 
 ### [0106](0106-a-books-own-settings-and-epub.md) A book's own settings, and EPUB
@@ -300,7 +294,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Search within the open book (foliate-js has one) and reading aloud a book (0254, foliate-js's TTS).
 - The devices' and library's EPUBs (0181, 0233), which Kuraa does not show but saves: this view could show them.
 - Themes for the book itself (sepia, a font of its own, line width) beyond the app's colour and a size.
-- The app's colour followed as the theme changes: while a book is open: it is taken as the book opens.
 
 ### [0543](0543-an-image-copied.md) An image copied
 
@@ -885,14 +878,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0301-folders-dropped-large-files-asked-other-kinds-opened.md#not-decided)):
 
-- Opening from the file list's menu (Open in its app) for kinds Kuraa does show too (a PDF in Preview).
 - A dropped folder merged into one of its name: where the person means to add to it.
-
-### [0312](0312-move-to.md) Move to…
-
-*Not decided* ([Not decided here](0312-move-to.md#not-decided-here)):
-
-- A whole folder (0149, a folder whose contents are one document) is offered like any other folder.
 
 ### [0315](0315-a-formatting-bar-on-touch-screens.md) A formatting bar on touch screens
 
@@ -964,7 +950,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0413-a-documents-icon.md#not-done)):
 
 - An uploaded picture as an icon (Notion's Custom): asked about and left out for now.
-- The icon elsewhere a document is named: the links picker, breadcrumbs.
+- The icon elsewhere a document is named: the links picker.
 - Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.
 - Icons for folders without text, and for files that are not documents.
 
@@ -1064,7 +1050,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Other app…: on a Mac and Linux (an app the system does not list for the kind, chosen from Applications).
 - The desktop app at a server's workspace: the file is not on this computer.
-- The file list's menu (0301's Open in its app): the same dialog for a file not open.
 - Office documents (0219: a Word file, a spreadsheet, edited by LibreOffice in the host): no button yet.
 - A library item's PDF (shown inside a component): the component could offer it with a service of its own.
 - Tests: the host's (`open-files.test.ts`: the list's shape on whatever computer runs it, an app not listed refused, `tidy`, `gio mime` read, an open text written before another app has it).
@@ -1100,12 +1085,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0552-another-workspace-from-settings.md#not-done)):
 
 - Changing several workspaces at once (one setting set in all of them): each is changed in turn.
-
-### [0574](0574-the-way-back-from-a-document-in-a-document.md) The way back from a document in a document
-
-*Later* ([Not done](0574-the-way-back-from-a-document-in-a-document.md#not-done)):
-
-- The documents' icons (0413) beside their titles in the crumbs.
 
 ### [0593](0593-search-by-regular-expressions-kept-live.md) Search by regular expressions, and what it finds kept live
 
@@ -1231,7 +1210,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The host's refusals of under a dozen words, and those it was not plain a page shows, were not gone through one by one.
 - The components have no (?) of their own (HelpTip is the core client's): what was cut from them was shortened or dropped, not moved.
-- The wiki's running text still says kept in step where it describes syncing in its own words.
 
 ### [0955](0955-recent-files-first-in-go-to-file.md) Recent files first in Go to file
 
@@ -1960,12 +1938,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A name is still not unique, nor checked against anyone's: two people may call themselves the same, told apart only by the tag.
 - Commits keep the name their author went by then: someone who changes their name for good cannot take the old one out of a workspace's history.
-
-### [0508](0508-people-who-only-read.md) People who only read, from a group and the Default permission
-
-*Later* ([Not yet](0508-people-who-only-read.md#not-yet)):
-
-- A person's own view (People) does not say whether they change things; Permissions does.
 
 ### [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md) You confirm it is you before your identity signs
 
@@ -3272,7 +3244,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](1100-the-page-starts-as-it-was-left.md#not-decided)):
 
 - What is typed before the host answers is only in the page until the room is there.
-- A document that someone else has made read-only for this person since the page was left: what is typed before the host says so is let go of, and nothing says it was.
 
 *Later* ([Later](1100-the-page-starts-as-it-was-left.md#later)):
 

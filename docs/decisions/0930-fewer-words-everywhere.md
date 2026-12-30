@@ -87,4 +87,4 @@ log lines and what a component's author reads when a manifest is refused.
 - The host's refusals of under a dozen words, and those it was not plain a page shows, were not gone through one by one.
 - The components have no (?) of their own (HelpTip is the core client's): what was cut from them was shortened or
   dropped, not moved. A (?) in `feature-ui` would give them the place.
-- The wiki's running text still says *kept in step* where it describes syncing in its own words.
+- The wiki's running text still says *kept in step* where it describes syncing in its own words. *Done, with 1105.*

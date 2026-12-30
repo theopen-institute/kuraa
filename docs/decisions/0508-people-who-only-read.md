@@ -5,7 +5,7 @@ area: people
 # 0508 · People who only read, from a group and the Default permission
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0729](0729-a-change-link-keeps-its-word.md), [0776](0776-only-you-to-read-and-no-default-row.md), [0895](0895-a-testers-fifth-round-later-reports.md) and [1022](1022-a-testers-reports-of-23-december.md).
+> Changed by [0729](0729-a-change-link-keeps-its-word.md), [0776](0776-only-you-to-read-and-no-default-row.md), [0895](0895-a-testers-fifth-round-later-reports.md), [1022](1022-a-testers-reports-of-23-december.md) and [1105](1105-small-open-items-the-page.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-08); built.** Interprets [0066](0066-permissions-without-a-centre.md)
@@ -86,4 +86,4 @@ The owner, of the two left for later: *"continue with 1 and 2 in the not-done-ye
 
 ## Not yet
 
-- A person's own view (People) does not say whether they change things; Permissions does.
+- A person's own view (People) does not say whether they change things; Permissions does. *Done in [1105](1105-small-open-items-the-page.md).*

@@ -427,7 +427,7 @@ person [create | recovery [saved] | recover <recovery key> [--keep <key>]... | r
 
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,
 email and colour, whether your name goes in the files you export, how documents open and the features you hid are kept in a workspace of your own,
-`~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
+`~/.kuraa/you/` beside your identity, shown on no list and synced among your computers as any
 workspace is. Each setting is signed by the device of yours that changed it, so a server keeps a copy for your
 browser only as one of your devices: a change made in a browser there is signed by the server's key of yours, as on any
 device ([0702](../decisions/0702-one-holder-and-devices.md)), and each computer keeps what it took, so the server cannot hide it either

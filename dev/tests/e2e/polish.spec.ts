@@ -203,7 +203,7 @@ test('typed in as it opened, by someone who may no longer change it: said, not o
   await page.keyboard.type(' Typed too late.');
   await expect(page.getByTestId('editor-preview')).toContainText('Typed too late.');
   refuse();
-  await expect(page.getByText('You can no longer change this document, so what you just typed was not kept.')).toBeVisible();
+  await expect(page.getByTestId('notice')).toContainText('You can no longer change this document, so what you just typed was not kept.');
   await expect(page.getByTestId('editor-preview')).not.toContainText('Typed too late.');
 });
 

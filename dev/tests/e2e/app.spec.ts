@@ -30,7 +30,9 @@ test('the page starts with no error of its own', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // Not the browser's word for an answer that is not a 200, which the page takes as it comes.
-  page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
+  // Nor Firefox's for zod asking whether it may use eval, which the page's policy refuses it, and it does without.
+  const passed = (text: string) => text.startsWith('Failed to load resource') || text.includes('blocked a JavaScript eval');
+  page.on('console', (m) => m.type() === 'error' && !passed(m.text()) && errors.push(m.text()));
   await page.goto(`/?token=${E2E.token}&name=Ada`);
   await expect(page.getByTestId('workspace-name')).toHaveText('kuraa-e2e-workspace');
   expect(errors).toEqual([]);

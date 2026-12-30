@@ -7,6 +7,7 @@ import { computed } from 'vue';
 import type { DocumentSet, Filter, Op, PropertyType } from './set.js';
 import { needsValue, opsFor, usedValues as used, type FilterKind, type SetItem } from './values.js';
 import { S } from './strings.js';
+import { vTyped } from './typed.js';
 
 const props = defineProps<{ set: DocumentSet; items: readonly SetItem[] }>();
 const emit = defineEmits<{ update: [filters: Filter[], now: boolean] }>();
@@ -72,7 +73,7 @@ const valueText = (f: Filter) => (f.value === null ? '' : Array.isArray(f.value)
           v-if="kindOf(f.key) === 'date'"
           class="sets-filter-value"
           type="date"
-          :value="valueText(f)"
+          v-typed="valueText(f)"
           :aria-label="S.filterValue"
           :data-testid="`set-filter-value:${i}`"
           @change="change(i, { value: ($event.target as HTMLInputElement).value || null })"

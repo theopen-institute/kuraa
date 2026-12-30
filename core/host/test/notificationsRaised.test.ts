@@ -1,6 +1,7 @@
 // A component's notifications in the device's list (1113 §1, §2): raised by its part as its workspace's, kept by the
 // hub; its conditions over as the part closes (the component turned off, the workspace closed), its events kept across
-// a restart; all of a workspace's gone with it. A kind its manifest does not declare is refused.
+// a restart; all of a workspace's gone with it. A kind its manifest does not declare is refused. And the list as the
+// hub gives it to its person's pages, with what they make of each: seen, dismissed.
 import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -80,6 +81,18 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     expect((JSON.parse(readFileSync(join(app, '.kuraa-notifications.json'), 'utf8')) as { events: { key: string }[] }).events.map((e) => e.key)).toEqual([`sites:${ws}:published/1`]);
     h = await start();
     await expect.poll(keys).toEqual([`sites:${ws}:unpublished`, `sites:${ws}:published/1`]);
+    // As its person's pages ask for it: each with what they have made of it.
+    const call = async (path: string, body?: unknown) => {
+      const r = await fetch(`${h.url}${path}`, { ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      return { status: r.status, said: ((await r.json()) as { notifications?: { key: string; unseen?: true; dismissed?: true }[] }).notifications?.map((n) => [n.key, ...(n.unseen ? ['unseen'] : []), ...(n.dismissed ? ['dismissed'] : [])]) };
+    };
+    expect(await call('/hub/api/notifications')).toEqual({ status: 200, said: [[`sites:${ws}:unpublished`], [`sites:${ws}:published/1`, 'unseen']] });
+    expect((await call('/hub/api/notifications/seen', { keys: [`sites:${ws}:published/1`] })).said).toEqual([[`sites:${ws}:unpublished`], [`sites:${ws}:published/1`]]);
+    // A condition dismissed stays while it is true; an event dismissed is gone.
+    expect((await call('/hub/api/notifications/dismiss', { key: `sites:${ws}:unpublished` })).said).toEqual([[`sites:${ws}:unpublished`, 'dismissed'], [`sites:${ws}:published/1`]]);
+    expect((await call('/hub/api/notifications/dismiss', { key: `sites:${ws}:published/1` })).said).toEqual([[`sites:${ws}:unpublished`, 'dismissed']]);
+    expect((await call('/hub/api/notifications/dismiss', { key: `sites:${ws}:published/1` })).status).toBe(404);
+    expect((await call('/hub/api/notifications/seen', { keys: 'all' })).status).toBe(400);
     // The workspace taken off this device: all that was raised in it goes with it.
     await h.hub.remove(ws);
     expect(keys()).toEqual([]);

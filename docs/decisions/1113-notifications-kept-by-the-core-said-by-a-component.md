@@ -96,6 +96,13 @@ the two (`comments:field-notes:c_81f2`; of no workspace, `core::update`): a docu
   }
   ```
 
+  *As built:* what is seen is kept by key too, as what is dismissed is (`{ seen?, dismissed? }` for each key), not as
+  a newest time for each source: each device works a notification out at a time of its own, so a time seen on one
+  device says nothing of what another works out later, and one that syncs late would be older than the newest seen
+  and never new. An event is new until its key is seen; an event dismissed is not taken again while that is
+  remembered (thirty days), so a key must come from its fact; a condition dismissed is the one true then, and one
+  true again later is said anew.
+
   Dismissed on one device, so on all: each device withdraws its system notification of that key as the read state
   reaches it. **Kept in a file of its own in Yours** (0429), so it reaches a device through a server whichever of the
   person's devices are on; apart from the settings' file, whose history stays small (1088).
@@ -233,7 +240,9 @@ read state checked in the extension, and other providers than Apple's until ther
    across restarts, conditions while their source says so, passing ones told and not kept; the hub's list, kept beside
    its list of workspaces, none on a server; a component's part raising into it and withdrawing (`ctx.notifications`,
    `kuraa.host` 6.11), its conditions over as the part closes, a workspace's as it closes, and all of a workspace's
-   as it is taken off the device. Left: the read state, the page's part.*
+   as it is taken off the device; what the person makes of each kept with the list (seen, dismissed), and taken in
+   from another device's; the list given to its person's pages with it (`/hub/api/notifications`, seen, dismiss),
+   which every open workspace's feed tells of its changes. Left: the read state carried in Yours, the page's part.*
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under
    the Notifications topic and on each component's page. Its list waits for the UI record.
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.

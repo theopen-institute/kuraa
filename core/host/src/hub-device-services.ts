@@ -93,6 +93,10 @@ export class DeviceServices {
     this.notifications = p.profile.usesDeviceServices
       ? new NotificationList({ file: p.profile.oneFolder ? null : join(dirname(p.registry), NOTIFICATIONS_FILE), log: (m) => this.p.log(m) })
       : null;
+    // Said to the pages of every workspace open (its feed's `notifications`), which ask for the list again.
+    this.notifications?.onChange(() => {
+      for (const h of this.p.hosts.values()) h.host.changes?.told('notifications');
+    });
     // Sync trouble (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes, half-hourly
     // while saving battery, not while offline. Not a server's (its notices are its people's).
     if (p.profile.usesDeviceServices) {
@@ -259,10 +263,11 @@ export class DeviceServices {
 
   /**
    * A workspace's host closed: what was true there is no longer known to be, so its conditions go, whoever raised
-   * them. `gone`: the workspace taken off this device, and all that was raised in it with it.
+   * them. `gone`: the workspace taken off this device, and all that was raised in it, and made of it, with it.
    */
   workspaceClosed(workspace: string, o: { gone?: boolean } = {}): void {
-    this.notifications?.withdrawAll({ workspace, ...(o.gone ? {} : { nature: 'condition' as const }) });
+    if (o.gone) this.notifications?.forgetWorkspace(workspace);
+    else this.notifications?.withdrawAll({ workspace, nature: 'condition' });
   }
 
   /** Once the notifications raised so far are written (as the hub closes). */

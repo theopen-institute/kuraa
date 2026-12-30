@@ -354,6 +354,16 @@ interface NotificationKept extends Omit<NotificationGiven, 'nature' | 'importanc
     /** When it was raised: a condition's, when it was first. */
     at: number;
 }
+/**
+ * A notification as the device's list gives it to who shows it (1114): with what its person has made of it. `unseen`:
+ * an event they have not seen (the list not opened since, the thing itself not looked at): what is new. `dismissed`:
+ * a condition they dismissed while it was true: out of the mark and the bar, in the list while it is true. An event
+ * dismissed is not listed.
+ */
+interface NotificationListed extends NotificationKept {
+    unseen?: true;
+    dismissed?: true;
+}
 /** The most actions a notification has, and the most persons it names. */
 declare const NOTIFICATION_ACTIONS_MOST = 4;
 declare const NOTIFICATION_FOR_MOST = 200;
@@ -1031,4 +1041,4 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
 export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, CORE_NOTICE_KINDS, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, FEATURE_ID_PATTERN, HOST_SLOT_POINTS, NOTICE_KINDS, NOTICE_KIND_ID, NOTIFICATION_ACTIONS_MOST, NOTIFICATION_FOR_MOST, NOTIFICATION_IMPORTANCE, NOTIFICATION_KEY, NOTIFICATION_NATURES, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SETTINGS_TOPICS, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, coreNoticeKind, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOf, noticeKindOn, noticeOf, notificationGivenOf, notificationKey, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedHere, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText };
-export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InputOptional, Json, Method, Notice, NoticeKind, NoticeKindDeclared, NotificationAbout, NotificationAction, NotificationGiven, NotificationImportance, NotificationKept, NotificationNature, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, SettingsTopic, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };
+export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InputOptional, Json, Method, Notice, NoticeKind, NoticeKindDeclared, NotificationAbout, NotificationAction, NotificationGiven, NotificationImportance, NotificationKept, NotificationListed, NotificationNature, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, SettingsTopic, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };

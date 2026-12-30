@@ -74,6 +74,17 @@ export interface NotificationKept extends Omit<NotificationGiven, 'nature' | 'im
   at: number;
 }
 
+/**
+ * A notification as the device's list gives it to who shows it (1114): with what its person has made of it. `unseen`:
+ * an event they have not seen (the list not opened since, the thing itself not looked at): what is new. `dismissed`:
+ * a condition they dismissed while it was true: out of the mark and the bar, in the list while it is true. An event
+ * dismissed is not listed.
+ */
+export interface NotificationListed extends NotificationKept {
+  unseen?: true;
+  dismissed?: true;
+}
+
 /** The most actions a notification has, and the most persons it names. */
 export const NOTIFICATION_ACTIONS_MOST = 4;
 export const NOTIFICATION_FOR_MOST = 200;

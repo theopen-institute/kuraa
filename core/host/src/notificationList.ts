@@ -4,10 +4,14 @@
 // restarts; a condition is true while its source says so, so it is not written down: its source raises it again as it
 // starts. A passing one is told and not kept.
 //
+// And what its person has made of each (1113 §3, 1114 §2, §6), by its key: seen, so no longer new; dismissed, so gone
+// (an event) or out of the mark (a condition, while it stays true). Kept with the events, thirty days; what the
+// person's other devices say of the same keys is taken in (`takeRead`), the later of each.
+//
 // It decides nothing of how one is shown: those who listen (`onChange`) do (the page's mark and list, the system's
 // notifications).
 import { readFile } from 'node:fs/promises';
-import { notificationGivenOf, notificationKey, type NotificationGiven, type NotificationKept } from '@kuraa-writer/feature-kit';
+import { notificationGivenOf, notificationKey, type NotificationGiven, type NotificationKept, type NotificationListed } from '@kuraa-writer/feature-kit';
 import { absent, writeAtomic } from './base/files.js';
 
 /** How long an event is kept (1113 §3), as long as Kuraa keeps a file it puts away. */
@@ -17,8 +21,26 @@ export const EVENTS_MOST = 500;
 /** The most conditions one source has at a time: one more is refused, and logged. */
 export const CONDITIONS_MOST = 100;
 
-/** What became of the list. `fresh`: none of its key was there (one raised again with other words is not). */
-export type ListChange = { kind: 'raised'; notification: NotificationKept; fresh: boolean } | { kind: 'withdrawn'; notification: NotificationKept };
+/** The most keys something is remembered of: past it, the oldest go. */
+export const READ_MOST = 5000;
+
+/** What the person has made of a notification, by when: seen, dismissed. */
+export interface ReadEntry {
+  seen?: number;
+  dismissed?: number;
+}
+/** What they have made of each, by its key in the list. */
+export type ReadEntries = Record<string, ReadEntry>;
+
+/**
+ * What became of the list. `fresh`: none of its key was there (one raised again with other words is not). `read`:
+ * what its person has made of these changed (seen, dismissed), here or on another device of theirs.
+ */
+export type ListChange = { kind: 'raised'; notification: NotificationKept; fresh: boolean } | { kind: 'withdrawn'; notification: NotificationKept } | { kind: 'read'; keys: string[] };
+
+const when = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const later = (a: number | undefined, b: number | undefined): number | undefined => (a === undefined ? b : b === undefined ? a : Math.max(a, b));
+const lastOf = (e: ReadEntry): number => Math.max(e.seen ?? 0, e.dismissed ?? 0);
 
 export interface NotificationListOptions {
   /** The file its events are kept in, among the device's state; null: kept in memory alone (a test's, a server's). */
@@ -34,6 +56,8 @@ const said = (n: NotificationKept): string => JSON.stringify({ ...n, at: 0 });
 
 export class NotificationList {
   private readonly kept = new Map<string, NotificationKept>();
+  /** What the person has made of each, by its key: kept past the notification itself, so that one dismissed stays so. */
+  private readonly read = new Map<string, ReadEntry>();
   private readonly listeners = new Set<(change: ListChange) => void>();
   /** The writes, one after another; `queued`: one waits its turn, and writes the list as it stands then. */
   private writing: Promise<void> = Promise.resolve();
@@ -44,7 +68,10 @@ export class NotificationList {
     this.now = o.now ?? Date.now;
   }
 
-  /** The events kept from before, read once as the hub starts: those not yet thirty days old. A file that cannot be read is begun again. */
+  /**
+   * The events kept from before, and what was made of them, read once as the hub starts: those not yet thirty days
+   * old. A file that cannot be read is begun again.
+   */
   async load(): Promise<void> {
     if (!this.o.file) return;
     let text: string | null;
@@ -56,12 +83,14 @@ export class NotificationList {
     }
     if (text === null) return;
     try {
-      const events = (JSON.parse(text) as { events?: unknown }).events;
+      const { events, read } = JSON.parse(text) as { events?: unknown; read?: unknown };
       const since = this.now() - EVENTS_KEPT_MS;
+      this.mergeRead(read);
       for (const e of Array.isArray(events) ? events : []) {
         const n = e as NotificationKept;
         // Raised since the hub started: what is newer stays.
         if (typeof n?.key !== 'string' || typeof n.at !== 'number' || n.nature !== 'event' || n.at < since || this.kept.has(n.key)) continue;
+        if (this.read.get(n.key)?.dismissed !== undefined) continue;
         this.kept.set(n.key, n);
       }
     } catch (e) {
@@ -73,8 +102,9 @@ export class NotificationList {
    * One raised by a source (a feature's id, or `core`), of a workspace (by its id) or of none. With a key the list has,
    * it takes that one's place: a condition keeps when it was first raised, and one raised again the same changes
    * nothing. `me`: whose the device's list is, by identity ID, where known: one for named persons (`for`) is listed
-   * only where they are among them. Null where it is no notification, is for others alone, or its source has too many
-   * conditions.
+   * only where they are among them. Null where it is no notification, is for others alone, is an event its person
+   * dismissed (here or on another device of theirs: a key comes from its fact, and the fact was answered), or its
+   * source has too many conditions.
    */
   raise(source: string, workspace: string | null, given: unknown, o: { me?: string | null } = {}): NotificationKept | null {
     const g: NotificationGiven | null = notificationGivenOf(given);
@@ -104,6 +134,7 @@ export class NotificationList {
       return n;
     }
     if (was && said(was) === said(n)) return was;
+    if (nature === 'event' && this.read.get(key)?.dismissed !== undefined) return null;
     if (!was && nature === 'condition' && [...this.kept.values()].filter((x) => x.source === source && x.nature === 'condition').length >= CONDITIONS_MOST) {
       this.o.log(`${source} has ${CONDITIONS_MOST} conditions raised: one more is not kept (${g.key})`);
       return null;
@@ -142,6 +173,80 @@ export class NotificationList {
     return true;
   }
 
+  /** A workspace taken off the device: all that was raised in it, and what was made of it, forgotten. */
+  forgetWorkspace(workspace: string): void {
+    this.withdrawAll({ workspace });
+    let changed = false;
+    for (const key of [...this.read.keys()]) {
+      if (key.split(':', 2)[1] !== workspace) continue;
+      this.read.delete(key);
+      changed = true;
+    }
+    if (changed) this.write();
+  }
+
+  /**
+   * Seen by the person (1114 §2, §4: the list opened, the thing itself looked at): these events are no longer new.
+   * Returns those that were.
+   */
+  seen(keys: readonly string[]): string[] {
+    const at = this.now();
+    const now: string[] = [];
+    for (const key of new Set(keys)) {
+      const was = this.read.get(key);
+      if (this.kept.get(key)?.nature !== 'event' || was?.seen !== undefined) continue;
+      this.read.set(key, { ...was, seen: at });
+      now.push(key);
+    }
+    if (now.length) this.readChanged(now);
+    return now;
+  }
+
+  /**
+   * Dismissed by the person (1114 §6): an event is gone, and not raised again; a condition leaves the mark and the
+   * bar and stays in the list while it is true (one true again later is said anew). False where the list has none of
+   * that key.
+   */
+  dismiss(key: string): boolean {
+    const n = this.kept.get(key);
+    if (!n) return false;
+    const at = this.now();
+    const was = this.read.get(key);
+    this.read.set(key, n.nature === 'event' ? { seen: was?.seen ?? at, dismissed: at } : { ...was, dismissed: at });
+    if (n.nature === 'event') {
+      this.kept.delete(key);
+      this.tell({ kind: 'withdrawn', notification: n });
+    }
+    this.readChanged([key]);
+    return true;
+  }
+
+  /**
+   * What another device of the person's says they made of these keys (1113 §3), taken in: the later of each, so an
+   * event dismissed there is gone here. Returns the keys it changed anything of.
+   */
+  takeRead(entries: unknown): string[] {
+    const changed = this.mergeRead(entries);
+    if (changed.length) this.readChanged(changed);
+    return changed;
+  }
+
+  /** What the person has made of each key, as this device has it: for their other devices to take. */
+  readState(): ReadEntries {
+    this.prune();
+    return Object.fromEntries([...this.read].map(([key, e]) => [key, { ...e }]));
+  }
+
+  /** The list as who shows it is given it (1114): each with whether it is new, or was dismissed while true. */
+  listed(): NotificationListed[] {
+    return this.current().map((n) => {
+      const r = this.read.get(n.key);
+      if (n.nature === 'event') return r?.seen === undefined ? { ...n, unseen: true as const } : n;
+      // The one that was true when it was dismissed: true again later, it is said anew.
+      return r?.dismissed !== undefined && r.dismissed >= n.at ? { ...n, dismissed: true as const } : n;
+    });
+  }
+
   /** The list as it stands: conditions first, the most urgent and then the longest true; then events, the newest first. */
   current(): NotificationKept[] {
     this.prune();
@@ -172,7 +277,42 @@ export class NotificationList {
     }
   }
 
-  /** Events past thirty days, and the oldest past the most kept, let go of without a word: they were said. */
+  private readChanged(keys: string[]): void {
+    this.tell({ kind: 'read', keys });
+    this.write();
+  }
+
+  /**
+   * Entries taken into what is remembered, the later of each, those not yet thirty days old; an event here that they
+   * say was dismissed goes. Returns the keys changed; writes and tells nothing of them itself.
+   */
+  private mergeRead(entries: unknown): string[] {
+    if (!entries || typeof entries !== 'object' || Array.isArray(entries)) return [];
+    const since = this.now() - EVENTS_KEPT_MS;
+    const changed: string[] = [];
+    for (const [key, given] of Object.entries(entries as Record<string, unknown>)) {
+      const e = (given ?? {}) as ReadEntry;
+      const was = this.read.get(key);
+      const seen = later(was?.seen, when(e.seen));
+      const dismissed = later(was?.dismissed, when(e.dismissed));
+      if (seen === was?.seen && dismissed === was?.dismissed) continue;
+      const next: ReadEntry = { ...(seen !== undefined ? { seen } : {}), ...(dismissed !== undefined ? { dismissed } : {}) };
+      if (lastOf(next) < since) continue;
+      this.read.set(key, next);
+      changed.push(key);
+      const n = this.kept.get(key);
+      if (n?.nature === 'event' && dismissed !== undefined) {
+        this.kept.delete(key);
+        this.tell({ kind: 'withdrawn', notification: n });
+      }
+    }
+    return changed;
+  }
+
+  /**
+   * Events past thirty days, and the oldest past the most kept, let go of without a word: they were said. And what
+   * was made of a key, as long after, or past the most remembered.
+   */
   private prune(): void {
     const since = this.now() - EVENTS_KEPT_MS;
     const events = [...this.kept.values()].filter((n) => n.nature === 'event').sort((a, b) => b.at - a.at);
@@ -183,10 +323,16 @@ export class NotificationList {
         changed = true;
       }
     });
+    [...this.read].sort((a, b) => lastOf(b[1]) - lastOf(a[1])).forEach(([key, e], i) => {
+      if (lastOf(e) < since || i >= READ_MOST) {
+        this.read.delete(key);
+        changed = true;
+      }
+    });
     if (changed) this.write();
   }
 
-  /** The events written, after the write before it: the list as it stands then. */
+  /** The events and what was made of them written, after the write before it: as they stand then. */
   private write(): void {
     const file = this.o.file;
     if (!file || this.queued) return;
@@ -195,7 +341,7 @@ export class NotificationList {
       this.queued = false;
       const events = [...this.kept.values()].filter((n) => n.nature === 'event').sort((a, b) => a.at - b.at);
       try {
-        await writeAtomic(file, `${JSON.stringify({ format: 1, events })}\n`);
+        await writeAtomic(file, `${JSON.stringify({ format: 1, events, read: Object.fromEntries(this.read) })}\n`);
       } catch (e) {
         this.o.log(`the notifications could not be kept: ${(e as Error).message}`);
       }

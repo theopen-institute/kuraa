@@ -1,0 +1,20 @@
+// The device's notifications as its pages ask for them (1113 §1, 1114): the list the hub keeps of what its person
+// should hear of, each with what they have made of it; seen, and dismissed. The host's hub-routes.ts answers them (to
+// its person's pages), the page's hubNotifications.ts asks them. The hub's workspaces' change feeds say when the list
+// changed (`notifications`): asked again then.
+import type { NotificationListed } from '@kuraa-writer/feature-kit';
+import { coreRoute, wire } from './route.js';
+
+/** The device's list as it stands (the host's `NotificationList.listed`): conditions first, then events, the newest first. */
+export interface NotificationsView {
+  notifications: NotificationListed[];
+}
+
+export const HUB_NOTIFICATIONS = {
+  /** The list as it stands; empty where the hub keeps none (a server's). */
+  list: coreRoute({ method: 'GET', path: '/hub/api/notifications', reply: wire<NotificationsView>() }),
+  /** These seen (1114 §2, §4: the list opened, the thing itself looked at), by their keys in the list: no longer new. The list as it then stands. */
+  seen: coreRoute({ method: 'POST', path: '/hub/api/notifications/seen', body: wire<{ keys: string[] }>(), reply: wire<NotificationsView>() }),
+  /** One dismissed (1114 §6), by its key in the list: an event gone, a condition out of the mark while it stays true. The list as it then stands. */
+  dismiss: coreRoute({ method: 'POST', path: '/hub/api/notifications/dismiss', body: wire<{ key: string }>(), reply: wire<NotificationsView>() }),
+};

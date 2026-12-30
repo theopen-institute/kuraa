@@ -10,6 +10,7 @@ export * from './features.js';
 export * from './files.js';
 export * from './history.js';
 export * from './hub-device.js';
+export * from './hub-notifications.js';
 export * from './hub-people.js';
 export * from './hub-servers.js';
 export * from './hub-settings.js';

@@ -757,6 +757,10 @@ choice's values, a card in it for each document. Drag a card to another column (
 document that value, or up and down to arrange it; **＋** at a column's head adds a document with that value, and **✎** on a card
 shows its fields ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)).
 
+Once it has a date, **View** shows it as a **calendar** by that date too: a month, each day with its documents. Drag a
+document to another day (or press Alt+Shift+← or → for a day, ↑ or ↓ for a week) to give it that date; **＋** on a day adds
+a document with it, and those with no date are listed below ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)).
+
 The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).

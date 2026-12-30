@@ -20,7 +20,11 @@ changes: [0096, 0142, 0150, 0154, 0178, 0215, 0220, 0489, 0495, 0501, 1116]
 3. **Several cards, or rows of the outline, are chosen and moved at once** ([0096](0096-corkboard-and-outline.md)), with
    the file list's keys: ⇧⌘-click (Shift+Ctrl elsewhere) one more or one less, Shift-click a range, Escape none. Dragged,
    or by Alt+↑ and ↓, they move together, as one change to undo; the menu moves and deletes them all. *Built.*
-4. **A document set shown as a calendar** ([0142](0142-document-sets.md)) by one of its dates. *Built.*
+4. **A document set shown as a calendar** ([0142](0142-document-sets.md)) by one of its dates, chosen under **View** beside
+   the list and the board, and kept with the set for everyone. A month of days, each with its documents by title, the time
+   first where the date has one. A document dragged to another day is given that date, or by the keys, Alt+Shift+← and →
+   a day, ↑ and ↓ a week; **＋** on a day adds one with its date. Those without a date are listed below the month. On a
+   phone a day shows how many it has, and the day chosen lists them. *Built.*
 5. **Saved searches of your own** ([0220](0220-saved-searches.md)): **Only for me**, as a search is saved, keeps it in
    your settings, on every device of yours, for that workspace; listed after the workspace's, marked *yours*. Someone who
    only reads the workspace saves theirs so. *Built.*
@@ -55,8 +59,14 @@ changes: [0096, 0142, 0150, 0154, 0178, 0215, 0220, 0489, 0495, 0501, 1116]
   (a menu for several files): each only adds.
 - A tag is not changed in the list for a document with both keywords and tags, as which is meant cannot be told; nor what
   Search counts, reads from the history or has from another component; nor a file that is no document.
+- *Created* and *Modified* are not dates a calendar is by, as nobody sets them. Within a day, documents are in the Sort's
+  order, or with none by their times; they are not arranged by hand. One is dragged to a day that is seen: to go to
+  another month, ✎ or the keys.
+- An older app shows a set seen as a calendar as its list.
 - On a touch screen several cards are not chosen, as in the file list.
 
 ## Faults found
 
 - **Open together**, above a search's results, left out a document found that is a folder's own text.
+- A set's date with a time of day lost its time when its day was changed in the list, in its fields or under a document's
+  title. It is kept now.

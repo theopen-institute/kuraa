@@ -106,6 +106,17 @@ the two (`comments:field-notes:c_81f2`; of no workspace, `core::update`): a docu
   Dismissed on one device, so on all: each device withdraws its system notification of that key as the read state
   reaches it. **Kept in a file of its own in Yours** (0429), so it reaches a device through a server whichever of the
   person's devices are on; apart from the settings' file, whose history stays small (1088).
+
+  *As built:* each device writes a file of its own there (`notifications/<its key>/read.json`), so no two devices
+  write one file and nothing is merged; a device takes the later of each entry across the files. A file is signed by
+  its device and taken only where a key of the person's signed it, as each of their settings is and by the same
+  signature (0673: the file is a setting as it is kept, under a name of its device's own, so the signers sign
+  nothing new): a server keeps the store too, and could else say something was dismissed. In the store a key names its
+  workspace by the workspace's own id (0394), the same on every device, and in a device's list by that device's name
+  for it; what is of a workspace not shared is not carried, and what is of one not on a device is not taken there.
+  A device writes when its person makes something of a notification there, and takes when the store moves or a
+  workspace opens: no timer. A device removed leaves its file, no longer taken: what was dismissed only there, and
+  on no device that wrote since, is as it was before.
 - **No new way in**: another person reaches you only through shared data you already take. A notification is not a
   message anyone can send you (§8 keeps to this).
 
@@ -243,8 +254,9 @@ read state checked in the extension, and other providers than Apple's until ther
    as it is taken off the device; what the person makes of each kept with the list (seen, dismissed), and taken in
    from another device's; the list given to its person's pages with it (`/hub/api/notifications`, seen, dismiss),
    which every open workspace's feed tells of its changes; the page reading it, and the mark from it (1114's step 1).
-   Left: the read state carried in Yours; the one bar (1114's step 2) with the conditions it is for (step 4); the
-   toast for passing ones with the ways to tell (step 3).*
+   The read state carried in the person's settings' store (`readCarried.ts`), each device's file signed by it.
+   Left: the one bar (1114's step 2) with the conditions it is for (step 4); the toast for passing ones with the
+   ways to tell (step 3).*
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under
    the Notifications topic and on each component's page. Its list waits for the UI record.
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.

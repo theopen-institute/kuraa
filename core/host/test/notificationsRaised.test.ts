@@ -3,7 +3,7 @@
 // a restart; all of a workspace's gone with it. A kind its manifest does not declare is refused. And the list as the
 // hub gives it to its person's pages, with what they make of each: seen, dismissed.
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineHost, type WorkspaceContext } from '@kuraa-writer/host-kit';
@@ -93,6 +93,15 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     expect((await call('/hub/api/notifications/dismiss', { key: `sites:${ws}:published/1` })).said).toEqual([[`sites:${ws}:unpublished`, 'dismissed']]);
     expect((await call('/hub/api/notifications/dismiss', { key: `sites:${ws}:published/1` })).status).toBe(404);
     expect((await call('/hub/api/notifications/seen', { keys: 'all' })).status).toBe(400);
+    // What its person made of them, for their other devices (§3): in their settings' store, this device's file; of a
+    // workspace not shared, nothing.
+    h.hub.notifications!.raise('core', null, { key: 'update', kind: 'update', title: 'Update ready' });
+    expect((await call('/hub/api/notifications/dismiss', { key: 'core::update' })).status).toBe(200);
+    const carried = () => {
+      const dir = join(base, 'you', 'notifications');
+      return existsSync(dir) ? readdirSync(dir).flatMap((device) => Object.keys((JSON.parse(readFileSync(join(dir, device, 'read.json'), 'utf8')) as { value: object }).value)) : [];
+    };
+    await expect.poll(carried, { timeout: 10_000 }).toEqual(['core::update']);
     // The workspace taken off this device: all that was raised in it goes with it.
     await h.hub.remove(ws);
     expect(keys()).toEqual([]);

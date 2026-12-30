@@ -964,7 +964,8 @@ buttons at the page's top left, before ‹ and › ([0728](../decisions/0728-the
 which says it again, else **Save recovery key** while your recovery key is on this computer only, which opens its **Save
 it…** in Settings › You ([0947](../decisions/0949-a-recovery-key-not-saved-waits-for-you.md)), else what a component says
 needs you; with **+2** after it where two more wait or are new, and **2 new** where nothing waits and two things
-happened that you have not seen. Pressed, it opens the first of them. It is there only while something waits or is new;
+happened that you have not seen. Pressed, it opens the first of them. What you have seen or dismissed on one of your
+devices is so on your others. It is there only while something waits or is new;
 where the sidebar is put away, and in a window as narrow as a phone, the button that brings the sidebar back carries a
 dot meanwhile. Beside it, who else has the open
 document open, by their monograms; in a window as narrow as a phone, that is before **⋯** instead, as one monogram and

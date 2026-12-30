@@ -171,8 +171,10 @@ export class Hub implements HubServed, HubParts {
   private readonly table = new WorkspaceTable({
     registry: () => (this.profile.oneFolder ? null : this.registry),
     told: (change) => {
-      // Closed: what was true there is no longer known to be (1113 §2).
+      // Closed: what was true there is no longer known to be (1113 §2). Opened: what was made of its notifications on
+      // your other devices can be told apart now (§3).
       if (change.kind === 'closed') this.services.workspaceClosed(change.workspace);
+      else this.services.carryRead();
       void this.here.tell(change);
     },
     dropped: (id) => this.services.workspaceClosed(id, { gone: true }),
@@ -369,6 +371,8 @@ export class Hub implements HubServed, HubParts {
       o, profile: this.profile, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
       list: () => this.list(), runsHere: (id) => this.device.runsHere(id), onForYou: (id) => this.device.onForYou(id, this.o.you ? this.choices : null), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
       yourServers: () => this.giving.yourServers(),
+      ownIdOf: (id) => this.table.ownIdOf(id),
+      hereOf: (own) => this.table.entries().find((e) => this.table.ownIdOf(e.id) === own)?.id,
     });
     this.notices = this.services.notices;
     // This person's choices, kept apart from other people's hubs' on the device's one budget (0831).
@@ -690,6 +694,8 @@ export class Hub implements HubServed, HubParts {
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
         // What it writes signed by this computer, and taken only where a key of yours said it (0661, 0673).
         said: { signing: () => this.keys.signingKey(), mine: () => this.person.yourKeysNow(), cut: () => this.person.yourKeysCut(), leftBehind: () => this.person.leftBehindHere(), startingAgain: () => this.person.startingAgain, person: this.personFile },
+        // What you made of your notifications on your other devices (1113 §3), taken in as their files come.
+        moved: () => this.services.carryRead(),
         // Every page of every workspace told at once, for it to ask again (0204's feed).
         changed: () => {
           for (const h of this.hosts.values()) {
@@ -698,6 +704,8 @@ export class Hub implements HubServed, HubParts {
           }
           // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
+          // What you made of your notifications on your other devices (1113 §3), taken in; this device's written.
+          this.services.carryRead();
           // Only read here (0582): what follows changes things, which the process keeping your settings does.
           if (!this.you?.host) return;
           // A lost identity's place taken on this device (0752): what is yours carried over from it, once.

@@ -2,7 +2,7 @@
 // the second taking it from the first as the holder hands it with its vouch (0454), with no invite link.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -13,6 +13,7 @@ import { PersonKeys } from '../src/peers/personKeys.js';
 import { revokeKeyMessage } from '../src/peers/records.js';
 import { bootedAt } from '../src/processLock.js';
 import { readSignedSince, signer } from '../src/settingsSigned.js';
+import { READ_DIR, READ_FILE, readFileText } from '../src/readCarried.js';
 import { YouKeeper } from '../src/youStore.js';
 import { changeServers, YOU_FILE } from '../src/you.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
@@ -652,6 +653,49 @@ describe('your settings’ workspace (0205)', () => {
     const kept = JSON.parse(readFileSync(file, 'utf8')) as Record<string, { value: { by: string } }>;
     expect(names.map((n) => kept[`server:${n}`]!.value.by)).toEqual([hexOf(mine), hexOf(mine)]);
     expect(Object.keys((await k.servers())!).sort()).toEqual([...names].sort());
+  });
+
+  // 1113 §3: what you made of your notifications on a device, a file of its own in the store, signed by it.
+  it('keeps what you have seen of your notifications in a file of this device’s own, signed; one a server device writes not taken (1113)', async () => {
+    const folder = temp('kuraa-you-person-');
+    const ada = await createPerson('Ada', join(folder, 'person.json'));
+    const [mine, serverDevice] = [crypto.keyPair(), crypto.keyPair()];
+    let moved = 0;
+    const k = new YouKeeper({
+      keys: new PersonKeys(personFile()),
+      dir: join(temp('kuraa-you-read-'), 'you'),
+      peers: () => ({ bootstrap: testnet.bootstrap as never, signing: mine, person: ada, lan: false }),
+      types: standardTypes, timings: FAST, log: (m) => logged.push(m),
+      said: { signing: async () => mine, mine: async () => new Set([mine.publicKey.toString('hex')]), person: join(folder, 'person.json') },
+      moved: () => void moved++,
+    });
+    keepers.push(k);
+    // Not open yet: nothing read, nothing written.
+    expect(await k.readStates()).toBeNull();
+    expect(await k.saveReadState({ 'core::update': { dismissed: 5 } })).toBe(false);
+    await k.start();
+    expect(await k.readStates()).toEqual([]);
+    // Nothing made of anything yet: no file for it.
+    expect(await k.saveReadState({})).toBe(true);
+    expect(existsSync(join(k.host!.host.dir, READ_DIR))).toBe(false);
+    const read = { 'comments:ab12:c1': { seen: 10, dismissed: 20 }, 'core::update': { dismissed: 5 } };
+    expect(await k.saveReadState(read)).toBe(true);
+    expect(await k.readStates()).toEqual([read]);
+    await until(() => moved > 0, 10_000, 'the store to say it moved');
+    const dir = k.host!.host.dir;
+    const log = () => new Git(dir).run(['log', '--format=%s']).then((r) => r.stdout.split('\n').filter((l) => l.includes('notifications')).length);
+    expect(await log()).toBe(1);
+    // The same again: nothing written.
+    expect(await k.saveReadState({ 'core::update': { dismissed: 5 }, 'comments:ab12:c1': { dismissed: 20, seen: 10 } })).toBe(true);
+    expect(await log()).toBe(1);
+    // A server device keeps the store too: its own file, signed by its own key, is not one of yours; nor one it
+    // writes under this device's name.
+    const theirs = serverDevice.publicKey.toString('hex');
+    mkdirSync(join(dir, READ_DIR, theirs), { recursive: true });
+    writeFileSync(join(dir, READ_DIR, theirs, READ_FILE), readFileText({ 'comments:ab12:c2': { dismissed: 30 } }, serverDevice, 40));
+    expect(await k.readStates()).toEqual([read]);
+    writeFileSync(join(dir, READ_DIR, mine.publicKey.toString('hex'), READ_FILE), readFileText({ 'comments:ab12:c2': { dismissed: 30 } }, serverDevice, 40));
+    expect(await k.readStates()).toEqual([]);
   });
 
   // 0661: what is sealed in it, signed by the computer that wrote it; what a server device writes there not taken.

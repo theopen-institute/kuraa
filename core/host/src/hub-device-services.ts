@@ -8,6 +8,7 @@ import { paced, type DeviceBudget, type Paced } from './budget.js';
 import { FIRST } from './devicePeople.js';
 import { Notices } from './notices.js';
 import { NotificationList } from './notificationList.js';
+import { ReadCarrier } from './readCarried.js';
 import { personTag } from './person-word.js';
 import { troubleOf } from './syncNotices.js';
 import type { HubOptions, HubWorkspace } from './hub-types.js';
@@ -39,6 +40,9 @@ export interface DeviceServicesPort {
   onForYou(id: string): boolean;
   /** Your settings' keeper (0205), where the hub keeps it. */
   you(): YouKeeper | null;
+  /** A workspace's own id, the same on every device (0394), by its id here; and its id here by its own. */
+  ownIdOf(workspace: string): string | undefined;
+  hereOf(own: string): string | undefined;
   /** The servers this hub's person runs, as Your servers says (0995): their trouble told as theirs to mend. */
   yourServers?(): Promise<{ key: string; role: string | null }[] | null>;
   /** The hub closing: nothing tried again. */
@@ -61,6 +65,8 @@ export class DeviceServices {
    * notification is there is its people's, each worked out on their own devices.
    */
   readonly notifications: NotificationList | null;
+  /** What its person made of them (seen, dismissed) carried to their other devices, and theirs taken (1113 §3), through their settings' store. */
+  private readonly carrier: ReadCarrier | null;
 
   private syncClock: Paced | null = null;
   /** The look a minute after the network is back (0651). */
@@ -93,9 +99,22 @@ export class DeviceServices {
     this.notifications = p.profile.usesDeviceServices
       ? new NotificationList({ file: p.profile.oneFolder ? null : join(dirname(p.registry), NOTIFICATIONS_FILE), log: (m) => this.p.log(m) })
       : null;
-    // Said to the pages of every workspace open (its feed's `notifications`), which ask for the list again.
-    this.notifications?.onChange(() => {
+    const list = this.notifications;
+    this.carrier = list && new ReadCarrier({
+      list,
+      store: () => {
+        const you = this.p.you();
+        return you && { all: () => you.readStates(), save: (read) => you.saveReadState(read) };
+      },
+      ownIdOf: (workspace) => this.p.ownIdOf(workspace),
+      hereOf: (own) => this.p.hereOf(own),
+      log: (m) => this.p.log(m),
+    });
+    // Said to the pages of every workspace open (its feed's `notifications`), which ask for the list again; and what
+    // its person made of one here, carried to their other devices.
+    list?.onChange((change) => {
       for (const h of this.p.hosts.values()) h.host.changes?.told('notifications');
+      if (change.kind === 'read') this.carrier?.changedHere();
     });
     // Sync trouble (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes, half-hourly
     // while saving battery, not while offline. Not a server's (its notices are its people's).
@@ -268,6 +287,14 @@ export class DeviceServices {
   workspaceClosed(workspace: string, o: { gone?: boolean } = {}): void {
     if (o.gone) this.notifications?.forgetWorkspace(workspace);
     else this.notifications?.withdrawAll({ workspace, nature: 'condition' });
+  }
+
+  /**
+   * The person's settings' store opened or changed, or a workspace opened here: what their other devices say they
+   * made of their notifications taken in, and this device's written where it waits (1113 §3).
+   */
+  carryRead(): void {
+    this.carrier?.look();
   }
 
   /** Once the notifications raised so far are written (as the hub closes). */

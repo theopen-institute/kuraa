@@ -61,6 +61,10 @@ export interface FileOpsOptions {
   sealed: () => { ownerReads: boolean } | null | undefined;
   /** Not sealed, but its private files are (0938): New private file says the servers can't read it. */
   privateSealed: () => boolean | undefined;
+  /** A folder that is one thing (0149: a document set), shown as its list: a folder is not moved into it, where nothing would show it. */
+  isWhole?: (folder: string) => boolean;
+  /** Open in… (0527): whether this device hands the file to another app, and doing it. */
+  openIn?: { offers: (path: string) => boolean; open: (path: string) => void };
   /** What features add to a file's menu (0082), after its own items. */
   featureItems?: (path: string) => ContextItem[];
   /** What the navigation views add to ＋ (0087), after New file and New folder. */
@@ -123,6 +127,8 @@ export interface FileDialogs {
   typeOf: (p: string) => string | null;
   /** The workspace's folders, and those of another of the host's workspaces (0393); the others, and this one's name. */
   folders: ComputedRef<string[]>;
+  /** Of those, the ones what is moved may not go into (isWhole). */
+  notInto: ComputedRef<string[]>;
   foldersIn: (id: string) => Promise<string[]>;
   elsewhere: ComputedRef<MoveElsewhere | undefined>;
   workspaceName: ComputedRef<string | undefined>;
@@ -156,17 +162,20 @@ function foldersOf(files: readonly { path: string }[]): string[] {
 /** The dialogs' state, none open. */
 export function fileDialogs(o: FileOpsOptions): FileDialogs {
   const typeChoices = computed(() => fileTypeChoices(o.registry()));
+  const moving: FileDialogs['moving'] = shallowRef(null);
+  const folders = computed(() => foldersOf(o.listed()));
   return {
     menu: shallowRef(null),
     creating: ref(null),
     renaming: ref(null),
-    moving: shallowRef(null),
+    moving,
     typeChoices,
     /** The kind of document New file makes: the type that says it is (`defaultNew`), else the first offered. */
     newType: computed(() => (typeChoices.value.find((t) => t.isDefault) ?? typeChoices.value[0])?.id ?? ''),
     paths: computed(() => o.listed().map((f) => f.path)),
     typeOf: (p) => o.registry().resolve(p)?.id ?? null,
-    folders: computed(() => foldersOf(o.listed())),
+    folders,
+    notInto: computed(() => (moving.value?.from.some((p) => folders.value.includes(p)) ? folders.value.filter((f) => o.isWhole?.(f)) : [])),
     foldersIn: async (id) => foldersOf(await o.elsewhere()!.files(id)),
     elsewhere: computed(() => o.elsewhere()),
     workspaceName: computed(() => o.workspaceName()),
@@ -1050,6 +1059,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         file?.type ? o.ways().filter((w) => w.in !== 'here').map((w) => ({ label: w.menu, run: () => tell.open(path, w.in), testid: `context:open-${w.in === 'tab' ? 'in-tab' : w.in === 'beside' ? 'to-side' : w.in}` })) : [],
         // Where it is on this computer (0768): a file there already, not a new document with nothing in it yet (0097).
         o.reveals() && file ? [{ label: showInLabel(), run: () => reveal(path), testid: 'context:reveal' }] : [],
+        file && o.openIn?.offers(path) ? [{ label: S.openIn.menu, run: () => o.openIn!.open(path), testid: 'context:open-in' }] : [],
         (o.featureItems?.(path) ?? []).map((item) => ({ ...item })),
         [
           { label: S.common.renameEllipsis, run: () => void renameFile(path), testid: 'context:rename' },

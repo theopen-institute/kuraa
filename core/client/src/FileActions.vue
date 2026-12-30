@@ -9,7 +9,7 @@ import MoveDialog from './MoveDialog.vue';
 import ContextMenu from './ContextMenu.vue';
 
 const ops = useShellState().fileOps();
-const { menu, creating, renaming, moving, typeChoices, newType, paths, typeOf, folders, foldersIn, elsewhere, workspaceName, namedByFile } = ops.dialogs;
+const { menu, creating, renaming, moving, typeChoices, newType, paths, typeOf, folders, notInto, foldersIn, elsewhere, workspaceName, namedByFile } = ops.dialogs;
 const { menuList, menuClosed, made, renamed, movedTo } = ops;
 /** A dialog let go of, nothing done. */
 const cancel = (dialog: 'creating' | 'renaming' | 'moving') => (ops.dialogs[dialog].value = null);
@@ -45,6 +45,7 @@ const cancel = (dialog: 'creating' | 'renaming' | 'moving') => (ops.dialogs[dial
     :from="moving.from"
     :name="moving.name"
     :folders="folders"
+    :not-into="notInto"
     :workspace="elsewhere?.workspace ?? workspaceName"
     :workspaces="elsewhere?.workspaces"
     :folders-in="elsewhere ? foldersIn : undefined"

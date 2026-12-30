@@ -16,6 +16,8 @@ const props = defineProps<{
   name: string;
   /** Every folder of the workspace, by its path. */
   folders: string[];
+  /** Of those, the ones it may not go into (a folder into a set, 0149, which shows only documents). */
+  notInto?: string[];
   /** This workspace's name, and the host's others it may go to (0393): none, and none is offered. */
   workspace?: string;
   workspaces?: { id: string; name: string }[];
@@ -60,12 +62,12 @@ const typed = ref('');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const depthOf = (p: string) => (p ? p.split('/').length : 0);
 
-/** The folders it may go into, the top level ('') first: not itself, nor one inside it (nor any moved, nor in one). */
+/** The folders it may go into, the top level ('') first: not itself, nor one inside it (nor any moved, nor in one), nor one it may not go into. */
 const places = computed(() => {
-  const inside = (f: string) => !into.value && props.from.some((p) => f === p || f.startsWith(`${p}/`));
+  const refused = (f: string) => !into.value && [...props.from, ...(props.notInto ?? [])].some((p) => f === p || f.startsWith(`${p}/`));
   const all = ['', ...[...folders.value].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))];
   const want = typed.value.trim().toLowerCase();
-  return all.filter((f) => !inside(f) && (!want || (f || top.value).toLowerCase().includes(want)));
+  return all.filter((f) => !refused(f) && (!want || (f || top.value).toLowerCase().includes(want)));
 });
 const filtering = computed(() => !!typed.value.trim());
 const loading = computed(() => !!into.value && elsewhere.value === null && !failed.value);

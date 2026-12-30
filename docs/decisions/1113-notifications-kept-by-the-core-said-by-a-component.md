@@ -12,13 +12,13 @@ changes: [0351, 0391, 0400, 0628, 1009, 1084]
 > since the host is too big for quick processing. Anything you build should be based on extensibility more broadly. If
 > we need a push notification architecture, think about that too. 2. Yes 3. Yes"*.
 
-**Status: §1–7 decided by the owner (2026-12-30); §8 (a visible push) proposed, for the owner's answer (*Not
-decided*, below). Nothing built. The list's look and use (UI and UX) come next, in a record of their own.**
+**Status: decided by the owner (2026-12-30), §8 as its step A alone. Nothing built. The list's look and use (UI and UX) come next, in a record of their own.**
 
 Shown §7, §8 and four questions, the owner: *"8 feels quite complicated. Can it be simplified for the same
 functionality, or is this design more robust?"*, and *"Otherwise, yes to 1"* (§7), *"do what you recommend for 3"*
 (the read state in a file of its own in Yours) *"and that's fine for 4"* (the kinds a person takes pushed, said in the
-hello). §8 is here in the simpler form that answer asked for.
+hello). §8 is here in the simpler form that answer asked for; asked whether to decide it so, step A alone for now:
+*"Yes. Then keep going"*.
 
 ## What there is
 
@@ -177,7 +177,7 @@ the signer's) and meet the host through the app group's container, a *shelf*: sm
 read state, the switches, the list for a widget) and a drop box they write into (a photo shared into Kuraa, a quick
 note) that the host takes up at its next start. None is built until one is needed (§8's step B would be the first).
 
-## 8. Proposed: a visible push, plain first
+## 8. A visible push, plain first
 
 **The problem.** A background push is a hint iOS may hold (§6). A *visible* push is not held that way: iOS shows it
 even to an app swiped away. But 0400 holds that nothing of a workspace passes through a service of ours.
@@ -194,7 +194,7 @@ out the real notification, and puts it in the plain one's place. Not woken (swip
 one stays, and a tap opens the app, which syncs. No key, no sealing, no extension, nothing new on the phone but the
 words. The relay learns what it learns now: a token and a time.
 
-**Step B, only if A's plain words prove too little: the words sealed in the push.** The same push carries the
+**Step B, not decided, and only if A's plain words prove too little: the words sealed in the push.** The same push carries the
 notification sealed to the phone (X-Wing, 0755; within APNs' 4 KB); an extension of the app's opens it and shows it
 under its key. It needs three things A does not, none of which can be done without if the words are to be shown while
 the host does not run: a key on the phone that the extension can reach (a notice key of its own, in a keychain group
@@ -227,13 +227,13 @@ read state checked in the extension, and other providers than Apple's until ther
 5. The comments' notifications worked out from changes, in the host half until §7 gives background parts.
 6. §7: R2's remainder; the host in two stages; background parts, the comments' first; a round's start and memory on
    the iPhone said beside the whole host's.
-7. If decided: §8's step A, the relay's visible push and the sender's part. Step B only if asked for.
+7. §8's step A: the relay's visible push and the sender's part.
 
 ## Not decided
 
 - The list's look and use (UI and UX): next, in a record of its own.
-- §8: a visible push that says nothing (step A), and after it, if its plain words prove too little, the words sealed
-  in the push (step B), with Apple's filtering entitlement asked for then.
+- §8's step B, the words sealed in the push, with Apple's filtering entitlement asked for then: only if step A's
+  plain words prove too little in use.
 
 ## Later
 

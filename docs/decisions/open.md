@@ -2083,7 +2083,7 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](1113-notifications-kept-by-the-core-said-by-a-component.md#not-decided)):
 
 - The list's look and use (UI and UX): next, in a record of its own.
-- §8: a visible push that says nothing (step A), and after it, if its plain words prove too little, the words sealed in the push (step B), with Apple's filtering entitlement asked for then.
+- §8's step B, the words sealed in the push, with Apple's filtering entitlement asked for then: only if step A's plain words prove too little in use.
 
 *Later* ([Later](1113-notifications-kept-by-the-core-said-by-a-component.md#later)):
 

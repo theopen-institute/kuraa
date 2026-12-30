@@ -1,7 +1,9 @@
 // Notifications (1113 §2): what the core keeps of what the person should hear of, on each device, for any component to
 // raise and withdraw. Two natures: an event happened once ("Ana replied to your comment"); a condition is true until
-// it is not ("Not syncing"), and is withdrawn when its fact ends. Each has a key that comes from its fact, so that two
-// devices working out the same notification give it the same key, and what is dismissed on one is dismissed on all.
+// it is not ("Not syncing"), and is withdrawn when its fact ends. Each has a key that comes from its fact, and a time
+// that is the fact's (`at`), so that two devices working out the same notification give it the same key and time, and
+// what is dismissed on one is dismissed on all.
+import type { Anchor } from './index.js';
 import { NOTICE_KIND_ID } from './notices.js';
 
 /** An event happened once; a condition is true until it is withdrawn. */
@@ -15,7 +17,7 @@ export type NotificationNature = (typeof NOTIFICATION_NATURES)[number];
 export const NOTIFICATION_IMPORTANCE = ['passing', 'normal', 'urgent'] as const;
 export type NotificationImportance = (typeof NOTIFICATION_IMPORTANCE)[number];
 
-/** A key within its source: letters, digits and `. _ : @ / -`, 200 characters at most ("c_81f2", "sync", "doc/a.md"). */
+/** A key within its source: letters, digits and `. _ : @ / -`, 200 characters at most ("c_81f2", "sync", "reply/c_81f2"). */
 export const NOTIFICATION_KEY = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,199}$/;
 
 /** A button of a notification's, answered by the component that raised it. */
@@ -24,10 +26,10 @@ export interface NotificationAction {
   label: string;
 }
 
-/** What a notification is about, which a click opens: a document of the workspace, and a place in it. */
+/** What a notification is about, which a click opens: a document of the workspace, and a place in it (as the document's type anchors one). */
 export interface NotificationAbout {
   path?: string;
-  anchor?: string;
+  anchor?: Anchor;
 }
 
 /** A notification as a component gives it (`raise`). */
@@ -41,6 +43,16 @@ export interface NotificationGiven {
   kind: string;
   /** `event` where unsaid. */
   nature?: NotificationNature;
+  /**
+   * When its fact happened (an event), or since when it is true (a condition), in milliseconds: as the data says it
+   * (a comment's time, a commit's), so that every device working the notification out gives it the same, and never
+   * the moment it was worked out. The key and this time together are the fact: what the person saw or dismissed is
+   * that fact, and the same key with a later time is news again. An event that is kept must say it; one older than
+   * thirty days is not kept. A condition that cannot say it is true since this device first raised it, until it is
+   * withdrawn: so one dismissed here stays dismissed across restarts, but on another device only where that device
+   * raised it before the dismissal.
+   */
+  at?: number;
   /** `normal` where unsaid. */
   importance?: NotificationImportance;
   /** The persons it is for, by identity ID, where it is not this device's person's alone (1113 §8). */
@@ -52,8 +64,6 @@ export interface NotificationGiven {
   title: string;
   /** A line or two more. */
   body?: string;
-  /** Several said as one, by a name within the component: "3 replies on Chapter 2". */
-  group?: string;
   actions?: NotificationAction[];
 }
 
@@ -70,7 +80,7 @@ export interface NotificationKept extends Omit<NotificationGiven, 'nature' | 'im
   importance: NotificationImportance;
   /** What it is about: the workspace it was raised in, by its id, and what was given. */
   about?: NotificationAbout & { workspace?: string };
-  /** When it was raised: a condition's, when it was first. */
+  /** When its fact happened; a condition's, since when it is true (as given, else when this device first raised it). */
   at: number;
 }
 
@@ -91,9 +101,24 @@ export const NOTIFICATION_FOR_MOST = 200;
 
 const words = (v: unknown, most: number): string | undefined => (typeof v === 'string' && v.trim() ? v.slice(0, most) : undefined);
 
+/** An anchor as given, where it is JSON of no great length; undefined otherwise, and where none was given. */
+function anchorOf(v: unknown): Anchor | undefined {
+  if (v === undefined || v === null) return undefined;
+  try {
+    const text = JSON.stringify(v);
+    return typeof text === 'string' && text.length <= ANCHOR_MOST ? (JSON.parse(text) as Anchor) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The most an anchor is, as JSON. */
+const ANCHOR_MOST = 2000;
+
 /**
- * A notification as given, or null where it is none: a key, a kind's id and a title; the rest only where it is what
- * the contract says, its words cut to their length (a title 200 characters, a body 1000).
+ * A notification as given, or null where it is none: a key, a kind's id and a title; a nature and an importance the
+ * contract has, where said (one misspelt is no event by default); for an event that is kept, when it happened. The
+ * rest only where it is what the contract says, its words cut to their length (a title 200 characters, a body 1000).
  */
 export function notificationGivenOf(given: unknown): NotificationGiven | null {
   const o = (given ?? {}) as { [k: string]: unknown };
@@ -101,14 +126,18 @@ export function notificationGivenOf(given: unknown): NotificationGiven | null {
   if (typeof o.kind !== 'string' || !NOTICE_KIND_ID.test(o.kind)) return null;
   const title = words(o.title, 200);
   if (!title) return null;
-  const nature = (NOTIFICATION_NATURES as readonly unknown[]).includes(o.nature) ? (o.nature as NotificationNature) : undefined;
-  const importance = (NOTIFICATION_IMPORTANCE as readonly unknown[]).includes(o.importance) ? (o.importance as NotificationImportance) : undefined;
+  if (o.nature !== undefined && !(NOTIFICATION_NATURES as readonly unknown[]).includes(o.nature)) return null;
+  if (o.importance !== undefined && !(NOTIFICATION_IMPORTANCE as readonly unknown[]).includes(o.importance)) return null;
+  const nature = o.nature as NotificationNature | undefined;
+  const importance = o.importance as NotificationImportance | undefined;
+  const at = typeof o.at === 'number' && Number.isFinite(o.at) && o.at > 0 ? Math.floor(o.at) : undefined;
+  if (o.at !== undefined && at === undefined) return null;
+  if (at === undefined && nature !== 'condition' && importance !== 'passing') return null;
   const body = words(o.body, 1000);
   const by = words(o.by, 200);
-  const group = words(o.group, 200);
   const a = (o.about ?? {}) as { [k: string]: unknown };
   const path = words(a.path, 4096);
-  const anchor = words(a.anchor, 1000);
+  const anchor = anchorOf(a.anchor);
   const persons = Array.isArray(o.for) ? [...new Set(o.for.filter((p): p is string => typeof p === 'string' && !!p.trim() && p.length <= 200))].slice(0, NOTIFICATION_FOR_MOST) : [];
   const actions = Array.isArray(o.actions)
     ? o.actions
@@ -125,11 +154,11 @@ export function notificationGivenOf(given: unknown): NotificationGiven | null {
     ...(nature ? { nature } : {}),
     ...(importance ? { importance } : {}),
     ...(persons.length ? { for: persons } : {}),
-    ...(path || anchor ? { about: { ...(path ? { path } : {}), ...(anchor ? { anchor } : {}) } } : {}),
+    ...(at !== undefined ? { at } : {}),
+    ...(path || anchor !== undefined ? { about: { ...(path ? { path } : {}), ...(anchor !== undefined ? { anchor } : {}) } } : {}),
     ...(by ? { by } : {}),
     title,
     ...(body ? { body } : {}),
-    ...(group ? { group } : {}),
     ...(actions.length ? { actions } : {}),
   };
 }

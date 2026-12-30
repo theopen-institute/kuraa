@@ -1440,9 +1440,17 @@ const urgentIn = computed(() => {
 });
 /** A button of a notification's pressed: answered by the component that raised it; why it did nothing said, where it did not. */
 async function pressNotification(n: NotificationListed, action: string) {
-  const why = await notifications.act(n.key, action);
-  if (why) notify(why, 'warn');
+  // One at a time: a second press while the first is answered does nothing.
+  if (pressing.value) return;
+  pressing.value = true;
+  try {
+    const why = await notifications.act(n.key, action);
+    if (why) notify(why, 'warn');
+  } finally {
+    pressing.value = false;
+  }
 }
+const pressing = ref(false);
 // The window's row (0514, WindowRow.vue): where it is drawn and what it shows, and the window's lower right (windowRow.ts).
 const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, rowWaiting, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
   shell: () => props.shell,
@@ -1616,7 +1624,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
     <!-- What is urgent of the device's notifications (1114 §3): one bar, the first with its own buttons, and how many more. -->
     <div v-if="urgent[0]" class="banner warn" role="alert" data-testid="notification-bar">
       <strong>{{ urgentIn ? S.app.inWorkspace(urgentIn, urgent[0].title) : urgent[0].title }}</strong> {{ urgent[0].body }}
-      <button v-for="a in urgent[0].actions ?? []" :key="a.id" type="button" :data-testid="`notification-bar-${a.id}`" @click="pressNotification(urgent[0], a.id)">{{ a.label }}</button>
+      <button v-for="a in urgent[0].actions ?? []" :key="a.id" type="button" :disabled="pressing" :data-testid="`notification-bar-${a.id}`" @click="pressNotification(urgent[0], a.id)">{{ a.label }}</button>
       <button type="button" data-testid="notification-bar-dismiss" @click="notifications.dismiss(urgent[0].key)">{{ S.common.dismiss }}</button>
       <span v-if="urgent.length > 1" class="muted" data-testid="notification-bar-more">{{ S.app.andMore(urgent.length - 1) }}</span>
     </div>

@@ -2,7 +2,7 @@
 // a workspace's change feed says it changed (0622: `notifications`), every few seconds only where no feed says so (no
 // workspace open, a host of an earlier release); and what the person makes of each, kept by the hub and so carried to
 // their other windows and devices: seen, dismissed. One answer however many parts show it (0363), kept under the hub it
-// is from.
+// is from; where the hub cannot be asked for a moment, the last answer stays.
 import type { Ref } from 'vue';
 import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import { pollUnlessFed } from './feedSays.js';
@@ -41,7 +41,7 @@ export function useNotificationList(o: NotificationListOptions): {
   /** A button of one pressed, answered by who raised it: why it did nothing, where it did not (as the hub says it), else null. */
   act: (key: string, action: string) => Promise<string | null>;
 } {
-  const { value: listed, load, set } = useForApi<NotificationListed[], HubApi>('notifications', o.hub, async (h) => (await h.notifications.list().catch(() => null)) ?? [], () => [], {
+  const { value: listed, load, set } = useForApi<NotificationListed[], HubApi>('notifications', o.hub, async (h) => (await h.notifications.list()) ?? [], () => [], {
     pollMs: pollUnlessFed(o.host, 'notifications', NOTIFICATIONS_POLL_MS),
   });
   /** What the hub answered put in place; where it refused (one gone meanwhile, the hub away), the list asked again. */

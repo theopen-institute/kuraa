@@ -32,7 +32,7 @@ import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedFile, keepTaken, readTaken, signKept, storeAllSince, take, takenFile, takenText, type Judge } from './settingsTaken.js';
 import { signHex, type SigningKey } from './signer.js';
-import { readStatesSaid, saveReadState } from './readCarried.js';
+import { readStatesSaid, saveReadState, type ReadKeys } from './readCarried.js';
 import type { ReadEntries } from './notificationList.js';
 import { carrySettings } from './carries/index.js';
 import type { SettingsStore } from './carries/carry.js';
@@ -893,22 +893,26 @@ export class YouKeeper {
   }
 
   /**
-   * What your devices say you made of your notifications (1113 §3), each as a key of yours signed it; null where your
-   * settings cannot be read here now, or nothing is signed here (a server device's: its person's computers say).
+   * What your devices say you made of your notifications (1113 §3), each as a key of yours signed it, opened with
+   * your settings keys (`keys`); null where your settings cannot be read here now, or nothing is signed here (a
+   * server device's: its person's computers say, and it has no settings key).
    */
-  async readStates(): Promise<ReadEntries[] | null> {
+  async readStates(keys: readonly Buffer[]): Promise<ReadEntries[] | null> {
     if (!this.readable || this.o.serverDevice) return null;
     const s = await this.saying().catch(() => null);
-    return s ? readStatesSaid(this.o.dir, s.judge) : null;
+    return s ? readStatesSaid(this.o.dir, s.judge, keys) : null;
   }
 
-  /** What you made of your notifications on this device (1113 §3) written into your store, signed by it: false where it cannot be now. */
-  async saveReadState(read: ReadEntries): Promise<boolean> {
+  /**
+   * What you made of your notifications on this device (1113 §3) written into your store, sealed with your settings
+   * key and signed by this device: false where it cannot be now.
+   */
+  async saveReadState(read: ReadEntries, keys: ReadKeys): Promise<boolean> {
     const r = this.running;
     if (!r || this.o.serverDevice || this.o.readOnly) return false;
     const s = await this.saying().catch(() => null);
     if (!s) return false;
-    await saveReadState(r.host, read, s.signing, Date.now());
+    await saveReadState(r.host, read, s.signing, Date.now(), keys);
     return true;
   }
 

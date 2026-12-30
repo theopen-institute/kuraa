@@ -13,7 +13,11 @@ import { manifestOf } from './manifest-of.js';
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const temps: string[] = [];
 const closing: (() => Promise<unknown>)[] = [];
-afterEach(async () => {
+/** What the hub logged: said where the test failed. */
+const logged: string[] = [];
+afterEach(async ({ task }) => {
+  if (task.result?.state === 'fail' && logged.length) console.log(`What the hub logged:\n${logged.slice(-80).join('\n')}`);
+  logged.length = 0;
   for (const close of closing.splice(0)) await close().catch(() => undefined);
   for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true });
 });
@@ -33,10 +37,10 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
       workspace: (ctx) => {
         part = ctx;
         ctx.notifications.raise({ key: 'unpublished', kind: 'sites', nature: 'condition', title: '2 pages not published', about: { path: 'index.md' } });
-        if (!published) ctx.notifications.raise({ key: 'published/1', kind: 'sites.published', title: 'Published' });
+        if (!published) ctx.notifications.raise({ key: 'published/1', kind: 'sites.published', title: 'Published', at: Date.now() });
         published = true;
         try {
-          ctx.notifications.raise({ key: 'x', kind: 'comments', title: 'Another’s kind' });
+          ctx.notifications.raise({ key: 'x', kind: 'comments', title: 'Another’s kind', at: Date.now() });
         } catch (e) {
           refused.push((e as Error).message);
         }
@@ -48,6 +52,7 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
       const h = await startHub({
         defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app),
         you: { dir: join(base, 'you') },
+        log: (m) => void logged.push(m),
         hosts: { timings: FAST, features: [sites], manifests: [manifest] },
       });
       closing.push(() => h.close());
@@ -72,7 +77,7 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     const was = part!;
     await here(false);
     await expect.poll(keys).toEqual([`sites:${ws}:published/1`]);
-    expect(() => was.notifications.raise({ key: 'late', kind: 'sites', title: 'After it closed' })).toThrow();
+    expect(() => was.notifications.raise({ key: 'late', kind: 'sites', title: 'After it closed', at: Date.now() })).toThrow();
     // On again: its part opens, and says what is true again.
     await here(null);
     await expect.poll(keys).toEqual([`sites:${ws}:unpublished`, `sites:${ws}:published/1`]);
@@ -88,10 +93,15 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     };
     expect(await call('/hub/api/notifications')).toEqual({ status: 200, said: [[`sites:${ws}:unpublished`], [`sites:${ws}:published/1`, 'unseen']] });
     expect((await call('/hub/api/notifications/seen', { keys: [`sites:${ws}:published/1`] })).said).toEqual([[`sites:${ws}:unpublished`], [`sites:${ws}:published/1`]]);
-    // A condition dismissed stays while it is true; an event dismissed is gone.
+    // A condition dismissed stays while it is true, and across its part closing and opening again (the component
+    // turned off and on: it is the one that was true); an event dismissed is gone.
     expect((await call('/hub/api/notifications/dismiss', { key: `sites:${ws}:unpublished` })).said).toEqual([[`sites:${ws}:unpublished`, 'dismissed'], [`sites:${ws}:published/1`]]);
     expect((await call('/hub/api/notifications/dismiss', { key: `sites:${ws}:published/1` })).said).toEqual([[`sites:${ws}:unpublished`, 'dismissed']]);
     expect((await call('/hub/api/notifications/dismiss', { key: `sites:${ws}:published/1` })).status).toBe(404);
+    await here(false);
+    await expect.poll(keys).toEqual([]);
+    await here(null);
+    await expect.poll(async () => (await call('/hub/api/notifications')).said).toEqual([[`sites:${ws}:unpublished`, 'dismissed']]);
     expect((await call('/hub/api/notifications/seen', { keys: 'all' })).status).toBe(400);
     // A button of one pressed (1114 §3): its part told, by the key it raised it with; what it refuses said; a button
     // it has not, or one nobody answers, refused.
@@ -110,19 +120,28 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     expect(await act(`sites:${ws}:held`, 'no')).toEqual([422, 'Not while offline']);
     expect((await act(`sites:${ws}:held`, 'other'))[0]).toBe(404);
     expect((await act(`sites:${ws}:gone`, 'publish'))[0]).toBe(404);
-    h.hub.notifications!.raise('core', null, { key: 'asks', kind: 'update', title: 'Nobody answers', actions: [{ id: 'go', label: 'Go' }] });
+    // The core's own (§5), of no workspace: raised as `core`, of a kind the core has; its button answered once
+    // something of the core's listens, and by nobody before.
+    const core = h.hub.coreNotifications(null);
+    expect(() => core.raise({ key: 'asks', kind: 'sites', title: 'Not the core’s kind', at: Date.now() })).toThrow(/not the core’s/);
+    core.raise({ key: 'asks', kind: 'update', title: 'Update ready', at: Date.now(), actions: [{ id: 'go', label: 'Restart to update' }] });
     expect((await act('core::asks', 'go'))[0]).toBe(409);
-    h.hub.notifications!.remove('core::asks');
+    const stop = core.onAction((key, action) => void pressed.push(`core ${key}:${action}`));
+    expect((await act('core::asks', 'go'))[0]).toBe(200);
+    expect(pressed.at(-1)).toBe('core asks:go');
+    stop();
+    core.withdraw('asks');
+    expect(keys()).not.toContain('core::asks');
     part!.notifications.withdraw('held');
-    // What its person made of them, for their other devices (§3): in their settings' store, this device's file; of a
-    // workspace not shared, nothing.
-    h.hub.notifications!.raise('core', null, { key: 'update', kind: 'update', title: 'Update ready' });
+    // What its person made of them, for their other devices (§3): in their settings' store, this device's file,
+    // sealed.
+    core.raise({ key: 'update', kind: 'update', title: 'Update ready', at: Date.now() });
     expect((await call('/hub/api/notifications/dismiss', { key: 'core::update' })).status).toBe(200);
     const carried = () => {
       const dir = join(base, 'you', 'notifications');
-      return existsSync(dir) ? readdirSync(dir).flatMap((device) => Object.keys((JSON.parse(readFileSync(join(dir, device, 'read.json'), 'utf8')) as { value: object }).value)) : [];
+      return existsSync(dir) ? readdirSync(dir).map((device) => (JSON.parse(readFileSync(join(dir, device, 'read.json'), 'utf8')) as { value: string }).value.slice(0, 3)) : [];
     };
-    await expect.poll(carried, { timeout: 10_000 }).toEqual(['core::update']);
+    await expect.poll(carried, { timeout: 10_000 }).toEqual(['v2.']);
     // The workspace taken off this device: all that was raised in it goes with it.
     await h.hub.remove(ws);
     expect(keys()).toEqual([]);

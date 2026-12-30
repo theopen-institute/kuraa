@@ -4,7 +4,7 @@ import { NOTIFICATION_ACTIONS_MOST, notificationGivenOf, notificationKey } from 
 
 describe('a notification as given (1113 §2)', () => {
   it('is a key, a kind and a title, with the rest only where it is what the contract says', () => {
-    expect(notificationGivenOf({ key: 'c_81f2', kind: 'comments', title: 'Ana replied to your comment' })).toEqual({ key: 'c_81f2', kind: 'comments', title: 'Ana replied to your comment' });
+    expect(notificationGivenOf({ key: 'c_81f2', kind: 'comments', title: 'Ana replied to your comment', at: 5000.7 })).toEqual({ key: 'c_81f2', kind: 'comments', title: 'Ana replied to your comment', at: 5000 });
     expect(
       notificationGivenOf({
         key: 'doc/a.md',
@@ -12,11 +12,10 @@ describe('a notification as given (1113 §2)', () => {
         nature: 'condition',
         importance: 'urgent',
         for: ['ana', 'ana', 3, ''],
-        about: { path: 'a.md', anchor: 'c1', workspace: 'not theirs to say' },
+        about: { path: 'a.md', anchor: { comment: 'c1', at: [3, 9] }, workspace: 'not theirs to say' },
         by: 'ben',
         title: 'Synced',
         body: 'All of it',
-        group: 'a.md',
         actions: [{ id: 'open', label: 'Open' }, { id: 'no label' }, 'x'],
         extra: true,
       }),
@@ -26,11 +25,10 @@ describe('a notification as given (1113 §2)', () => {
       nature: 'condition',
       importance: 'urgent',
       for: ['ana'],
-      about: { path: 'a.md', anchor: 'c1' },
+      about: { path: 'a.md', anchor: { comment: 'c1', at: [3, 9] } },
       by: 'ben',
       title: 'Synced',
       body: 'All of it',
-      group: 'a.md',
       actions: [{ id: 'open', label: 'Open' }],
     });
   });
@@ -44,12 +42,25 @@ describe('a notification as given (1113 §2)', () => {
     expect(notificationGivenOf({ key: 'k', kind: 'comments', title: '   ' })).toBeNull();
   });
 
-  it('cuts its words to their length, and takes a nature or an importance it does not know as unsaid', () => {
-    const n = notificationGivenOf({ key: 'k', kind: 'comments', title: 't'.repeat(300), body: 'b'.repeat(2000), nature: 'rumour', importance: 'loud', actions: Array.from({ length: 9 }, (_, i) => ({ id: `a${i}`, label: 'Do' })) });
+  it('is none where an event that is kept does not say when it happened; a condition and a passing one need not', () => {
+    expect(notificationGivenOf({ key: 'k', kind: 'comments', title: 'x' })).toBeNull();
+    expect(notificationGivenOf({ key: 'k', kind: 'comments', title: 'x', at: 'yesterday' })).toBeNull();
+    expect(notificationGivenOf({ key: 'k', kind: 'comments', title: 'x', at: -5 })).toBeNull();
+    expect(notificationGivenOf({ key: 'k', kind: 'comments', title: 'x', nature: 'condition' })).toEqual({ key: 'k', kind: 'comments', title: 'x', nature: 'condition' });
+    expect(notificationGivenOf({ key: 'k', kind: 'comments', title: 'x', nature: 'condition', at: 7 })).toEqual({ key: 'k', kind: 'comments', title: 'x', nature: 'condition', at: 7 });
+    expect(notificationGivenOf({ key: 'k', kind: 'comments', title: 'x', importance: 'passing' })).toEqual({ key: 'k', kind: 'comments', title: 'x', importance: 'passing' });
+  });
+
+  it('is none with a nature or an importance the contract has not: one misspelt is no event by default', () => {
+    expect(notificationGivenOf({ key: 'k', kind: 'comments', title: 'x', at: 1, nature: 'Condition' })).toBeNull();
+    expect(notificationGivenOf({ key: 'k', kind: 'comments', title: 'x', at: 1, importance: 'loud' })).toBeNull();
+  });
+
+  it('cuts its words to their length, and leaves out an anchor too long', () => {
+    const n = notificationGivenOf({ key: 'k', kind: 'comments', at: 1, title: 't'.repeat(300), body: 'b'.repeat(2000), about: { path: 'a.md', anchor: 'x'.repeat(3000) }, actions: Array.from({ length: 9 }, (_, i) => ({ id: `a${i}`, label: 'Do' })) });
     expect(n?.title).toHaveLength(200);
     expect(n?.body).toHaveLength(1000);
-    expect(n).not.toHaveProperty('nature');
-    expect(n).not.toHaveProperty('importance');
+    expect(n?.about).toEqual({ path: 'a.md' });
     expect(n?.actions).toHaveLength(NOTIFICATION_ACTIONS_MOST);
   });
 

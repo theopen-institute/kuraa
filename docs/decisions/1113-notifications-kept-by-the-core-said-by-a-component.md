@@ -99,24 +99,40 @@ the two (`comments:field-notes:c_81f2`; of no workspace, `core::update`): a docu
   *As built:* what is seen is kept by key too, as what is dismissed is (`{ seen?, dismissed? }` for each key), not as
   a newest time for each source: each device works a notification out at a time of its own, so a time seen on one
   device says nothing of what another works out later, and one that syncs late would be older than the newest seen
-  and never new. An event is new until its key is seen; an event dismissed is not taken again while that is
-  remembered (thirty days), so a key must come from its fact; a condition dismissed is the one true then, and one
-  true again later is said anew.
+  and never new.
+
+  *As built, after a review (2026-12-30):* **the key and the time are the fact.** A notification says when its fact
+  happened (`at`, as the data says it: an event that is kept must, a condition may), never later than now. What was
+  seen or dismissed is the fact of that time: an event is new until seen at or after its time, and one dismissed at
+  or after it is not taken again; the same key with a later time is news again; an event thirty days old is not
+  kept. As first built the time was the moment a device raised it, so that a condition dismissed came back at each
+  restart (its part raising it again looked like its being true again) and an event came back as new once what was
+  made of it was forgotten. A condition that says no time is true since this device first raised it, which the list
+  remembers past the part that raised it, until its source withdraws it: closed and raised again (the hub restarted,
+  the workspace opened again, the component turned off and on) it is the one that was true, dismissed still; withdrawn
+  and true again, another. What another device says it made of something at a time to come (its clock ahead) is
+  taken as made now.
 
   Dismissed on one device, so on all: each device withdraws its system notification of that key as the read state
   reaches it. **Kept in a file of its own in Yours** (0429), so it reaches a device through a server whichever of the
   person's devices are on; apart from the settings' file, whose history stays small (1088).
 
   *As built:* each device writes a file of its own there (`notifications/<its key>/read.json`), so no two devices
-  write one file and nothing is merged; a device takes the later of each entry across the files. A file is signed by
+  write one file and nothing is merged; a device takes the later of each entry across the files. A file is **sealed
+  with the settings key** (0206, 0454), which the person's computers have and no server has: the store is kept by
+  servers too, and the keys in it name workspaces, components and what a notification was about. And it is signed by
   its device and taken only where a key of the person's signed it, as each of their settings is and by the same
   signature (0673: the file is a setting as it is kept, under a name of its device's own, so the signers sign
-  nothing new): a server keeps the store too, and could else say something was dismissed. In the store a key names its
-  workspace by the workspace's own id (0394), the same on every device, and in a device's list by that device's name
-  for it; what is of a workspace not shared is not carried, and what is of one not on a device is not taken there.
-  A device writes when its person makes something of a notification there, and takes when the store moves or a
-  workspace opens: no timer. A device removed leaves its file, no longer taken: what was dismissed only there, and
-  on no device that wrote since, is as it was before.
+  nothing new): a server could else say something was dismissed. In the store a key names its workspace by the
+  workspace's own id (0394), the same on every device, and in a device's list by that device's name for it; what is
+  of a workspace not shared is not carried, and what is of one not on a device is not taken there. A device's file
+  only grows, but for what is thirty days old: what it cannot name now (a workspace's folder away) it does not take
+  back. **A dismissal is written at once; what was only seen, with the next write there is** (the store moved, a
+  workspace opened, something dismissed, the hub closing), so that looking through what is new is not a commit to
+  the store for each: no timer. A device removed leaves its file, no longer taken: what was dismissed only there,
+  and on no device that wrote since, is as it was before. *Known limits:* a browser on a server (a server device)
+  has no settings key and signs nothing there, so what is seen there is not carried; nor is it where a hub only
+  reads the store (0582). The files of devices long gone are not cleared.
 - **No new way in**: another person reaches you only through shared data you already take. A notification is not a
   message anyone can send you (§8 keeps to this).
 
@@ -257,6 +273,12 @@ read state checked in the extension, and other providers than Apple's until ther
    The read state carried in the person's settings' store (`readCarried.ts`), each device's file signed by it.
    A notification's buttons answered by the part that raised it (`ctx.notifications.onAction`; the hub's
    `/hub/api/notifications/act`), and the place over the page: the one bar, for what is urgent (1114's step 2).
+   After a review (2026-12-30): a notification's time its fact's, and a condition's since remembered; the read
+   state's files sealed, never losing what they cannot name, a dismissal written at once and what was seen with the
+   next write; the core's own handle (`coreNotifications`: its kinds, its buttons answered); what is new told to the
+   notices' listeners as a notice is, so the system says it where Kuraa is not in front; `about.anchor` JSON, as
+   the kit's; `group` taken out until the list draws groups (step 3); a nature or an importance misspelt refused.
+   Not opened yet: a notification's place in its document (`about.anchor`), which comes with the comments' (step 5).
    Left to the steps they belong with: today's bars moved into it (step 4); the note in the corner for what is new or
    passing, with the other ways to tell (step 3).*
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under
@@ -279,3 +301,9 @@ read state checked in the extension, and other providers than Apple's until ther
 - Web Push, for a browser with no tab open.
 - A digest, by mail or otherwise, as another way to tell.
 - A widget reading the shelf's list.
+- From the review of 2026-12-30, left as they are for now: a notification's words are those of the day it was raised
+  (an event kept thirty days stays in the language it was said in); an event stays after its component is turned
+  off, its buttons then answered by nobody ("Nothing here answers that now"); a button's answer has no time limit;
+  a notification for named persons (`for`) raised before the host knows whose it is, is not listed.
+- The files of devices long gone, in the store's `notifications/`, cleared.
+- What a person saw in a browser on a server carried to their other devices (a server device has no settings key).

@@ -3,6 +3,7 @@
 // each change here and each change of the store, what is taken from elsewhere not written back as this device's.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
+import { randomBytes } from '../src/base/crypto.js';
 import { NotificationList, type ReadEntries } from '../src/notificationList.js';
 import { ReadCarrier, readCanonical, readFileSaid, readFileText, type ReadStore } from '../src/readCarried.js';
 import { signKept } from '../src/settingsTaken.js';
@@ -10,36 +11,43 @@ import type { SigningKey } from '../src/signer.js';
 
 const key = () => crypto.keyPair() as unknown as SigningKey;
 const hex = (k: SigningKey) => k.publicKey.toString('hex');
+const settingsKey = randomBytes(32);
 
 describe('a device’s file of what was read (1113 §3)', () => {
   it('is taken where the device it names signed it and is one of yours; not changed, not another’s, not under another’s name', () => {
     const mine = key();
     const other = key();
     const read: ReadEntries = { 'comments:ab12:c1': { seen: 10, dismissed: 20 }, 'core::update': { dismissed: 5 } };
-    const text = readFileText(read, mine, 100);
+    const text = readFileText(read, mine, 100, settingsKey);
     const said = { me: hex(other), mine: new Set([hex(mine)]), gone: null };
-    expect(readFileSaid(text, hex(mine), said)).toEqual(read);
+    expect(readFileSaid(text, hex(mine), said, [settingsKey])).toEqual(read);
+    // Sealed: no key in it to read, and not opened without your settings key, or by another.
+    expect(text).not.toContain('comments');
+    expect(readFileSaid(text, hex(mine), said, [])).toBeNull();
+    expect(readFileSaid(text, hex(mine), said, [randomBytes(32)])).toBeNull();
+    expect(readFileSaid(text, hex(mine), said, [randomBytes(32), settingsKey])).toEqual(read);
     // This device's own.
-    expect(readFileSaid(text, hex(mine), { me: hex(mine), mine: null, gone: null })).toEqual(read);
+    expect(readFileSaid(text, hex(mine), { me: hex(mine), mine: null, gone: null }, [settingsKey])).toEqual(read);
     // A key that is not yours (a server's, one cut).
-    expect(readFileSaid(text, hex(mine), { me: hex(other), mine: new Set(), gone: null })).toBeNull();
+    expect(readFileSaid(text, hex(mine), { me: hex(other), mine: new Set(), gone: null }, [settingsKey])).toBeNull();
     // Under another device's name; an entry added, a time moved, the date changed.
-    expect(readFileSaid(text, hex(other), said)).toBeNull();
-    const file = JSON.parse(text) as { value: ReadEntries; at: number };
-    expect(readFileSaid(JSON.stringify({ ...file, value: { ...file.value, 'comments:ab12:c2': { dismissed: 30 } } }), hex(mine), said)).toBeNull();
-    expect(readFileSaid(JSON.stringify({ ...file, value: { ...file.value, 'core::update': { dismissed: 6 } } }), hex(mine), said)).toBeNull();
+    expect(readFileSaid(text, hex(other), said, [settingsKey])).toBeNull();
+    const file = JSON.parse(text) as { value: string; at: number };
+    // What is sealed changed, or sealed anew by who has the settings key but not the device's.
+    expect(readFileSaid(JSON.stringify({ ...file, value: `${file.value}A` }), hex(mine), said, [settingsKey])).toBeNull();
+    expect(readFileSaid(JSON.stringify({ ...file, value: JSON.parse(readFileText({ ...read, 'comments:ab12:c2': { dismissed: 30 } }, other, 100, settingsKey)).value }), hex(mine), said, [settingsKey])).toBeNull();
     // One of your settings, signed by the same device: not its file.
-    expect(readFileSaid(JSON.stringify(signKept('color', { value: read, at: 100 }, mine)), hex(mine), said)).toBeNull();
-    expect(readFileSaid(JSON.stringify({ ...file, at: 101 }), hex(mine), said)).toBeNull();
-    expect(readFileSaid('{ not json', hex(mine), said)).toBeNull();
-    expect(readFileSaid('null', hex(mine), said)).toBeNull();
+    expect(readFileSaid(JSON.stringify(signKept('color', { value: file.value, at: 100 }, mine)), hex(mine), said, [settingsKey])).toBeNull();
+    expect(readFileSaid(JSON.stringify({ ...file, at: 101 }), hex(mine), said, [settingsKey])).toBeNull();
+    expect(readFileSaid('{ not json', hex(mine), said, [settingsKey])).toBeNull();
+    expect(readFileSaid('null', hex(mine), said, [settingsKey])).toBeNull();
   });
 
   it('is the same however its entries were made, and leaves out what is none', () => {
     expect(readCanonical({ b: { seen: 1 }, a: { dismissed: 2 } })).toBe(readCanonical({ a: { dismissed: 2 }, b: { seen: 1 } }));
     const mine = key();
-    const text = readFileText({ a: { seen: 1 }, b: {} as never, c: { seen: 'x' } as never }, mine, 1);
-    expect(readFileSaid(text, hex(mine), { me: hex(mine), mine: null, gone: null })).toEqual({ a: { seen: 1 } });
+    const text = readFileText({ a: { seen: 1 }, b: {} as never, c: { seen: 'x' } as never }, mine, 1, settingsKey);
+    expect(readFileSaid(text, hex(mine), { me: hex(mine), mine: null, gone: null }, [settingsKey])).toEqual({ a: { seen: 1 } });
   });
 });
 
@@ -59,12 +67,11 @@ function device(files: Map<string, ReadEntries>, name: string, workspaces: Recor
   const carrier = new ReadCarrier({
     list,
     store: () => (o.open?.() === false ? null : store),
-    ownIdOf: (ws) => Object.entries(workspaces).find(([, here]) => here === ws)?.[0],
-    hereOf: (own) => workspaces[own],
+    ids: async () => new Map(Object.entries(workspaces).map(([own, here]) => [here, own])),
     log: (m) => void logs.push(m),
   });
   list.onChange((change) => {
-    if (change.kind === 'read') carrier.changedHere();
+    if (change.kind === 'read' && change.by !== 'taken') carrier.changedHere(change.by);
   });
   return { list, carrier, logs, saves: () => saves };
 }
@@ -75,9 +82,9 @@ describe('what was read, carried between a person’s devices (1113 §3)', () =>
     // The same workspace (its own id `ab12`), called `notes` on the Mac and `field-notes` on the phone.
     const mac = device(files, 'mac', { ab12: 'notes' });
     const phone = device(files, 'phone', { ab12: 'field-notes' });
-    mac.list.raise('comments', 'notes', { key: 'c1', kind: 'comments', title: 'Ana replied' });
-    phone.list.raise('comments', 'field-notes', { key: 'c1', kind: 'comments', title: 'Ana replied' });
-    phone.list.raise('comments', 'field-notes', { key: 'c2', kind: 'comments', title: 'Ben replied' });
+    mac.list.raise('comments', 'notes', { key: 'c1', kind: 'comments', title: 'Ana replied', at: Date.now() });
+    phone.list.raise('comments', 'field-notes', { key: 'c1', kind: 'comments', title: 'Ana replied', at: Date.now() });
+    phone.list.raise('comments', 'field-notes', { key: 'c2', kind: 'comments', title: 'Ben replied', at: Date.now() });
     mac.carrier.look();
     await mac.carrier.settled();
     expect(files.get('mac')).toEqual({});
@@ -94,22 +101,25 @@ describe('what was read, carried between a person’s devices (1113 §3)', () =>
     phone.carrier.look();
     await phone.carrier.settled();
     expect(phone.saves()).toBe(1);
-    // Seen on the phone: carried; the Mac, which has not worked that one out yet, remembers it for when it does.
+    // Seen on the phone: not written for itself, but with the next round there is (here, as the hub closes); the Mac,
+    // which has not worked that one out yet, remembers it for when it does.
     phone.list.seen(['comments:field-notes:c2']);
     await phone.carrier.settled();
+    expect(phone.saves()).toBe(1);
+    await phone.carrier.flush();
     expect(phone.saves()).toBe(2);
     mac.carrier.look();
     await mac.carrier.settled();
     expect(mac.saves()).toBe(macSaves);
-    mac.list.raise('comments', 'notes', { key: 'c2', kind: 'comments', title: 'Ben replied' });
+    mac.list.raise('comments', 'notes', { key: 'c2', kind: 'comments', title: 'Ben replied', at: Date.now() });
     expect(mac.list.listed().find((n) => n.key === 'comments:notes:c2')?.unseen).toBeUndefined();
   });
 
   it('carries nothing of a workspace not shared, and takes nothing of one not here; what is of no workspace as it is', async () => {
     const files = new Map<string, ReadEntries>();
     const mac = device(files, 'mac', { ab12: 'notes' });
-    mac.list.raise('comments', 'only-here', { key: 'c1', kind: 'comments', title: 'In a workspace not shared' });
-    mac.list.raise('core', null, { key: 'welcome', kind: 'update', title: 'Of no workspace' });
+    mac.list.raise('comments', 'only-here', { key: 'c1', kind: 'comments', title: 'In a workspace not shared', at: Date.now() });
+    mac.list.raise('core', null, { key: 'welcome', kind: 'update', title: 'Of no workspace', at: Date.now() });
     mac.list.dismiss('comments:only-here:c1');
     mac.list.dismiss('core::welcome');
     await mac.carrier.settled();
@@ -124,7 +134,7 @@ describe('what was read, carried between a person’s devices (1113 §3)', () =>
     const files = new Map<string, ReadEntries>();
     let open = false;
     const mac = device(files, 'mac', { ab12: 'notes' }, { open: () => open });
-    mac.list.raise('comments', 'notes', { key: 'c1', kind: 'comments', title: 'Ana replied' });
+    mac.list.raise('comments', 'notes', { key: 'c1', kind: 'comments', title: 'Ana replied', at: Date.now() });
     mac.list.dismiss('comments:notes:c1');
     await mac.carrier.settled();
     expect(files.size).toBe(0);

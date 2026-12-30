@@ -108,6 +108,8 @@ import { carriedFromSaid, carryDevice, carryHolder } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, tokensAtOf, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
+import { sealKeys } from './settingsRing.js';
+import type { FeatureNotifications } from '@kuraa-writer/host-kit';
 import { readEveryKept } from './credentialed.js';
 import { keyStorePrefix, useKeyStore } from './credentials.js';
 import { errorBody, errorStatus } from './error-kinds.js';
@@ -371,8 +373,11 @@ export class Hub implements HubServed, HubParts {
       o, profile: this.profile, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
       list: () => this.list(), runsHere: (id) => this.device.runsHere(id), onForYou: (id) => this.device.onForYou(id, this.o.you ? this.choices : null), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
       yourServers: () => this.giving.yourServers(),
-      ownIdOf: (id) => this.table.ownIdOf(id),
-      hereOf: (own) => this.table.entries().find((e) => this.table.ownIdOf(e.id) === own)?.id,
+      ownIds: async () => new Map((await this.nodes.held()).map((h) => [h.entry.id, h.workspace])),
+      settingsKeys: async () => {
+        const seal = (await this.settingsKeys?.sealKeyNow()) ?? null;
+        return seal && { seal, open: [seal, ...(await sealKeys(this.personFile)).filter((k) => !k.equals(seal))] };
+      },
     });
     this.notices = this.services.notices;
     // This person's choices, kept apart from other people's hubs' on the device's one budget (0831).
@@ -436,6 +441,11 @@ export class Hub implements HubServed, HubParts {
   /** The device's list of notifications (1113 §1), raised into by the core and the components; none on a server. */
   get notifications(): NotificationList | null {
     return this.services.notifications;
+  }
+
+  /** The core's own notifications (1113 §5), of a workspace (by its id here) or of none (null). */
+  coreNotifications(workspace: string | null): FeatureNotifications {
+    return this.services.core(workspace);
   }
 
   /** A button of a notification's pressed: those who raised it told. */
@@ -1991,6 +2001,8 @@ export class Hub implements HubServed, HubParts {
     this.screen.release();
     await parts.time('workspaces still opening', this.opened());
     await parts.time('your identity being named', this.person.naming);
+    // While your settings' store is still open.
+    await parts.time('what you saw of your notifications', this.services.flushRead());
     const saves: Promise<void>[] = [];
     const stops = [...this.hosts.entries()].map(([id, h]) => {
       let saved!: () => void;

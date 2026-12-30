@@ -12,6 +12,7 @@ import { createPerson, personFile, readPerson, youOf, type Person } from '../src
 import { PersonKeys } from '../src/peers/personKeys.js';
 import { revokeKeyMessage } from '../src/peers/records.js';
 import { bootedAt } from '../src/processLock.js';
+import { randomBytes } from '../src/base/crypto.js';
 import { readSignedSince, signer } from '../src/settingsSigned.js';
 import { READ_DIR, READ_FILE, readFileText } from '../src/readCarried.js';
 import { YouKeeper } from '../src/youStore.js';
@@ -671,31 +672,42 @@ describe('your settings’ workspace (0205)', () => {
     });
     keepers.push(k);
     // Not open yet: nothing read, nothing written.
-    expect(await k.readStates()).toBeNull();
-    expect(await k.saveReadState({ 'core::update': { dismissed: 5 } })).toBe(false);
+    const settingsKey = randomBytes(32);
+    const keys = { seal: settingsKey, open: [settingsKey] };
+    const at = Date.now();
+    expect(await k.readStates(keys.open)).toBeNull();
+    expect(await k.saveReadState({ 'core::update': { dismissed: at } }, keys)).toBe(false);
     await k.start();
-    expect(await k.readStates()).toEqual([]);
+    expect(await k.readStates(keys.open)).toEqual([]);
     // Nothing made of anything yet: no file for it.
-    expect(await k.saveReadState({})).toBe(true);
+    expect(await k.saveReadState({}, keys)).toBe(true);
     expect(existsSync(join(k.host!.host.dir, READ_DIR))).toBe(false);
-    const read = { 'comments:ab12:c1': { seen: 10, dismissed: 20 }, 'core::update': { dismissed: 5 } };
-    expect(await k.saveReadState(read)).toBe(true);
-    expect(await k.readStates()).toEqual([read]);
+    const read = { 'comments:ab12:c1': { seen: at - 20, dismissed: at - 10 }, 'core::update': { dismissed: at } };
+    expect(await k.saveReadState(read, keys)).toBe(true);
+    expect(await k.readStates(keys.open)).toEqual([read]);
+    // Not to be read without your settings key.
+    expect(await k.readStates([randomBytes(32)])).toEqual([]);
     await until(() => moved > 0, 10_000, 'the store to say it moved');
     const dir = k.host!.host.dir;
     const log = () => new Git(dir).run(['log', '--format=%s']).then((r) => r.stdout.split('\n').filter((l) => l.includes('notifications')).length);
     expect(await log()).toBe(1);
     // The same again: nothing written.
-    expect(await k.saveReadState({ 'core::update': { dismissed: 5 }, 'comments:ab12:c1': { dismissed: 20, seen: 10 } })).toBe(true);
+    expect(await k.saveReadState({ 'core::update': { dismissed: at }, 'comments:ab12:c1': { dismissed: at - 10, seen: at - 20 } }, keys)).toBe(true);
     expect(await log()).toBe(1);
+    // What it cannot name now (a workspace whose folder is away) is not taken back: what it said before stays, and
+    // what is new is added.
+    expect(await k.saveReadState({ 'core::update': { dismissed: at }, 'core::other': { seen: at } }, keys)).toBe(true);
+    expect(await log()).toBe(2);
+    const all = { ...read, 'core::other': { seen: at } };
+    expect(await k.readStates(keys.open)).toEqual([all]);
     // A server device keeps the store too: its own file, signed by its own key, is not one of yours; nor one it
     // writes under this device's name.
     const theirs = serverDevice.publicKey.toString('hex');
     mkdirSync(join(dir, READ_DIR, theirs), { recursive: true });
-    writeFileSync(join(dir, READ_DIR, theirs, READ_FILE), readFileText({ 'comments:ab12:c2': { dismissed: 30 } }, serverDevice, 40));
-    expect(await k.readStates()).toEqual([read]);
-    writeFileSync(join(dir, READ_DIR, mine.publicKey.toString('hex'), READ_FILE), readFileText({ 'comments:ab12:c2': { dismissed: 30 } }, serverDevice, 40));
-    expect(await k.readStates()).toEqual([]);
+    writeFileSync(join(dir, READ_DIR, theirs, READ_FILE), readFileText({ 'comments:ab12:c2': { dismissed: 30 } }, serverDevice, 40, settingsKey));
+    expect(await k.readStates(keys.open)).toEqual([all]);
+    writeFileSync(join(dir, READ_DIR, mine.publicKey.toString('hex'), READ_FILE), readFileText({ 'comments:ab12:c2': { dismissed: 30 } }, serverDevice, 40, settingsKey));
+    expect(await k.readStates(keys.open)).toEqual([]);
   });
 
   // 0661: what is sealed in it, signed by the computer that wrote it; what a server device writes there not taken.

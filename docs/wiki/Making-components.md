@@ -719,27 +719,38 @@ A notice is said once and forgotten. What the person should be able to come back
 device's list (`ctx.notifications`, `kuraa.host` 6.11, under the same `may` and kinds):
 
 ```ts
-// What happened, once: kept until the person dismisses it, thirty days at most.
-ctx.notifications.raise({ key: `reply/${reply.id}`, kind: 'acme.cloud.synced', title: 'Ana replied to your comment', about: { path, anchor }, by: reply.by });
+// What happened, once: kept until the person dismisses it, thirty days at most. `at` is when it happened.
+ctx.notifications.raise({ key: `reply/${reply.id}`, kind: 'acme.cloud.synced', at: reply.at, title: 'Ana replied to your comment', about: { path, anchor }, by: reply.by });
 // What is true until it is not: raised while it is, withdrawn as it ends.
 ctx.notifications.raise({ key: 'full', kind: 'acme.cloud.full', nature: 'condition', title: 'Storage nearly full' });
 ctx.notifications.withdraw('full');
 ```
 
-- **The key comes from the fact** (a comment's id, a document's path), not from the moment: raised again with the same
-  key a notification takes the earlier one's place, and the same again changes nothing, so a part may raise what it
-  works out each time it looks; and each of the person's devices, working out the same notification, gives it the same
-  key. A key is its component's own, in the workspace its part is for: the same key in two workspaces is two.
-- **A condition is true while its part says so**: gone as the part closes (the component turned off, the workspace
-  closed), so a part raises what is true as it starts. An event stays, across restarts.
-- **`importance`**: `passing` is told once and not kept; `urgent` is for what only the person can answer, or their
-  work at risk, and takes the bar over the page; unsaid, it is kept in the list and no more.
+- **The key and the time are the fact.** The key comes from what it is about (a comment's id), and `at` from when that
+  happened as the data says it (the comment's time), never from the moment the part worked it out: so each of the
+  person's devices, working out the same notification, gives it the same key and time, and what they saw or dismissed
+  on one is seen or dismissed on all. Raised again the same, nothing changes, so a part may raise what it works out
+  each time it looks; raised with a later `at` under the same key (more comments on the document), it is news again.
+  An event that is kept must say `at`; one older than thirty days is not kept. A key is its component's own, in the
+  workspace its part is for: the same key in two workspaces is two.
+- **A condition is true while its part says so**: out of the list as the part closes (the component turned off, the
+  workspace closed), so a part raises what is true as it starts; raised again then, it is the one that was true
+  before, and stays dismissed where the person dismissed it. `withdraw` says its fact is over: true again later, it
+  is another. Give `at` (since when) where the data says it, so that a dismissal on one device holds on another;
+  without it, a condition is true since this device first raised it.
+- **`importance`**: `passing` is told once and not kept; `urgent`, for what only the person can answer or their work
+  at risk, makes a condition take the bar over the page; unsaid, it is kept in the list and no more.
+- **What is new is said by the system too**, where Kuraa is not in front, as a notice is: a part raises a
+  notification or says a notice (`ctx.notice`, for what is said once and not kept), not both.
+- **What it is about**: `about.path`, a document of the workspace, and `about.anchor`, a place in it as the
+  document's type anchors one (JSON, as the kit's `Anchor`).
 - **Its buttons** (`actions: [{ id, label }]`, four at most) are drawn by the page and answered by the part:
   `ctx.notifications.onAction((key, action) => …)` is told the key it raised and the button's id. Pressing a button
   takes nothing away: the part withdraws the notification as its fact ends. What the listener throws is said to the
   person, in its words.
 - In a test, the fake's `raised` holds what the part has raised and not withdrawn, and `pressAction(key, action)`
-  presses a button.
+  presses a button; given the kinds the manifest declares (`noticeKinds`), the fake refuses another kind as the host
+  does.
 
 What a page part returns is checked as it starts, by page-kit's `checkedPagePart`, which the page, `check` and the fakes
 all use: a part whose function is `async` (a part is returned at once, and what takes time is started from it), or

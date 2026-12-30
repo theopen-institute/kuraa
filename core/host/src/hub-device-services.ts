@@ -4,11 +4,12 @@
 import { dirname, join } from 'node:path';
 import { coreNoticeKind, notificationKey, type Notice } from '@kuraa-writer/feature-kit';
 import type { OnnxService, Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
+import type { FeatureNotifications } from '@kuraa-writer/host-kit';
 import { paced, type DeviceBudget, type Paced } from './budget.js';
 import { FIRST } from './devicePeople.js';
 import { Notices } from './notices.js';
 import { NotificationList } from './notificationList.js';
-import { ReadCarrier } from './readCarried.js';
+import { ReadCarrier, type ReadKeys } from './readCarried.js';
 import { personTag } from './person-word.js';
 import { troubleOf } from './syncNotices.js';
 import type { HubOptions, HubWorkspace } from './hub-types.js';
@@ -40,9 +41,10 @@ export interface DeviceServicesPort {
   onForYou(id: string): boolean;
   /** Your settings' keeper (0205), where the hub keeps it. */
   you(): YouKeeper | null;
-  /** A workspace's own id, the same on every device (0394), by its id here; and its id here by its own. */
-  ownIdOf(workspace: string): string | undefined;
-  hereOf(own: string): string | undefined;
+  /** The workspaces here that have an id of their own, the same on every device (0394): that id, by each one's id here. */
+  ownIds(): Promise<ReadonlyMap<string, string>>;
+  /** Your settings key to seal with now and those that open (0660); null where this device has none (yet), or is a server's. */
+  settingsKeys(): Promise<ReadKeys | null>;
   /** The servers this hub's person runs, as Your servers says (0995): their trouble told as theirs to mend. */
   yourServers?(): Promise<{ key: string; role: string | null }[] | null>;
   /** The hub closing: nothing tried again. */
@@ -107,17 +109,34 @@ export class DeviceServices {
       list,
       store: () => {
         const you = this.p.you();
-        return you && { all: () => you.readStates(), save: (read) => you.saveReadState(read) };
+        if (!you) return null;
+        return {
+          all: async () => {
+            const keys = await this.p.settingsKeys();
+            return keys && you.readStates(keys.open);
+          },
+          save: async (read) => {
+            const keys = await this.p.settingsKeys();
+            return !!keys && you.saveReadState(read, keys);
+          },
+        };
       },
-      ownIdOf: (workspace) => this.p.ownIdOf(workspace),
-      hereOf: (own) => this.p.hereOf(own),
+      ids: () => this.p.ownIds(),
       log: (m) => this.p.log(m),
     });
     // Said to the pages of every workspace open (its feed's `notifications`), which ask for the list again; and what
     // its person made of one here, carried to their other devices.
     list?.onChange((change) => {
       for (const h of this.p.hosts.values()) h.host.changes?.told('notifications');
-      if (change.kind === 'read') this.carrier?.changedHere();
+      if (change.kind === 'read' && change.by !== 'taken') this.carrier?.changedHere(change.by);
+      // News (an event not said before, or a later fact under its key; a passing one, said once): told to the
+      // notices' listeners as a notice is (0391), which say it by the system where Kuraa is not in front. So what a
+      // part raises it does not also say with `notice`. A condition is not news each time its part says it again.
+      const n = change.kind === 'raised' && change.fresh && (change.notification.nature === 'event' || change.notification.importance === 'passing') ? change.notification : null;
+      if (n) {
+        const notice: Notice = { kind: n.kind, title: n.title, ...(n.body ? { body: n.body } : {}), ...(n.about?.path ? { path: n.about.path } : {}), tag: n.key };
+        void this.notices.tell({ kind: 'said', workspace: n.about?.workspace ?? null, notice }).catch((e: Error) => this.p.log(`a notification could not be said: ${e.message}`));
+      }
     });
     // Sync trouble (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes, half-hourly
     // while saving battery, not while offline. Not a server's (its notices are its people's).
@@ -279,7 +298,7 @@ export class DeviceServices {
     return {
       raise: (source, given, o) => void list?.raise(source, of(o), given, { me: o?.me ?? null }),
       withdraw: (source, key, o) => void list?.withdraw(source, of(o), key),
-      over: (source, o) => void list?.withdrawAll({ source, workspace: of(o), nature: 'condition' }),
+      over: (source, o) => void list?.withdrawAll({ source, workspace: of(o), nature: 'condition', unknown: true }),
       onAction: (source, fn, o) => {
         const where = notificationKey(source, of(o), '');
         const all = this.answers.get(where) ?? new Set();
@@ -289,6 +308,24 @@ export class DeviceServices {
           if (!all.size && this.answers.get(where) === all) this.answers.delete(where);
         };
       },
+    };
+  }
+
+  /**
+   * The core's own notifications (1113 §5), of a workspace (by its id here) or of none (null): raised as `core`, of a
+   * kind the core has (`CORE_NOTICE_KINDS`), withdrawn by their keys, their buttons answered by who listens.
+   */
+  core(workspace: string | null): FeatureNotifications {
+    const list = this.notificationsOf(workspace ?? '');
+    const o = workspace === null ? { person: true } : undefined;
+    return {
+      raise: (given) => {
+        const kind = (given as { kind?: unknown } | null)?.kind;
+        if (typeof kind !== 'string' || !coreNoticeKind(kind)) throw new Error(`A notification of a kind that is not the core’s: ${JSON.stringify(kind ?? null)}`);
+        list.raise('core', given, o);
+      },
+      withdraw: (key) => list.withdraw('core', key, o),
+      onAction: (fn) => list.onAction('core', fn, o),
     };
   }
 
@@ -313,7 +350,7 @@ export class DeviceServices {
    */
   workspaceClosed(workspace: string, o: { gone?: boolean } = {}): void {
     if (o.gone) this.notifications?.forgetWorkspace(workspace);
-    else this.notifications?.withdrawAll({ workspace, nature: 'condition' });
+    else this.notifications?.withdrawAll({ workspace, nature: 'condition', unknown: true });
   }
 
   /**
@@ -322,6 +359,11 @@ export class DeviceServices {
    */
   carryRead(): void {
     this.carrier?.look();
+  }
+
+  /** What its person saw here and is not yet carried, written into their store (as the hub closes, before the store does). */
+  async flushRead(): Promise<void> {
+    await this.carrier?.flush();
   }
 
   /** Once the notifications raised so far are written (as the hub closes). */

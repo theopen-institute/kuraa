@@ -298,17 +298,17 @@ type NotificationNature = (typeof NOTIFICATION_NATURES)[number];
  */
 declare const NOTIFICATION_IMPORTANCE: readonly ["passing", "normal", "urgent"];
 type NotificationImportance = (typeof NOTIFICATION_IMPORTANCE)[number];
-/** A key within its source: letters, digits and `. _ : @ / -`, 200 characters at most ("c_81f2", "sync", "doc/a.md"). */
+/** A key within its source: letters, digits and `. _ : @ / -`, 200 characters at most ("c_81f2", "sync", "reply/c_81f2"). */
 declare const NOTIFICATION_KEY: RegExp;
 /** A button of a notification's, answered by the component that raised it. */
 interface NotificationAction {
     id: string;
     label: string;
 }
-/** What a notification is about, which a click opens: a document of the workspace, and a place in it. */
+/** What a notification is about, which a click opens: a document of the workspace, and a place in it (as the document's type anchors one). */
 interface NotificationAbout {
     path?: string;
-    anchor?: string;
+    anchor?: Anchor;
 }
 /** A notification as a component gives it (`raise`). */
 interface NotificationGiven {
@@ -321,6 +321,16 @@ interface NotificationGiven {
     kind: string;
     /** `event` where unsaid. */
     nature?: NotificationNature;
+    /**
+     * When its fact happened (an event), or since when it is true (a condition), in milliseconds: as the data says it
+     * (a comment's time, a commit's), so that every device working the notification out gives it the same, and never
+     * the moment it was worked out. The key and this time together are the fact: what the person saw or dismissed is
+     * that fact, and the same key with a later time is news again. An event that is kept must say it; one older than
+     * thirty days is not kept. A condition that cannot say it is true since this device first raised it, until it is
+     * withdrawn: so one dismissed here stays dismissed across restarts, but on another device only where that device
+     * raised it before the dismissal.
+     */
+    at?: number;
     /** `normal` where unsaid. */
     importance?: NotificationImportance;
     /** The persons it is for, by identity ID, where it is not this device's person's alone (1113 §8). */
@@ -332,8 +342,6 @@ interface NotificationGiven {
     title: string;
     /** A line or two more. */
     body?: string;
-    /** Several said as one, by a name within the component: "3 replies on Chapter 2". */
-    group?: string;
     actions?: NotificationAction[];
 }
 /** A notification as the list keeps it (not `Notification`, the browser's own): whose it is and since when, beside what was given. */
@@ -351,7 +359,7 @@ interface NotificationKept extends Omit<NotificationGiven, 'nature' | 'importanc
     about?: NotificationAbout & {
         workspace?: string;
     };
-    /** When it was raised: a condition's, when it was first. */
+    /** When its fact happened; a condition's, since when it is true (as given, else when this device first raised it). */
     at: number;
 }
 /**
@@ -368,8 +376,9 @@ interface NotificationListed extends NotificationKept {
 declare const NOTIFICATION_ACTIONS_MOST = 4;
 declare const NOTIFICATION_FOR_MOST = 200;
 /**
- * A notification as given, or null where it is none: a key, a kind's id and a title; the rest only where it is what
- * the contract says, its words cut to their length (a title 200 characters, a body 1000).
+ * A notification as given, or null where it is none: a key, a kind's id and a title; a nature and an importance the
+ * contract has, where said (one misspelt is no event by default); for an event that is kept, when it happened. The
+ * rest only where it is what the contract says, its words cut to their length (a title 200 characters, a body 1000).
  */
 declare function notificationGivenOf(given: unknown): NotificationGiven | null;
 /**

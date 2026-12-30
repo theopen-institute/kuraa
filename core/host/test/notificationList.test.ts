@@ -20,6 +20,12 @@ function list(o: { file?: string | null; at?: number } = {}) {
   const logs: string[] = [];
   const changes: ListChange[] = [];
   const l = new NotificationList({ file: o.file ?? null, now: () => clock.now, log: (m) => void logs.push(m) });
+  // An event says when it happened: where a test gives no time, now, as the test's clock has it.
+  const raise = l.raise.bind(l);
+  l.raise = (source, workspace, given, more) => {
+    const g = given as { nature?: string; importance?: string; at?: number } | null;
+    return raise(source, workspace, g && typeof g === 'object' && g.nature === undefined && g.importance !== 'passing' && g.at === undefined ? { ...g, at: clock.now } : given, more);
+  };
   l.onChange((c) => void changes.push(c));
   made.push(l);
   return { l, clock, logs, changes };
@@ -117,7 +123,8 @@ describe('the device’s list of notifications (1113)', () => {
     expect(l.raise('comments', 'w1', { key: 'b', kind: 'comments', title: 'For us', for: ['ana', 'me'] }, { me: 'me' })?.for).toEqual(['ana', 'me']);
     expect(l.raise('comments', 'w1', { key: 'no key!', kind: 'comments', title: 'x' })).toBeNull();
     expect(l.raise('comments', 'w1', { key: 'c', kind: 'comments', title: '  ' })).toBeNull();
-    expect(logs).toEqual(['comments raised what is no notification (a key, a kind and a title)', 'comments raised what is no notification (a key, a kind and a title)']);
+    const none = 'comments raised what is no notification (a key, a kind, a title, and for an event when it happened)';
+    expect(logs).toEqual([none, none]);
     expect(l.current().map((n) => n.key)).toEqual(['comments:w1:b']);
     // Whose the list is not known: one for named people is not listed.
     expect(list().l.raise('comments', 'w1', { key: 'a', kind: 'comments', title: 'For Ana', for: ['ana'] })).toBeNull();
@@ -152,7 +159,8 @@ describe('the device’s list of notifications (1113)', () => {
     before.l.raise('core', 'w1', { key: 'sync', kind: 'sync', nature: 'condition', title: 'Not syncing' });
     before.l.raise('files', 'w1', { key: 'moved', kind: 'files', importance: 'passing', title: 'Moved' });
     await before.l.flush();
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ format: 1, events: [e], read: {} });
+    // Its events; and since when a condition is true, for when its part says it again.
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ format: 1, events: [e], read: {}, since: { 'core:w1:sync': 1_000_000 } });
     const after = list({ file, at: 1_000_000 + 1000 });
     await after.l.load();
     expect(after.l.current()).toEqual([e]);
@@ -160,7 +168,7 @@ describe('the device’s list of notifications (1113)', () => {
     // Withdrawn, it is gone from the file too; one too old is not read back.
     after.l.withdraw('comments', 'w1', 'c1');
     await after.l.flush();
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ format: 1, events: [], read: {} });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ format: 1, events: [], read: {}, since: { 'core:w1:sync': 1_000_000 } });
     writeFileSync(file, JSON.stringify({ format: 1, events: [e] }));
     const later = list({ file, at: 1_000_000 + EVENTS_KEPT_MS + 1 });
     await later.l.load();
@@ -189,15 +197,20 @@ describe('the device’s list of notifications (1113)', () => {
     // The list opened: what it showed is seen, once; a condition is not news, and a key it has not is nothing.
     expect(l.seen(['comments:w1:c1', 'core::update', 'comments:w1:none'])).toEqual(['comments:w1:c1']);
     expect(l.seen(['comments:w1:c1'])).toEqual([]);
-    expect(changes.at(-1)).toEqual({ kind: 'read', keys: ['comments:w1:c1'] });
+    expect(changes.at(-1)).toEqual({ kind: 'read', keys: ['comments:w1:c1'], by: 'seen' });
     expect(l.listed().filter((n) => n.unseen).map((n) => n.key)).toEqual(['comments:w1:c2']);
     await l.flush();
     const after = list({ file });
     await after.l.load();
     expect(after.l.listed().filter((n) => n.unseen).map((n) => n.key)).toEqual(['comments:w1:c2']);
-    // Raised again with other words, under the key of the same fact: seen still.
+    // Raised again with other words, under the key and the time of the same fact: seen still.
     after.l.raise('comments', 'w1', { key: 'c1', kind: 'comments', title: 'Ana replied to you' });
     expect(after.l.listed().find((n) => n.key === 'comments:w1:c1')?.unseen).toBeUndefined();
+    // A later fact under its key (more comments on the document): news again, and said so.
+    after.clock.now += 5000;
+    after.l.raise('comments', 'w1', { key: 'c1', kind: 'comments', title: 'Ana replied twice', at: after.clock.now });
+    expect(after.l.listed().find((n) => n.key === 'comments:w1:c1')?.unseen).toBe(true);
+    expect(after.changes.at(-1)).toMatchObject({ kind: 'raised', fresh: true });
   });
 
   it('lets go of an event dismissed, and does not take it again; across a restart too', async () => {
@@ -206,7 +219,7 @@ describe('the device’s list of notifications (1113)', () => {
     const n = l.raise('comments', 'w1', { key: 'c1', kind: 'comments', title: 'Ana replied' });
     expect(l.dismiss('comments:w1:c1')).toBe(true);
     expect(l.dismiss('comments:w1:c1')).toBe(false);
-    expect(changes.slice(-2)).toEqual([{ kind: 'withdrawn', notification: n }, { kind: 'read', keys: ['comments:w1:c1'] }]);
+    expect(changes.slice(-2)).toEqual([{ kind: 'withdrawn', notification: n }, { kind: 'read', keys: ['comments:w1:c1'], by: 'dismissed' }]);
     expect(l.current()).toEqual([]);
     // Worked out again from the same fact: not said again.
     expect(l.raise('comments', 'w1', { key: 'c1', kind: 'comments', title: 'Ana replied' })).toBeNull();
@@ -215,6 +228,15 @@ describe('the device’s list of notifications (1113)', () => {
     await after.l.load();
     expect(after.l.raise('comments', 'w1', { key: 'c1', kind: 'comments', title: 'Ana replied' })).toBeNull();
     expect(after.l.current()).toEqual([]);
+    // Worked out again much later, its time the fact's still (as the data says it): not said again; nor is one thirty
+    // days old, though what was made of it is long forgotten.
+    after.clock.now += 60_000;
+    expect(after.l.raise('comments', 'w1', { key: 'c1', kind: 'comments', title: 'Ana replied', at: 1_000_000 })).toBeNull();
+    after.clock.now += EVENTS_KEPT_MS + 1;
+    expect(after.l.readState()).toEqual({});
+    expect(after.l.raise('comments', 'w1', { key: 'c1', kind: 'comments', title: 'Ana replied', at: 1_000_000 })).toBeNull();
+    // A time to come is taken as now.
+    expect(after.l.raise('comments', 'w1', { key: 'c9', kind: 'comments', title: 'From a clock ahead', at: after.clock.now + 99_000 })?.at).toBe(after.clock.now);
     // Another fact, a key of its own: said.
     expect(after.l.raise('comments', 'w1', { key: 'c2', kind: 'comments', title: 'Ana replied' })?.key).toBe('comments:w1:c2');
   });
@@ -235,18 +257,62 @@ describe('the device’s list of notifications (1113)', () => {
     expect(l.listed()[0]?.dismissed).toBeUndefined();
   });
 
+  it('keeps a condition dismissed across its part closing and a restart: it is the one that was true', async () => {
+    const file = fileIn();
+    const { l, clock } = list({ file });
+    l.raise('sites', 'w1', { key: 'unpublished', kind: 'sites', nature: 'condition', title: '2 pages not published' });
+    clock.now += 1000;
+    l.dismiss('sites:w1:unpublished');
+    // Its part closed (the component turned off, the workspace closed): no longer known, not over.
+    clock.now += 1000;
+    expect(l.withdrawAll({ source: 'sites', workspace: 'w1', nature: 'condition', unknown: true })).toBe(1);
+    expect(l.current()).toEqual([]);
+    clock.now += 1000;
+    expect(l.raise('sites', 'w1', { key: 'unpublished', kind: 'sites', nature: 'condition', title: '2 pages not published' })?.at).toBe(1_000_000);
+    expect(l.listed()[0]?.dismissed).toBe(true);
+    // The hub restarted: its part says it again, and it is dismissed still.
+    await l.flush();
+    const after = list({ file, at: clock.now + 60_000 });
+    await after.l.load();
+    expect(after.l.current()).toEqual([]);
+    after.l.raise('sites', 'w1', { key: 'unpublished', kind: 'sites', nature: 'condition', title: '2 pages not published' });
+    expect(after.l.listed()).toMatchObject([{ key: 'sites:w1:unpublished', at: 1_000_000, dismissed: true }]);
+    // Withdrawn by its source, its fact over; true again later, another: said anew, across a restart too.
+    after.l.withdraw('sites', 'w1', 'unpublished');
+    after.clock.now += 1000;
+    after.l.raise('sites', 'w1', { key: 'unpublished', kind: 'sites', nature: 'condition', title: '1 page not published' });
+    expect(after.l.listed()[0]?.dismissed).toBeUndefined();
+    // Where its source says since when (as the data has it), that; dismissed on another device after it, dismissed here.
+    after.l.raise('sites', 'w1', { key: 'held', kind: 'sites', nature: 'condition', title: 'Held', at: 500_000 });
+    after.l.takeRead({ 'sites:w1:held': { dismissed: 600_000 } });
+    expect(after.l.listed().find((n) => n.key === 'sites:w1:held')).toMatchObject({ at: 500_000, dismissed: true });
+    // The workspace taken off the device: nothing of it remembered.
+    after.l.forgetWorkspace('w1');
+    await after.l.flush();
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ format: 1, events: [], read: {}, since: {} });
+  });
+
   it('takes in what the person’s other devices made of the same keys, the later of each', () => {
     const { l, clock, changes } = list();
-    const n = l.raise('comments', 'w1', { key: 'c1', kind: 'comments', title: 'Ana replied' });
-    l.raise('comments', 'w1', { key: 'c2', kind: 'comments', title: 'Ben replied' });
+    // Facts of a while ago, which the other device met before this one.
+    const n = l.raise('comments', 'w1', { key: 'c1', kind: 'comments', title: 'Ana replied', at: 800_000 });
+    l.raise('comments', 'w1', { key: 'c2', kind: 'comments', title: 'Ben replied', at: 800_000 });
     l.seen(['comments:w1:c2']);
     const mine = l.readState();
     expect(mine).toEqual({ 'comments:w1:c2': { seen: 1_000_000 } });
     // Dismissed there: gone here; seen there: no longer new here; one not yet worked out here remembered for when it is.
     expect(l.takeRead({ 'comments:w1:c1': { seen: 999_000, dismissed: 999_500 }, 'comments:w1:c2': { seen: 900_000 }, 'comments:w1:c3': { dismissed: 999_900 }, 'comments:w1:bad': 'x', 'comments:w1:nothing': {} })).toEqual(['comments:w1:c1', 'comments:w1:c3']);
-    expect(changes.slice(-2)).toEqual([{ kind: 'withdrawn', notification: n }, { kind: 'read', keys: ['comments:w1:c1', 'comments:w1:c3'] }]);
+    expect(changes.slice(-2)).toEqual([{ kind: 'withdrawn', notification: n }, { kind: 'read', keys: ['comments:w1:c1', 'comments:w1:c3'], by: 'taken' }]);
     expect(l.listed().map((x) => [x.key, x.unseen ?? false])).toEqual([['comments:w1:c2', false]]);
-    expect(l.raise('comments', 'w1', { key: 'c3', kind: 'comments', title: 'Cy replied' })).toBeNull();
+    expect(l.raise('comments', 'w1', { key: 'c3', kind: 'comments', title: 'Cy replied', at: 800_000 })).toBeNull();
+    // What another device says it made of something at a time to come (its clock ahead) is taken as made now: a
+    // condition true later is not dismissed before it is.
+    l.takeRead({ 'core:w1:sync': { dismissed: clock.now + 3_600_000 } });
+    expect(l.readState()['core:w1:sync']).toEqual({ dismissed: clock.now });
+    clock.now += 1000;
+    l.raise('core', 'w1', { key: 'sync', kind: 'sync', nature: 'condition', title: 'Not syncing' });
+    expect(l.listed().find((x) => x.key === 'core:w1:sync')?.dismissed).toBeUndefined();
+    l.withdraw('core', 'w1', 'sync');
     // The same again changes nothing; what is not entries is nothing.
     expect(l.takeRead({ 'comments:w1:c1': { seen: 999_000, dismissed: 999_500 } })).toEqual([]);
     expect(l.takeRead(null)).toEqual([]);

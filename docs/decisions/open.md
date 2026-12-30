@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-231 not decided and 375 left for later, in 324 records.
+231 not decided and 378 left for later, in 324 records.
 
 - [Writing in the editor](#writing-in-the-editor): 24
 - [Formats and files](#formats-and-files): 32
@@ -19,7 +19,7 @@ not listed. See the [index](README.md) for the records themselves.
 - [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
-- [Components and the core](#components-and-the-core): 52
+- [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 28
 
@@ -2092,6 +2092,9 @@ not listed. See the [index](README.md) for the records themselves.
 - Web Push, for a browser with no tab open.
 - A digest, by mail or otherwise, as another way to tell.
 - A widget reading the shelf's list.
+- From the review of 2026-12-30, left as they are for now: a notification's words are those of the day it was raised (an event kept thirty days stays in the language it was said in); an event stays after its component…
+- The files of devices long gone, in the store's `notifications/`, cleared.
+- What a person saw in a browser on a server carried to their other devices (a server device has no settings key).
 
 ## The desktop and phone apps
 

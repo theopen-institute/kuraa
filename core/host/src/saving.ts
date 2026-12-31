@@ -431,10 +431,19 @@ export class Saving {
       for (const c of await this.host.features.ownFilesOf(rec.path)) current.set(c, await readFile(this.host.resolvePath(c), 'utf8').catch(() => null));
       for (const [c, { text }] of this.host.features.companionTexts(rec.path, rec.type, doc, this.port.parsedOf(rec, doc), view, current, rec.mine)) {
         const now = current.get(c) ?? null;
-        if (now !== text) (companions ??= {})[c] = text;
+        // Gone with its document, by a commit (1120): as it was there, it is no edit of anyone's still to be written.
+        if (now !== text && !(now === null && text === (await this.lastCommitted(c)))) (companions ??= {})[c] = text;
       }
     }
     return pending === rec.previous.text && !companions ? null : { pending, ...(companions ? { companions } : {}) };
+  }
+
+  /** A file's text as the branch last had it, where a commit took it away since; else null. */
+  private async lastCommitted(path: string): Promise<string | null> {
+    if (await this.host.git.has(`HEAD:${path}`)) return null;
+    const last = (await this.host.git.log({ from: ['HEAD'], paths: [path], max: 1 }))[0];
+    const before = last && (await this.host.git.commit(last.oid))?.parents[0];
+    return before ? this.host.textAt(before, path) : null;
   }
 
   /** Keep a room's edits not yet written, for the next time the host starts (only while they cannot be written). */

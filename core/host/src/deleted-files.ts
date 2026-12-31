@@ -138,24 +138,28 @@ export class DeletedFiles {
 
   /**
    * The paths a held delete would put back where something is now (someone made a file of the same name since). A
-   * folder there is no clash where nothing in it would be put over: what was held goes in beside what is there.
+   * folder there is no clash where nothing in it would be put over: what was held goes in beside what is there. Nor is
+   * a file that yields to what is there (`yields`: another person's own, 1120).
    */
-  async clashes(id: string): Promise<string[]> {
+  async clashes(id: string, yields: (path: string) => boolean = () => false): Promise<string[]> {
     const note = await this.note(id);
     if (!note) return [];
     const out: string[] = [];
     const look = async (path: string, from: string) => {
       const to = this.resolve(path);
       if (!exists(to)) return;
-      if (!isFolder(from) || !isFolder(to)) return void out.push(path);
+      if (!isFolder(from) || !isFolder(to)) return void (yields(path) || out.push(path));
       for (const name of await readdir(from)) await look(`${path}/${name}`, join(from, name));
     };
     for (const p of note.paths) await look(p, join(this.dir(), id, 'files', p));
     return out;
   }
 
-  /** Put a held delete's files back where they were (checked first: `clashes`); what was put back, from the top. */
-  async putBack(id: string): Promise<string[]> {
+  /**
+   * Put a held delete's files back where they were (checked first: `clashes`); what was put back, from the top. One that
+   * yields to what is there now is let go of: it came by a sync, so the history has it.
+   */
+  async putBack(id: string, yields: (path: string) => boolean = () => false): Promise<string[]> {
     const note = await this.note(id);
     if (!note) return [];
     const put = async (path: string, from: string) => {
@@ -165,7 +169,7 @@ export class DeletedFiles {
         await renameOver(from, to);
       } else if (isFolder(from) && isFolder(to)) {
         for (const name of await readdir(from)) await put(`${path}/${name}`, join(from, name));
-      } else throw new Error(`${path} is there again`);
+      } else if (!yields(path)) throw new Error(`${path} is there again`);
     };
     for (const p of note.paths) await put(p, join(this.dir(), id, 'files', p));
     await this.forget(id);

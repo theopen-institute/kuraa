@@ -5,7 +5,7 @@ area: research
 # 0082 · Annotations: coding and comments, kept beside the documents, as a feature (proposed)
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0299](0299-comments-and-coding-on-one-base.md), [0791](0791-the-texts-right-click-menu.md), [0798](0798-codes-that-come-with-a-move.md), [0800](0800-a-move-made-in-the-file-browser.md), [0975](0975-the-gate-and-commits-bound-to-their-workspace.md), [0987](0987-codes-on-a-phone-as-comments-are.md) and [1109](1109-ten-more-open-questions-answered.md).
+> Changed by [0299](0299-comments-and-coding-on-one-base.md), [0791](0791-the-texts-right-click-menu.md), [0798](0798-codes-that-come-with-a-move.md), [0800](0800-a-move-made-in-the-file-browser.md), [0975](0975-the-gate-and-commits-bound-to-their-workspace.md), [0987](0987-codes-on-a-phone-as-comments-are.md), [1109](1109-ten-more-open-questions-answered.md) and [1120](1120-others-comments-go-with-their-document.md).
 <!-- /made -->
 
 *Since [0091](0091-the-feature-runtime-commands-and-places.md): Comment, Code # and the panels' keys are commands, bound by the core; each feature keeps one context for the page; the example uses every hook again (commands, a view, a layout).*
@@ -230,6 +230,7 @@ format. Built in step 1 (*Built*, below), but the narrower audiences.*
 - **A document deleted leaves others' annotations on it as theirs** (the owner's choice): its
   folder keeps their files, the deleter's own going with the document, and the file list shows
   them on their own, for their authors to remove (or to keep). A folder deleted keeps them too.
+  *Since [1120](1120-others-comments-go-with-their-document.md): everyone's go with the document, and come back with an undo.*
 - **Live, in a room**, each person's annotations are a map of their own (`feature:<id>:<person>`),
   seeded from their file by their own device. Each device writes its own person's file from the
   room, signed by them, not the leader (who still writes the document), and **only with what that
@@ -298,7 +299,7 @@ this proposal adds it.
 | --- | --- | --- |
 | **open(ctx)** per workspace | As `Sync.open`: the feature gets a context for one workspace and returns a session the host closes | new |
 | **File types** | `DocumentType`s the feature brings, with their own `merge` | exists |
-| **Companion files** | A feature declares a folder suffix (`.annotations`): beside each document, a folder of each person's own file. The core moves the folder with its document on a rename or move, in the same commit; a deletion takes only the deleter's own; keeps them in their document's space; folds them under their document in the file tree; leaves them out of search. The suffixes are recorded in `.kuraa/companions.json`, so every host keeps companions with their documents, whether or not it has the feature | new |
+| **Companion files** | A feature declares a folder suffix (`.annotations`): beside each document, a folder of each person's own file. The core moves the folder with its document on a rename or move, in the same commit; a deletion too (since 1120, everyone’s); keeps them in their document's space; folds them under their document in the file tree; leaves them out of search. The suffixes are recorded in `.kuraa/companions.json`, so every host keeps companions with their documents, whether or not it has the feature | new |
 | **Room state** | A map per feature and person in each room (`feature:annotations:<person>`), seeded from their file by their own device, and written to it by their device: the leader with the document, others on their own. A client offers annotations only where its person's map was seeded | new |
 | **Events** | After a save, commit, merge, rename or delete, with the paths. The kernel's `HookBus` already names these events and nothing calls it: the host fires it, and a feature's handlers are **after only** (a feature cannot hold up or refuse a save) | exists, unused |
 | **Files** | Read any file the workspace's person may read; write only the feature's own files (its companions and the paths it declared, such as the codebook), through the host: whole or not at all, checked against who may change them, committed with the next commit and credited to the person; and move one it declared to another it declared, in one commit, so its history follows it (*The codebook in .kuraa*) | new |

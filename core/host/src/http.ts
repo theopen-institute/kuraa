@@ -36,7 +36,7 @@ import { personRoutes } from './person-routes.js';
 import { gitBackend } from './git-http.js';
 import { exists } from './base/files.js';
 import { copyInto } from './file-copies.js';
-import { checkPortable, commitRestored, deleteFile, lexists, renameFile } from './file-moves.js';
+import { checkPortable, commitRestored, deleteFile, lexists, othersOwn, renameFile } from './file-moves.js';
 import { nothingWritten } from './nothing-written.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
@@ -515,7 +515,8 @@ const fileRoutes: Route[] = [
     }
     const commit = await host.serial(async (turn) => {
       await host.requireWritable();
-      const clashes = await host.deleted.clashes(undo);
+      // Someone's own file there again since (a note of theirs that came after the delete) is no clash: theirs, and newer.
+      const clashes = await host.deleted.clashes(undo, othersOwn(host));
       if (clashes.length) throw new HttpError(409, `${clashes[0]} is there again`);
       // Each file into the history it was in: a space's never onto the workspace's own branch (0613 H1).
       return commitRestored(turn, host, undo, held, creditFor(personOf(by)));

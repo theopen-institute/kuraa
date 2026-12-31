@@ -308,6 +308,18 @@ describe('annotations are their authors’ own (0082)', () => {
     bo.write(insertAt(bo.read(), 'The tide', 'Bo was here: '));
     await new Promise((r) => setTimeout(r, 1500));
     expect(ada.read().textContent).not.toContain('Bo was here');
+    // Ada deletes it: Bo's marks go with it on both devices, though he has it open (1120); undone, both have them again.
+    const theirs = readFileSync(join(dirA, own), 'utf8');
+    const both = (f: (dir: string) => boolean) => f(dirA) && f(dirB);
+    const settled = () => git(dirA, 'rev-parse', 'HEAD:') === git(dirB, 'rev-parse', 'HEAD:') && both((d) => git(d, 'status', '--porcelain') === '');
+    const { undo } = (await (await api(a, '/api/files?path=notes.md', { method: 'DELETE' })).json()) as { undo: string };
+    await until(() => both((d) => !existsSync(join(d, 'notes.md')) && !existsSync(join(d, 'notes.md.marks'))) && settled(), 30_000, 'the document and its marks gone on both');
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(both((d) => !existsSync(join(d, 'notes.md')) && !existsSync(join(d, 'notes.md.marks')))).toBe(true);
+    expect((await api(a, '/api/files/restore', { method: 'POST', body: JSON.stringify({ undo }) })).status).toBe(200);
+    await until(() => both((d) => existsSync(join(d, 'notes.md')) && existsSync(join(d, own))) && settled(), 30_000, 'both back on both');
+    expect(readFileSync(join(dirB, own), 'utf8')).toBe(theirs);
+    for (const d of [dirA, dirB]) expect(git(d, 'log', '--format=%B')).not.toContain('Kuraa-Refused');
   });
 });
 

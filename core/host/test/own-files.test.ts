@@ -111,6 +111,29 @@ describe('a person’s own files', () => {
     expect((await gate(r.git, before, c, ctx)).refused.map((x) => x.path).sort()).toEqual([BO_FILE, `other.md.annotations/@${bo.id}.jsonld`].sort());
   });
 
+  it('go with their document and come back with it, by anyone who may delete it: after it is gone, and before it is there again (1120)', async () => {
+    const ctx: GateContext = policy();
+    let r = repo();
+    // In the document's own commit: refused, as ever.
+    rmSync(join(r.dir, 'notes.md'));
+    rmSync(join(r.dir, BO_FILE));
+    let c = await commit(r, ['notes.md', BO_FILE], ada.key);
+    expect((await gate(r.git, r.base, c, ctx)).refused.map((x) => x.path)).toEqual([BO_FILE]);
+    // In one after it: taken. And put back before the document is: taken too.
+    r = repo();
+    rmSync(join(r.dir, 'notes.md'));
+    await commit(r, ['notes.md'], ada.key);
+    rmSync(join(r.dir, BO_FILE));
+    c = await commit(r, [BO_FILE], ada.key);
+    expect((await gate(r.git, r.base, c, ctx)).refused).toEqual([]);
+    write(r, BO_FILE, '{"items": []}\n');
+    await commit(r, [BO_FILE], ada.key);
+    write(r, 'notes.md', '# Notes\n\nThe tide was out.\n');
+    const back = await commit(r, ['notes.md'], ada.key);
+    expect((await gate(r.git, c, back, ctx)).refused).toEqual([]);
+    expect((await gate(r.git, r.base, back, ctx)).refused).toEqual([]);
+  });
+
   it('are their owner’s only beside a document: a file so named anywhere else keeps to the rules', async () => {
     const ctx: GateContext = policy({ t: 'perm', path: 'board/', write: ['admins'] });
     const r = repo();

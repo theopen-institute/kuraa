@@ -893,7 +893,7 @@ export class Peers {
   }
 
   /** Whether this person may change a path here, as the gate will judge it (1000 R1): pathRules.ts. */
-  mayChangeHere(path: string, o?: { space?: string | null }): Promise<boolean> {
+  mayChangeHere(path: string, o?: { space?: string | null; going?: (doc: string) => boolean }): Promise<boolean> {
     return this.paths.mayChangeHere(path, o);
   }
 

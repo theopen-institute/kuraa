@@ -4,6 +4,10 @@ area: editor
 ---
 # 0510 · A block's kind cued
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-08), after an R Markdown block written ```` ```r ```` showed no Run and took a while to
 > find out why: *"can we add some type of cue system for people creating blocks like ```dagitty, ```mermaid, or
 > ```{r}, to make sure they enter in something correctly? Is there any reason to create arbitrary blocks that aren't one
@@ -42,4 +46,4 @@ them as they are saved; and the kinds drawn come from components, so a block of 
 ## Not decided
 
 - **Choices as the fence is typed**: after ```` ``` ````, the kinds this document knows offered, each filling in its
-  fence. A larger change to the editor's input; left for the owner to ask for.
+  fence. A larger change to the editor's input; left for the owner to ask for. *Done in [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).*

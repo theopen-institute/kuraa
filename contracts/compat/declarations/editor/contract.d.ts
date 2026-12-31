@@ -462,7 +462,7 @@ interface HeaderField {
  * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
  */
 declare const POINTS: Readonly<{
-    readonly 'editor.plugins': "1.5";
+    readonly 'editor.plugins': "1.6";
     readonly 'editor.overTitle': "1.1";
     readonly 'editor.underTitle': "1.0";
     readonly 'editor.embed': "1.2";
@@ -606,6 +606,12 @@ interface EditorParts {
      * (0791), in the bar at the editor's foot on a touch screen (0343).
      */
     selectionActions?(view: EditorView): FeatureMenuEntry[];
+    /**
+     * What can be done at a place in the text, with text selected or not (1134: the document split there): in the text's
+     * right-click menu on a computer, after what is done with the selection, the cursor put there first.
+     * @since editor.plugins 1.6
+     */
+    placeActions?(view: EditorView): FeatureMenuEntry[];
     /**
      * How this document does its component's `editor` commands (0091), by id: true if it did. Their keys are bound in the
      * editor, while it has the focus.

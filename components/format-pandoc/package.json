@@ -16,7 +16,7 @@
     },
     "requires": {
       "kuraa.format": "4.16",
-      "kuraa.prosemirror": "1.9"
+      "kuraa.prosemirror": "1.11"
     },
     "uses": {
       "library.citing": "1.0"

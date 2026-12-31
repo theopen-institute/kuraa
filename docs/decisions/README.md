@@ -45,7 +45,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 71 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 71 records
-- [The window](#the-window): 225 records, 4 replaced
+- [The window](#the-window): 226 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 170 records, 3 replaced
@@ -73,7 +73,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0055](0055-title-in-the-page.md) | A Pandoc document's title is shown, and typed, in the page | done |
 | [0056](0056-new-files-at-once.md) | New file makes a document at once; Rename… chooses the kind | done; changed by [0080](0080-tester-fixes.md), [0086](0086-plus-makes-files-and-folders.md), [0303](0303-a-new-document-starts-in-its-text.md) |
 | [0085](0085-a-tidier-shortcuts-sheet.md) | Markdown and shortcuts: one row for each thing | done |
-| [0094](0094-word-counts-and-document-details.md) | Word counts and document details | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0210](0210-the-inspector.md) |
+| [0094](0094-word-counts-and-document-details.md) | Word counts and document details | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0210](0210-the-inspector.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0097](0097-starting-to-write.md) | Starting to write | done; changed by [0116](0116-importing.md), [0156](0156-the-sidebars-header.md), [0270](0270-an-untitled-document-called-by-when-it-was-made.md), [0303](0303-a-new-document-starts-in-its-text.md), [0378](0378-a-new-document-where-you-are.md) |
 | [0098](0098-task-lists.md) | Task lists | done |
 | [0102](0102-grid-tables.md) | Several lines in a table's cell: grid tables | done |
@@ -111,7 +111,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0499](0499-references-contents-and-glossary-where-written.md) | References, contents, lists and a glossary where they are written | done |
 | [0501](0501-numbered-figures-tables-and-equations.md) | Numbered figures, tables and equations, and references to them | done; changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) |
 | [0505](0505-the-cursor-between-blocks.md) | The cursor between blocks | done |
-| [0510](0510-a-blocks-kind-cued.md) | A block's kind cued | done |
+| [0510](0510-a-blocks-kind-cued.md) | A block's kind cued | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0522](0522-lettered-lists-as-pandoc-reads-them.md) | Lettered lists, as Pandoc reads them | done |
 | [0523](0523-katex-scoped-as-the-page-is-built.md) | KaTeX's stylesheet scoped as the page is built | done |
 | [0537](0537-an-edit-undone-alone.md) | An edit undone alone | done |
@@ -152,7 +152,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0106](0106-a-books-own-settings-and-epub.md) | A book's own settings, and EPUB | done; changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) |
 | [0108](0108-images-in-git.md) | Images and other binary files: in git, cleaned on the way in, shown before they are kept | done; changed by [0109](0109-a-documents-own-files.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) |
 | [0109](0109-a-documents-own-files.md) | A document's own files: `report.md.files/`, kept, moved and read with it; references that follow | done; changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0960](0960-links-to-private-files.md), [1109](1109-ten-more-open-questions-answered.md) |
-| [0116](0116-importing.md) | Importing Word documents and Scrivener projects | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md) |
+| [0116](0116-importing.md) | Importing Word documents and Scrivener projects | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0123](0123-what-a-document-is-its-type-says.md) | What a document is, its type says | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0185](0185-an-items-pdf-in-a-tab-of-its-own.md) | An item's PDF in a tab of its own, fetched only when asked for | done; changed by [0192](0192-one-page-tabs-and-beside.md), [1131](1131-ten-more-open-questions-built-or-closed.md) |
 | [0194](0194-importing-from-notion.md) | Importing from Notion | done; changed by [0200](0200-notion-markdown-and-csv.md), [0439](0439-text-colour-and-alignment-by-named-classes.md), [0957](0957-notion-dates-day-or-month-first.md), [1106](1106-small-open-items-the-easy-ones.md) |
@@ -218,7 +218,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0277](0277-rmapi-js-15-on-its-rust-core.md) | rmapi-js 15: the reMarkable component on the library's new core | done |
 | [0287](0287-easing-off-when-remarkable-asks.md) | Easing off when reMarkable asks | done |
 | [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress; changed by [0780](0780-a-testers-third-round-small-faults.md) |
-| [0390](0390-folders-and-trash-on-a-tablet.md) | Folders made and things moved to the trash on a tablet, from Kuraa | done; changed by [0720](0720-files-dropped-on-a-tablets-folder.md) |
+| [0390](0390-folders-and-trash-on-a-tablet.md) | Folders made and things moved to the trash on a tablet, from Kuraa | done; changed by [0720](0720-files-dropped-on-a-tablets-folder.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0392](0392-typing-on-a-notebooks-page.md) | Typing on a notebook's page in the Devices view | done; changed by [1104](1104-small-open-items-the-host.md) |
 | [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md), [0770](0770-no-settings-in-the-workspace-menu.md) |
 | [0465](0465-a-tablets-folder-linked-whole.md) | A tablet's folder linked whole, or the whole tablet | in progress; changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) |
@@ -237,7 +237,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0600](0600-a-khaani-projects-zotero-group.md) | A Khaani project's Zotero group | done |
 | [0602](0602-an-observations-date-from-another-field.md) | An observation's date from another field | done |
 | [0603](0603-khaani-shown-at-once.md) | Khaani shown at once | done |
-| [0604](0604-observations-by-day-and-a-field-memo-copied.md) | Observations by day, and a field memo begun as a copy | done; changed by [1108](1108-ten-open-questions-answered.md) |
+| [0604](0604-observations-by-day-and-a-field-memo-copied.md) | Observations by day, and a field memo begun as a copy | done; changed by [1108](1108-ten-open-questions-answered.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0605](0605-into-keeps-what-you-read.md) | Into keeps what you read | done |
 | [0606](0606-khaani-dashboard-pared-back.md) | Khaani's dashboard pared back, a page of its own for each line | done; changed by [1033](1033-a-khaanis-favorites.md), [1108](1108-ten-open-questions-answered.md) |
 | [0607](0607-items-and-categories-in-place.md) | A shape's items and their categories, managed in place | done |
@@ -319,7 +319,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0186](0186-settings-in-the-strip-and-the-sidebars-width.md) | Settings in the strip, and the sidebar's width | done; changed by [0190](0190-the-sidebar-without-its-strip.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) |
 | [0187](0187-the-workspaces-tile.md) | The workspace's tile, the sidebar put away | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
 | [0190](0190-the-sidebar-without-its-strip.md) | The sidebar without its strip | done; changed by [0232](0232-the-views-under-the-files-name.md), [0276](0276-the-sidebars-views-as-peers.md), [0294](0294-the-page-at-a-phones-width.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md), [0565](0565-the-workspace-at-the-top.md), [0706](0706-the-sidebars-button-beside-the-windows.md) |
-| [0192](0192-one-page-tabs-and-beside.md) | One page, tabs by ⌘, two side by side, and each command where it belongs | done; changed by [0489](0489-panes-of-any-shape.md), [0955](0955-recent-files-first-in-go-to-file.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) |
+| [0192](0192-one-page-tabs-and-beside.md) | One page, tabs by ⌘, two side by side, and each command where it belongs | done; changed by [0489](0489-panes-of-any-shape.md), [0955](0955-recent-files-first-in-go-to-file.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md), [1007](1007-a-components-settings-on-its-page.md) |
 | [0203](0203-search-by-properties.md) | Search by properties | done |
 | [0205](0205-your-settings-kept-in-step.md) | Your settings kept in step: a workspace of your own | in progress; changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md), [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md), [1018](1018-a-cut-keys-chain-read-and-no-second-settings-store.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md) |
@@ -395,7 +395,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0516](0516-add-a-workspace-an-action.md) | Add a workspace… an action, not one more workspace | done |
 | [0521](0521-where-a-drop-lands.md) | Where a drop lands, marked | done |
 | [0525](0525-a-quiet-formatting-bar.md) | A quiet formatting bar | done |
-| [0526](0526-your-shortcuts.md) | Your shortcuts | done |
+| [0526](0526-your-shortcuts.md) | Your shortcuts | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0527](0527-open-in-another-app.md) | Open in another app | done; changed by [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md), [1105](1105-small-open-items-the-page.md), [1131](1131-ten-more-open-questions-built-or-closed.md) |
 | [0531](0531-a-tab-asks-while-a-workspace-opens.md) | A tab asks before it closes while a workspace is opening | done |
 | [0532](0532-workspace-keys-by-their-place.md) | Workspace keys by their place: the first ⌘1, the second ⌘2 | done; changed by [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
@@ -465,7 +465,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0954](0954-end-to-end-encrypted-said-not-sealed.md) | End-to-end encrypted, said in place of sealed | done |
 | [0955](0955-recent-files-first-in-go-to-file.md) | Recent files first in Go to file | done |
 | [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) | The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed | done; changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md), [1006](1006-the-iphones-reports-of-21-december.md), [1106](1106-small-open-items-the-easy-ones.md) |
-| [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) | A document's room asked for at once, and a first screen before the page's code has run | in progress |
+| [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) | A document's room asked for at once, and a first screen before the page's code has run | in progress; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0989](0989-several-deleted-together.md) | Several deleted together | done |
 | [0993](0993-keys-for-the-tabs-and-the-panes.md) | Keys for the tabs and the panes | done |
 | [0997](0997-codemirror-loaded-with-the-first-code-block.md) | CodeMirror loaded with the first code block, not before the files show | done |
@@ -485,7 +485,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1086](1086-connections-a-line-each.md) | Connections a line each, a workspace's own links with the workspace, Tablets, and a site given a workspace | done; changed by [1106](1106-small-open-items-the-easy-ones.md) |
 | [1090](1090-settings-asked-for-as-they-open.md) | Your settings asked for while they are opening | done; changed by [1092](1092-a-change-the-host-has-not-taken-is-kept.md), [1093](1093-a-change-to-your-settings-as-its-steps.md) |
 | [1092](1092-a-change-the-host-has-not-taken-is-kept.md) | A change to your settings the host has not taken yet is kept | done; changed by [1093](1093-a-change-to-your-settings-as-its-steps.md) |
-| [1093](1093-a-change-to-your-settings-as-its-steps.md) | A change to your settings is what was changed, not the list it is in | done; changed by [1110](1110-your-settings-on-random-histories.md) |
+| [1093](1093-a-change-to-your-settings-as-its-steps.md) | A change to your settings is what was changed, not the list it is in | done; changed by [1110](1110-your-settings-on-random-histories.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [1105](1105-small-open-items-the-page.md) | Small open items of the page | done |
 | [1106](1106-small-open-items-the-easy-ones.md) | Small open items: the easy ones | done |
 | [1108](1108-ten-open-questions-answered.md) | Ten open questions answered | done |
@@ -497,9 +497,10 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) | Ten more open questions, on finding, pictures, sets and books' chapters | done; changed by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) |
 | [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) | Ten more open questions, on choosing, searching and moving by the keyboard | done |
 | [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) | Ten more open questions, on colours, columns and marks | done |
-| [1121](1121-nothing-moves-as-it-opens.md) | Nothing moves as it opens: the margin's room, Settings, and what the window's buttons cover | done |
+| [1121](1121-nothing-moves-as-it-opens.md) | Nothing moves as it opens: the margin's room, Settings, and what the window's buttons cover | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [1122](1122-a-sets-second-sort-and-its-one-row-from-the-first.md) | A set's second sort, and its one row from the first | done |
 | [1131](1131-ten-more-open-questions-built-or-closed.md) | Ten more open questions, eight built and two closed | done |
+| [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) | Ten more open questions: settings' lists, books by status, notes in the line, and openings that stay still | done |
 
 ## Rendering, export and publishing
 
@@ -522,7 +523,7 @@ HTML, Word, PDF and EPUB, Export and Compile, export styles, and pages published
 | [0328](0328-publish-a-feature.md) | Publish, a feature | done |
 | [0432](0432-published-pages-passwords-by-opaque-weighed.md) | Published pages' passwords by OPAQUE, weighed | proposed |
 | [0458](0458-your-name-in-files-you-export.md) | Your name in the files you export | done |
-| [0471](0471-export-styles.md) | Export styles: how a document looks to its readers, in every format | done |
+| [0471](0471-export-styles.md) | Export styles: how a document looks to its readers, in every format | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0484](0484-your-name-chosen-where-you-export.md) | Your name chosen where you export; Settings › You and Leave tidied | done; changed by [0772](0772-your-identity-says-where-it-is-kept.md) |
 | [0529](0529-compile-is-export.md) | Compile is Export | done; changed by [0796](0796-each-thing-once-in-the-palette.md) |
 | [0816](0816-export-is-a-dialog.md) | Export is a dialog | done |
@@ -732,7 +733,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1088](1088-settings-written-as-something-changes.md) | Your settings smaller, and written as something changes, not by the clock | done; changed by [1093](1093-a-change-to-your-settings-as-its-steps.md), [1106](1106-small-open-items-the-easy-ones.md) |
 | [1089](1089-only-what-is-checked-is-deleted.md) | Only what is checked is deleted, and in one way | done |
 | [1091](1091-a-device-that-let-versions-go-holds-not-all.md) | A device that let past versions go does not hold all of your work | done |
-| [1110](1110-your-settings-on-random-histories.md) | Your settings on random histories, and what does not hold | done |
+| [1110](1110-your-settings-on-random-histories.md) | Your settings on random histories, and what does not hold | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [1125](1125-what-the-people-sim-found-mended.md) | What the people sim found, mended: words kept as the leading device goes, and thirteen more | done |
 | [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) | A DHT node kept once, and a meeting place announced as someone comes | done |
 | [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) | A conflict is a set of versions, never one within another | done |
@@ -1360,7 +1361,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | in progress; changed by [0960](0960-links-to-private-files.md), [1041](1041-a-persons-key-and-three-acts.md) |
 | [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md), [0988](0988-the-catalogue-waits-for-the-budget.md), [1034](1034-a-components-release-tested-by-its-own.md) |
 | [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) | A start timed in the log, and the iPhone's host started as the app begins | in progress; changed by [1094](1094-the-last-screen-shown-as-the-app-starts.md), [1106](1106-small-open-items-the-easy-ones.md) |
-| [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) | A document's room asked for at once, and a first screen before the page's code has run | in progress |
+| [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) | A document's room asked for at once, and a first screen before the page's code has run | in progress; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0983](0983-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |
 | [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md), [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md), [1106](1106-small-open-items-the-easy-ones.md) |
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress; changed by [1032](1032-a-device-turned-away-waits-and-says-so.md) |

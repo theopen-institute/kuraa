@@ -6,7 +6,7 @@ changes: [0181, 0252]
 # 0390 · Folders made and things moved to the trash on a tablet, from Kuraa
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0720](0720-files-dropped-on-a-tablets-folder.md).
+> Changed by [0720](0720-files-dropped-on-a-tablets-folder.md) and [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).
 <!-- /made -->
 
 > Revises [0181](0181-devices.md) (*no call that moves, renames, changes or deletes is reachable*) and widens
@@ -70,5 +70,6 @@ tried again where the cloud changed meanwhile), so this is a few calls and the v
 
 ## Later, if wanted
 
-Renaming and moving between folders (the library has both, just as cheap); taking something out of the trash from
-Kuraa. Not emptying the trash: that stays the tablet's.
+- Renaming and moving between folders (the library has both, just as cheap); taking something out of the trash from
+  Kuraa. *Done in [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).*
+- Emptying the trash. *Decided against: that stays the tablet's.*

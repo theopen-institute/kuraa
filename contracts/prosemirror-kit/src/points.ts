@@ -23,7 +23,8 @@ export const POINTS = Object.freeze({
   // 1.8 (0906): the contributions to the format's own points, handed on by the editor (`EditorContext.contributions`).
   // 1.9 (1000 M3): an editor module's commands as the app's menus list them (`menu`), the core naming none.
   // 1.10 (1109): what is undone with an edit, outside the text (`UNDO_WITH`).
-  'kuraa.prosemirror': '1.10', // contribution and service point
+  // 1.11 (1134): what a block of code can be here, for the kinds offered as a fence is typed (`EditorContext.codeKinds`).
+  'kuraa.prosemirror': '1.11', // contribution and service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

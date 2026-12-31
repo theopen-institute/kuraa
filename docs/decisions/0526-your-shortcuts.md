@@ -4,6 +4,10 @@ area: interface
 ---
 # 0526 · Your shortcuts
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-08): *"I'd like an interface for managing and changing hotkeys. This could be a component
 > that other components could feed hotkey configurations into... a central place for all of it."* Then: *"Specifically,
 > can you make command comma pop up settings in the web browser"*, which in Safari opened Safari's own Settings; and,
@@ -104,4 +108,5 @@ for it*.
 - A component's keys that are not commands (its own key handlers, the file list's arrows): they are not the map's. *Decided against: they are not the map's.*
 - More than one key for a slot beyond its defaults (a module's line keeps one slot for each key it lists).
   *Known limit.*
-- Importing or exporting a keymap, or presets (another editor's keys).
+- Importing or exporting a keymap, or presets (another editor's keys). *Decided against: [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md), they follow you between
+  devices.*

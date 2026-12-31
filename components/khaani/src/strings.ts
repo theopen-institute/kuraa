@@ -139,6 +139,8 @@ export const S = {
   calendarAddAsk: (day: string) => `Title of the observation, ${day}`,
   calendarAddOk: 'Create',
   calendarUndated: (x: number) => `${plural(x, 'observation says', 'observations say')} no day.`,
+  /** A field memo on the day of the observation it was written from (1134). */
+  calendarMemo: (title: string) => `Field memo: ${title}`,
   calendarSeeAll: 'See every observation',
   // Under an observation's title (0604): its field memos, and a new one begun as a copy of it.
   fieldMemosOf: 'Field memos',

@@ -431,6 +431,8 @@ test('light, dark or the system’s (0302): chosen in Settings › You whatever 
 
     // Dark, the system light: the app's own dark colours, every one, and the page's controls dark too.
     await schemeChoice('dark');
+    // The next opening's first screen, before the page's code (1134): in the scheme chosen, not the system's.
+    await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('kuraa:first-screen')!) as { scheme: string }).scheme)).toBe('dark');
     await expect.poll(() => token(page, '--bg')).toBe('#171716');
     expect(await token(page, '--tok-keyword')).toBe('#d9a3e0');
     expect(await scheme()).toBe('dark');
@@ -448,6 +450,12 @@ test('light, dark or the system’s (0302): chosen in Settings › You whatever 
     await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
     await page.getByTestId('theme-window-done').click();
     await expect.poll(() => token(page, '--bg')).toBe('#171716');
+    // The page's first screen, before its code runs, is dark too (1134), the system light: the script alone, run on its own page.
+    const first = await page.context().newPage();
+    await first.route('**/first-screen-test', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><script src="/first-screen.js"></script><p>Starting</p>' }));
+    await first.goto(`${hub.url}/first-screen-test`);
+    expect(await token(first, '--starting-bg')).toBe('#171716');
+    await first.close();
 
     // Light, the system dark: the theme's light.
     await page.emulateMedia({ colorScheme: 'dark' });

@@ -144,6 +144,13 @@ test('＋ on a day of the calendar makes an observation dated that day, its titl
   const made = () => readdirSync(join(E2E.dir, folder), { recursive: true, encoding: 'utf8' }).filter((p) => p.endsWith('.md') && !p.endsWith('aims.md'));
   await expect.poll(() => made().map((p) => readFileSync(join(E2E.dir, folder, p), 'utf8')).join('')).toMatch(new RegExp(`khaani-date: ['"]?${day}`));
 
+  // A field memo written from it, on the same day, under it (1134).
+  const memo = `${folder}/told.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: memo, content: `---\ntitle: Told again\nkhaani-type: field-memo\nfrom: ${folder}/${made()[0]}\n---\n\nThe ferry, told.\n` }) })).status).toBe(201);
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId('khaani-show-line:field').click();
+  await expect(page.locator(`[data-day="${day}"]`).getByTestId(`khaani-calendar-memo:${memo}`)).toHaveText('Told again');
+
   await openComponents(page, 'workspace');
   await settingsSave(page, 'feature-khaani', false, '/api/features/khaani');
   await page.getByTestId('settings-close').click();

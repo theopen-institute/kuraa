@@ -6,7 +6,7 @@ changes: [0669, 1000, 1018, 1088, 1090, 1092]
 # 1093 · A change to your settings is what was changed, not the list it is in
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1110](1110-your-settings-on-random-histories.md).
+> Changed by [1110](1110-your-settings-on-random-histories.md) and [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-29), after an audit of 1088, 1090 and 1092. Built.** Not yet tried on the
@@ -59,6 +59,6 @@ without a word: where the host was busy, or the access code was new.
 ## Later
 
 - Two devices that each change your shortcuts (or another setting dated whole) while apart still keep only the later
-  one's when their settings meet: the file dates the list, not each entry.
+  one's when their settings meet: the file dates the list, not each entry. *Done in [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).*
 - What the audit found that costs time and loses nothing: a look at every loose object each time housekeeping is asked
   for, and many packs gathered at once in a single call.

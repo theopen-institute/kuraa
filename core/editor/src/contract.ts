@@ -47,7 +47,7 @@ import type { EditorView } from 'prosemirror-view';
 export const POINTS = Object.freeze({
   // editor.plugins 1.4 (1115): the documents shown as one text with it (`EditorDocument.together`). 1.5 (1121): that a
   // component marks the margin (`EditorPlugins.marksMargin`).
-  'editor.plugins': '1.5', // contribution point
+  'editor.plugins': '1.6', // contribution point
   'editor.overTitle': '1.1', // contribution point
   'editor.underTitle': '1.0', // contribution point
   // editor.embed 1.1 (1115): the documents a view shows as one text (`EmbedOptions.together`), and when an editor is open
@@ -199,6 +199,12 @@ export interface EditorParts {
    * (0791), in the bar at the editor's foot on a touch screen (0343).
    */
   selectionActions?(view: EditorView): FeatureMenuEntry[];
+  /**
+   * What can be done at a place in the text, with text selected or not (1134: the document split there): in the text's
+   * right-click menu on a computer, after what is done with the selection, the cursor put there first.
+   * @since editor.plugins 1.6
+   */
+  placeActions?(view: EditorView): FeatureMenuEntry[];
   /**
    * How this document does its component's `editor` commands (0091), by id: true if it did. Their keys are bound in the
    * editor, while it has the focus.

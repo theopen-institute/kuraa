@@ -18,7 +18,7 @@ export interface YouStep {
  */
 const WITHIN: { [K in keyof YouSettings]?: number | 'set' } = {
   editorsOff: 'set', workspaceHidden: 'set',
-  shortcuts: 1, personFeatures: 1, keyNames: 1, browserServers: 1,
+  shortcuts: 1, personFeatures: 1, noticeKinds: 1, keyNames: 1, browserServers: 1,
   editingIn: 2, personFeaturesIn: 2, features: 2, featuresIn: 3,
 };
 const within = (k: string): number | 'set' | undefined => (Object.hasOwn(WITHIN, k) ? WITHIN[k as keyof YouSettings] : undefined);
@@ -26,6 +26,9 @@ const levels = (k: string): number => {
   const d = within(k);
   return d === 'set' ? 1 : (d ?? 0);
 };
+
+/** Whether a setting is changed item by item: a list or a map, not one thing. */
+export const hasItems = (k: string): boolean => levels(k) > 0;
 
 type Tree = Record<string, unknown>;
 const isTree = (v: unknown): v is Tree => !!v && typeof v === 'object' && !Array.isArray(v);

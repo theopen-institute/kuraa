@@ -25,7 +25,7 @@ export function keepView(v: KeptView): void {
 }
 
 /** A device's library as last listed. */
-export type ListedLibrary = { entries: DeviceLibraryEntry[]; own: string | null; changes: boolean; linked: string[]; folders?: { id: string; path: string }[]; adds?: boolean };
+export type ListedLibrary = { entries: DeviceLibraryEntry[]; own: string | null; changes: boolean; linked: string[]; folders?: { id: string; path: string }[]; adds?: boolean; moves?: boolean; trashed?: DeviceLibraryEntry[] };
 
 /** What the view last showed, while the page lives. */
 export const lastShown: { overview: DeviceOverview[] | null; libraries: Map<string, ListedLibrary>; changesOff: Set<string> } = {

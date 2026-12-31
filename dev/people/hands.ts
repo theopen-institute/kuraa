@@ -24,8 +24,13 @@ let errors: string[] = [];
 /** Requests the page made that were answered 500 and up, since last asked. */
 let failed: string[] = [];
 
-async function openPage(): Promise<Page> {
-  if (page && !page.isClosed()) return page;
+/** The page, opened where it is not; a browser that dies as it opens (the machine short of memory) opened once more. */
+const openPage = (): Promise<Page> => (page && !page.isClosed() ? Promise.resolve(page) : newPage().catch(() => {
+  context = page = null;
+  return newPage();
+}));
+
+async function newPage(): Promise<Page> {
   // Its profile a folder of the device's: what a page stored is there the next time the browser is opened, as anyone's.
   if (!context) {
     const looks = phone ? { ...devices['iPhone 15'], reducedMotion: 'reduce' as const } : { viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce' as const };
@@ -125,6 +130,8 @@ async function tidy(): Promise<void> {
   if (await over.count() && !(await page.getByRole('dialog', { name: 'Welcome to Kuraa' }).isVisible())) await page.reload({ timeout: 30_000 });
 }
 
+/** Whether the app was ever to be open in it: before, an empty page is where someone begins. */
+let begun = false;
 /** One act at a time, as one person does them. */
 let last: Promise<unknown> = Promise.resolve();
 async function act(what: string, args: Record<string, unknown>) {
@@ -133,6 +140,9 @@ async function act(what: string, args: Record<string, unknown>) {
   const t0 = Date.now();
   try {
     await tidy().catch(() => undefined);
+    // The app never came to its page (its browser died as it was opened): opened first, as anyone would.
+    if (begun && page?.url() === 'about:blank' && what !== 'openApp' && what !== 'closeApp') await perform(hands, 'openApp', {});
+    begun ||= what === 'openApp';
     const done = await perform(hands, what, args);
     return { ok: true, ms: Date.now() - t0, ...done };
   } catch (e) {

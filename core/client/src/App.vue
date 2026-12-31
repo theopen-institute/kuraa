@@ -22,6 +22,7 @@ import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
 import { seen, unseenOf } from './notKept.js';
+import { BACKUP_WANTED_KEY, claimKey, COPIES_KEY } from '@kuraa-writer/core-routes';
 import { CLAIMS_SEEN, useDismissed } from './claims.js';
 import { useBackupWanted } from './backupWanted.js';
 import { useNavColumn } from './navColumn.js';
@@ -100,7 +101,7 @@ import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, withException, withoutExceptions } from './features.js';
 import { contributedTo, providersFor } from './pointsInUse.js';
-import { CORE_BACKUP, CORE_COPIES, CORE_RECOVERY, CORE_SERVER_NEWER, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
+import { CORE_RECOVERY, CORE_SERVER_NEWER, coreOwn, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
@@ -1244,13 +1245,18 @@ function closeNotKept(open?: string) {
   notKeptShown.value = null;
   if (open) void select(open);
 }
-// A claim of ownership dismissed (1074), as People asks it: the device's list's answer where the workspace's host
-// raised it there (dismissed on all your devices), else this browser's own, as before the list said it.
+// A claim of ownership dismissed (1074), as People asks it: the device's list's answer, where the workspace's host
+// raises it (dismissed on all your devices). Where the address is no hub's, there is no list: this browser's own.
 const claimsHere = useDismissed();
-const claimKey = (fork: string) => `core:${chosen.value ?? ''}:${CORE_COPIES}${fork}`;
+const claimListed = (fork: string) => notifications.listed.value.find((n) => coreOwn(n, claimKey(fork)) && n.about?.workspace === chosen.value);
 provide(CLAIMS_SEEN, {
-  isDismissed: (fork) => notifications.listed.value.find((n) => n.key === claimKey(fork))?.dismissed ?? claimsHere.isDismissed(fork),
-  dismiss: (fork) => (notifications.listed.value.some((n) => n.key === claimKey(fork)) ? void notifications.dismiss(claimKey(fork)) : claimsHere.dismiss(fork)),
+  isDismissed: (fork) => (hubApi.value ? !!claimListed(fork)?.dismissed : claimsHere.isDismissed(fork)),
+  dismiss: (fork) => {
+    if (!hubApi.value) return claimsHere.dismiss(fork);
+    // Not in the list as the page last read it (the host has just said it): read again first.
+    const now = async () => claimListed(fork) ?? (await notifications.load().then(() => claimListed(fork)));
+    void now().then((n) => n && notifications.dismiss(n.key));
+  },
 });
 // A copy of a workspace that is backed up, itself with no backup yet (1077; backupWanted.ts).
 const { addWantedBackup } = useBackupWanted({ link, loadLink });
@@ -1473,16 +1479,17 @@ const allNotifications = computed(() => {
  * Buttons of the hub's own notifications that the window does itself, by the notification's key and the button's id:
  * what opens something of the window's (Settings), which no host can.
  */
-function windowAnswers(key: string): Record<string, () => void> | undefined {
-  if (key === CORE_RECOVERY) return { save: () => void openSettingsAt({ section: 'you', open: 'save-recovery' }) };
+function windowAnswers(n: NotificationListed | undefined): Record<string, () => void> | undefined {
+  if (!n) return undefined;
+  if (coreOwn(n, CORE_RECOVERY)) return { save: () => void openSettingsAt({ section: 'you', open: 'save-recovery' }) };
   // A server you run that could be updated (0951): its own view, where Update… is.
-  if (key.startsWith(CORE_SERVER_NEWER)) return { see: () => openYourServer(key.slice(CORE_SERVER_NEWER.length)) };
+  if (coreOwn(n, CORE_SERVER_NEWER)) return { see: () => openYourServer(n.id.slice(CORE_SERVER_NEWER.length)) };
   // What a workspace's host says of its copies (1074) and of the backup it is still to be given (1077): People, and
   // the address asked for, in that workspace, gone to first where it is another.
-  const [, ws, fact] = /^core:([^:]+):(.+)$/.exec(key) ?? [];
-  const there = (run: () => void) => () => void (ws === chosen.value ? run() : void openInWorkspace(ws!).then((opened) => opened && run()));
-  if (fact?.startsWith(CORE_COPIES)) return { see: there(() => openSettings('workspace')) };
-  if (fact === CORE_BACKUP) return { add: there(() => void addWantedBackup()) };
+  const ws = n.about?.workspace;
+  const there = (run: () => void) => () => void (!ws || ws === chosen.value ? run() : void openInWorkspace(ws).then((opened) => opened && run()));
+  if (coreOwn(n, COPIES_KEY)) return { see: there(() => openSettings('workspace')) };
+  if (coreOwn(n, BACKUP_WANTED_KEY)) return { add: there(() => void addWantedBackup()) };
   return undefined;
 }
 function openNotification(n: NotificationListed, from: 'mark' | 'list' = 'mark'): boolean {
@@ -1491,7 +1498,7 @@ function openNotification(n: NotificationListed, from: 'mark' | 'list' = 'mark')
     return true;
   }
   // One whose button is the window's: opened, it is its first button's.
-  const answer = Object.values(windowAnswers(n.key) ?? {})[0];
+  const answer = Object.values(windowAnswers(n) ?? {})[0];
   if (answer) {
     answer();
     return true;
@@ -1529,12 +1536,12 @@ const notificationsService: PageNotificationsService = {
       listOpen?.close('done');
       return ownNotifications.act(key, action);
     }
-    const answer = windowAnswers(key)?.[action];
+    const n = notifications.listed.value.find((l) => l.key === key);
+    const answer = windowAnswers(n)?.[action];
     if (answer) {
       listOpen?.close('done');
       return answer();
     }
-    const n = notifications.listed.value.find((l) => l.key === key);
     if (n) await pressNotification(n, action);
   },
   open: (key) => {

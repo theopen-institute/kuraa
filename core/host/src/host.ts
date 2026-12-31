@@ -39,7 +39,7 @@ import { DeviceShelves } from './deviceData.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { DeviceWork } from './device-work.js';
 import type { NotKeptLate } from './not-kept.js';
-import { type GateResult, PastVersionsSetting, type PeerOptions, type Peers, type PeersStatus, personFile, PersonKeys, type RoomsAcross, type RoomsHost } from './peers/index.js';
+import { type GateResult, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RoomsAcross, type RoomsHost } from './peers/index.js';
 import type { WorkRun } from './run-work.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
@@ -843,7 +843,7 @@ export class Host implements HostPorts, HostServed {
   /** Its requests, rooms and change feed served (by its port, or by its hub), the folder watched and git looked at. */
   private async startServing(): Promise<void> {
     const handler = createRequestHandler(this);
-    this.changes = new ChangeFeed({ allowed: (token) => sameToken(token, this.token), told: (what) => void ((what === 'peers' || what === 'backups') && this.lookAtCopies()) });
+    this.changes = new ChangeFeed({ allowed: (token) => sameToken(token, this.token) });
     this.relay = new Relay({
       authenticate: (token, params, _room, authorization) => {
         // The access code in the room's messages; or, from a server's web side (0170), in the upgrade request's
@@ -2230,9 +2230,9 @@ export class Host implements HostPorts, HostServed {
    * devices, people or backups change (and as it opens) and raised as the core's conditions. One look at a time: a
    * change meanwhile is looked at once more after it.
    */
-  /** What its peers were just asked and said (a page's question): what is said of its copies, from that. A claim reaches a device with no word that its devices or people changed, and a page that shows it asks often. */
-  copiesSeen(status: PeersStatus): void {
-    if (!this.closed) this.conditions.copiesNow(copiesSaid(status));
+  linkChanged(what: 'peers' | 'backups'): void {
+    this.changes?.told(what);
+    this.lookAtCopies();
   }
 
   private lookAtCopies(): void {

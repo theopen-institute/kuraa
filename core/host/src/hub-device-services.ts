@@ -451,10 +451,9 @@ export class DeviceServices {
   async answerNotification(key: string, action: string): Promise<'answered' | 'gone' | 'unanswered'> {
     const n = this.notifications?.current().find((x) => x.key === key);
     if (!n?.actions?.some((a) => a.id === action)) return 'gone';
-    const where = notificationKey(n.source, n.about?.workspace ?? null, '');
-    const all = [...(this.answers.get(where) ?? [])];
+    const all = [...(this.answers.get(notificationKey(n.source, n.about?.workspace ?? null, '')) ?? [])];
     if (!all.length) return 'unanswered';
-    for (const answer of all) await answer(key.slice(where.length), action);
+    for (const answer of all) await answer(n.id, action);
     return 'answered';
   }
 

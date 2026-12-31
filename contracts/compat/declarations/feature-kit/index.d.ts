@@ -367,6 +367,8 @@ interface NotificationKept extends Omit<NotificationGiven, 'nature' | 'importanc
      * ("comments:field-notes:c_81f2"; of no workspace, "core::update"), so that the same key in two workspaces is two.
      */
     key: string;
+    /** Its key as its source gave it: with `source` and `about.workspace`, what `key` is made of, so that nobody takes `key` apart. */
+    id: string;
     /** The component that raised it, by its feature's id; `core` for the core's own. */
     source: string;
     nature: NotificationNature;

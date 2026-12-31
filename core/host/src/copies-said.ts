@@ -2,25 +2,19 @@
 // of ownership made in it, and that it goes on as two. Worked out by the workspace's host from what it knows of its
 // people and its record, and raised as the core's conditions (host-conditions.ts), so that the system says it and it
 // is dismissed on all of a person's devices at once. People says the same in its own words, with what can be done.
+import { claimKey, TWO_COPIES_KEY } from '@kuraa-writer/core-routes';
 import type { PeersStatus } from './peers/index.js';
 
-/** One thing to say: `key`, its fact (a claim's fork; for two copies, whose the others are); `claim`, which it is. */
+/** One thing to say, under its key in the list (core-routes: a claim's by its fork; one for two copies); `claim`, which it is; `fact`, what it is said of, another meaning it is asked anew. */
 export interface CopiesSaid {
   key: string;
   claim: boolean;
+  fact: string;
   text: string;
 }
 
 type Named = { id: string; name: string | null };
 const nameOf = (p: Named) => p.name || 'Someone';
-/** A fact as part of a notification's key: its letters where they are a key's, else a number worked out from them (FNV-1a) with their length, which tells facts apart well enough for what is said of one workspace. */
-function keyOf(fact: string): string {
-  if (/^[A-Za-z0-9._@-]{1,120}$/.test(fact)) return fact;
-  let h = 0x811c9dc5;
-  for (let i = 0; i < fact.length; i++) h = Math.imul(h ^ fact.charCodeAt(i), 0x01000193) >>> 0;
-  return `${h.toString(16)}.${fact.length}`;
-}
-
 /** What a claim is: reclaiming the owner's place under a new identity, the owner starting anew, or contesting it (0753). */
 function claimWords(c: { claimant: Named; owner: Named; reclaims: boolean }): string {
   if (c.claimant.id === c.owner.id) return `${nameOf(c.owner)}, its owner, started this workspace anew.`;
@@ -42,7 +36,7 @@ function twoCopies(p: Pick<PeersStatus, 'settling' | 'people'>): { owners: strin
 export function copiesSaid(p: Pick<PeersStatus, 'settling' | 'people' | 'removed'>): CopiesSaid[] {
   const two = p.removed ? null : twoCopies(p);
   return [
-    ...(two ? [{ key: `two.${keyOf(two.owners.join(','))}`, claim: false, text: two.text }] : []),
-    ...(p.people?.claims ?? []).map((c) => ({ key: keyOf(c.fork), claim: true, text: claimWords(c) })),
+    ...(two ? [{ key: TWO_COPIES_KEY, claim: false, fact: two.owners.join(','), text: two.text }] : []),
+    ...(p.people?.claims ?? []).map((c) => ({ key: claimKey(c.fork), claim: true, fact: c.fork, text: claimWords(c) })),
   ];
 }

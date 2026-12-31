@@ -58,8 +58,6 @@ export interface FilesChanged {
 export interface ChangeFeedOptions {
   /** Whether a token given (the first message's, or the upgrade's bearer token) is the workspace's. */
   allowed(token: string | null): boolean;
-  /** Told of each topic said changed, a page listening or not: what the host itself works out from it. */
-  told?(what: FeedTopic): void;
   /** How long a burst of changes is gathered before it is said. */
   gatherMs?: number;
   /** How often a page is told the host is there (and a page that did not answer the last time let go of). */
@@ -149,9 +147,7 @@ export class ChangeFeed {
    * burst, for those showing them to read them again. Nothing gathered while no page listens: one that comes reads them.
    */
   told(what: FeedTopic): void {
-    if (this.closed) return;
-    this.o.told?.(what);
-    if (!this.pages.size) return;
+    if (this.closed || !this.pages.size) return;
     this.topics.add(what);
     this.gather();
   }

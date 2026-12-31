@@ -18,13 +18,12 @@ export const OWN_UPDATE = `${OWN}update`;
  * Your recovery key on this device only, as the hub raises it (1113 §5: the core's, of no workspace). Its button is
  * the window's to do (`windowAnswers`).
  */
-export const CORE_RECOVERY = 'core::recovery';
+export const CORE_RECOVERY = 'recovery';
 /** A server you run that could be updated, as the hub raises it: its key in your list after this. */
-export const CORE_SERVER_NEWER = 'core::server-newer/';
+export const CORE_SERVER_NEWER = 'server-newer/';
+/** Whether one is the core's own of this key as given (`id`), or beginning so: told by its fields, its list key never taken apart. */
+export const coreOwn = (n: Pick<NotificationListed, 'source' | 'id'>, id: string): boolean => n.source === 'core' && (id.endsWith('/') ? n.id.startsWith(id) : n.id === id);
 export const OWN_NOT_KEPT = `${OWN}notkept`;
-/** What a workspace's host raises of its copies and of a backup it is still to be given (1074, 1077), in a list key after its workspace: their buttons are the window's. */
-export const CORE_COPIES = 'copies/';
-export const CORE_BACKUP = 'backup';
 
 /** One of the window's own that waits. */
 export interface OwnEntry {
@@ -76,7 +75,8 @@ export function useOwnNotifications(entries: () => readonly OwnEntry[]) {
       const actions = (e.actions ?? []).map(({ id, label }) => ({ id, label }));
       return {
         key: e.key,
-        source: 'core',
+        id: e.key.slice(OWN.length),
+        source: 'page',
         kind: e.kind,
         nature: 'condition' as const,
         importance: e.urgent ? ('urgent' as const) : ('normal' as const),

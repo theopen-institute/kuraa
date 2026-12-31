@@ -136,10 +136,11 @@ export class Notices {
 
   /** The person's settings read again: as the hub starts, and as they change. */
   refresh(): Promise<void> {
+    const turn = ++this.readings;
     const reading = (async () => {
       const yours = await this.o.you().catch(() => null);
       // The latest reading's alone: one begun earlier may end later.
-      if (this.reading === reading) this.yours = yours;
+      if (turn === this.readings) this.yours = yours;
     })();
     this.reading = reading;
     return reading;
@@ -147,6 +148,7 @@ export class Notices {
 
   /** The reading under way, or the last: awaited by who gives the list, so that a change just made is in it. */
   reading: Promise<void> | null = null;
+  private readings = 0;
 
   /** Whether the person wants a kind at all, as their settings were last read: what the list keeps and gives goes by this, with nothing to wait for. */
   wants(kind: string): boolean {

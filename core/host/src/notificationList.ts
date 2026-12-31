@@ -111,7 +111,8 @@ export class NotificationList {
         // Raised since the hub started: what is newer stays.
         if (typeof n?.key !== 'string' || typeof n.at !== 'number' || n.nature !== 'event' || n.at < since || this.kept.has(n.key)) continue;
         if (atOrAfter(this.read.get(n.key)?.dismissed, n.at)) continue;
-        this.kept.set(n.key, n);
+        // TRANSITION(1114, until 0.42): one kept before each said its key as given, which is what follows its source and workspace.
+        this.kept.set(n.key, typeof n.id === 'string' ? n : { ...n, id: n.key.split(':').slice(2).join(':') });
       }
     } catch (e) {
       this.o.log(`the notifications kept were not as written, and are begun again: ${(e as Error).message}`);
@@ -141,6 +142,7 @@ export class NotificationList {
     const n: NotificationKept = {
       ...rest,
       key,
+      id: g.key,
       source,
       nature,
       importance: g.importance ?? 'normal',

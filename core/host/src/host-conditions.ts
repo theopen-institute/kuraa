@@ -4,6 +4,7 @@
 // the app held for an answer (0821), and this device's history damaged and not mended (0826). And what happened, as
 // an event: many files deleted on another device, put away here (0822), put back for everyone from its button
 // (0824). A new one is a key and its words, raised where its fact changes.
+import { BACKUP_WANTED_KEY } from '@kuraa-writer/core-routes';
 import type { NotificationGiven } from '@kuraa-writer/feature-kit';
 import type { HostNotifications } from './host-ports.js';
 import type { BackupWanted } from './copyBackups.js';
@@ -28,16 +29,14 @@ export function serverNewerCondition(server: { key: string; name: string }, newe
     actions: [{ id: 'see', label: 'See it…' }],
   };
 }
-/** Something said of the workspace's copies (1074), by its fact: See People is the window's. */
-export const COPIES = 'copies/';
+/** Something said of the workspace's copies (1074): See People is the window's. */
 export function copiesCondition(n: CopiesSaid): NotificationGiven {
-  return { key: `${COPIES}${n.key}`, kind: NEEDS_KIND, nature: 'condition', title: n.claim ? 'Ownership claimed' : 'Separate copies', body: n.text, actions: [{ id: 'see', label: 'See People' }] };
+  return { key: n.key, kind: NEEDS_KIND, nature: 'condition', title: n.claim ? 'Ownership claimed' : 'Separate copies', body: n.text, actions: [{ id: 'see', label: 'See People' }] };
 }
 /** A copy of a workspace that is backed up, itself with no backup, or with one fewer (1077): Add a backup… is the window's. */
-export const BACKUP_KEY = 'backup';
 export function backupCondition(w: BackupWanted): NotificationGiven {
   return {
-    key: BACKUP_KEY,
+    key: BACKUP_WANTED_KEY,
     kind: NEEDS_KIND,
     nature: 'condition',
     title: 'No backup',
@@ -66,14 +65,13 @@ function which(paths: readonly string[]): string {
   return paths.length > 3 ? `${first} and ${paths.length - 3} more` : first;
 }
 
-/** Files deleted outside the app, many at once, held until the person says (0821). `at`: when the last of them went. */
-export function heldCondition(paths: readonly string[], at: number): NotificationGiven {
+/** Files deleted outside the app, many at once, held until the person says (0821): true since it was first said here, as the list remembers. */
+export function heldCondition(paths: readonly string[]): NotificationGiven {
   return {
     key: HELD_KEY,
     kind: NEEDS_KIND,
     nature: 'condition',
     importance: 'urgent',
-    at,
     title: `${files(paths.length)} deleted outside Kuraa`,
     body: `${which(paths)}. Others still have them, in case it was a mistake.`,
     actions: [
@@ -129,15 +127,13 @@ export interface HostConditionsOptions {
   answerHeld(answer: 'delete' | 'restore'): Promise<unknown>;
   /** A deletion told, by its id, put back for everyone (0824); refused with a `status` of 404 where it is told of no more. */
   putBack(id: string): Promise<unknown>;
-  now?: () => number;
 }
 
 export class HostConditions {
-  /** Those held as last said, and when the last of them went. */
-  private held = new Set<string>();
-  private heldAt = 0;
-  /** What is said of its copies, by key. */
-  private copies = new Set<string>();
+  /** Those held as last said here; null: not said yet since the host started. */
+  private held: Set<string> | null = null;
+  /** What is said of its copies, by key: the fact each is said of. */
+  private copies = new Map<string, string>();
 
   constructor(private readonly o: HostConditionsOptions) {}
 
@@ -170,17 +166,19 @@ export class HostConditions {
    * one dismissed asks again; some back, the same question about fewer.
    */
   heldNow(paths: readonly string[]): void {
-    const more = paths.some((p) => !this.held.has(p));
+    // More gone than were said before, in this run: the question withdrawn and asked anew. Said the first time since
+    // the host started, it is the one the list remembers (since when, and that it was dismissed), not a new one.
+    const more = !!this.held && paths.some((p) => !this.held!.has(p));
     this.held = new Set(paths);
-    if (!paths.length) return void this.o.notifications.withdraw('core', HELD_KEY);
-    if (more) this.heldAt = (this.o.now ?? Date.now)();
-    this.o.notifications.raise('core', heldCondition(paths, this.heldAt));
+    if (!paths.length || more) this.o.notifications.withdraw('core', HELD_KEY);
+    if (paths.length) this.o.notifications.raise('core', heldCondition(paths));
   }
 
   /** What is said of the workspace's copies now: each raised, and those said before and no longer so withdrawn. */
   copiesNow(said: readonly CopiesSaid[]): void {
-    const now = new Set(said.map((n) => n.key));
-    for (const key of this.copies) if (!now.has(key)) this.o.notifications.withdraw('core', `${COPIES}${key}`);
+    const now = new Map(said.map((n) => [n.key, n.fact]));
+    // No longer so, or said of another fact (the other copy another's): withdrawn, the second to be asked anew.
+    for (const [key, fact] of this.copies) if (now.get(key) !== fact) this.o.notifications.withdraw('core', key);
     this.copies = now;
     for (const n of said) this.o.notifications.raise('core', copiesCondition(n));
   }
@@ -188,7 +186,7 @@ export class HostConditions {
   /** The backup this copy is still to be given an address for, or null. */
   backupNow(wanted: BackupWanted | null): void {
     if (wanted) this.o.notifications.raise('core', backupCondition(wanted));
-    else this.o.notifications.withdraw('core', BACKUP_KEY);
+    else this.o.notifications.withdraw('core', BACKUP_WANTED_KEY);
   }
 
   /** What the last check of this device's history could not mend, or null. */

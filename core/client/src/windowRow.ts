@@ -9,7 +9,7 @@ import type { RoomStatus } from './types.js';
 import { waitingOf } from './notificationList.js';
 import { useShellState } from './shellState.js';
 import type { Shell } from './shell.js';
-import { CORE_RECOVERY, OWN_UPDATE } from './ownNotifications.js';
+import { CORE_RECOVERY, coreOwn, OWN_UPDATE } from './ownNotifications.js';
 import type { PaneGroupApp, PaneView } from './PaneGroup.vue';
 import type * as L from './layout.js';
 import { S } from './strings.js';
@@ -123,7 +123,7 @@ export function useWindowRow(o: WindowRowOptions) {
     const { waits, news } = waitingOf(notifications.value);
     const n = waits[0];
     if (!n) return news.length ? { kind: 'notification', label: S.app.notificationsNew(news.length), title: news[0]!.title } : null;
-    const first: Waiting = { kind: n.key === OWN_UPDATE ? 'update' : n.key === CORE_RECOVERY ? 'recovery' : 'notification', label: n.title, title: n.body ?? n.title };
+    const first: Waiting = { kind: n.key === OWN_UPDATE ? 'update' : coreOwn(n, CORE_RECOVERY) ? 'recovery' : 'notification', label: n.title, title: n.body ?? n.title };
     const more = waits.length - 1 + news.length;
     return more ? { ...first, label: S.app.waitingAndMore(first.label, more) } : first;
   });

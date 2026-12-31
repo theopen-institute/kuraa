@@ -41,7 +41,7 @@ describe('the device’s list of notifications (1113)', () => {
   it('keeps one raised under its source’s key in its workspace, and tells who listens', () => {
     const { l, changes } = list();
     const n = l.raise('comments', 'w1', { key: 'c_81f2', kind: 'comments', title: 'Ana replied to your comment', about: { path: 'ch2.md' }, by: 'ana' });
-    expect(n).toEqual({ key: 'comments:w1:c_81f2', source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', about: { workspace: 'w1', path: 'ch2.md' }, by: 'ana', title: 'Ana replied to your comment', at: 1_000_000 });
+    expect(n).toEqual({ key: 'comments:w1:c_81f2', id: 'c_81f2', source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', about: { workspace: 'w1', path: 'ch2.md' }, by: 'ana', title: 'Ana replied to your comment', at: 1_000_000 });
     expect(l.current()).toEqual([n]);
     expect(changes).toEqual([{ kind: 'raised', notification: n, fresh: true }]);
   });

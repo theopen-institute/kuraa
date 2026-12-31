@@ -13,7 +13,7 @@ import type { HostPorts } from './host-ports.js';
 import type { RequestGate } from './origins.js';
 import type { RoomRecord } from './room-records.js';
 import { fileTree, type TreeEntry } from './file-list.js';
-import { hexKey, loadInvite, type Peers, type PeersStatus } from './peers/index.js';
+import { hexKey, loadInvite, type Peers } from './peers/index.js';
 import type { DeviceWork } from './device-work.js';
 import { enginesOf, type WorkRun } from './run-work.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
@@ -67,8 +67,6 @@ export interface HostServed {
   readonly formatServices: Pick<FormatServices, 'route'>;
   readonly sharedName: string | null;
   readonly syncNotYet: boolean;
-  /** What its peers just said, for what the host says of its copies from it (host.ts). */
-  copiesSeen(status: PeersStatus): void;
   components(): Promise<ComponentsInfo>;
   describe(rec: RoomRecord): RoomInfo;
   ensureName(): Promise<void>;
@@ -611,7 +609,6 @@ const peerRoutes: Route[] = [
     const canInvite = !!host.options.invites;
     if (!host.peers) return { enabled: false as const, canInvite };
     const status = await host.peers.status();
-    host.copiesSeen(status);
     // Each offer as its kind read it (0368: run-work.ts, render-work.ts), which the peer layer does not know by name.
     const devices = status.devices.map((d) => ({ ...d, offers: d.offers as DeviceOffer[] }));
     // Your settings' own held back too (0745): they are this computer's, said in each workspace's settings.

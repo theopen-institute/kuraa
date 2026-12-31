@@ -1870,7 +1870,7 @@ export class Hub implements HubServed, HubParts {
       });
       if (!wanted) return;
       await askForBackup(repositoryAt(at.dir), wanted);
-      this.hosts.get(at.id)?.host.changes?.told('backups');
+      this.hosts.get(at.id)?.host.linkChanged('backups');
     } catch (e) {
       this.log(`[${at.id}] not backed up as the workspace it came of is: ${(e as Error).message}. Add a backup in Settings`);
     }

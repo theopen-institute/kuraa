@@ -92,10 +92,12 @@ export class RoomLife {
     if (this.host.features.keepsRoomState()) void this.host.seedOpenRooms(rec).catch((e) => this.host.log(`could not seed your own beside ${rec.path}: ${e}`));
   }
 
-  onClientChange(room: string, user: PresenceUser | null): void {
+  /** A room edited: on this device (`here`), or on another in its session. */
+  onClientChange(room: string, user: PresenceUser | null, here: boolean): void {
     const rec = this.port.rooms().named(room);
     if (!rec) return;
-    rec.edited();
+    if (here) rec.edited();
+    else rec.editedElsewhere();
     if (user) rec.contributors.set(user.email || user.name, user);
     // Stopping: what comes now is saved by close (or kept for the next start), never by a wait set going that outlives it.
     if (this.port.closed()) return;

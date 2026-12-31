@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 227 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 170 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 171 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 220 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
@@ -675,19 +675,19 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0803](0803-past-versions-fetched-when-opened-experimental.md) | Past versions fetched when opened, experimental | done; changed by [0815](0815-partial-clones-list-kept-whole.md), [0829](0829-carrying-apart-from-past-versions.md) |
 | [0804](0804-git-audited.md) | Git, audited | done; changed by [0814](0814-narrower-losses-closed.md), [0825](0825-libgit2-1-9-7.md), [0826](0826-history-checked-and-mended.md), [0966](0966-names-from-other-devices-taken-one-way.md), [0968](0968-the-git-program-runs-nothing-a-repository-names.md), [0984](0984-back-from-the-background-without-a-wait.md) |
 | [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) | Edits in a room signed by their device; what a node's links hold, together and while joining | done; changed by [0970](0970-what-a-device-serves-and-what-it-takes-first.md) |
-| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md), [0832](0832-no-step-taken-on-a-guess.md) |
+| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md), [0832](0832-no-step-taken-on-a-guess.md), [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) |
 | [0814](0814-narrower-losses-closed.md) | Narrower losses closed | done; changed by [0822](0822-deletions-from-other-devices-put-away.md) |
 | [0815](0815-partial-clones-list-kept-whole.md) | Partial clone's list kept whole | done |
 | [0818](0818-files-written-whole-everywhere.md) | Files written whole everywhere, and a folder emptied deletes nothing | done; changed by [0821](0821-deletions-made-outside-asked.md), [0823](0823-what-is-kept-found-again.md) |
 | [0819](0819-a-start-held-whole-by-its-genesis.md) | A fresh start held whole by its genesis | replaced by [0915](0915-the-genesis-carries-its-state.md) |
 | [0821](0821-deletions-made-outside-asked.md) | Deletions made outside the app asked, and a folder taken away paused | done; changed by [0822](0822-deletions-from-other-devices-put-away.md), [0824](0824-put-back-for-everyone.md) |
 | [0822](0822-deletions-from-other-devices-put-away.md) | Deletions from other devices put away, never removed outright | done; changed by [0823](0823-what-is-kept-found-again.md), [0824](0824-put-back-for-everyone.md) |
-| [0823](0823-what-is-kept-found-again.md) | What is kept found again: edits for a file gone, notes deleted elsewhere, a component's own choices | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
+| [0823](0823-what-is-kept-found-again.md) | What is kept found again: edits for a file gone, notes deleted elsewhere, a component's own choices | done; changed by [0973](0973-the-rest-of-the-audit-closed.md), [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) |
 | [0824](0824-put-back-for-everyone.md) | Put back for everyone, and the bars tried in a browser | done; changed by [1120](1120-others-comments-go-with-their-document.md) |
 | [0825](0825-libgit2-1-9-7.md) | libgit2 1.9.7, its security fixes | done |
 | [0826](0826-history-checked-and-mended.md) | This device's history checked, and mended from whole copies | done; changed by [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md), [1081](1081-history-read-through-a-little-at-a-time.md) |
 | [0829](0829-carrying-apart-from-past-versions.md) | Carrying apart from past versions | done |
-| [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | done; changed by [1106](1106-small-open-items-the-easy-ones.md) |
+| [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | done; changed by [1106](1106-small-open-items-the-easy-ones.md), [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) |
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | done |
 | [0846](0846-a-copy-holds-the-workspaces-history.md) | A copy holds the workspace's history, or waits for it | done; changed by [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md), [0927](0927-a-first-copy-shows-how-far-it-has-come.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [0962](0962-health-says-a-device-not-in-step.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md) |
 | [0849](0849-a-sealed-server-says-it-holds-your-work.md) | A sealed workspace's server says it holds your work | done |
@@ -735,11 +735,12 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1089](1089-only-what-is-checked-is-deleted.md) | Only what is checked is deleted, and in one way | done |
 | [1091](1091-a-device-that-let-versions-go-holds-not-all.md) | A device that let past versions go does not hold all of your work | done |
 | [1110](1110-your-settings-on-random-histories.md) | Your settings on random histories, and what does not hold | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
-| [1125](1125-what-the-people-sim-found-mended.md) | What the people sim found, mended: words kept as the leading device goes, and thirteen more | done |
+| [1125](1125-what-the-people-sim-found-mended.md) | What the people sim found, mended: words kept as the leading device goes, and thirteen more | done; changed by [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) |
 | [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) | A DHT node kept once, and a meeting place announced as someone comes | done |
 | [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) | A conflict is a set of versions, never one within another | done |
 | [1128](1128-a-server-joins-sealed-at-once-and-the-welcome-keeps-asking.md) | A server joins a sealed workspace at once, and the welcome keeps asking for your workspaces | done |
 | [1132](1132-what-was-done-last-given-to-a-server-on-closing.md) | What was done last is given to a server before Kuraa closes | done |
+| [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) | A device that stops keeps only what was edited on it, and edits kept go with a file renamed | done |
 
 ## Identity, keys and permissions
 
@@ -1350,7 +1351,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0601](0601-a-notes-app-on-kuraas-sync.md) | A notes app on Kuraa's sync | in progress; changed by [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md), [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md), [0878](0878-workspace-parameters.md), [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md), [1078](1078-app-testing-round-16.md) |
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress; changed by [0923](0923-health-said-plainly.md) |
-| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md), [0832](0832-no-step-taken-on-a-guess.md) |
+| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md), [0832](0832-no-step-taken-on-a-guess.md), [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | in progress; changed by [0881](0881-kokoros-model-a-choice-for-the-device.md) |
 | [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) | The iPhone's keyboard, and its folders as the app starts | in progress; changed by [1090](1090-settings-asked-for-as-they-open.md) |

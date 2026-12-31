@@ -268,6 +268,17 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     h.hub.notice({ kind: 'sites', title: 'Not the core’s to say' });
     await expect.poll(() => heard.slice(before).map((e) => (e.kind === 'said' ? [e.notice.title, e.notice.path ?? null, e.workspace] : e.kind))).toEqual([['Said once', 'a.md', ws], ['Kuraa 9 is ready', null, null]]);
     expect(logged.some((m) => m.includes('a notice was not said'))).toBe(true);
+    // Two with no tag, said together, are two: both heard, each under a tag of its own, so that neither takes the
+    // other's place. With one tag, whatever its words, the newer takes the older's; another tag is another.
+    const saidSince = (from: number) => heard.slice(from).flatMap((e) => (e.kind === 'said' ? [e.notice] : []));
+    const untagged = heard.length;
+    part!.notice({ kind: 'sites.published', title: 'One' });
+    part!.notice({ kind: 'sites.published', title: 'Two' });
+    await expect.poll(() => saidSince(untagged).map((n) => n.title)).toEqual(['One', 'Two']);
+    expect(new Set(saidSince(untagged).map((n) => n.tag)).size).toBe(2);
+    const tagged = heard.length;
+    for (const [title, tag] of [['Three', 'My site'], ['Four', 'My site'], ['Five', 'Другой сайт']] as const) part!.notice({ kind: 'sites.published', title, tag });
+    await expect.poll(() => saidSince(tagged).map((n) => n.title)).toEqual(['Four', 'Five']);
     expect(await given()).toEqual([`sites:${ws}:unpublished`]);
   });
 });

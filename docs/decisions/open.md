@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 not listed. See the [index](README.md) for the records themselves.
 
 218 not decided and 362 left for later, in 314 records.
+222 not decided and 367 left for later, in 315 records.
 
 - [Writing in the editor](#writing-in-the-editor): 19
 - [Formats and files](#formats-and-files): 24
@@ -18,6 +19,8 @@ not listed. See the [index](README.md) for the records themselves.
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 95
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
+- [Sync, history and backups](#sync-history-and-backups): 96
+- [Identity, keys and permissions](#identity-keys-and-permissions): 98
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
@@ -1323,6 +1326,12 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](1132-what-was-done-last-given-to-a-server-on-closing.md#not-decided)):
 
 - A computer shut or put to sleep with no word to Kuraa gives nothing: what was not committed yet waits for it.
+
+### [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) A device that stops keeps only what was edited on it, and edits kept go with a file renamed
+
+*Not decided* ([Not decided](1136-a-device-that-stops-keeps-only-its-own-edits.md#not-decided)):
+
+- A device cut off without stopping (its power gone, the app killed) while it leads still keeps what others typed since the file was last written, and merges it in as the document is next opened there.
 
 ## Identity, keys and permissions
 

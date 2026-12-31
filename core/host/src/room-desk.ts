@@ -106,6 +106,7 @@ export class RoomDesk {
       unmarkWritten: (rec) => this.roomCache.unmarkWritten(rec),
       removeUnsaved: (key) => this.roomCache.removeUnsaved(key),
       discardUnsaved: (key) => this.roomCache.discardUnsaved(key),
+      writeUnsaved: (entry) => this.roomCache.writeUnsaved(entry),
       keptEntries: () => this.roomCache.keptEntries(),
       readUnsaved: (key, type) => this.roomCache.readUnsaved(key, type),
       setAsideInSpace: (turn, path, space, bytes, by) => port.setAsideInSpace(turn, path, space, bytes, by),

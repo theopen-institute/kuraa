@@ -12,17 +12,22 @@
 // notifications).
 import { readFile } from 'node:fs/promises';
 import { NOTIFICATION_KEY, noticeOf, notificationGivenOf, notificationKey, type NotificationGiven, type NotificationKept, type NotificationListed } from '@kuraa-writer/feature-kit';
+import { hashing, randomBytes } from './base/crypto.js';
 import { absent, writeAtomic } from './base/files.js';
 
 /**
  * A notice (0391: something said once, heard where Kuraa is not in front) as the list takes it (1113 §2): a passing
- * notification, told and not kept, under its tag where it has one. Null where it is no notice.
+ * notification, told and not kept, under its tag where it has one, else under a key of its own, so that it takes no
+ * other's place. Null where it is no notice.
  */
 export function saidOnce(said: unknown): NotificationGiven | null {
   const n = noticeOf(said);
   if (!n) return null;
-  return { key: n.tag && NOTIFICATION_KEY.test(n.tag) ? n.tag : 'said', kind: n.kind, importance: 'passing', title: n.title, ...(n.body ? { body: n.body } : {}), ...(n.path ? { about: { path: n.path } } : {}) };
+  return { key: n.tag ? keyOfTag(n.tag) : `said/${randomBytes(8).toString('hex')}`, kind: n.kind, importance: 'passing', title: n.title, ...(n.body ? { body: n.body } : {}), ...(n.path ? { about: { path: n.path } } : {}) };
 }
+
+/** A tag as a key: as it is where it can be one, else (it may be any words) one made from it, the same for the same tag. */
+const keyOfTag = (tag: string): string => (NOTIFICATION_KEY.test(tag) ? tag : `tag/${hashing('sha256').update(tag).digest('hex')}`);
 
 /** How long an event is kept (1113 §3), as long as Kuraa keeps a file it puts away. */
 export const EVENTS_KEPT_MS = 30 * 24 * 3600_000;

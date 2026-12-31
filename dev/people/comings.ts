@@ -238,7 +238,12 @@ export const comings: Episode[] = [
         await s.must(mara, 'join', { link: made });
         s.isIn('Mara', TWO);
         // Its history opened by the link alone: no one who could give its key is on.
-        const opened = await s.act(mara, 'openDocument', { titled: 'Read me first' });
+        let opened = await s.act(mara, 'openDocument', { titled: 'Read me first' });
+        // It is unpacked and shown some seconds after the join is over.
+        for (let i = 0; opened.nothing && i < 10; i++) {
+          await sleep(3_000);
+          opened = await s.act(mara, 'openDocument', { titled: 'Read me first' });
+        }
         if (opened.nothing) await s.found('encrypted-not-opened', 'Mara', `joined ${TWO} by a link with only its servers on, and has none of its documents`);
         const [m] = (await s.act(mara, 'newDocument')).wrote ?? [];
         await sleep(12_000);

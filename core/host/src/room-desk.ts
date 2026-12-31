@@ -111,7 +111,7 @@ export class RoomDesk {
       readUnsaved: (key, type) => this.roomCache.readUnsaved(key, type),
       setAsideInSpace: (turn, path, space, bytes, by) => port.setAsideInSpace(turn, path, space, bytes, by),
       addedBy: (rev, path) => port.addedBy(rev, path),
-      takenByCommit: (path) => port.takenByCommit(path),
+      takenByCommit: (path, space) => port.takenByCommit(path, space),
       featureView: (rec) => this.life.featureView(rec),
       parsedOf: (rec, doc) => this.life.parsedOf(rec, doc),
       writeOwn: (turn, rec) => this.saving.writeOwn(turn, rec),

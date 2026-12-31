@@ -196,8 +196,7 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
     }
     if (title !== undefined && !isFolder) await host.setTitle(turn, to, title);
     // Files of spaces stay in their spaces, at their new paths (0069).
-    await host.carrySpaces(turn, from, to, isFolder);
-    for (const [c, next] of companions) await host.carrySpaces(turn, c, next, true);
+    await host.carrySpaces(turn, [[from, to], ...companions]);
     // References follow (0109): to what moved, in every document that names it, and from the document that moved.
     const mayChange = async (p: string) => !host.peers || (await host.peers.access(p)).canWrite;
     const refs = await host.rewriteReferences(turn, [[from, to], ...companions], mayChange);

@@ -6,7 +6,7 @@ changes: [0806]
 # 0828 · One recovery, pushed or pulled
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0830](0830-your-servers-carry-your-settings-sealed.md) and [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md).
+> Changed by [0830](0830-your-servers-carry-your-settings-sealed.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) and [1130](1130-a-dht-node-kept-once-and-places-announced-at-once.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-15); built.** Asked how 0806's server-based recovery and the open idea of a

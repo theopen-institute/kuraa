@@ -25,6 +25,8 @@ export interface ServerPartOptions {
   settingsStore?: (workspace: string) => boolean;
   /** A settings' store taken out of, its copy let go of (0963): no longer kept as its person's. */
   letGoOf?: (workspace: string) => Promise<void>;
+  /** Told as the people of a workspace here may have changed (ServerRole.peopleChanged). */
+  peopleChanged?: () => void;
 }
 
 /** Where its start moves a folder it cannot tell for a workspace of its own (0832), beside its workspaces. */
@@ -68,6 +70,10 @@ export class ServerPart implements ServerRole {
 
   stop(): void {
     clearInterval(this.sweepTimer);
+  }
+
+  peopleChanged(): void {
+    this.o.peopleChanged?.();
   }
 
   /**

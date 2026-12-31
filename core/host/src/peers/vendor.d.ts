@@ -37,7 +37,7 @@ declare module 'hyperswarm' {
     /** Connections it dialled: tried, and opened. */
     stats: { connects: { client: { attempted: number; opened: number } } };
     /** Its DHT node: `randomized` once it has learned this computer's router changes ports per connection. */
-    dht: { randomized: boolean; firewalled: boolean; on(event: 'network-change' | 'network-update', fn: () => void): unknown };
+    dht: { randomized: boolean; firewalled: boolean; toArray(): { host: string; port: number }[]; addNode(node: { host: string; port: number }): void; on(event: 'network-change' | 'network-update', fn: () => void): unknown };
     join(topic: Buffer, opts?: { server?: boolean; client?: boolean }): Discovery;
     leave(topic: Buffer): Promise<void>;
     /** Every topic left, its notices on the DHT taken back. */
@@ -182,6 +182,7 @@ declare module 'hyperdht' {
     destroyed: boolean;
     /** DHT nodes it knows, to start from next time. */
     toArray(opts?: { limit?: number }): { host: string; port: number }[];
+    addNode(node: { host: string; port: number }): void;
     createServer(opts: { firewall?(remotePublicKey: Buffer): boolean } | undefined, onconnection: (socket: NoiseSocket) => void): DhtServer;
     createRawStream(opts?: unknown): unknown;
     /** A Noise connection to whoever listens under `publicKey`. */

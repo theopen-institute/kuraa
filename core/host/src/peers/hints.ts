@@ -5,7 +5,7 @@
 import { readFile } from 'node:fs/promises';
 import { writeAtomic } from '../base/files.js';
 import type { ControlMessage } from './link.js';
-import { dhtNodeAt } from './dht.js';
+import { dhtNodeAt, startFromToo } from './dht.js';
 import { heardOffers, sameOffers, type OffersHeard } from './offers.js';
 import { readWakes, type WakeHeard } from './wake.js';
 import { isRelayKey } from './relay.js';
@@ -49,7 +49,7 @@ export interface HintsContext {
   stateDir(): string;
   log(m: string): void;
   /** The swarm's DHT node, once there is one. */
-  dht(): unknown;
+  dht(): Parameters<typeof startFromToo>[0] | undefined;
   /** Whether a device is a server's, as the policy says (0099): the only devices whose DHT node is started from. */
   isServerDevice(key: string): boolean;
   /** Whether a DHT node at this computer's own address is started from (NodeOptions.dialThisComputer, 0977). */
@@ -166,7 +166,8 @@ export class HintsStore {
           this.dhtPassedOver.add(at.host);
           return;
         }
-        (this.ctx.dht() as { addNode?(n: { host: string; port: number }): void } | undefined)?.addNode?.(node);
+        const dht = this.ctx.dht();
+        if (dht) startFromToo(dht, node);
       }).catch((e: Error) => this.ctx.log(`peers: could not start from the DHT node at ${h.dht}: ${e.message}`));
     }
     return JSON.stringify(this.data.tcp[key] ?? []) !== tcpBefore;

@@ -97,6 +97,21 @@ async function joinByApp(joiner: Machine, hub: Run, link: string, limitS: number
   }
 }
 
+/** A new workspace on a device, as the app makes one: its id there. */
+async function newWorkspace(m: Machine, name: string): Promise<string> {
+  const { workspace } = (await ask(m, 'POST', '/hub/api/workspaces', { kind: 'new', name })) as { workspace: { id: string } };
+  return workspace.id;
+}
+
+/** A server given a workspace by a link for one (Add a server…), by its command: how long it took, in ms; an error where it did not join. */
+async function serverJoins(at: Machine, link: string, log: string): Promise<{ ms: number; lines: string[] }> {
+  const t0 = Date.now();
+  const joining = server(at, 'join', ['join', link], log);
+  const code = await joining.exited(180_000);
+  if (code !== 0) throw new Error(`the server did not join the workspace (${code === undefined ? 'still going after 180 s' : `exited ${code}`}): ${joining.lines.slice(-2).join(' / ')}`);
+  return { ms: Date.now() - t0, lines: joining.lines };
+}
+
 function home(m: Machine): string {
   const dir = join(SIM, m.name);
   mkdirSync(dir, { recursive: true });
@@ -114,6 +129,31 @@ function pathOf(lines: string[], joiner: Machine, machines: Machine[]): string |
   if (addr === Net.publicAddressOf(joiner)) return `direct, through the routers (${over})`;
   const other = machines.find((x) => x !== joiner && (x.address === addr || Net.publicAddressOf(x) === addr));
   return `through ${other ? other.name : addr} (${over}${over === 'UDP' ? ': its relay' : ''})`;
+}
+
+/**
+ * The joiner's device lost, their identity looked for on a new one (0828): with their recovery key, and a new link of the
+ * owner's, half a minute after they joined, their device having synced meanwhile.
+ */
+async function recovers(s: Scenario, owner: Machine, joiner: Machine, joinerHub: Run, again: Machine, links: string, logs: string): Promise<Attempt> {
+  const key = kuraa(joiner, 'recovery', ['person', 'recovery'], join(logs, 'joiner-recovery.log'));
+  await key.exited(30_000);
+  const line = key.lines.map((l) => /kuraa-recovery:\S+/.exec(l)?.[0]).find(Boolean);
+  if (!line) throw new Error(`the joiner has no recovery key to save: ${key.lines.slice(-2).join(' / ')}`);
+  await new Promise((r) => setTimeout(r, (s.joinAfterS ?? 30) * 1000));
+  await joinerHub.stop();
+  home(again);
+  const hub = kuraa(again, 'host', ['--workspaces', join(SIM, again.name, 'Workspaces'), '--port', String(HOST_PORT), ...BOOTSTRAP], join(logs, 'again-host.log'));
+  if (!(await hub.waitFor(/ready:/, 90_000))) throw new Error(`the new device's hub did not start: ${hub.lines.slice(-3).join(' / ')}`);
+  const { link } = (await ask(owner, 'POST', links, { hours: 168, once: true })) as { link: string };
+  const t0 = Date.now();
+  const since = () => Math.round((Date.now() - t0) / 100) / 10;
+  try {
+    const found = (await ask(again, 'POST', '/hub/api/recover/find', { line, address: link }, 120_000)) as { members?: string[]; servers: string[]; workspaces: unknown[] };
+    return { joined: true, seconds: since(), said: `found by ${[...(found.members ?? []), ...found.servers].join(', ')}, ${found.workspaces.length} workspace`, path: '', how: [] };
+  } catch (e) {
+    return { joined: false, seconds: since(), said: (e as Error).message, path: '', how: [] };
+  }
 }
 
 async function attempt(s: Scenario, logs: string, keep: boolean): Promise<Attempt> {
@@ -142,9 +182,12 @@ async function attempt(s: Scenario, logs: string, keep: boolean): Promise<Attemp
     git('init', '-q');
     git('add', '.');
     git('commit', '-q', '-m', 'Begin');
-    const host = kuraa(owner, 'host', ['--dir', ws, '--port', String(HOST_PORT), ...BOOTSTRAP], join(logs, 'owner-host.log'));
+    // One that makes a second is a hub of several, its first made as the app makes one.
+    const several = s.then === 'another-workspace';
+    const host = kuraa(owner, 'host', [...(several ? ['--workspaces', join(ownerHome, 'Workspaces')] : ['--dir', ws]), '--port', String(HOST_PORT), ...BOOTSTRAP], join(logs, 'owner-host.log'));
     if (!(await host.waitFor(/ready:/, 90_000))) throw new Error(`the owner's host did not start: ${host.lines.slice(-3).join(' / ')}`);
-    const links = '/w/ws/api/peers/links';
+    const first = several ? await newWorkspace(owner, 'First') : 'ws';
+    const links = `/w/${first}/api/peers/links`;
 
     // The joiner's app, open (its hub running, with its workspaces folder) before the link comes.
     let joinerHub: Run | null = null;
@@ -162,9 +205,7 @@ async function attempt(s: Scenario, logs: string, keep: boolean): Promise<Attemp
       serverRun = server(pair.server, 'server', ['--public-address', SERVER, ...BOOTSTRAP], join(logs, 'server.log'));
       if (!(await serverRun.waitFor(/bring a workspace here/, 90_000))) throw new Error(`the server did not start: ${serverRun.lines.slice(-3).join(' / ')}`);
       const { link } = (await ask(owner, 'POST', links, { hours: 168, once: true, role: 'server' })) as { link: string };
-      const joining = server(pair.server, 'join', ['join', link], join(logs, 'server-join.log'));
-      const code = await joining.exited(180_000);
-      if (code !== 0) throw new Error(`the server did not join the workspace (${code === undefined ? 'still going after 180 s' : `exited ${code}`}): ${joining.lines.slice(-2).join(' / ')}`);
+      await serverJoins(pair.server, link, join(logs, 'server-join.log'));
     }
 
     // The joiner's link, as Invite people… makes it: for one person, a week.
@@ -177,6 +218,14 @@ async function attempt(s: Scenario, logs: string, keep: boolean): Promise<Attemp
     const t0 = Date.now();
     const { joined, said, lines } = JOIN_BY === 'cli' ? await joinByCli(joiner, made.link, limit, logs) : await joinByApp(joiner, joinerHub!, made.link, limit);
     const seconds = Math.round((Date.now() - t0) / 100) / 10;
+    if (s.then && !joined) throw new Error(`the joiner did not join: ${said}`);
+    if (s.then === 'another-workspace') {
+      const { link } = (await ask(owner, 'POST', `/w/${await newWorkspace(owner, 'Second')}/api/peers/links`, { hours: 168, once: true, role: 'server' })) as { link: string };
+      const before = serverRun!.lines.length;
+      const { ms } = await serverJoins(pair.server!, link, join(logs, 'server-join-2.log'));
+      return { joined: true, seconds: Math.round(ms / 100) / 10, said: 'the server joined the second', path: '', how: serverRun!.lines.slice(before).filter((l) => /DHT to|let in/.test(l)).slice(0, 12) };
+    }
+    if (s.then === 'recovers') return await recovers(s, owner, joiner, joinerHub!, pair.again!, links, logs);
     const machines = [dhtMachine, owner, joiner, ...(pair.server ? [pair.server] : [])];
     const path = pathOf(host.lines, joiner, machines) ?? (serverRun && pathOf(serverRun.lines, joiner, machines)?.replace(/^/, 'the server, ')) ?? (joined ? 'not said' : '');
     const how = [...lines, ...host.lines, ...(serverRun?.lines ?? [])]

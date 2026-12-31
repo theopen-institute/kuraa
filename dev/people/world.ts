@@ -237,10 +237,11 @@ async function arrive(p: Person, how: 'web' | 'app' | 'browser' = 'web'): Promis
 }
 /** And taken out of it: its programs ended, its copies no longer counted. */
 async function depart(b: Body): Promise<void> {
+  // No longer looked at, before its page closes.
+  bodies.splice(bodies.indexOf(b), 1);
   await b.hands?.stop(5_000);
   await b.host?.stop(15_000);
   net.unplugForGood(b.machine);
-  bodies.splice(bodies.indexOf(b), 1);
   for (let i = kept.length - 1; i >= 0; i--) if (kept[i]!.who === b.p.name) kept.splice(i, 1);
   log(b.p.name, 'departs');
 }
@@ -478,7 +479,7 @@ async function look(): Promise<void> {
     const g = await call<Parameters<Watch['glanced']>[1]>(b.socket, '/glance', {}, 15_000).catch((e: Error) => {
       // A look that fails is a page not watched: said, once for each way it fails.
       // (Not one that met the page as it loaded again: the next look, in seconds, sees it.)
-      if (b.hands?.code === undefined && !b.asleep && !/Execution context was destroyed/.test(e.message)) void found('not-watched', b.p.name, e.message.slice(0, 300));
+      if (b.hands?.code === undefined && !b.asleep && bodies.includes(b) && !/Execution context was destroyed/.test(e.message)) void found('not-watched', b.p.name, e.message.slice(0, 300));
       return null;
     });
     if (g) for (const f of watch.glanced(b.p.name, g, kept, b.well ? Date.now() - b.wellSince : 0)) await found(f.kind, b.p.name, f.what, f.more);

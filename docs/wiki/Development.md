@@ -184,6 +184,25 @@ block beginning `join report:`, each way with when it began and how it ended
 ([0996](../decisions/0996-a-joins-wait-and-its-report.md)); a report sent from that device carries the failed ones. Read
 it for the scenario to run, or to add.
 
+**The people sim** ([1119](../decisions/1119-people-simulated.md)). A few people using Kuraa through its page, each in a browser
+on a host of their own, on the network sim's networks with a server, for hours: they write, comment, rename, travel, sleep
+and crash, and each evening what must be true is reckoned (no sentence lost or doubled, every device the same) and an
+episode played (someone new, a second device, a recovery, a server down). It is no test and no gate: it is left running to
+find what no one asked. On a Mac it has a Podman machine of its own (`people`, 6 GB), and keeps the Mac awake meanwhile:
+
+```sh
+pnpm --filter @kuraa-writer/web build                  # the page it serves
+node dev/people/people.mjs up --hours 8                # begin; --day 20 (minutes in a day), --seed 1, --only episodes
+node dev/people/people.mjs status                      # how it stands, and what was found
+node dev/people/people.mjs look Ana                    # her page: a picture, and what it shows
+node dev/people/people.mjs take Ana                    # play her yourself (do Ana <act>), then give Ana
+node dev/people/people.mjs plant lose                  # a fault made on purpose: the watch must find it
+node dev/people/people.mjs down                        # end it, and its machine
+```
+
+What it finds is in `test-results/people/`: `report.md`, then `findings.jsonl` with pictures in `evidence/`, everyone's
+`diary.jsonl` and each program's `logs/`. A finding may be the script's own mistake: look at its picture first.
+
 The browser tests run in Chromium (`web`), WebKit (`webkit`: Safari, and a webview on macOS and
 Linux) and Firefox (`firefox`), the same tests in each ([0122](../decisions/0122-every-browser-engine.md)).
 GitHub runs them on every push to `main` and to a candidate, and every pull request (the Browsers workflow: each engine's

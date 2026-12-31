@@ -4,19 +4,21 @@
 // must be true then is looked at (watch.ts). What is wrong goes to findings.jsonl, with pictures; report.md is made again
 // each evening. Someone outside may take a person over, tell them what to do next, or look (people.mjs).
 //
-//   node --import tsx dev/people/world.ts [--hours 8] [--day 20] [--seed N]
+//   node --import tsx dev/people/world.ts [--hours 8] [--day 20] [--seed N] [--only episodes]
+//     --only episodes   no days between: each episode once (or those named, a,b), then the end
 import { execFile } from 'node:child_process';
-import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Net, type Machine, type Router } from '../netsim/net.js';
 import { runIn, stopAll, type Run } from '../netsim/proc.js';
 import { people, type Mishap, type Person } from './cast.js';
+import { episodes, type Stage } from './episodes.js';
 import { Watch, type Kept } from './watch.js';
 import { between, rngOf } from './words.js';
 
-const { values } = parseArgs({ options: { hours: { type: 'string', default: '8' }, day: { type: 'string', default: '20' }, seed: { type: 'string', default: '1' } } });
+const { values } = parseArgs({ options: { hours: { type: 'string', default: '8' }, day: { type: 'string', default: '20' }, seed: { type: 'string', default: '1' }, only: { type: 'string' } } });
 const SEED = Number(values.seed);
 const DAY_MS = Number(values.day) * 60_000;
 const END = Date.now() + Number(values.hours) * 3_600_000;
@@ -25,6 +27,9 @@ const SIM = '/sim';
 const ROOT = process.cwd();
 const TOKEN = 'people-token';
 const PORT = 4321;
+/** The server's web side: accounts, and the app for whoever has a browser alone. */
+const WEB_PORT = 4323;
+const MAIL = join(SIM, 'mail');
 const SERVER = '11.0.0.20';
 const DHT = ['11.0.0.11', '11.0.0.12', '11.0.0.13', '11.0.0.14', '11.0.0.15'].map((a) => `${a}:49737`);
 const BOOTSTRAP = DHT.slice(0, 2).flatMap((b) => ['--bootstrap', b]);
@@ -36,7 +41,7 @@ interface Beat {
   act: string;
   args?: Record<string, unknown>;
 }
-interface Said {
+export interface Said {
   ok: boolean;
   ms: number;
   said?: string;
@@ -49,7 +54,7 @@ interface Said {
 }
 
 /** One person and their device. */
-class Body {
+export class Body {
   machine!: Machine;
   host: Run | null = null;
   hands: Run | null = null;
@@ -59,6 +64,10 @@ class Body {
   /** Taken over from outside: the script leaves them be. */
   taken = false;
   busy = false;
+  /** No host of its own: a browser at the server's page. */
+  browser = false;
+  /** The workspaces they have been taken out of, or left: their copy stays, and no longer counts. */
+  readonly out = new Set<string>();
   told: Beat[] = [];
   /** Since when their device has been running, awake and on a network. */
   wellSince = 0;
@@ -79,6 +88,7 @@ class Body {
 
 const net = (Net.clearLeftovers(), new Net());
 const networks: Record<string, Router> = {};
+/** Everyone with a device in the world now: the cast, and who an episode brought. */
 const bodies = people.map((p, i) => new Body(p, i + 1));
 const body = (name: string) => {
   const b = bodies.find((x) => x.p.name.toLowerCase() === name.toLowerCase());
@@ -126,8 +136,8 @@ async function startHost(b: Body): Promise<void> {
   if (!(await b.host.waitFor(/ready:|open:/, 120_000))) throw new Error(`${b.p.name}'s host did not start: ${b.host.lines.slice(-4).join(' / ')}`);
   b.wellSince = Date.now();
 }
-async function startHands(b: Body): Promise<void> {
-  b.hands = node(b.machine, 'hands', 'dev/people/hands.ts', [b.p.name, b.socket, `http://127.0.0.1:${PORT}`, b.p.engine, b.p.size, join(OUT, 'evidence'), String(SEED * 100 + bodies.indexOf(b))]);
+async function startHands(b: Body, app = false): Promise<void> {
+  b.hands = node(b.machine, 'hands', 'dev/people/hands.ts', [b.p.name, b.socket, b.browser ? `http://localhost:${WEB_PORT}` : `http://127.0.0.1:${PORT}`, b.p.engine, b.p.size, join(OUT, 'evidence'), String(SEED * 100 + bodies.indexOf(b)), ...(app ? [TOKEN] : [])]);
   if (!(await b.hands.waitFor(/^hands ready/, 60_000))) throw new Error(`${b.p.name}'s browser did not start: ${b.hands.lines.slice(-4).join(' / ')}`);
 }
 
@@ -141,6 +151,7 @@ async function evidence(as: string): Promise<string[]> {
   return got;
 }
 async function found(kind: string, who: string, what: string, more: Record<string, unknown> = {}): Promise<void> {
+  if (phase === 'ending') return;
   const f = watch.finding(kind, who, what, day, more);
   if (!f) return;
   log(who, `FOUND #${f.n} ${kind}: ${what}`);
@@ -155,12 +166,19 @@ async function act(b: Body, what: string, args: Record<string, unknown> = {}): P
     const s = await call<Said>(b.socket, '/act', { act: what, args }, 240_000).catch((e: Error): Said => ({ ok: false, ms: 0, said: `the browser did not answer: ${e.message}` }));
     watch.did(b.p.name, what, s);
     log(b.p.name, `${what}${s.nothing ? ': nothing to do' : s.ok ? '' : ': FAILED'}`, { ms: s.ms, said: s.said, path: s.path, wrote: s.wrote, removed: s.removed, args: Object.keys(args).length ? args : undefined });
+    if (what === 'join' && s.ok) await slowJoin(b.p.name, 'by a link', s.ms);
     // While their device was well throughout: a page whose host was stopped under it is not expected to do as told.
-    if (!s.ok && b.running && b.host === before && !b.asleep) await found('act-failed', b.p.name, `${what}: ${s.said ?? ''}`, { args });
+    if (!s.ok && (b.running || b.browser) && b.host === before && !b.asleep) await found('act-failed', b.p.name, `${what}: ${s.said ?? ''}`, { args });
     return s;
   } finally {
     b.busy = false;
   }
+}
+/** A join is done in seconds, or something stood still: how often, and how long, is what a field report cannot say. */
+async function slowJoin(who: string, what: string, ms: number): Promise<void> {
+  log(who, 'joined', { ms, said: `${what}, in ${Math.round(ms / 100) / 10} s` });
+  watch.joined(who, what, ms);
+  if (ms > 20_000) await found('slow-join', who, `joining ${what} took ${Math.round(ms / 1000)} s`, { ms });
 }
 /** An act the sim cannot go on without. */
 async function must(b: Body, what: string, args: Record<string, unknown> = {}): Promise<Said> {
@@ -175,6 +193,120 @@ async function foldersOf(b: Body): Promise<Kept[]> {
   return (Array.isArray(list) ? list : (list.workspaces ?? [])).map((w) => ({ who: b.p.name, name: w.name, path: w.path }));
 }
 const kept: Kept[] = [];
+
+/**
+ * A device brought into the world, called by its person's name in it (Ana’s second is Ana2); its page the
+ * desktop app's (`app`); or no Kuraa on it, a browser alone at the server's own page (`browser`).
+ */
+async function arrive(p: Person, how: 'web' | 'app' | 'browser' = 'web'): Promise<Body> {
+  const b = new Body(p, 100 + day * 10 + bodies.length);
+  b.machine = net.behind(p.name, networks[p.home]!, p.line);
+  // A device of a name there was before begins with nothing, as any new one.
+  rmSync(join(SIM, p.name), { recursive: true, force: true });
+  inHome(p.name);
+  bodies.push(b);
+  if (how === 'browser') {
+    b.browser = true;
+    await node(b.machine, 'forward', 'dev/people/beside.ts', ['forward', String(WEB_PORT), SERVER]).waitFor(/ready/, 30_000);
+  } else await startHost(b);
+  await startHands(b, how === 'app');
+  log(p.name, 'arrives', { said: `${p.engine}, ${p.size}, on ${b.at}` });
+  return b;
+}
+/** And taken out of it: its programs ended, its copies no longer counted. */
+async function depart(b: Body): Promise<void> {
+  await b.hands?.stop(5_000);
+  await b.host?.stop(15_000);
+  net.unplugForGood(b.machine);
+  bodies.splice(bodies.indexOf(b), 1);
+  for (let i = kept.length - 1; i >= 0; i--) if (kept[i]!.who === b.p.name) kept.splice(i, 1);
+  log(b.p.name, 'departs');
+}
+/** What is where, asked again of every device: after someone joined, left or was taken out. */
+async function recount(): Promise<void> {
+  for (const b of bodies.filter((x) => x.running)) {
+    const now = (await foldersOf(b)).filter((k) => !b.out.has(k.name));
+    for (let i = kept.length - 1; i >= 0; i--) if (kept[i]!.who === b.p.name) kept.splice(i, 1);
+    kept.push(...now);
+  }
+}
+
+let serverAt!: Machine;
+let server!: Run;
+async function startServer(): Promise<void> {
+  server = node(serverAt, 'server', 'apps/kuraa/src/main.ts', ['--public-address', SERVER, ...BOOTSTRAP,
+    '--web-domain', 'localhost', '--behind-proxy', '--trust-proxy', '11.0.0.0/8', '--web-host', '0.0.0.0', '--web-port', String(WEB_PORT), '--name', 'Field server', '--static', join(ROOT, 'apps/web/dist'),
+    '--accounts', '--mail-from', 'server@sim.invalid'], { KURAA_SMTP: 'smtp://127.0.0.1:2525' });
+  if (!(await server.waitFor(/bring a workspace here/, 120_000))) throw new Error(`the server did not start: ${server.lines.slice(-3).join(' / ')}`);
+}
+
+/** One episode: something that happens to a workspace's people now and then, and what must come of it (episodes.ts). */
+const stage: Stage = {
+  r,
+  token: TOKEN,
+  body: (name) => bodies.find((b) => b.p.name === name) ?? null,
+  arrive,
+  depart,
+  recount,
+  act,
+  must,
+  attempt: async (b, what, args = {}) => {
+    const s = await call<Said>(b.socket, '/act', { act: what, args }, 240_000);
+    log(b.p.name, `${what} (${s.ok ? 'done' : 'refused'})`, { said: s.said });
+    return s;
+  },
+  found: (kind, who, what, more) => found(kind, who, what, more),
+  say: (what, said) => log('episode', what, { said }),
+  server: {
+    command: async (...args) => {
+      const run = node(serverAt, args[0]!, 'apps/kuraa/src/main.ts', args);
+      return { run, lines: run.lines };
+    },
+    stop: async () => server.stop(20_000),
+    crash: async () => {
+      server.signal('SIGKILL');
+      await server.exited(5_000);
+    },
+    start: startServer,
+  },
+  passcode: async (email) => {
+    for (let i = 0; i < 60; i++) {
+      const letters = readdirSync(MAIL).filter((f) => f.includes(email)).sort();
+      const code = letters.length && /\b(\d{3}) ?(\d{3})\b/.exec(readFileSync(join(MAIL, letters.at(-1)!), 'utf8').replace(/=\n/g, '').split('\n\n').slice(1).join('\n'));
+      if (code) return code[1]! + code[2]!;
+      await sleep(1_000);
+    }
+    throw new Error(`no passcode was mailed to ${email} within a minute`);
+  },
+  agree: async (seconds) => {
+    const t0 = Date.now();
+    let differs = watch.differs(kept);
+    while (differs.length && Date.now() - t0 < seconds * 1000) {
+      await sleep(3_000);
+      differs = watch.differs(kept);
+    }
+    return differs;
+  },
+  holds: (who, mark) => watch.holds(kept.filter((k) => k.who === who), mark) || watch.holds(everyCopyOf(who), mark),
+};
+/** Every copy on a person's device, those of workspaces they are out of too. */
+const everyCopyOf = (who: string): Kept[] => [{ who, name: '*', path: join(SIM, who, 'Workspaces') }];
+let next = 0;
+async function episode(): Promise<void> {
+  const e = episodes[next++ % episodes.length]!;
+  phase = `episode: ${e.name}`;
+  log('episode', `▶ ${e.name}`, { said: e.about });
+  try {
+    await e.play(stage);
+    log('episode', `◀ ${e.name}`);
+    watch.played(day, e.name, true);
+  } catch (err) {
+    watch.played(day, e.name, false);
+    await found('episode-broken', 'episode', `${e.name} could not go on: ${(err as Error).message.split('\n')[0]}`);
+    await e.clear?.(stage).catch((x: Error) => log('episode', 'and could not be cleared away', { said: x.message }));
+  }
+  await recount().catch(() => undefined);
+}
 
 async function setUp(): Promise<void> {
   mkdirSync(join(OUT, 'logs'), { recursive: true });
@@ -191,14 +323,13 @@ async function setUp(): Promise<void> {
     b.machine = net.behind(b.p.name, networks[b.p.home]!, b.p.line);
     inHome(b.p.name);
   }
-  const serverAt = net.publicMachine('server', [SERVER]);
+  serverAt = net.publicMachine('server', [SERVER]);
   inHome('server');
-  const server = node(serverAt, 'server', 'apps/kuraa/src/main.ts', ['--public-address', SERVER, ...BOOTSTRAP]);
-  await Promise.all(bodies.map(async (b) => {
+  await node(serverAt, 'mail', 'dev/people/beside.ts', ['mail', MAIL]).waitFor(/ready/, 30_000);
+  await Promise.all([startServer(), ...bodies.map(async (b) => {
     await startHost(b);
     await startHands(b);
-  }));
-  if (!(await server.waitFor(/bring a workspace here/, 120_000))) throw new Error(`the server did not start: ${server.lines.slice(-3).join(' / ')}`);
+  })]);
 
   const [ana, ben, carla] = bodies as [Body, Body, Body];
   for (const b of bodies) await must(b, 'begin', { token: TOKEN, called: b.p.name });
@@ -206,8 +337,10 @@ async function setUp(): Promise<void> {
     await must(from, 'makeWorkspace', { called: name });
     await must(from, 'newDocument', { titled: `Read me first, ${name}` });
     const { made } = await must(from, 'invite', { server: true });
+    const t0 = Date.now();
     const joining = node(serverAt, 'join', 'apps/kuraa/src/main.ts', ['join', made!]);
-    if ((await joining.exited(180_000)) !== 0) throw new Error(`the server did not join ${name}: ${joining.lines.slice(-3).join(' / ')}`);
+    if ((await joining.exited(240_000)) !== 0) throw new Error(`the server did not join ${name}: ${joining.lines.slice(-3).join(' / ')}`);
+    await slowJoin('server', name, Date.now() - t0);
     for (const t of to) {
       const link = (await must(from, 'invite')).made!;
       await must(t, 'join', { link });
@@ -330,6 +463,16 @@ async function evening(): Promise<void> {
 }
 
 async function days(): Promise<void> {
+  if (values.only) {
+    const named = values.only === 'episodes' ? episodes.map((e) => e.name) : values.only.split(',');
+    for (const name of named) {
+      next = episodes.findIndex((e) => e.name === name);
+      if (next < 0) throw new Error(`no episode ${name}: ${episodes.map((e) => e.name).join(', ')}`);
+      await episode();
+    }
+    await evening();
+    return;
+  }
   while (Date.now() < END) {
     day++;
     phase = 'day';
@@ -346,6 +489,7 @@ async function days(): Promise<void> {
     });
     await Promise.all([...falls, ...bodies.map((b) => live(b, until))]);
     await evening();
+    if (Date.now() < END) await episode();
   }
 }
 
@@ -366,6 +510,14 @@ function control(): void {
     befall: async (a) => (void befall(body(String(a.who)), a.what as Mishap, Number(a.s ?? 30) * 1000), { begun: a.what }),
     // A fault made on purpose, to see that the watch sees it.
     plant: async (a) => watch.plant(String(a.what), kept),
+    // The next episode, or one by name, now: only between days would it not meet what the script does.
+    episode: async (a) => {
+      const i = a.name ? episodes.findIndex((e) => e.name === a.name) : next;
+      if (i < 0) throw new Error(`one of: ${episodes.map((e) => e.name).join(', ')}`);
+      next = i;
+      await episode();
+      return watch.summary();
+    },
     evening: async () => (await evening(), watch.summary()),
   };
   rmSync(path, { force: true });
@@ -382,6 +534,7 @@ function control(): void {
 
 async function end(code: number): Promise<never> {
   looking = false;
+  phase = 'ending';
   await stopAll();
   net.destroy();
   process.exit(code);

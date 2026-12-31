@@ -3,7 +3,8 @@
 // namespaces share: POST /act {act, args}, /glance (what the page shows now, touching nothing), /shot (a picture and the
 // page as a screen reader has it), /quit.
 //
-//   node --import tsx dev/people/hands.ts <name> <socket> <url> <chromium|webkit> <desk|phone> <evidence folder> <seed>
+//   node --import tsx dev/people/hands.ts <name> <socket> <url> <chromium|webkit> <desk|phone> <evidence folder> <seed> [<token>]
+//   with a token, the page is the desktop app's (its bridge, `window.kuraa`, gives the hub's address and code)
 import { chromium, devices, webkit, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -11,7 +12,7 @@ import { join } from 'node:path';
 import { acts, type Hands } from './acts.js';
 import { marksIn, rngOf } from './words.js';
 
-const [name, socket, url, engine, size, evidence, seed] = process.argv.slice(2) as [string, string, string, string, string, string, string];
+const [name, socket, url, engine, size, evidence, seed, appToken] = process.argv.slice(2) as [string, string, string, string, string, string, string, string?];
 const phone = size === 'phone';
 mkdirSync(evidence, { recursive: true });
 rmSync(socket, { force: true });
@@ -33,6 +34,16 @@ async function openPage(): Promise<Page> {
   // The context kept between pages, as a browser keeps what a page stored.
   context ??= await browser.newContext(phone ? { ...devices['iPhone 15'], reducedMotion: 'reduce' } : { viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce' });
   page = await context.newPage();
+  // What is copied is kept where an act can read it: a browser no one looks at has no clipboard to paste from.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void ((window as unknown as { copied: string }).copied = t) } });
+  });
+  if (appToken) {
+    await page.addInitScript(({ url, token }) => {
+      const nothing = async () => undefined;
+      (window as unknown as { kuraa: unknown }).kuraa = { config: () => ({ hostUrl: url, token, name: '', email: '', managesHost: true }), openFolder: nothing, leave: nothing, home: nothing, join: async () => null };
+    }, { url, token: appToken });
+  }
   page.on('pageerror', (e) => errors.push(e.stack?.split('\n').slice(0, 4).join(' | ') || e.message));
   page.on('console', (m) => {
     // A request that failed is said by the browser itself, offline as much as not: the page's own errors alone.
@@ -94,6 +105,20 @@ async function glance() {
   return { open: true, ...rest, marks: text === null ? null : marksIn(text), ...said };
 }
 
+/** After something went wrong: what is still open over the page closed, as anyone would before going on. */
+let wrong = false;
+async function tidy(): Promise<void> {
+  if (!wrong || !page || page.isClosed()) return;
+  wrong = false;
+  const over = page.locator('[role="dialog"], [data-testid="context-menu"], [data-testid="ask"]').filter({ visible: true });
+  for (let i = 0; i < 5 && (await over.count()); i++) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+  }
+  // The welcome closes for no key, and is no one's way to be stuck.
+  if (await over.count() && !(await page.getByRole('dialog', { name: 'Welcome to Kuraa' }).isVisible())) await page.reload({ timeout: 30_000 });
+}
+
 /** One act at a time, as one person does them. */
 let last: Promise<unknown> = Promise.resolve();
 async function act(what: string, args: Record<string, unknown>) {
@@ -101,9 +126,11 @@ async function act(what: string, args: Record<string, unknown>) {
   if (!fn) return { ok: false, said: `no act ${what}: ${Object.keys(acts).join(', ')}`, ms: 0 };
   const t0 = Date.now();
   try {
+    await tidy().catch(() => undefined);
     const done = await fn(hands, args);
     return { ok: true, ms: Date.now() - t0, ...done };
   } catch (e) {
+    wrong = true;
     return { ok: false, ms: Date.now() - t0, said: (e as Error).message.replace(/\x1b\[\d+m/g, '').split('\n').slice(0, 8).join('\n'), ...((e as { done?: object }).done ?? {}) };
   }
 }

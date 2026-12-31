@@ -93,6 +93,8 @@ export class Watch {
   private readonly findings = new Map<string, Finding>();
   private readonly acts = new Map<string, { done: number; nothing: number; failed: number; ms: number[] }>();
   private readonly evenings: { day: number; seconds: number | null }[] = [];
+  private readonly episodes: { day: number; name: string; whole: boolean }[] = [];
+  private readonly joins: { who: string; what: string; ms: number }[] = [];
   private readonly crashes = new Map<string, number>();
   /** Since when something has been so on someone's page, by what it is. */
   private readonly since = new Map<string, number>();
@@ -261,6 +263,17 @@ export class Watch {
     return kept.some((k) => k.who === l.who && k.name === l.workspace) ? { mark: l.mark, who: l.who } : null;
   }
 
+  /** Whether a sentence is anywhere in these copies. */
+  holds(kept: Kept[], mark: string): boolean {
+    return kept.some((k) => [...filesOf(k.path).values()].some((t) => t.includes(mark)));
+  }
+  joined(who: string, what: string, ms: number): void {
+    this.joins.push({ who, what, ms });
+  }
+  played(day: number, name: string, whole: boolean): void {
+    this.episodes.push({ day, name, whole });
+  }
+
   agreed(day: number, seconds: number | null): void {
     this.evenings.push({ day, seconds });
   }
@@ -289,12 +302,17 @@ export class Watch {
       return `| ${k} | ${a.done} | ${a.nothing} | ${a.failed} | ${ms.length ? (ms[Math.floor(ms.length / 2)]! / 1000).toFixed(1) : '–'} | ${ms.length ? (ms.at(-1)! / 1000).toFixed(1) : '–'} |`;
     });
     const s = this.summary();
+    // An act that never once found anything to do is the sim's own mistake, most likely.
+    const idle = [...this.acts].filter(([, a]) => !a.done && a.nothing + a.failed >= 5).map(([k]) => k);
     writeFileSync(join(this.out, 'report.md'), [
       `# People sim, seed ${world.seed}, after day ${world.day}`, '',
       `${world.bodies.join('; ')}. Until ${world.until}.`, '',
       `${s.sentences} sentences written, ${s.removed} taken out. Evenings: ${this.evenings.map((e) => (e.seconds === null ? `day ${e.day} **did not agree**` : `day ${e.day} agreed in ${Math.round(e.seconds)} s`)).join(', ')}.`, '',
+      `Episodes: ${this.episodes.map((e) => `${e.name}${e.whole ? '' : ' **(broken off)**'}`).join(', ') || 'none yet'}.`, '',
+      `Joins, in seconds: ${this.joins.map((j) => `${j.who} ${Math.round(j.ms / 100) / 10}`).join(', ')}.`, '',
       '## Findings', '',
       ...[...this.findings.values()].map((f) => `- **#${f.n} ${f.kind}** ×${f.times}, first day ${f.day} at ${f.t.slice(11, 19)}, ${f.who}: ${f.what.replace(/\n/g, ' ')}${f.evidence?.length ? ` (${f.evidence.join(', ')})` : ''}`), '',
+      ...(idle.length ? [`Never done, though tried five times and more: ${idle.join(', ')}.`, ''] : []),
       '## What they did', '', '| Who and what | Done | Nothing to do | Failed | Median s | Longest s |', '|---|---|---|---|---|---|', ...acts, '',
     ].join('\n'));
     writeFileSync(join(this.out, 'ledger.json'), JSON.stringify([...this.lines.values()]));

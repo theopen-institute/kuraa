@@ -157,6 +157,12 @@ export class Net {
     if (on && m.router) inNs(m.ns, 'ip', 'route', 'replace', 'default', 'via', `${m.router.lan}.1`);
   }
 
+  /** `m` gone from the sim: its programs stopped before. */
+  unplugForGood(m: Machine): void {
+    ip('netns', 'delete', m.ns);
+    this.made.splice(this.made.indexOf(m.ns), 1);
+  }
+
   /** `m` carried to another network (Wi-Fi to a hotspot): its cable gone, one from `router` in its place, a new address. */
   move(m: Machine, router: Router, shape?: Shape): void {
     inNs(m.ns, 'ip', 'link', 'del', 'eth0');

@@ -32,7 +32,8 @@ type Act = (h: Hands, args: Record<string, unknown>) => Promise<Done>;
 const PACE = 15_000;
 const nothing = (said: string): Done => ({ nothing: true, said });
 const editor = (p: Page) => p.getByTestId('editor');
-const rows = (p: Page) => p.locator('[role="treeitem"][data-path][data-testid^="file:"]');
+const rows = (p: Page) => p.locator('[role="treeitem"] [data-testid^="file:"]');
+const pathOf = async (row: Locator) => (await row.getAttribute('data-testid', { timeout: PACE }))!.slice('file:'.length);
 const current = async (p: Page) => p.locator('[role="treeitem"][aria-current="page"]').first().getAttribute('data-path', { timeout: 1_000 }).catch(() => null);
 const pause = (h: Hands, p: Page, lo = 200, hi = 900) => p.waitForTimeout(between(h.r, lo, hi));
 const press = (h: Hands, at: Locator) => (h.phone ? at.tap({ timeout: PACE }) : at.click({ timeout: PACE }));
@@ -51,17 +52,36 @@ async function type(h: Hands, p: Page, text: string): Promise<void> {
 }
 
 /** Settings closed, where it is open (some of what is asked for in it closes it by itself). */
-async function outOfSettings(h: Hands, p: Page): Promise<void> {
-  await p.waitForTimeout(400);
-  if (await p.getByTestId('settings-close').isVisible()) await press(h, p.getByTestId('settings-close'));
+async function outOfSettings(h: Hands, p: Page, after = 400): Promise<void> {
+  await p.waitForTimeout(after);
+  // Done at a desk, × on a phone.
+  for (const close of [p.getByTestId('settings-close'), p.getByTestId('settings-x')]) {
+    if (!(await close.isVisible())) continue;
+    await press(h, close);
+    await close.waitFor({ state: 'hidden', timeout: PACE });
+    return;
+  }
 }
 
 /** The sidebar: always there at a desk, a drawer on a phone. */
 async function sidebar(h: Hands, p: Page): Promise<void> {
-  if (await p.getByTestId('settings-close').isVisible()) await press(h, p.getByTestId('settings-close'));
+  await outOfSettings(h, p, 0);
   if (await p.getByTestId('sidebar-back').isVisible()) await press(h, p.getByTestId('sidebar-back'));
   if (h.phone && !(await p.getByTestId('workspace-name').isVisible().catch(() => false))) await press(h, p.getByTestId('show-navigation'));
   await p.getByTestId('workspace-name').waitFor({ timeout: PACE });
+}
+
+/** Settings, at You, or at the open workspace. */
+async function atYou(h: Hands, p: Page): Promise<void> {
+  await sidebar(h, p);
+  await press(h, p.getByTestId('sidebar-settings'));
+  await press(h, p.getByTestId('settings-tab-you'));
+}
+async function atWorkspace(h: Hands, p: Page): Promise<void> {
+  await sidebar(h, p);
+  await press(h, p.getByTestId('sidebar-settings'));
+  await press(h, p.getByTestId('settings-tab-workspace'));
+  await p.getByTestId('devices').waitFor({ timeout: PACE });
 }
 
 async function menuOf(h: Hands, p: Page, row: Locator): Promise<Locator> {
@@ -81,7 +101,7 @@ async function menuOf(h: Hands, p: Page, row: Locator): Promise<Locator> {
 
 /** A document open to write in: the one open, or one opened. */
 async function inDocument(h: Hands, p: Page): Promise<boolean> {
-  if (await p.getByTestId('settings-close').isVisible()) await press(h, p.getByTestId('settings-close'));
+  await outOfSettings(h, p, 0);
   if ((await current(p)) && (await editor(p).isVisible())) return true;
   return !(await acts.openDocument!(h, {})).nothing;
 }
@@ -208,6 +228,7 @@ export const acts: Record<string, Act> = {
     const p = await h.page();
     await sidebar(h, p);
     const now = (await p.getByTestId('workspace-name').textContent())?.trim();
+    if (to && now?.includes(String(to))) return nothing('there already');
     await press(h, p.getByTestId('workspace-switcher'));
     const menu = p.getByTestId('context-menu');
     const all = menu.locator('[data-testid^="workspace:"]');
@@ -251,7 +272,7 @@ export const acts: Record<string, Act> = {
     const n = await all.count();
     if (!n) return nothing('no document to open');
     const row = all.nth(Math.floor(h.r() * n));
-    const to = await row.getAttribute('data-path', { timeout: PACE });
+    const to = await pathOf(row);
     await row.scrollIntoViewIfNeeded({ timeout: PACE });
     await press(h, row);
     await p.waitForFunction((w) => document.querySelector('[role="treeitem"][aria-current="page"]')?.getAttribute('data-path') === w, to, { timeout: PACE });
@@ -395,7 +416,7 @@ export const acts: Record<string, Act> = {
     const n = await rows(p).count();
     if (!n) return nothing('no document to rename');
     const row = rows(p).nth(Math.floor(h.r() * n));
-    const path = await row.getAttribute('data-path');
+    const path = await pathOf(row);
     const menu = await menuOf(h, p, row);
     await press(h, menu.getByTestId('context:rename'));
     const dialog = p.getByTestId('rename');
@@ -469,8 +490,216 @@ export const acts: Record<string, Act> = {
     await p.getByTestId('devices').waitFor({ timeout: PACE });
     await p.waitForTimeout(1_500);
     const said = (await p.getByTestId('devices').locator('[data-testid^="person:"]').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim()).join('; ');
-    await press(h, p.getByTestId('settings-close'));
+    await outOfSettings(h, p, 0);
     return { said };
+  },
+
+  // Who they are, and on which devices.
+
+  /** Someone who uses Kuraa already, on a new device: the words it shows, for their other device to take. */
+  async showWords(h, { token }) {
+    const p = await h.page();
+    await p.goto(`${h.url}/#token=${encodeURIComponent(String(token))}`);
+    await press(h, p.getByTestId('welcome-existing'));
+    await press(h, p.getByTestId('welcome-other-device'));
+    const words = p.getByTestId('pairing-code');
+    await words.waitFor({ timeout: 60_000 });
+    return { made: (await words.textContent())!.trim() };
+  },
+  /** Those words typed on the device that has their identity, and yes said to the device asking. */
+  async letDeviceIn(h, { words }) {
+    const p = await h.page();
+    await atYou(h, p);
+    await press(h, p.getByTestId('open-add-device'));
+    await press(h, p.getByTestId('add-kind-device'));
+    await p.getByTestId('add-device-words').fill(String(words));
+    await press(h, p.getByTestId('add-device'));
+    const yes = p.getByTestId('device-asking-yes');
+    const wrong = p.getByRole('dialog', { name: 'Settings' }).getByRole('status').filter({ hasText: /\S{3}/ });
+    await Promise.race([yes.waitFor({ timeout: 150_000 }), wrong.first().waitFor({ timeout: 150_000 })]);
+    if (!(await yes.isVisible())) {
+      const said = (await wrong.first().textContent())?.trim();
+      await outOfSettings(h, p, 0);
+      throw new Error(`Adding the device failed, saying: ${said}`);
+    }
+    await press(h, yes);
+    await p.getByTestId('device-asking').waitFor({ state: 'detached', timeout: 60_000 });
+    await outOfSettings(h, p);
+    return { said: 'let in' };
+  },
+  /** On the new device, once it is in: its name, and every workspace of theirs copied to it. */
+  async signedIn(h, { called, workspaces }) {
+    const p = await h.page();
+    await p.getByTestId('welcome-signed-in').waitFor({ timeout: 120_000 });
+    if (await p.getByTestId('device-name').isVisible()) await p.getByTestId('device-name').fill(String(called));
+    const offered = p.locator('[data-testid^="welcome-yours:"]');
+    // Their settings bring the list a moment after.
+    await p.waitForFunction((n) => document.querySelectorAll('[data-testid^="welcome-yours:"]').length >= n, Number(workspaces ?? 1), { timeout: 90_000 });
+    for (const box of await offered.all()) await box.check();
+    const n = await offered.count();
+    await press(h, p.getByTestId('welcome-start'));
+    await p.getByTestId('welcome-signed-in').waitFor({ state: 'detached', timeout: 60_000 });
+    return { said: `signed in, ${n} workspaces to copy` };
+  },
+  /** Their recovery key copied, and said to be kept elsewhere. */
+  async saveRecovery(h) {
+    const p = await h.page();
+    await atYou(h, p);
+    if (!(await p.getByTestId('recovery-save').isVisible())) {
+      await outOfSettings(h, p);
+      return nothing('no recovery key here to save');
+    }
+    await press(h, p.getByTestId('recovery-save'));
+    await press(h, p.getByTestId('recovery-copy'));
+    await p.waitForFunction(() => /^kuraa-recovery:/.test((window as unknown as { copied?: string }).copied ?? ''), undefined, { timeout: PACE });
+    const made = await p.evaluate(() => (window as unknown as { copied: string }).copied);
+    await press(h, p.getByTestId('recovery-saved'));
+    await p.waitForTimeout(1_000);
+    await outOfSettings(h, p);
+    return { made, said: 'saved' };
+  },
+  /** Every other device lost: their recovery key alone, on a new one. */
+  async recover(h, { key, address }) {
+    const p = await h.page();
+    await p.goto(`${h.url}/`);
+    await press(h, p.getByTestId('welcome-existing'));
+    await press(h, p.getByTestId('welcome-recovery-key'));
+    if (address) await p.getByTestId('welcome-recover-address').fill(String(address));
+    await p.getByTestId('welcome-recover-line').fill(String(key));
+    await press(h, p.getByTestId('welcome-recover-check'));
+    const ready = p.getByTestId('welcome-recover-confirm');
+    const wrong = p.getByTestId('welcome-recover-error');
+    await Promise.race([ready.waitFor({ timeout: 120_000 }), wrong.waitFor({ timeout: 120_000 })]);
+    if (await wrong.isVisible()) throw new Error(`Recovering failed, saying: ${(await wrong.textContent())?.trim()}`);
+    const found = await p.getByTestId('welcome-recover-found').textContent().catch(() => null);
+    await press(h, p.getByTestId('welcome-recover-go'));
+    await p.getByTestId('welcome-signed-in').waitFor({ timeout: 120_000 });
+    return { said: found?.trim() };
+  },
+  async removeDevice(h, { device }) {
+    const p = await h.page();
+    await atYou(h, p);
+    await p.getByTestId(`device-row:${String(device)}`).getByRole('button').first().click({ timeout: PACE });
+    await press(h, p.getByTestId(`remove-device:${String(device)}`));
+    await press(h, p.getByTestId('remove-device-confirm'));
+    await p.getByTestId('remove-device-dialog').waitFor({ state: 'detached', timeout: 60_000 });
+    await outOfSettings(h, p);
+    return { said: `${String(device)} removed` };
+  },
+
+  // Who is in the workspace, and what they may do.
+
+  async setRole(h, { who, to }) {
+    const p = await h.page();
+    await atWorkspace(h, p);
+    await press(h, p.getByTestId(`person:${String(who)}`));
+    await p.getByTestId('member-role').selectOption(String(to), { timeout: PACE });
+    if (to === 'owner') await press(h, p.getByTestId('ask').getByRole('button', { name: 'Transfer ownership' }));
+    await p.waitForFunction((t) => {
+      const e = document.querySelector('[data-testid="member-role"]');
+      return (e instanceof HTMLSelectElement ? e.value : e?.textContent?.trim()) === t;
+    }, String(to), { timeout: 30_000 });
+    await press(h, p.getByTestId('member-back'));
+    await outOfSettings(h, p);
+    return { said: `${String(who)} is ${String(to)}` };
+  },
+  async takeOut(h, { who }) {
+    const p = await h.page();
+    await atWorkspace(h, p);
+    await press(h, p.getByTestId(`person:${String(who)}`));
+    await press(h, p.getByTestId('member-remove'));
+    await press(h, p.getByTestId('ask').getByRole('button', { name: 'Remove' }));
+    await p.getByTestId(`person:${String(who)}`).waitFor({ state: 'detached', timeout: 30_000 });
+    await outOfSettings(h, p);
+    return { said: `${String(who)} taken out` };
+  },
+  async leave(h) {
+    const p = await h.page();
+    await atWorkspace(h, p);
+    await press(h, p.getByTestId('menu-leave-workspace'));
+    await press(h, p.getByTestId('ask').getByRole('button', { name: 'Leave' }));
+    await p.getByTestId('device-removed').waitFor({ timeout: 60_000 });
+    await outOfSettings(h, p);
+    return { said: 'left' };
+  },
+  /** That this device is out of the workspace is said to its person. */
+  async toldOut(h) {
+    const p = await h.page();
+    await atWorkspace(h, p);
+    await p.getByTestId('device-removed').waitFor({ timeout: 60_000 });
+    const said = (await p.getByTestId('device-removed').textContent())?.replace(/\s+/g, ' ').trim();
+    await outOfSettings(h, p);
+    return { said };
+  },
+  /** The newest link of theirs that still works, revoked. */
+  async revokeLink(h) {
+    const p = await h.page();
+    await atWorkspace(h, p);
+    await press(h, p.getByTestId('invite-button'));
+    const dialog = p.getByTestId('invite');
+    await press(h, dialog.getByTestId('invite-links-open'));
+    await press(h, dialog.getByTestId('invite-links-active').locator('[data-testid^="revoke:"]').first());
+    await dialog.getByTestId('invite-links-revoked').waitFor({ timeout: 30_000 });
+    await press(h, dialog.getByTestId('invite-links-back'));
+    await press(h, dialog.getByRole('button', { name: 'Cancel' }));
+    await outOfSettings(h, p);
+    return { said: 'revoked' };
+  },
+
+  /** A server paired with them, by the words it shows. */
+  async pairServer(h, { words }) {
+    const p = await h.page();
+    await atYou(h, p);
+    await press(h, p.getByTestId('your-servers-pair-open'));
+    await p.getByTestId('your-servers-words').fill(String(words));
+    await press(h, p.getByTestId('your-servers-pair-submit'));
+    const row = p.locator('[data-testid="settings-your-servers"] [data-testid^="your-server:"]').first();
+    await row.waitFor({ timeout: 90_000 });
+    const said = (await row.textContent())?.replace(/\s+/g, ' ').trim();
+    await outOfSettings(h, p);
+    return { said };
+  },
+
+  // With a browser alone, at a server's own page.
+
+  /** An account made on the server: an address proved by a passcode it mails (`code`, once it has come), and a passkey. */
+  async askForAccount(h, { email }) {
+    const p = await h.page();
+    // A passkey authenticator of this browser's own: a laptop's, unlocked by its owner's touch.
+    const cdp = await p.context().newCDPSession(p);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, hasPrf: true } as never });
+    await p.goto(`${h.url}/auth/`);
+    await press(h, p.getByTestId('auth-new-account'));
+    await p.getByTestId('auth-email').fill(String(email));
+    await press(h, p.getByTestId('auth-send-passcode'));
+    await p.getByTestId('auth-passcode').waitFor({ timeout: PACE });
+    return { said: 'asked for a passcode' };
+  },
+  async makeAccount(h, { code, called }) {
+    const p = await h.page();
+    await p.getByTestId('auth-passcode').fill(String(code));
+    await press(h, p.getByTestId('auth-passcode-go'));
+    await p.getByTestId('auth-name').fill(String(called));
+    await press(h, p.getByTestId('auth-make-account'));
+    await p.getByTestId('auth-saved').check({ timeout: 60_000 });
+    await press(h, p.getByTestId('auth-recovery-continue'));
+    await p.getByRole('heading', { name: `Welcome, ${String(called)}` }).waitFor({ timeout: 60_000 });
+    return { said: 'account made' };
+  },
+  async signInAtServer(h) {
+    const p = await h.page();
+    await p.goto(`${h.url}/auth/`);
+    await press(h, p.getByTestId('auth-passkey'));
+    await p.locator('[data-testid="workspace-name"], [data-testid="no-workspace"]').first().waitFor({ timeout: 90_000 });
+    return { said: 'signed in' };
+  },
+  async signOutAtServer(h) {
+    const p = await h.page();
+    await atYou(h, p);
+    await press(h, p.getByTestId('sign-out'));
+    await p.waitForURL(/\/auth\//, { timeout: 60_000 });
+    return { said: 'signed out' };
   },
 
   // For a person played by hand (people.mjs do): one click, tap or typing, by what the page calls it.

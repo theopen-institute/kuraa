@@ -2,7 +2,7 @@
 // network sim's, decision 0921), for hours. It runs by itself; what it finds is in test-results/people/ (report.md,
 // findings.jsonl, evidence/, diary.jsonl, logs/).
 //
-//   node dev/people/people.mjs up [--hours 8] [--day 20] [--seed 1]   begin a run (the web client built already)
+//   node dev/people/people.mjs up [--hours 8] [--day 20] [--seed 1] [--only episodes]   begin a run (the web client built already)
 //   node dev/people/people.mjs status                                 how it stands, and what was found
 //   node dev/people/people.mjs look <who>                             a picture of their page, and what it shows
 //   node dev/people/people.mjs take|give <who>                        play them yourself; give them back to the script
@@ -11,6 +11,7 @@
 //   node dev/people/people.mjs befall <who> lid|travel|offline|quit|crash [<seconds>]
 //   node dev/people/people.mjs plant lose|double                      a fault made on purpose: the watch must find it
 //   node dev/people/people.mjs evening                                all quiet now, and reckoned
+//   node dev/people/people.mjs episode [<name>]                       the next episode, or one by name (episodes.ts), now
 //   node dev/people/people.mjs stop                                   end the run, the machine left for the next
 //   node dev/people/people.mjs down [--keep-machine]                  end it, and the machine it ran in
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -50,7 +51,7 @@ function up() {
   }
   // The container of a run that has ended, with this image, does for the next.
   const there = has(['container', 'exists', BOX]);
-  if (there && has(['exec', BOX, 'pgrep', '-f', 'dev/people/world.ts'])) {
+  if (there && has(['exec', BOX, 'pgrep', '-f', 'dev/people/world[.]ts'])) {
     say('a run is going already: people.mjs status, or people.mjs stop to end it.');
     exit(2);
   }
@@ -59,7 +60,7 @@ function up() {
   const image = `localhost/kuraa-people:${createHash('sha256').update(containerfile).update(playwright).digest('hex').slice(0, 12)}`;
   if (!has(['image', 'exists', image])) execFileSync('podman', [...via, 'build', '-t', image, '--build-arg', `PLAYWRIGHT=${playwright}`, '-f', join(HERE, 'Containerfile'), HERE], { stdio: 'inherit' });
   // What an earlier run found is kept beside, by when this one begins.
-  if (existsSync(OUT)) renameSync(OUT, `${OUT}-before-${new Date().toISOString().slice(0, 16).replace(':', '')}`);
+  if (existsSync(OUT)) renameSync(OUT, `${OUT}-before-${new Date().toISOString().slice(0, 19).replaceAll(':', '')}`);
   mkdirSync(OUT, { recursive: true });
   const files = execFileSync('git', ['ls-files', '-z', '-co', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\0').filter((f) => f && existsSync(join(ROOT, f)));
   if (there) podman(['rm', '-f', '-t', '1', BOX]);
@@ -85,7 +86,7 @@ function tell(path, body = {}) {
 }
 
 if (what === 'up') up();
-else if (what === 'stop') podman(['exec', BOX, 'pkill', '-TERM', '-f', 'dev/people/world.ts']);
+else if (what === 'stop') podman(['exec', BOX, 'bash', '-c', 'pkill -TERM -f "dev/people/world[.]ts"; for i in $(seq 40); do pgrep -f "dev/people/world[.]ts" > /dev/null || exit 0; sleep 0.5; done; pkill -KILL -f "dev/people/world[.]ts"']);
 else if (what === 'down') {
   spawnSync('podman', [...via, 'rm', '-f', '-t', '20', BOX], { stdio: 'inherit' });
   if (machined && !rest.includes('--keep-machine')) spawnSync('podman', ['machine', 'rm', '-f', MACHINE], { stdio: 'inherit' });
@@ -95,7 +96,8 @@ else if (what === 'do') tell('do', { who: rest[0], act: rest[1], args: rest[2] ?
 else if (what === 'tell') tell('tell', { beats: JSON.parse(readFileSync(rest[0], 'utf8')) });
 else if (what === 'befall') tell('befall', { who: rest[0], what: rest[1], s: rest[2] });
 else if (what === 'plant') tell('plant', { what: rest[0] });
+else if (what === 'episode') tell('episode', { name: rest[0] });
 else {
-  say('up, status, look, take, give, do, tell, befall, plant, evening, stop or down: see the top of dev/people/people.mjs');
+  say('up, status, look, take, give, do, tell, befall, episode, plant, evening, stop or down: see the top of dev/people/people.mjs');
   exit(2);
 }

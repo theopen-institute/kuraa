@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-227 not decided and 376 left for later, in 319 records.
+227 not decided and 376 left for later, in 320 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 26
@@ -1370,10 +1370,15 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](1125-what-the-people-sim-found-mended.md#later)):
 
-- A conflict met again while its passage is still being written is kept inside a new one, and that doubles at each exchange.
 - A comment saved in the moment before its document's room is replaced, and not yet sent to the host, is not carried into the new one, as unsent words are.
 - Words caught half typed by a commit (counted few for counted fewer) are not known for the same as the whole ones, where two devices apart both commit what one of them typed: a stray half sentence stays beside the whole.
 - A document deleted within a second of the app opening: the notice with Undo went as the workspace's files came, before it could be pressed.
+
+### [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) A conflict is a set of versions, never one within another
+
+*Later* ([Later](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md#later)):
+
+- Two sessions of a document meeting though people in both go on typing: neither gives way until one pauses (0077), so they go by commits meanwhile, and a conflict can be kept that a shared session would not have had.
 
 ## Identity, keys and permissions
 

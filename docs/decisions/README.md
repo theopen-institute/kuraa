@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 224 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 167 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 168 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 218 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
@@ -568,7 +568,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | # | Decision | Where it stands |
 |---|---|---|
 | [0007](0007-history-paths.md) | History entries carry the file's path at that commit | done |
-| [0025](0025-merging.md) | Merges read documents, and keep conflicts in them | done; changed by [0513](0513-the-header-merged-by-its-fields.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md) |
+| [0025](0025-merging.md) | Merges read documents, and keep conflicts in them | done; changed by [0513](0513-the-header-merged-by-its-fields.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md), [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) |
 | [0026](0026-commit-messages-and-history.md) | Automatic commits say what changed; history groups them | done; changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md), [0922](0922-a-named-version-is-always-a-commit.md) |
 | [0027](0027-room-seeds.md) | Rooms start from the file's git blob, the same way everywhere | done; changed by [0077](0077-one-leader-per-room.md) |
 | [0028](0028-peers.md) | Devices of one workspace sync with each other, without a server | done; changed by [0049](0049-joining-on-slow-networks.md), [0050](0050-networking-review.md), [0071](0071-network-review.md), [0077](0077-one-leader-per-room.md), [1066](1066-the-state-folder-sorted.md) |
@@ -594,7 +594,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0227](0227-libgit2-in-the-host.md) | libgit2 in the host | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0769](0769-packs-that-leave-past-versions-out.md) |
 | [0229](0229-the-merger-of-three.md) | Of three devices, work a merger holds is left to it | done; changed by [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) |
 | [0246](0246-the-lead-of-a-session.md) | The lead of a session: held by one device, known to all of it, taken from one that writes nothing | done; changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0865](0865-a-device-whose-git-is-busy-leads-no-session.md), [0866](0866-a-merger-that-merges-nothing-is-passed-over.md), [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) |
-| [0247](0247-merge-version-9.md) | Merge version 9: what both started from, blocks moved, prose rewrapped | done; changed by [0513](0513-the-header-merged-by-its-fields.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md), [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md), [1087](1087-a-sets-file-merged-by-its-settings.md) |
+| [0247](0247-merge-version-9.md) | Merge version 9: what both started from, blocks moved, prose rewrapped | done; changed by [0513](0513-the-header-merged-by-its-fields.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md), [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md), [1087](1087-a-sets-file-merged-by-its-settings.md), [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) |
 | [0248](0248-libgit2-the-core-git-beside-it-on-servers.md) | libgit2 the host's git everywhere; the git program beside it on servers | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0968](0968-the-git-program-runs-nothing-a-repository-names.md) |
 | [0253](0253-libgit2-keeps-the-working-tree.md) | libgit2 keeps the working tree and index | done |
 | [0255](0255-libgit2-keeps-settings-and-remotes.md) | libgit2 keeps settings and remotes, and makes repositories | done |
@@ -698,7 +698,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) | A merger that merges nothing is passed over | done |
 | [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) | Pairing words of your own go through your relays, and a link with no server says so | done; changed by [0876](0876-the-invite-and-move-pages-say-less.md) |
 | [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | in progress; changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md), [1079](1079-a-phone-open-for-seconds-still-syncs.md), [1081](1081-history-read-through-a-little-at-a-time.md) |
-| [0892](0892-merge-version-12-fewer-conflicts-kept.md) | Merge version 12: fewer conflicts kept for nothing | done; changed by [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md) |
+| [0892](0892-merge-version-12-fewer-conflicts-kept.md) | Merge version 12: fewer conflicts kept for nothing | done; changed by [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md), [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) |
 | [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md) | Merge version 13: a change both made taken once where a word repeats | done |
 | [0896](0896-behind-since-the-oldest-work-it-lacks.md) | Behind since the oldest work it lacks | done |
 | [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) | A fetch waits to be let in, and a refusal says why | done; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md) |
@@ -734,6 +734,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1110](1110-your-settings-on-random-histories.md) | Your settings on random histories, and what does not hold | done |
 | [1125](1125-what-the-people-sim-found-mended.md) | What the people sim found, mended: words kept as the leading device goes, and thirteen more | done |
 | [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) | A DHT node kept once, and a meeting place announced as someone comes | done |
+| [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) | A conflict is a set of versions, never one within another | done |
 
 ## Identity, keys and permissions
 

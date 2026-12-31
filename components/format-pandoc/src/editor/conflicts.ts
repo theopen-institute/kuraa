@@ -6,7 +6,7 @@
 // the document is edited as usual, and so are the versions themselves.
 import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { Fragment, type Node as PMNode } from 'prosemirror-model';
-import { TextSelection, type Command } from 'prosemirror-state';
+import { Plugin, TextSelection, type Command } from 'prosemirror-state';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import { isConflictAttrs, isOriginalAttrs, isVersionAttrs } from '../merge.js';
 import { classesOf } from '../looks.js';
@@ -66,6 +66,42 @@ export const nextConflict: Command = (state, dispatch, view) => {
   return true;
 };
 
+/** How many characters two texts begin with alike. */
+function alike(a: string, b: string): number {
+  let n = 0;
+  while (n < a.length && a[n] === b[n]) n++;
+  return n;
+}
+
+/**
+ * A conflict come over the passage being typed in (1127): the passage is in it now as a version, and the cursor, its
+ * paragraph gone, was left at the end of the block, in what both started from: what was typed next went there, and
+ * with it as a version was chosen. Put back where it was in the text it was in.
+ */
+export function cursorInOwnVersion(ctx: Pick<EditorContext, 'isRemote'>): Plugin {
+  return new Plugin({
+    appendTransaction: (trs, old, state) => {
+      if (!old.selection.empty || !trs.some((t) => t.docChanged && ctx.isRemote(t))) return null;
+      const [was, now] = [old.selection.$head, state.selection.$head];
+      const before = was.parent.isTextblock ? was.parent.textBetween(0, was.parentOffset, null, '\ufffc') : '';
+      if (!before || now.parent.textBetween(0, now.parentOffset, null, '\ufffc') === before) return null;
+      let depth = now.depth;
+      while (depth > 0 && !(now.node(depth).type.name === DIV && isConflictAttrs(String(now.node(depth).attrs.attrs)))) depth--;
+      if (!depth) return null;
+      let best: { at: number; n: number } | null = null;
+      now.node(depth).descendants((node, pos) => {
+        if (node.type.name === DIV && isOriginalAttrs(String(node.attrs.attrs))) return false;
+        if (!node.isTextblock) return true;
+        const n = alike(before, node.textBetween(0, node.content.size, null, '\ufffc'));
+        if (n && n > (best?.n ?? 0)) best = { at: now.start(depth) + pos + 1 + n, n };
+        return false;
+      });
+      const to = best as { at: number; n: number } | null;
+      return to ? state.tr.setSelection(TextSelection.create(state.doc, to.at)) : null;
+    },
+  });
+}
+
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) => {
   const e = document.createElement(tag);
   e.className = className;
@@ -104,13 +140,16 @@ function resolve(view: EditorView, pos: number, keep: number[]): void {
 class ConflictView implements NodeView {
   dom: HTMLElement;
   contentDOM: HTMLElement;
+  private readonly title: HTMLElement;
 
   constructor(node: PMNode, view: EditorView, getPos: () => number | undefined, readOnly: boolean) {
     this.dom = el('div', 'format-pandoc-conflict');
     this.dom.dataset.testid = 'conflict';
     const bar = el('div', 'format-pandoc-conflict-bar');
     bar.contentEditable = 'false';
-    bar.append(el('span', 'format-pandoc-conflict-title', 'Two versions of this passage'));
+    this.title = el('span', 'format-pandoc-conflict-title');
+    this.say(node);
+    bar.append(this.title);
     if (!readOnly) {
       bar.append(button('Keep both', 'Keep both versions, one after the other', 'conflict-keep-both', () => {
         const pos = getPos();
@@ -126,11 +165,20 @@ class ConflictView implements NodeView {
     }
     this.contentDOM = el('div', 'format-pandoc-conflict-versions');
     this.dom.append(bar, this.contentDOM);
-    void node;
+  }
+
+  /** How many versions there are to choose from: two, or more where more people changed it (1127). */
+  private say(node: PMNode): void {
+    let n = 0;
+    node.forEach((child) => void (n += isVersionAttrs(String(child.attrs.attrs)) ? 1 : 0));
+    const text = n > 2 ? `${n} versions of this passage` : 'Two versions of this passage';
+    if (this.title.textContent !== text) this.title.textContent = text;
   }
 
   update(node: PMNode): boolean {
-    return node.type.name === DIV && isConflictAttrs(String(node.attrs.attrs));
+    if (node.type.name !== DIV || !isConflictAttrs(String(node.attrs.attrs))) return false;
+    this.say(node);
+    return true;
   }
 
   stopEvent(e: Event): boolean {

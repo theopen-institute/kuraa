@@ -79,3 +79,42 @@ test('a conflict block shows both versions, and choosing settles it for everyone
     await host.close();
   }
 });
+
+test('a conflict come over the passage being typed in: typing goes on in one’s own version, and nothing goes to what both started from (1127)', async ({ browser }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-conflicts-'));
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir });
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Bo');
+  git('config', 'user.email', 'bo@example.org');
+  const text = (last: string) => `# Tides\n\nThe first paragraph.\n\n${last}\n`;
+  writeFileSync(join(dir, 'notes.md'), text('The council m'));
+  git('add', '-A');
+  git('commit', '-q', '-m', 'Begun');
+  const host = await startHost({ features: standardFeatures, manifests: standardManifests,
+    dir,
+    staticDir: fileURLToPath(new URL('../../../apps/web/dist', import.meta.url)),
+    timings: { flushMs: 200, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 1000 },
+  });
+  try {
+    const page = await (await ownContext(browser)).newPage();
+    await page.goto(`${host.url}/?token=${host.token}&name=Ada`);
+    await page.getByTestId('file:notes.md').click();
+    const editor = page.getByTestId('editor');
+    await editor.getByText('The council m').click();
+    await page.keyboard.press(KEYS.lineEnd);
+    const typing = page.keyboard.type('easured the tide by hand all that winter, and nobody wrote it down', { delay: 40 });
+    await page.waitForTimeout(700);
+    // Bo's commit, come as another device's does: the file as committed, while Ada types on.
+    writeFileSync(join(dir, 'notes.md'), text('The council mentions a list of boats.'));
+    git('commit', '-q', '-am', 'Bo went on');
+    await typing;
+    const conflict = editor.getByTestId('conflict');
+    await expect(conflict).toHaveCount(1);
+    await expect(conflict.getByTestId('conflict-version')).toHaveCount(2);
+    await expect(conflict.getByTestId('conflict-version').nth(0)).toContainText('The council measured the tide by hand all that winter, and nobody wrote it down');
+    await expect(conflict.getByTestId('conflict-version').nth(1)).toContainText('The council mentions a list of boats.');
+    await expect(conflict.getByTestId('conflict-original')).not.toContainText('wrote it down');
+  } finally {
+    await host.close();
+  }
+});

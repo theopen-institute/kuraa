@@ -47,13 +47,21 @@ describe('whether a room holds what its files do not (1000 A3)', () => {
     const rec = newRecord({ key: 'main:a.md', path: 'a.md', branch: 'main', type, baseCommit: null, previous: plain.parse('Hello\n'), lastHash: blobId('Hello\n'), state: null, dirty: true }, 'ws', null);
     let text = 'Hello\n';
     const beside = new Map<string, { text: string | null }>();
-    const host = { features: { ownFilesOf: async () => [], companionTexts: () => beside }, resolvePath: (p: string) => p };
+    // What git had of a comment before a commit took it away with its document (1120); null: never committed.
+    let tookAway: string | null = null;
+    const git = { has: async () => false, log: async () => (tookAway === null ? [] : [{ oid: 'c2' }]), commit: async () => ({ parents: ['c1'] }) };
+    const host = { git, textAt: async () => tookAway, features: { ownFilesOf: async () => [], companionTexts: () => beside }, resolvePath: (p: string) => p };
     const port = { current: () => text, featureView: () => ({}), parsedOf: () => rec.previous };
     const saving = new Saving(host as never, port as never);
     // Edits that came to nothing.
     expect(await saving.holdsUnwritten(rec)).toBe(false);
     // A comment not yet written, the text as it was.
     beside.set('a.md.comments/@ada.json', { text: '{}' });
+    expect(await saving.holdsUnwritten(rec)).toBe(true);
+    // Taken away by a commit as it is here: not to be written again. Changed since: it is.
+    tookAway = '{}';
+    expect(await saving.holdsUnwritten(rec)).toBe(false);
+    tookAway = '{"older":true}';
     expect(await saving.holdsUnwritten(rec)).toBe(true);
     beside.clear();
     text = 'Hello there\n';

@@ -23,12 +23,15 @@ import { episodes, type Episode, type Stage } from './episodes.js';
 import { Watch, type Kept } from './watch.js';
 import { between, pick, rngOf } from './words.js';
 
-const { values } = parseArgs({ options: { hours: { type: 'string', default: '8' }, day: { type: 'string', default: '20' }, seed: { type: 'string', default: '1' }, only: { type: 'string' }, 'at-once': { type: 'string', default: '5' }, meet: { type: 'string', default: '3' } } });
+const { values } = parseArgs({ options: { older: { type: 'string' }, hours: { type: 'string', default: '8' }, day: { type: 'string', default: '20' }, seed: { type: 'string', default: '1' }, only: { type: 'string' }, 'at-once': { type: 'string', default: '5' }, meet: { type: 'string', default: '3' } } });
 const SEED = Number(values.seed);
 const DAY_MS = Number(values.day) * 60_000;
 const END = Date.now() + Number(values.hours) * 3_600_000;
 const AT_ONCE = Number(values['at-once']);
 const MEET = Number(values.meet);
+/** A released Kuraa, unpacked (people.mjs, --older): what everyone is on at first, until the day they update. */
+const OLDER = values.older;
+const DAYS = Math.max(1, Math.floor((Number(values.hours) * 60) / Number(values.day)));
 const OUT = '/out';
 const SIM = '/sim';
 const ROOT = process.cwd();
@@ -166,10 +169,29 @@ const inHome = (name: string) => {
 let started = 0;
 const node = (m: Machine, label: string, script: string, args: string[], env: Record<string, string> = {}) =>
   // Each computer called by its own name: Kuraa calls a device by its computer's until told otherwise.
-  runIn(m.ns, `${m.name} ${label}`, 'unshare', ['--uts', 'sh', '-c', 'hostname "$0" && exec "$@"', m.name, 'node', '--import', 'tsx', join(ROOT, script), ...args], { env: { HOME: join(SIM, m.name), KURAA_TOKEN: TOKEN, KURAA_CATALOGUE_URL: 'off', ...env }, log: join(OUT, 'logs', `${m.name}-${label}-${++started}.log`), cwd: ROOT });
+  runIn(m.ns, `${m.name} ${label}`, 'unshare', ['--uts', 'sh', '-c', 'hostname "$0" && exec "$@"', m.name, 'node', '--import', 'tsx', resolvePath(ROOT, script), ...args], { env: { HOME: join(SIM, m.name), KURAA_TOKEN: TOKEN, KURAA_CATALOGUE_URL: 'off', ...env }, log: join(OUT, 'logs', `${m.name}-${label}-${++started}.log`), cwd: ROOT });
+
+/** On which day each device and server updates, by its name: in the first two thirds of the run, some of them never. */
+const updates = new Map<string, number>();
+const updated = new Set<string>();
+/**
+ * Kuraa started on a computer, as its host or as a server: the release it is still on, or this checkout's from the first
+ * time it starts on the day it updates or after, as an app put in place is run at its next start.
+ */
+function kuraa(m: Machine, label: string, role: 'host' | 'server', args: string[], env: Record<string, string> = {}): Run {
+  const on = OLDER ? updates.get(m.name) : undefined;
+  if (OLDER && on !== undefined && day < on) return node(m, label, join(OLDER, 'kuraa-host.mjs'), [...(role === 'server' ? ['server'] : []), ...args], env);
+  if (on !== undefined && label === role && !updated.has(m.name)) {
+    updated.add(m.name);
+    log(m.name, 'is updated', { said: `from ${OLDER!.split('/').at(-1)}` });
+  }
+  return node(m, label, role === 'server' ? 'apps/kuraa/src/main.ts' : 'apps/kuraa/src/host-cli.ts', args, env);
+}
+/** The page a computer's Kuraa serves: its own version's. */
+const page = (name: string) => join(OLDER && day < (updates.get(name) ?? 0) ? join(OLDER, 'web') : join(ROOT, 'apps/web/dist'));
 
 async function startHost(b: Body): Promise<void> {
-  b.host = node(b.machine, 'host', 'apps/kuraa/src/host-cli.ts', ['--workspaces', join(SIM, b.p.name, 'Workspaces'), '--port', String(PORT), '--static', join(ROOT, 'apps/web/dist'), ...BOOTSTRAP]);
+  b.host = kuraa(b.machine, 'host', 'host', ['--workspaces', join(SIM, b.p.name, 'Workspaces'), '--port', String(PORT), '--static', page(b.p.name), ...BOOTSTRAP]);
   if (!(await b.host.waitFor(/ready:|open:/, 120_000))) throw new Error(`${b.p.name}'s host did not start: ${b.host.lines.slice(-4).join(' / ')}`);
   b.wellSince = Date.now();
 }
@@ -325,8 +347,8 @@ class Place {
   }
   async start(): Promise<void> {
     if (this.run && this.run.code === undefined) return;
-    const web = this.s.web ? ['--name', this.s.label, '--web-domain', 'localhost', '--behind-proxy', '--trust-proxy', '11.0.0.0/8', '--web-host', '0.0.0.0', '--web-port', String(WEB_PORT), '--static', join(ROOT, 'apps/web/dist'), '--accounts', '--mail-from', 'server@sim.invalid'] : [];
-    this.run = node(this.machine, 'server', 'apps/kuraa/src/main.ts', ['--public-address', this.s.address, ...BOOTSTRAP, ...web], { KURAA_SMTP: 'smtp://127.0.0.1:2525' });
+    const web = this.s.web ? ['--name', this.s.label, '--web-domain', 'localhost', '--behind-proxy', '--trust-proxy', '11.0.0.0/8', '--web-host', '0.0.0.0', '--web-port', String(WEB_PORT), '--static', page(this.name), '--accounts', '--mail-from', 'server@sim.invalid'] : [];
+    this.run = kuraa(this.machine, 'server', 'server', ['--public-address', this.s.address, ...BOOTSTRAP, ...web], { KURAA_SMTP: 'smtp://127.0.0.1:2525' });
     if (!(await this.run.waitFor(/bring a workspace here/, 120_000))) throw new Error(`${this.s.label} did not start: ${this.run.lines.slice(-3).join(' / ')}`);
     this.away = false;
   }

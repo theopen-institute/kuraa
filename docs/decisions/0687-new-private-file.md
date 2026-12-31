@@ -6,7 +6,7 @@ changes: [0110]
 # 0687 · New private file, and the owner's list by audience
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0776](0776-only-you-to-read-and-no-default-row.md) and [1111](1111-ten-more-open-questions-answered-again.md).
+> Changed by [0776](0776-only-you-to-read-and-no-default-row.md), [1111](1111-ten-more-open-questions-answered-again.md) and [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).
 <!-- /made -->
 
 > Changes [0110](0110-the-owner-reads-everything.md)'s *No Only you*: a file may be read by its maker alone (and, as
@@ -66,6 +66,6 @@ and people get the tidiness of files that are theirs.
 ## Not decided
 
 - Search, links and graph views may still find the owner's not-listed files: only the file list (and what is chosen
-  from it, as quick open) leaves them out.
+  from it, as quick open) leaves them out. *Decided against in [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md): search finds what you may read.*
 - A **New private folder**: a folder's Permissions… may now leave its maker alone, but ＋ offers no such item.
   *Done in [1111](1111-ten-more-open-questions-answered-again.md)*, for the owner and admins.

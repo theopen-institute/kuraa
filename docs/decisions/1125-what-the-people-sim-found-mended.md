@@ -5,6 +5,10 @@ changes: [0077, 1119]
 ---
 # 1125 · What the people sim found, mended: words kept as the leading device goes, and thirteen more
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) and [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md).
+<!-- /made -->
+
 > After the first night of [1119](1119-people-simulated.md), the owner: *"fix all remaining bugs observed"*.
 
 **Status: asked for by the owner (2026-12-31); built.**

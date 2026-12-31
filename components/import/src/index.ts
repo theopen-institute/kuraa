@@ -107,7 +107,11 @@ export const importFeature = defineHost({
           } catch (e) {
             throw routeError('unprocessable', `${file} could not be read: ${(e as Error).message}`);
           }
-          const plan = await planScrivener(project, name, s.files, (n, b) => ctx.convert(n, b), { snapshots: body.snapshots ?? false });
+          const plan = await planScrivener(project, name, s.files, (n, b) => ctx.convert(n, b), {
+            snapshots: body.snapshots ?? false,
+            // Whether a folder's text is shown as the folder's here (0147): its component on.
+            folderTexts: ctx.folderText('', ['index.md']) !== null,
+          });
           folder = plan.folder;
           left = plan.left;
         } else {

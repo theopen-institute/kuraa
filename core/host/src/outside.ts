@@ -36,7 +36,7 @@ export interface OutsidePort {
   leadUnheld(rec: RoomRecord): Promise<boolean>;
   /** Whether a room this device leads holds edits its files do not: its text, or what features keep beside it (saving.ts). */
   holdsUnwritten(rec: RoomRecord): Promise<boolean>;
-  takenByCommit(path: string): Promise<string | null | undefined>;
+  takenByCommit(path: string, space: string | null): Promise<string | null | undefined>;
   /** A path changed outside the app: committed once it settles, where no room holds it (outside-files.ts, 0373). */
   commitSoon(path: string): void;
 }
@@ -204,7 +204,7 @@ export class OutsideChanges {
   private async fileGone(turn: Turn, rec: RoomRecord): Promise<void> {
     if (rec.draft || !(await this.host.folder.here())) return;
     if (!leads(rec) && rec.uncommitted) return;
-    const to = await this.port.takenByCommit(rec.path);
+    const to = await this.port.takenByCommit(rec.path, rec.openedIn);
     // This person's own files written from the room (0082): committed once it is closed, as they are.
     const beside = [...rec.companions];
     const taken = await this.port.leadUnheld(rec);

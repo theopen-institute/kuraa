@@ -310,6 +310,8 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
     read: async (path) => files.get(path) ?? null,
     readBytes: async (path) => fileBytes.get(path) ?? (files.has(path) ? new TextEncoder().encode(files.get(path)) : null),
     live: async (path) => o.live?.[path] ?? null,
+    // Its text stands for it: another once it is changed.
+    stamp: async (path) => files.get(path) ?? null,
     exportStyles: async () => o.exportStyles ?? [],
     otherWorkspaces: {
       styles: async () => {

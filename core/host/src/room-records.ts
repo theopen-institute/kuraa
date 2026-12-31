@@ -204,6 +204,8 @@ export class RoomRecord {
   #openedIn: string | null;
   #gone: boolean | undefined;
   #marked: boolean | undefined;
+  #editedHere = false;
+  #handedOn = false;
   /** Companions' text kept with edits not written when the host last stopped: the room's features start from these. */
   get keptCompanions(): Record<string, string | null> | null {
     return this.#keptCompanions;
@@ -227,6 +229,14 @@ export class RoomRecord {
   get gone(): boolean | undefined {
     return this.#gone;
   }
+  /** The lead of its session handed on to another device as the host stops. */
+  get handedOn(): boolean {
+    return this.#handedOn;
+  }
+  /** What it holds and its file does not is all other devices', the lead handed on to one of them: nothing for this one to keep. */
+  get othersToWrite(): boolean {
+    return this.#handedOn && !this.#editedHere;
+  }
   /** Noted in the room cache as written and not yet committed (markWritten), for a host that stops before its commit. */
   get marked(): boolean | undefined {
     return this.#marked;
@@ -245,7 +255,7 @@ export class RoomRecord {
     this.#previous = init.previous;
     this.#lastHash = init.lastHash;
     this.#state = init.state;
-    this.#dirty = init.dirty ?? false;
+    this.#dirty = this.#editedHere = init.dirty ?? false;
     this.#needsOutsideCheck = init.needsOutsideCheck ?? false;
     this.#keptCompanions = init.keptCompanions ?? null;
     this.#draft = init.draft;
@@ -438,6 +448,17 @@ export class RoomRecord {
   /** Edited (by someone in it, a change merged in, an edit made from outside it): the room holds what its file does not, to be written. */
   edited(): void {
     this.#dirty = true;
+    this.#editedHere = true;
+  }
+
+  /** Edited on another device, which holds the edit: to be written, by whoever leads the session. */
+  editedElsewhere(): void {
+    this.#dirty = true;
+  }
+
+  /** The lead of its session handed on as the host stops: what other devices type is no longer this one's to write, or to keep. */
+  handOn(): void {
+    this.#handedOn = true;
   }
 
   /**
@@ -446,11 +467,13 @@ export class RoomRecord {
    */
   editsTaken(): void {
     this.#dirty = false;
+    this.#editedHere = false;
   }
 
   /** Left, in a session another device led: what it held is that device's to write, not this one's. */
   editsLeftToLeader(): void {
     this.#dirty = false;
+    this.#editedHere = false;
   }
 
   /** Its file (or a companion of it, 0082) holds what no commit does: to be committed. */

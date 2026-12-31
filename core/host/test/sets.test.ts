@@ -76,6 +76,15 @@ describe('document sets', () => {
     expect(read('todo/report.md')).toBe('The quarterly one.\n');
   });
 
+  it('gives a document as it is once its file is changed by another program, those beside it as they were', async () => {
+    await post('set', { folder: 'todo', properties: [DONE] });
+    const items = async () => ((await (await api('/api/features/sets/set?folder=todo')).json()) as { items: { path: string; body: string }[] }).items.map((i) => i.body);
+    expect(await items()).toEqual(['Semi-skimmed, two litres.', 'The quarterly one.']);
+    writeFileSync(join(dir, 'todo/report.md'), 'The yearly one!!!!\n');
+    expect(await items()).toEqual(['Semi-skimmed, two litres.', 'The yearly one!!!!']);
+    expect(await items()).toEqual(['Semi-skimmed, two litres.', 'The yearly one!!!!']);
+  });
+
   it('keeps a set’s columns and list, and refuses a new set where a folder is', async () => {
     await post('set', { folder: 'todo', properties: [DONE] });
     const r = await post('set', {

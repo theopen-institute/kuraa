@@ -19,7 +19,7 @@
       "features": ["sets"]
     },
     "requires": {
-      "kuraa.host": "6.10",
+      "kuraa.host": "6.12",
       "kuraa.drag": "1.0",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.11",

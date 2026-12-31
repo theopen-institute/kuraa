@@ -40,6 +40,7 @@ import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { fedBy } from './feedSays.js';
 import { useNotificationList, useWhileLooking, waitingOf } from './notificationList.js';
+import { useOwnWindows } from './ownWindows.js';
 import { useRenames } from './renames.js';
 import { RecentFiles } from './recentFiles.js';
 import { notYoursOf } from './notYours.js';
@@ -755,7 +756,7 @@ watch(scope, () => {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, workspaceAdded, newWorkspace, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, workspaceAdded, newWorkspace, openYours, copyYours, copyAsked, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
   hub,
   chosen,
   canAdd,
@@ -775,6 +776,10 @@ const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, w
   claiming,
   historyKey,
 });
+// Yours asked for here before the page was closed, and not here yet (1140): copied now.
+watch(hubKnown, (known) => {
+  if (known && canAdd.value) void copyAsked();
+}, { immediate: true });
 
 // A workspace and a document opened from outside the page (0391: a notification clicked, a link from another app), a
 // file's row dragged out of it (0469), and a link to the open document copied (0502) (externalOpen.ts).
@@ -1364,6 +1369,17 @@ const { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab,
     const was = document.activeElement;
     if (was instanceof HTMLElement && !pane?.contains(was)) was.blur();
   }),
+});
+// Windows of their own opened again as the desktop app starts (1137, ownWindows.ts).
+useOwnWindows({
+  shell: props.shell,
+  own: ownWindow,
+  workspaces: () => (hubKnown.value ? (hub.value ?? []).map((w) => w.id) : null),
+  shown: () => {
+    const t = ready.value ? tabOf(layout.value.active) : null;
+    if (!t || t.kind === 'making' || (t.kind === 'file' && drafts.value.has(t.path))) return null;
+    return { ...(chosen.value ? { workspace: chosen.value } : {}), shows: L.targetOf(t) as unknown as Json };
+  },
 });
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.

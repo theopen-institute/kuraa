@@ -26,12 +26,13 @@ export interface RoomClosingPort {
   unmarkWritten(rec: RoomRecord): Promise<void>;
   removeUnsaved(key: string): Promise<void>;
   discardUnsaved(key: string): Promise<void>;
+  writeUnsaved(entry: Unsaved): Promise<void>;
   /** Every room whose edits a host before this one kept (0823), and those edits, read by the file's type. */
   keptEntries(): Promise<KeptEntry[]>;
   readUnsaved(key: string, type: DocumentType): Promise<Unsaved | null>;
   setAsideInSpace(turn: Turn, path: string, space: string, bytes: Buffer, by: string): Promise<string>;
   addedBy(rev: string, path: string): Promise<string | null>;
-  takenByCommit(path: string): Promise<string | null | undefined>;
+  takenByCommit(path: string, space: string | null): Promise<string | null | undefined>;
   featureView(rec: RoomRecord): FeatureView | null;
   parsedOf(rec: RoomRecord, doc: ParsedDocument['doc']): ParsedDocument;
   /** This person's own files beside a room another device leads, written and committed (saving.ts). */
@@ -45,7 +46,7 @@ const WENT_KEPT = 200;
 
 /** Rooms closed for good. */
 export class RoomClosing {
-  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'git' | 'spaces' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'filesChanged' | 'features' | 'commitIntoSpace' | 'commitPaths' | 'serial' | 'textAt' | 'branchName' | 'dropRoom' | 'typeFor'>, private readonly port: RoomClosingPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'git' | 'spaces' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'filesChanged' | 'features' | 'commitIntoSpace' | 'commitPaths' | 'serial' | 'textAt' | 'branchName' | 'dropRoom' | 'typeFor' | 'refFor'>, private readonly port: RoomClosingPort) {}
 
   /** Where the files of rooms closed for good went, by the room's key: for a page on its way to one as it closed (1125). */
   private readonly went = new Map<string, string | null>();
@@ -97,8 +98,8 @@ export class RoomClosing {
 
   /**
    * Edits kept for a file whose room is not open (a host before this one stopped with them, 0823), the file renamed or
-   * deleted now: written beside it (where it goes, or where it was), as folderGone keeps a room's, never let go of with
-   * the file (0832). Whether they may be let go of now: not where this device no longer reads them as kept (left in the
+   * deleted now: renamed, kept for it under its new name (keptAlong); else written beside where it was, as folderGone
+   * keeps a room's, never let go of with the file (0832). Whether they may be let go of now: not where this device no longer reads them as kept (left in the
    * room cache, as keepOrphaned leaves them).
    */
   private async keepUnopened(turn: Turn, key: string, path: string, to: string | null): Promise<boolean> {
@@ -111,8 +112,24 @@ export class RoomClosing {
     }
     const kept = await this.port.readUnsaved(key, type);
     if (!kept) return true;
+    if (to && (await this.keptAlong(kept, to))) return true;
     const aside = await this.keepBeside(turn, this.host.spaces?.spaceOf(path) ?? null, kept.pending, to ?? path, 'unsaved');
     this.host.log(`edits kept for ${path}, ${to ? `renamed to ${to}` : 'deleted'} before its room was opened again: written as ${aside}`);
+    return true;
+  }
+
+  /**
+   * Edits kept for a file renamed to `to` before its room was opened again, kept for it there: taken up as it is next
+   * opened, merged with what it says by then, as they would be had it kept its name. Never a second document of it.
+   * False where that is not for them: a file of another kind, or with edits of its own kept.
+   */
+  private async keptAlong(kept: Unsaved, to: string): Promise<boolean> {
+    const key = recordKey(kept.branch, to);
+    if (this.host.typeFor(to)?.id !== kept.typeId || this.port.rooms().get(key) || (await this.port.keptEntries()).some((e) => e.key === key)) return false;
+    // This person's own files beside it (0082), named for the document, go by its new name too.
+    const companions = kept.companions && Object.fromEntries(Object.entries(kept.companions).map(([c, text]) => [c.startsWith(kept.path) ? `${to}${c.slice(kept.path.length)}` : c, text]));
+    await this.port.writeUnsaved({ ...kept, key, path: to, ...(companions ? { companions } : {}) });
+    this.host.log(`edits kept for ${kept.path}, renamed to ${to} before its room was opened again: kept for it there`);
     return true;
   }
 
@@ -191,7 +208,7 @@ export class RoomClosing {
    */
   async folderGone(turn: Turn, rec: RoomRecord): Promise<void> {
     const now = () => rec.type.serialize(this.port.current(rec), rec.previous);
-    const taken = await this.port.takenByCommit(rec.path);
+    const taken = await this.port.takenByCommit(rec.path, rec.openedIn);
     let to = taken ?? (await this.movedOutside(rec));
     let text = now();
     const people = [...rec.contributors.values()];
@@ -247,7 +264,7 @@ export class RoomClosing {
     if (text === was || text === now) return true;
     let next = text;
     if (now !== was) {
-      const [last] = await this.host.git.log({ from: ['HEAD'], paths: [to], max: 1 });
+      const [last] = await this.host.git.log({ from: [this.host.refFor(to)], paths: [to], max: 1 });
       const names = [...rec.contributors.values()].map((u) => oneLine(u.name)).filter(Boolean);
       const sides: [MergeSide, MergeSide] = [{ by: names.join(', ') || 'Not yet committed' }, { by: (last && oneLine(last.author.name)) || 'A commit', ...(last ? { commit: last.oid } : {}) }];
       next = (rec.type.merge ? rec.type.merge(was, text, now, sides) : mergeLines(was, text, now, sides)).text;
@@ -279,9 +296,9 @@ export class RoomClosing {
   private commitThere(rec: RoomRecord, to: string, people: PresenceUser[], own: string[]): void {
     void this.host.serial(async (turn) => {
       const read = (p: string) => readNoFollow(this.host.resolvePath(p)).then((b) => b.toString('utf8'), () => null);
-      const [before, after] = [await this.host.textAt('HEAD', to), await read(to)];
+      const [before, after] = [await this.host.textAt(this.host.refFor(to), to), await read(to)];
       if (after === null) return;
-      const beside = this.host.features.describe(await Promise.all(own.map(async (path) => ({ path, before: await this.host.textAt('HEAD', path), after: await read(path) }))));
+      const beside = this.host.features.describe(await Promise.all(own.map(async (path) => ({ path, before: await this.host.textAt(this.host.refFor(to), path), after: await read(path) }))));
       await this.host.commitPaths(turn, [to, ...own], describeEdit(rec.type, to, before, after, people.map((u) => u.name), beside), people, [AUTOSAVE_TRAILER]);
     }).catch((e: Error) => this.host.log(`could not commit what was written in ${rec.path} at ${to}: ${e.message}`));
   }
@@ -290,6 +307,7 @@ export class RoomClosing {
    * Edits a host before this one kept for a file no room opens again (0823): its file renamed or deleted while no host
    * ran, or its branch gone. Written where they can be found, then forgotten:
    * - a draft's (a new document's, 0097) as the file it was to become, where nothing is there;
+   * - a file's renamed by a commit, for its room where it is now (keptAlong), where its readers are the same;
    * - any other's beside where the file was (`name.unsaved.md`, as folderGone keeps them), never as the file itself,
    *   which someone took away; those of a branch gone, beside where the file is on the branch checked out;
    * each for the readers its room was opened for: into its space, where that was one, never for more readers (a
@@ -318,6 +336,11 @@ export class RoomClosing {
         // while the file's going is not committed there): never written where plain git commits it for everyone. Where
         // that space cannot be written now, left in the room cache (the catch below) and tried again at the next start.
         const space = e.space || kept.space || this.host.spaces?.spaceOf(e.path) || null;
+        const went = here && !e.draft ? await this.port.takenByCommit(e.path, space) : null;
+        if (went && (this.host.spaces?.spaceOf(went) ?? null) === space && present(this.host.resolvePath(went, { link: 'self' })) && (await this.keptAlong(kept, went))) {
+          await this.port.discardUnsaved(e.key);
+          continue;
+        }
         let to: string;
         if (here && e.draft) {
           const abs = this.host.resolvePath(e.path);

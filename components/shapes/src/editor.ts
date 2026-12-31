@@ -27,7 +27,7 @@ import type { DocumentSemantics, NodeAttributes } from '@kuraa-writer/format-kit
 import { guardRefuses, shapePartName, type Shape, type ShapeField, type ShapeFinding, type ShapeMatch, type ShapePart } from './contract.js';
 import { checkDocument, type Checked } from './check.js';
 import { chooseDocument } from './choose.js';
-import { addGroup, addItem, deleteGroup, deleteItem, everyHolder, groupParent, holderAt, holderName, holdersOf, itemHolder, itemName, itemUnderHeading, moveGroupBy, moveItem, moveItemBy, ungroup, type Holder } from './lists.js';
+import { addGroup, addItem, deleteGroup, deleteItem, everyHolder, groupParent, holderAt, holderName, holdersOf, itemAtCursor, itemHolder, itemName, itemUnderHeading, moveGroupBy, moveItem, moveItemAtCursor, moveItemBy, ungroup, type Holder } from './lists.js';
 import { repairEdit } from './repairs.js';
 import { known } from './store.js';
 import { S } from './strings.js';
@@ -449,6 +449,15 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
     ]);
   }
 
+  /** The item at the cursor moved one place by its keys (1137), into the next category past its own's end; false in no item. */
+  function moveByKeys(view: EditorView, by: -1 | 1): boolean {
+    if (!editable) return false;
+    const holders = holdersNow(view.state);
+    if (!itemAtCursor(view.state, holders)) return false;
+    run(view, moveItemAtCursor(view.state, sem!, holders, by));
+    return true;
+  }
+
   /** A category's menu: moved up or down, taken away with what it holds kept, or deleted with it. */
   async function groupMenu(view: EditorView, at: HTMLElement, from: number) {
     const holders = holdersNow(view.state);
@@ -663,6 +672,7 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
 
   return {
     plugins: () => [plugin],
+    commands: { 'item-up': (view) => moveByKeys(view, -1), 'item-down': (view) => moveByKeys(view, 1) },
     destroy() {
       closed = true;
       clearTimeout(timer);

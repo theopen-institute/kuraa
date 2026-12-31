@@ -546,6 +546,40 @@ test('⌘W closes the tab in the main window, and the focused window elsewhere; 
   }
 });
 
+test('a document’s own window is opened again as the app next starts, showing what it last showed; one closed is not (1137)', async () => {
+  const dir = makeRepo();
+  const args = ['--open', dir];
+  const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
+  let app = await launchTauri({ args, data, timings: TIMINGS });
+  const own = async () => (await app.windows()).filter((w) => w.startsWith('window-'));
+  /** Open notes.md in a window of its own, from its row's menu, as the app draws it. */
+  const openWindow = async () => {
+    const before = (await own()).length;
+    await app.evaluate(inPage(`$t('file:notes.md').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 }));`));
+    await click(app, 'context:open-window');
+    await expect.poll(async () => (await own()).length).toBe(before + 1);
+  };
+  let quit = false;
+  try {
+    await openNotes(app);
+    await openWindow();
+    await openWindow();
+    const [gone, kept] = await own();
+    await app.menu('close-window', { focused: gone! });
+    await expect.poll(own).toEqual([kept]);
+    await app.quit();
+    quit = true;
+    app = await launchTauri({ args, data, timings: TIMINGS });
+    quit = false;
+    await expect.poll(own, { timeout: 30_000 }).toHaveLength(1);
+    const [again] = await own();
+    // Waited for so, as a script given to a page that is still loading is never answered.
+    await app.waitFor(inPage(`return !!$t('editor')?.textContent.includes('The tide');`), { timeout: 40_000, window: again });
+  } finally {
+    if (!quit) await app.quit();
+  }
+});
+
 /** The platform as latest.json names it. */
 const UPDATER_KEY = `${{ darwin: 'darwin', linux: 'linux', win32: 'windows' }[process.platform as string]}-${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}`;
 // On Windows pnpm is a .cmd, run through the shell, where an empty argument (`-p ''`, no password) would vanish: given as "".

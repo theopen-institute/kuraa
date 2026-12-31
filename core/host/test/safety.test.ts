@@ -533,6 +533,32 @@ describe('host safety', () => {
     expect(existsSync(journal)).toBe(false);
   });
 
+  it('edits kept for a file a commit renamed before its room was opened again are taken up under its new name, and make no second document (1136)', async () => {
+    await start();
+    const cache = join(journalOf(), '..');
+    const text = file();
+    await running.close();
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, `${createHash('sha1').update('main:notes.md').digest('hex')}.json`), JSON.stringify({
+      key: 'main:notes.md', path: 'notes.md', branch: 'main', typeId: pandocMarkdown.id, typeVersion: pandocMarkdown.version,
+      lastHash: git(dir, 'hash-object', 'notes.md'), text, pending: text.replace('Light rain', 'Kept, then renamed: Light rain'), baseCommit: git(dir, 'rev-parse', 'HEAD'),
+    }));
+    // Renamed elsewhere, twice, and what it says changed since.
+    git(dir, 'mv', 'notes.md', 'days.md');
+    git(dir, 'commit', '-q', '-m', 'Rename notes.md to days.md');
+    git(dir, 'mv', 'days.md', 'journal.md');
+    writeFileSync(join(dir, 'journal.md'), `${text}\nWritten since.\n`);
+    git(dir, 'commit', '-q', '-am', 'Rename days.md to journal.md');
+    await start();
+    const c = await connect('journal.md');
+    await until(() => c.read().textContent.includes('Kept, then renamed: Light rain'), 15_000, 'the edits kept, in the document renamed');
+    c.destroy();
+    await until(() => file('journal.md').includes('Kept, then renamed: Light rain'), 15_000, 'written');
+    expect(file('journal.md')).toContain('Written since.');
+    expect(existsSync(join(dir, 'notes.unsaved.md'))).toBe(false);
+    expect(existsSync(join(dir, 'notes.md'))).toBe(false);
+  });
+
   it('a new document’s edits kept are its file, where no room opens it again; those of a file still there are left to its room (0823)', async () => {
     await start();
     const cache = join(journalOf(), '..');

@@ -12,6 +12,7 @@ import type { HubApi, YourWorkspace } from './hubApi.js';
 import type { PersonShell } from './shell.js';
 import type { Settings } from './settings.js';
 import { suggestDeviceName } from './deviceName.js';
+import { useForApi } from './forApi.js';
 import PairingCode from './PairingCode.vue';
 import RecoveryPanel from './RecoveryPanel.vue';
 import type { FoundShown } from './hubPeople.js';
@@ -33,8 +34,12 @@ const error = ref<string | null>(null);
 const signedIn = shallowRef<{ name: string; email?: string; color?: string } | null>(null);
 /** Your settings still on their way from the other device. */
 const bringing = ref(false);
-/** Your workspaces your other devices hold (0376), as your settings brought them; those ticked, by id. */
-const yours = shallowRef<YourWorkspace[]>([]);
+/**
+ * Your workspaces your other devices hold (0376), asked for as long as this is shown (1128): their list is sealed, and
+ * the key to it, and what another device lists since, may come after your name has. Those ticked, by id.
+ */
+const { value: listed } = useForApi<YourWorkspace[] | null, HubApi>('yours to copy', () => props.hub, (h) => h.yourSettings.yours().catch(() => null), () => null, { pollMs: 2_000, enabled: () => !!signedIn.value });
+const yours = computed(() => listed.value ?? []);
 const ticked = ref<string[]>([]);
 
 /** This device's name as typed; null while it is the suggestion. */
@@ -95,14 +100,10 @@ async function bringSettings() {
       const s = await props.hub.yourSettings.you().catch(() => null);
       if (s?.name) {
         signedIn.value = { name: signedIn.value!.name, email: s.email, color: s.color };
-        // Your workspaces are listed in the same store (0376): here now with your settings.
-        yours.value = (await props.hub.yourSettings.yours().catch(() => null)) ?? [];
         return;
       }
       await new Promise((r) => setTimeout(r, 500));
     }
-    // Your settings not here yet: your workspaces your servers keep offered all the same (0806, step 3).
-    if (!stopped && !yours.value.length) yours.value = (await props.hub.yourSettings.yours().catch(() => null)) ?? [];
   } finally {
     bringing.value = false;
   }

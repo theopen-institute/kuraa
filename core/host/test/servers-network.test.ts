@@ -550,6 +550,19 @@ describe('a server in a workspace (0099)', () => {
     expect(spacesIn(dirS)).toBe('');
   }, 180_000);
 
+  it('in a sealed workspace, a server let in looks for no copy of its history: no one gives it one in the clear (1128)', async () => {
+    const { a, dirA } = await withServer();
+    await a.host.peers!.seal();
+    const logged: string[] = [];
+    const second = crypto.keyPair();
+    const dir = join(tmp('second'), 'notes');
+    await joinWorkspace({ dir, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), name: 'srv-2', person: null, signing: second, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, log: (m) => void logged.push(m) });
+    expect(logged.filter((m) => /trying another device|no copy of the workspace/.test(m))).toEqual([]);
+    expect(logged.at(-1)).toMatch(/let in by .*: its history comes from the workspace's devices or its sealed packs/);
+    expect(git(dir, 'for-each-ref', '--format=%(refname)', 'refs/heads/', 'refs/remotes/')).toBe('');
+    expect(git(dirA, 'log', '--format=%s')).toContain('Initial');
+  });
+
   it('in a sealed workspace, holds none of its history: lets go of its branches, carries the members’ sealed packs of it between members never online at once, and merges nothing (0757, step 2)', async () => {
     const { ada, adaKey, a, dirA, s, dirS } = await withServer();
     const bo = await person('Bo');

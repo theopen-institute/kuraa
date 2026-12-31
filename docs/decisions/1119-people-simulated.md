@@ -54,6 +54,25 @@ browser takes about 0.9 GB).
 3. Episodes of people, devices and servers. *Built.*
 4. More of what people do: moving between folders, pictures, permissions, private files, backups, export.
 
+## The first night (2026-12-31)
+
+> Three people for 33 days of theirs, about 5,800 acts and 2,900 sentences; their devices agreed each evening but one.
+
+What it found that is Kuraa's:
+
+- Comments deleted for everyone as the app quits, after their document's session moved to another device (two times, five comments). *Not mended.*
+- A document there twice, where a rename arrives over words not yet written (eight documents). *Not mended.*
+- A server's join that stood still for 86 seconds, one of two. *Not mended.*
+- Others' comments left behind by a deleted document. *Done in [1120](1120-others-comments-go-with-their-document.md).*
+- Smaller: a comment made just before a crash not committed until the next start; an error in the search's own cleaning;
+  `GET /api/peers` failing three times; an identity recovered over a hotspot finding no device, two times of three. *Not
+  looked into.*
+
+What it said that was its own mistake, mended since: a deleted document's comments counted as lost; a device used before
+its page was open again after a quit or a crash; a notice shown twice taken for one that stayed; a search for a comment's
+words; one document's copies said pair by pair. Two devices meeting by words at the café, which lets no UDP through, find
+no one: as designed, so no one tries it there.
+
 ## Later
 
 - Someone with a browser alone, brought into a workspace by the server's owner (Your servers › People), and writing there.

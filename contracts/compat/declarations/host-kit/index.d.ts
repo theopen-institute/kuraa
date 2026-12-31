@@ -2109,6 +2109,13 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
      */
     live(path: string): Promise<string | null>;
     /**
+     * What a file's text or bytes are known by, without reading them: another once the file has changed, so a part that
+     * keeps what it read of many files reads again only those that did. Null where there is no such file (as `read`'s: not
+     * a link, not a folder). Its file's: a document open in a room is as `live` has it.
+     * @since kuraa.host 6.12
+     */
+    stamp(path: string): Promise<string | null>;
+    /**
      * A file shown as it is (0198: a PDF) as text, where its format reads one (0213): its text as places in it are
      * counted (0202: what its view brings into view; a PDF's, its pages' text one after another), and where each of its
      * pages starts in it. Null where no shown type claims the file, its format reads no text, or it cannot be read
@@ -2949,7 +2956,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.11";
+    readonly 'kuraa.host': "6.12";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";

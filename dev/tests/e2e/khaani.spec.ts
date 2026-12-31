@@ -421,3 +421,40 @@ test('a project’s codes arranged: dragged under another and undone, moved by t
   expect(errors).toEqual([]);
   for (const p of [map, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
 });
+
+test('an item of a concept map moved by keys, past its category’s end into the next, and back (1137)', async ({ page }) => {
+  const run = Date.now().toString(36);
+  const folder = `khaani-keys-${run}`;
+  const map = `${folder}/Concept maps/care-${run}.md`;
+  for (const [path, content] of [
+    [`${folder}/.kuraa-khaani.yml`, '# Kuraa Khaani project\n'],
+    [map, `---\ntitle: Care ${run}\nkhaani-type: concept-map\n---\n\n## Observations\n\n## Arguments\n\n### Home\n\n- Care is work\n- Care is shared\n\n### Away\n\n- Care is paid\n\n## Next steps\n`],
+  ]) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
+  }
+  const text = () => readFileSync(join(E2E.dir, map), 'utf8');
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await openComponents(page, 'workspace');
+  if (!(await page.getByTestId('feature-khaani').isChecked())) await settingsSave(page, 'feature-khaani', true, '/api/features/khaani');
+  await page.getByTestId('settings-close').click();
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByRole('button', { name: `care-${run}`, exact: true }).or(page.getByRole('button', { name: `Care ${run}`, exact: true })).first().click();
+
+  const editor = page.getByTestId('editor');
+  await editor.getByText('Care is work', { exact: true }).click();
+  // The item's handle shows that the shape is read, and so that the keys have an item to move.
+  await expect(editor.getByRole('listitem').filter({ hasText: 'Care is work' }).getByTestId('shape-item-handle')).toBeAttached();
+  const down = await page.evaluate(() => (/Mac/.test(navigator.platform) ? 'Control+Meta+ArrowDown' : 'Alt+Shift+ArrowDown'));
+  await page.keyboard.press(down);
+  await expect.poll(text).toContain('- Care is shared\n- Care is work\n\n### Away');
+  await page.keyboard.press(down);
+  await expect.poll(text).toContain('- Care is shared\n\n### Away\n\n- Care is work\n- Care is paid');
+  // The cursor went with it: what is typed is in it.
+  await page.keyboard.press('End');
+  await page.keyboard.type(' too');
+  await expect.poll(text).toContain('- Care is work too\n- Care is paid');
+  await page.keyboard.press(down.replace('Down', 'Up'));
+  await expect.poll(text).toContain('- Care is shared\n- Care is work too\n\n### Away\n\n- Care is paid');
+  for (const p of [map, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
+});

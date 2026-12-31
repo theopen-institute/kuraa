@@ -245,6 +245,11 @@ describe('a Scrivener project', () => {
     expect(text(w.files, at('Notes/chapter-one.md'))).toBe('---\ntitle: Chapter One\n---\n\nCheck the tides.\n');
     expect(text(w.files, at('Notes/ideas.md'))).toBe('---\ntitle: Ideas\n---\n\nA book about the sea.\n');
     expect(text(w.files, at('Notes/.kuraa-order'))).toMatch(/\nideas\.md\nchapter-one\.md\n$/);
+    // Where a folder may have text of its own (0147): the chapter's is its folder's, titled, and not among its order.
+    const texts = writePlan((await planScrivener(readProject(SCRIVX(id, 'ID')), 'Coast', files, fakeConvert, { folderTexts: true })).folder, '', [], { id: me, name: 'Ada' });
+    expect(text(texts.files, at('Manuscript/Chapter One/index.md'))).toMatch(/^---\ntitle: Chapter One\nsynopsis: They arrive\.\n[\s\S]*Chapter text with a note/);
+    expect(text(texts.files, at('Manuscript/Chapter One/.kuraa-order'))).toMatch(/\nthe-quay\.md\ncut-scene\.md\n$/);
+    expect(texts.files.map((f) => f.path)).toContain(at(`Manuscript/Chapter One/index.md.annotations/@${me}.jsonld`));
     expect(left).toEqual(['1 item in Scrivener’s Trash', '1 web page kept in the project in a way that cannot be brought', 'snapshots (earlier versions Scrivener kept)']);
   });
 });

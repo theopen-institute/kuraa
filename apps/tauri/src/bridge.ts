@@ -169,7 +169,10 @@ if (isAppPage || config) {
           updateAnyway: () => void invoke('update_anyway'),
           // A document in a window of its own (1016): this hub's page again, told what to show with how to connect; the
           // shell opens only this window's own hub's.
-          ...(config ? { openWindow: (opens: WindowOpens) => (invoke('open_window', { page: windowPage(config, opens) }).catch((e: unknown) => console.error('[kuraa] the window could not be opened', e)), true) } : {}),
+          // The shell keeps what each shows, to open it again as the app next starts (1137).
+          windowsBefore: async () => (await invoke<unknown[]>('windows_before').catch(() => [])) as WindowOpens[],
+          windowShows: (opens: WindowOpens) => void invoke('window_shows', { opens }).catch(() => undefined),
+          ...(config ? { openWindow: (opens: WindowOpens) => (invoke('open_window', { page: windowPage(config, opens), opens }).catch((e: unknown) => console.error('[kuraa] the window could not be opened', e)), true) } : {}),
           // The Accounts menu's Sign Out begun for this window's person (true), or failed (false).
           onSigningOut: (show: (on: boolean) => void) => listen('signing-out', (on) => show(on === true)),
         }

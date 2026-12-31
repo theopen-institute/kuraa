@@ -393,6 +393,7 @@ export class Peers {
     members: () => {
       this.sync.retryNow();
       this.rooms?.rulesMoved?.();
+      void this.host.personMayBeKnown?.().catch((e: Error) => this.host.log(`this device's person not read: ${e.message}`));
       this.statusChanged();
       this.opts.listedChanged?.();
       // What the change brings about here (0919, reacting.ts): places given back or by links, a lost key's links closed,

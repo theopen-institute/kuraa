@@ -562,6 +562,8 @@ describe('one leader per session (0077)', () => {
       for (const p of people) await p.follow();
       return devices.every((d, i) => !!session(d) && people[i]!.c.messages.every((m) => m.type !== 'reseeded'));
     }, 20_000, 'each in their own device’s session');
+    // Opened before the policy says whose device each is, as a workspace just made may be: known soon after.
+    await until(() => devices.every((d) => d.host.host.features.person()), 10_000, 'each device’s person known');
     const own = (d: Device) => join(d.dir, 'notes.md.marks', `@${d.host.host.features.person()}.json`);
     for (const p of people) {
       const doc = p.c.read();

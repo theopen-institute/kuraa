@@ -1188,6 +1188,14 @@ export class Host implements HostPorts, HostServed {
     this.desk.life.onClientChange(room, user);
   }
 
+  /**
+   * The policy moved: a document opened in a workspace's first second, before the policy says whose device this is, had
+   * no place for its person's comments, and what they wrote was in no file of theirs (1125).
+   */
+  async personMayBeKnown(): Promise<void> {
+    if (await this.features.personCame()) await this.seedOpenRooms();
+  }
+
   /** Rooms open here whose maps for this host's person are not seeded (0082), seeded now from their own files. */
   seedOpenRooms(only?: RoomRecord): Promise<void> {
     return this.desk.life.seedOpenRooms(only);

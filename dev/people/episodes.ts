@@ -125,8 +125,11 @@ export const episodes: Episode[] = [
     about: 'Ana pairs the server with her, by its words, and is its owner',
     async play(s) {
       if (paired) return s.say('paired already');
+      // Not from the café, which lets no UDP through: words find no one there, as designed.
+      const ana = who(s, 'Ana');
+      if (ana.at === 'cafe') await s.go(ana, 'ana-home');
       const { words, run } = await serverWords(s);
-      const { said } = await s.must(who(s, 'Ana'), 'pairServer', { words });
+      const { said } = await s.must(ana, 'pairServer', { words });
       paired = true;
       const code = await run.exited(60_000);
       if (code !== 0) await s.found('server-said', 'server', `the app says it is paired (${said}), and the server's command ${code === undefined ? 'still waits a minute later' : `ended ${code}`}: ${run.lines.slice(-2).join(' / ')}`);

@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0077, 1119]
 ---
-# 1125 · What the people sim found, mended: words kept as the leading device goes, and nine more
+# 1125 · What the people sim found, mended: words kept as the leading device goes, and ten more
 
 > After the first night of [1119](1119-people-simulated.md), the owner: *"fix all remaining bugs observed"*.
 
@@ -40,19 +40,23 @@ changes: [0077, 1119]
    slept was told only to the devices there. When it led in its turn, it took its own words in the file for someone
    else's change and put them in again: a sentence there twice. Each device already said its commit on meeting; now it is
    listened to. Found in the run made to check the nine above.
+11. **A device whose person becomes known only as the workspace's membership settles reads it again then.** A document
+    opened in a workspace's first second had no place for its person's comments, and they were in no file of theirs.
+    Found by the third's test.
 
 ## Not explained
 
 - One paragraph there twice in one document (*field-day-848*), again at its end, in the commit after another person made
-  the paragraph above it bold, seconds before. No device took the lead then, so it is not the tenth above. What each page sent was not kept, so which device doubled it is not known. The sim's own check
-  for doubled words will say if it comes again.
+  the paragraph above it bold, seconds before. No device took the lead then, so it is not the tenth above. What each page
+  sent was not kept, so which device doubled it is not known. The sim's own check for doubled words will say if it comes
+  again.
 - One document that took more than five seconds to open, ten seconds after its laptop's lid was opened. Likely the page
   still reconnecting.
 
 ## Later
 
 - A comment saved in the moment before its document's room is replaced, and not yet sent to the host, is not carried into
-  the new one, as unsent words are. Seen in a test only, where someone marks a room already replaced.
+  the new one, as unsent words are. Read in the code, not seen.
 - Words caught half typed by a commit (*counted few* for *counted fewer*) are not known for the same as the whole ones, where
   two devices apart both commit what one of them typed: a stray half sentence stays beside the whole. It is the merge's to
   mend, which is every device's alike, so it goes with the next merge version, as 1087's change does.

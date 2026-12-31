@@ -26,6 +26,8 @@ export interface SyncHost {
   readonly awaitingHistory?: boolean;
   /** How long work left to the device that merges it waits for its merge (0866: HostTimings.mergerStallMs). */
   readonly timings?: { readonly mergerStallMs?: number };
+  /** The policy moved: this device's person may be known by it only now (1125). */
+  personMayBeKnown?(): Promise<void>;
   /** One change of the repository at a time: bringing work in, moving a file between spaces. */
   serial<T>(fn: (turn: Turn) => Promise<T>): Promise<T>;
   log(msg: string): void;

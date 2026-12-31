@@ -1017,6 +1017,11 @@ export class HostFeatures {
     return this.me;
   }
 
+  /** Whether this host's person, not known when last read, is known now. */
+  async personCame(): Promise<boolean> {
+    return this.me === null && (await this.whoAmI()) !== null;
+  }
+
   /** Read this host's person again: their identity may have been made (or recovered) since. */
   private async whoAmI(): Promise<string | null> {
     this.me = await this.port.person().catch(() => this.me);

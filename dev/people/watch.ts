@@ -28,6 +28,8 @@ interface Line {
   /** Who took it out, and when. */
   by?: string;
   late?: boolean;
+  /** When it was first missed. */
+  missed?: number;
   /** Said already. */
   told?: boolean;
   /** Said in a comment, beside the document `path` and not in it. */
@@ -330,6 +332,8 @@ export class Watch {
             Object.assign(l, { workspace: at.name, seen: Date.now() });
             continue;
           }
+          // Looked for again half a minute on: a Kuraa just started has not said yet which workspaces it has.
+          if (Date.now() - (l.missed ??= Date.now()) < 30_000) continue;
           // Said once; the evening still reckons it, as it may come yet.
           l.late = true;
           const crash = this.crashes.get(who) ?? 0;

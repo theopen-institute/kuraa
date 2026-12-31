@@ -31,7 +31,8 @@ const DocumentSet = z.object({
     // A document added opened at once (1002): unsaid by a host from before it.
     openAdded: z.boolean().optional(),
     filters: z.array(z.object({ key: z.string(), op: z.enum(OPS), value: Value })),
-    sort: z.object({ key: z.string(), descending: z.boolean() }).nullable(),
+    // What comes after it (1122): unsaid by a host from before it.
+    sort: z.object({ key: z.string(), descending: z.boolean(), then: z.object({ key: z.string(), descending: z.boolean() }).optional() }).nullable(),
   }),
   // Shown as a board (1116): unsaid by a host from before it, and where it is shown as its list.
   board: z.string().optional(),
@@ -90,7 +91,7 @@ export const SAVE_SET = defineRoute({
       open: z.enum(OPEN_AS).optional(),
       openAdded: z.boolean().optional(),
       filters: z.array(z.unknown()).optional(),
-      sort: z.object({ key: z.string(), descending: z.boolean().optional() }).nullable().optional(),
+      sort: z.object({ key: z.string(), descending: z.boolean().optional(), then: z.object({ key: z.string(), descending: z.boolean().optional() }).optional() }).nullable().optional(),
     }).optional(),
     // Shown as a board by this choice (1116); null, as its list.
     board: z.string().nullable().optional(),

@@ -20,6 +20,7 @@
     "allow-notify-allow",
     "allow-notify-clear",
     "allow-notify-withdraw",
+    "allow-notify-open-settings",
     "allow-links-take",
     "allow-share",
     "allow-open-link",

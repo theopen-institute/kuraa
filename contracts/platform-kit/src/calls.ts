@@ -224,6 +224,7 @@ const FROM_CALLS: {
     badge: (count) => call('badge', Math.max(0, Math.floor(Number(count) || 0))).then(() => undefined, () => undefined),
     ...(listen
       ? {
+          openSettings: () => call('openSettings').then((v) => v === true, () => false),
           onOpen: (fn: (open: { workspace: string; path?: string; person?: string }) => void) =>
             listen('open', (said) => {
               const o = openedOf(said);

@@ -142,7 +142,8 @@ function setFromBody(folder: string, body: RouteArgs<typeof SAVE_SET>['body'], w
   if ('filters' in list) next.list.filters = (list.filters ?? []).map(readFilter).filter((f): f is Filter => !!f);
   if ('sort' in list) {
     const s = list.sort;
-    next.list.sort = s?.key ? { key: s.key, descending: s.descending === true } : null;
+    const then = s?.then?.key && s.then.key !== s.key ? { then: { key: s.then.key, descending: s.then.descending === true } } : {};
+    next.list.sort = s?.key ? { key: s.key, descending: s.descending === true, ...then } : null;
   }
   // One of the two at a time (1117), or neither: its list.
   if (body.board !== undefined || body.calendar) delete next.board;

@@ -35,6 +35,11 @@ interface Sort {
     /** A property's key, or `title`. */
     key: string;
     descending: boolean;
+    /** Those alike by it, by this (1122). */
+    then?: {
+        key: string;
+        descending: boolean;
+    };
 }
 /**
  * Where a set's documents open when clicked: as a page, or in a peek over the page at its right or middle (0490); or in
@@ -126,9 +131,12 @@ declare function shown(v: Value): string;
  * read days alike.
  */
 declare function dayOf(v: unknown): string | null;
-/** The sort a column's heading pressed asks for: by it, then the other way, then none (the folder's order again). */
+/** The sort a column's heading pressed asks for: by it, then the other way (what comes after it kept), then none (the folder's order again). */
 declare const nextSort: (sort: Sort | null, key: string) => Sort | null;
-/** In a sort's order (those without a value last, whichever way; a box not checked is unchecked), else as they came (the folder's order). */
+/**
+ * In a sort's order (those without a value last, whichever way; a box not checked is unchecked), those alike by it in its
+ * `then`'s (1122), else as they came (the folder's order).
+ */
 declare function sorted(items: readonly SetItem[], sort: Sort | null, properties: readonly Property[], titleOf: (item: SetItem) => string): SetItem[];
 
 /**

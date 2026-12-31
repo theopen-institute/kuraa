@@ -2,7 +2,7 @@
 // default where a document has none, filters and sorts.
 import { describe, expect, it } from 'vitest';
 import { innateProperty, type Filter, type Property } from '../src/set.js';
-import { coerce, fieldsFor, filtered, guessType, holds, isFinished, newFields, parseInput, sorted, valueOf, type SetItem } from '../src/values.js';
+import { coerce, fieldsFor, filtered, guessType, holds, isFinished, newFields, nextSort, parseInput, sorted, sortedBy, sortWithin, valueOf, type SetItem } from '../src/values.js';
 
 const prop = (key: string, type: Property['type'], d: Property['default'] = null): Property => ({ key, name: key, type, default: d, options: [], finishes: false });
 const DONE = prop('done', 'checkbox', false);
@@ -71,6 +71,29 @@ describe('a set’s values', () => {
     expect(open(false)).toBe('b.md c.md a.md');
     expect(open(true)).toBe('a.md b.md c.md');
     expect(sorted([C, A, B], null, PROPS, titleOf).map((i) => i.path).join(' ')).toBe('c.md a.md b.md');
+  });
+
+  it('sorts those alike by one by another, each its own way, those without a value last in each (1122)', () => {
+    const P = [prop('doing', 'checkbox'), prop('due', 'date')];
+    const item = (name: string, doing: boolean | undefined, due?: string): SetItem => ({ path: name, title: name, fields: { ...(doing === undefined ? {} : { doing }), ...(due ? { due } : {}) }, body: '' });
+    const list = [item('a', false, '2026-01-01'), item('b', true, '2026-01-02'), item('c', undefined, '2026-01-03'), item('d', true), item('e', true, '2026-01-04')];
+    const order = (then?: { key: string; descending: boolean }) => sorted(list, { key: 'doing', descending: true, ...(then ? { then } : {}) }, P, titleOf).map((i) => i.path).join(' ');
+    expect(order()).toBe('b d e a c');
+    expect(order({ key: 'due', descending: true })).toBe('e b d c a');
+    expect(order({ key: 'due', descending: false })).toBe('b e d a c');
+  });
+
+  it('keeps what comes after a sort as the sort is changed, and never one field twice (1122)', () => {
+    const sort = { key: 'doing', descending: false, then: { key: 'due', descending: true } };
+    expect(nextSort(sort, 'doing')).toEqual({ ...sort, descending: true });
+    expect(nextSort(sort, 'title')).toEqual({ key: 'title', descending: false });
+    expect(sortedBy(sort, 'title')).toEqual({ ...sort, key: 'title' });
+    expect(sortedBy(sort, 'due')).toEqual({ key: 'due', descending: false });
+    // A column taken away: by what came after it, or with nothing after it.
+    expect(sortWithin(sort, (k) => k !== 'doing')).toEqual({ key: 'due', descending: true });
+    expect(sortWithin(sort, (k) => k !== 'due')).toEqual({ key: 'doing', descending: false });
+    expect(sortWithin(sort, () => false)).toBeNull();
+    expect(sortWithin(sort, () => true)).toEqual(sort);
   });
 
   it('reads what is typed, and guesses a field’s kind', () => {

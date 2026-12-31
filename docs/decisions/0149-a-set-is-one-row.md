@@ -6,7 +6,7 @@ changes: [0142]
 # 0149 · A document set is one row in the file tree
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).
+> Changed by [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) and [1122](1122-a-sets-second-sort-and-its-one-row-from-the-first.md).
 <!-- /made -->
 
 > Revises [0142](0142-document-sets.md) (document sets): a set's folder was a folder in the tree,

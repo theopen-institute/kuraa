@@ -98,6 +98,9 @@ export const S = {
   columns: 'Columns',
   sort: (name: string | null) => (name ? `Sort · ${name}` : 'Sort'),
   folderOrder: 'Folder order',
+  /** Those alike by the sort, sorted by another (1122): the item that opens its menu, and that menu's first. */
+  thenBy: (name: string | null) => (name ? `Then by ${name}…` : 'Then by…'),
+  thenNone: 'Nothing',
   sortHeader: (name: string) => `Sort by ${name}. Drag to arrange.`,
   // Sort (0175).
   /** Which way a sort goes, as its kind of value reads: ascending, then descending. */

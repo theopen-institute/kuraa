@@ -12,7 +12,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.popupMenus': "1.4";
     readonly 'platform.haptics': "1.0";
     readonly 'platform.device': "1.0";
-    readonly 'platform.notify': "1.4";
+    readonly 'platform.notify': "1.5";
     readonly 'platform.links': "1.0";
     readonly 'platform.searchIndex': "1.1";
     readonly 'platform.keyStore': "1.3";
@@ -460,6 +460,12 @@ interface NotifyService {
      * allows it, as the system has it. An app from before does nothing. @since platform.notify 1.4
      */
     badge?(count: number): Promise<void>;
+    /**
+     * The system's own settings of Kuraa's notifications opened (1123), where the person has said no to them and only they
+     * can say otherwise: whether they were. The page's side alone; absent in a browser, which has none a page can open. An
+     * app from before opens nothing: false. @since platform.notify 1.5
+     */
+    openSettings?(): Promise<boolean>;
 }
 
 /**

@@ -98,6 +98,12 @@ async fn notify_allow(app: AppHandle) -> Result<Value, String> {
     ask(&app, "notify", "allow", json!([])).await
 }
 
+/// The system's settings of Kuraa's notifications opened (1123): whether they were.
+#[tauri::command]
+async fn notify_open_settings(app: AppHandle) -> Result<Value, String> {
+    ask(&app, "notify", "openSettings", json!([])).await
+}
+
 /// The notifications of the page's person taken away (0402, 0479): the Swift says whose the page is.
 #[tauri::command]
 async fn notify_clear(app: AppHandle, person: Option<String>) -> Result<Value, String> {
@@ -184,6 +190,7 @@ pub fn run() {
             device_facts,
             notify_show,
             notify_allow,
+            notify_open_settings,
             notify_clear,
             notify_withdraw,
             links_take,

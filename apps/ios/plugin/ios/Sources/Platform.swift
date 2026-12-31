@@ -30,7 +30,7 @@ enum PlatformServices {
     // The device's power and network (0389): Low Power Mode, the battery, the network's path.
     "device": "1.0",
     // The system's notifications (0391): shown while Kuraa is not in front, a click opening what it is about.
-    "notify": "1.4",
+    "notify": "1.5",
     // Links to Kuraa other apps open (0391, step 2): kept until the page takes them.
     "links": "1.0",
     // The system's search (0391, step 3): CoreSpotlight, given each document by the host; a result opens it.
@@ -246,6 +246,10 @@ enum PlatformServices {
       SystemNotifications.shared.show(n) { reply($0, nil) }
     case ("notify", "allow"):
       SystemNotifications.shared.allow { reply($0, nil) }
+    case ("notify", "openSettings"):
+      // The system's settings of Kuraa's notifications (1123), where the person has said no to them.
+      guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return reply(false, nil) }
+      UIApplication.shared.open(url) { reply($0, nil) }
     case ("notify", "clear"):
       let whose = AppleIds.ofPage(person, personOf(args.first))
       guard whose.allowed else { return reply(nil, notTheirs) }

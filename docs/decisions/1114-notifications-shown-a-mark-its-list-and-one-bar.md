@@ -5,6 +5,10 @@ changes: [0351, 0514, 0949]
 ---
 # 1114 · Notifications shown: a mark, its list, and one bar
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1123](1123-the-systems-notification-settings-opened.md).
+<!-- /made -->
+
 > The look and use that [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) left for a record of its
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.

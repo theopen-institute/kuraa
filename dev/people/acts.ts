@@ -351,7 +351,8 @@ export const acts: Record<string, Act> = {
     const n = await ps.count();
     if (!n) return nothing('no paragraph yet');
     const at = ps.nth(Math.floor(h.r() * n));
-    await at.scrollIntoViewIfNeeded({ timeout: PACE });
+    // Drawn again under the hand, as what others wrote comes: reached for once more, as anyone would.
+    await at.scrollIntoViewIfNeeded({ timeout: PACE }).catch(() => at.scrollIntoViewIfNeeded({ timeout: PACE }));
     await press(h, at);
     await p.keyboard.press('End');
     await p.waitForTimeout(150);

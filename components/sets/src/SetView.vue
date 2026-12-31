@@ -30,7 +30,7 @@ import { boardColumns, boardOf, groupers } from './board.js';
 import { calendarOf, datesOf } from './calendar.js';
 import { chipsOf, innateText, type Chip } from './chips.js';
 import { isInnate, type DocumentSet, type Filter, type Property, type Value } from './set.js';
-import { filtered, isFinished, newFields, nextSort, parseInput, shown, sorted, usedValues, valueOf, asWritten, type FilterKind, type SetItem } from './values.js';
+import { filtered, isFinished, newFields, nextSort, parseInput, shown, sorted, sortedBy, sortWithin, usedValues, valueOf, asWritten, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import SetFields from './SetFields.vue';
@@ -451,19 +451,31 @@ function openFromFields(e: MouseEvent) {
   if (path) openRow(path, e);
 }
 const suggest = (p: Property) => usedValues(items.value, p.key, p.type, p.options);
-/** Sort's menu: the folder's order or a field, then (sorted) which way, said as that kind of value reads (0175). */
+/** What a set may be sorted by; and a sort's own field the set has no column for (its file written by hand), kept as it was written. */
+function sortFields(s: DocumentSet, used: string | undefined): { key: string; name: string; kind: FilterKind }[] {
+  const fields = [
+    { key: 'title', name: S.title, kind: 'title' as FilterKind },
+    ...s.properties.map((p) => ({ key: p.key, name: p.name, kind: p.type as FilterKind })),
+  ];
+  if (used !== undefined && !fields.some((f) => f.key === used)) fields.push({ key: used, name: used, kind: 'text' });
+  return fields;
+}
+/** Which way a sort goes, two items said as its kind of value reads (0175). */
+const orderItems = (kind: FilterKind, descending: boolean, testid: string, put: (descending: boolean) => void): WindowMenuItem[] =>
+  S.orderWords(kind).map((label, i) => ({
+    label,
+    checked: descending === (i === 1),
+    divided: i === 0,
+    testid: `${testid}:${i ? 'descending' : 'ascending'}`,
+    run: () => descending !== (i === 1) && put(i === 1),
+  }));
+/** Sort's menu: the folder's order or a field, then (sorted) which way, and what those alike by it are sorted by (1122). */
 async function sortMenu() {
   const s = set.value;
   const button = sortButton.value;
   if (!s || !button) return;
   const sort = s.list.sort;
-  const fields: { key: string; name: string; kind: FilterKind }[] = [
-    { key: 'title', name: S.title, kind: 'title' },
-    ...s.properties.map((p) => ({ key: p.key, name: p.name, kind: p.type as FilterKind })),
-  ];
-  // A sort on a field the set has no column for (its file written by hand): kept, as it was written.
-  if (sort && !fields.some((f) => f.key === sort.key)) fields.push({ key: sort.key, name: sort.key, kind: 'text' });
-  const kind = fields.find((f) => f.key === sort?.key)?.kind ?? 'text';
+  const fields = sortFields(s, sort?.key);
   const put = (next: DocumentSet['list']['sort']) => change({ list: { sort: next } });
   const items: WindowMenuItem[] = [
     { label: S.folderOrder, checked: !sort, title: S.folderOrderHelp, testid: 'set-sort-key:', run: () => sort && put(null) },
@@ -473,17 +485,39 @@ async function sortMenu() {
       divided: i === 0,
       title: S.sortHelp,
       testid: `set-sort-key:${f.key}`,
-      run: () => sort?.key !== f.key && put({ key: f.key, descending: sort?.descending ?? false }),
+      run: () => sort?.key !== f.key && put(sortedBy(sort, f.key)),
     })),
     ...(sort
-      ? S.orderWords(kind).map((label, i) => ({
-          label,
-          checked: sort.descending === (i === 1),
-          divided: i === 0,
-          testid: `set-sort-order:${i ? 'descending' : 'ascending'}`,
-          run: () => sort.descending !== (i === 1) && put({ ...sort, descending: i === 1 }),
-        }))
+      ? [
+          ...orderItems(fields.find((f) => f.key === sort.key)?.kind ?? 'text', sort.descending, 'set-sort-order', (descending) => put({ ...sort, descending })),
+          { label: S.thenBy(sort.then ? nameOfKey(sort.then.key) : null), divided: true, testid: 'set-sort-then', run: () => void thenMenu() },
+        ]
       : []),
+  ];
+  sorting.value = true;
+  await ctx.window.menu(button, items);
+  sorting.value = false;
+}
+/** What those alike by the sort are sorted by (1122): nothing (the folder's order) or another field, then which way. */
+async function thenMenu() {
+  const s = set.value;
+  const button = sortButton.value;
+  const sort = s?.list.sort;
+  if (!s || !button || !sort) return;
+  const { then } = sort;
+  const fields = sortFields(s, then?.key).filter((f) => f.key !== sort.key);
+  const put = (next: typeof then) => change({ list: { sort: { key: sort.key, descending: sort.descending, ...(next ? { then: next } : {}) } } });
+  const items: WindowMenuItem[] = [
+    { label: S.thenNone, checked: !then, title: S.folderOrderHelp, testid: 'set-then-key:', run: () => then && put(undefined) },
+    ...fields.map((f, i) => ({
+      label: f.name,
+      checked: then?.key === f.key,
+      divided: i === 0,
+      title: S.sortHelp,
+      testid: `set-then-key:${f.key}`,
+      run: () => then?.key !== f.key && put({ key: f.key, descending: then?.descending ?? false }),
+    })),
+    ...(then ? orderItems(fields.find((f) => f.key === then.key)?.kind ?? 'text', then.descending, 'set-then-order', (descending) => put({ key: then.key, descending })) : []),
   ];
   sorting.value = true;
   await ctx.window.menu(button, items);
@@ -533,7 +567,8 @@ function updateColumns(p: { properties?: Property[]; titleAt?: number; body?: bo
   if (p.properties) {
     const keys = new Set(['title', 'body', ...p.properties.map((x) => x.key)]);
     if (s.list.filters.some((f) => !keys.has(f.key))) list.filters = s.list.filters.filter((f) => keys.has(f.key));
-    if (s.list.sort && !keys.has(s.list.sort.key)) list.sort = null;
+    const kept = sortWithin(s.list.sort, (key) => keys.has(key));
+    if (JSON.stringify(kept) !== JSON.stringify(s.list.sort)) list.sort = kept;
   }
   // And the board or the calendar, where it was by one taken away.
   const gone = (key: string | undefined) => !!p.properties && key !== undefined && !p.properties.some((x) => x.key === key);
@@ -547,16 +582,18 @@ function updateColumns(p: { properties?: Property[]; titleAt?: number; body?: bo
 const DETAILS_FIELDS = servicePoint<{ names(): { [key: string]: string } }>('details.fields', 1);
 /** What Document details calls a header's field here (1118), for a column made of one: `label` added as POV, where that is its name. */
 const nameOfField = (key: string) => ctx.service(DETAILS_FIELDS)?.names()[key] ?? null;
+const nameOfKey = (key: string) => (key === 'title' ? S.title : properties.value.find((p) => p.key === key)?.name ?? key);
+const arrow = (s: { descending: boolean }) => (s.descending ? ' ▼' : ' ▲');
+/** What it is sorted by, each with its way: “In progress ▼, Modified ▼” (1122). */
 const sortName = computed(() => {
   const s = set.value?.list.sort;
-  if (!s) return null;
-  return s.key === 'title' ? S.title : properties.value.find((p) => p.key === s.key)?.name ?? s.key;
+  return s ? [s, ...(s.then ? [s.then] : [])].map((x) => nameOfKey(x.key) + arrow(x)).join(', ') : null;
 });
 /** A column's heading clicked: sorted by it, the other way, then the folder's order again. */
 function sortBy(key: string) {
   change({ list: { sort: nextSort(set.value?.list.sort ?? null, key) } });
 }
-const sortMark = (key: string) => (set.value?.list.sort?.key === key ? (set.value.list.sort.descending ? ' ▼' : ' ▲') : '');
+const sortMark = (key: string) => (set.value?.list.sort?.key === key ? arrow(set.value.list.sort) : '');
 const ariaSort = (key: string) => (set.value?.list.sort?.key === key ? (set.value.list.sort.descending ? 'descending' : 'ascending') : undefined);
 
 // A document's values: shown at once as set, the host's word following.
@@ -987,7 +1024,7 @@ function renameTitle(e: MouseEvent) {
         <button v-if="groupers(set).length || datesOf(set).length" ref="viewButton" type="button" aria-haspopup="menu" :aria-expanded="choosingView" data-testid="set-view-as" @click="viewMenu">{{ S.view(board ? S.board : calendar ? S.calendar : S.list) }}</button>
         <button ref="filterButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'filters'" :class="{ 'sets-on': set.list.filters.length }" data-testid="set-filter-toggle" @click="toggle('filters')">{{ S.filters(set.list.filters.length) }}</button>
         <button ref="columnsButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'columns'" data-testid="set-columns-toggle" @click="toggle('columns')">{{ S.columns }}</button>
-        <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
+        <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}</button>
         <!-- Where a document clicked opens (0490, 0541): as a page, in a peek over it, as Notion's databases offer; a tab; a pane. -->
         <button ref="openButton" type="button" aria-haspopup="menu" :aria-expanded="choosingOpen" :title="S.openAsHelp" data-testid="set-open-as" @click="openMenu">{{ S.openAs(openChoiceOf(openWays, set.list.open)?.name ?? '') }}</button>
       </div>

@@ -97,6 +97,8 @@ export interface Sort {
   /** A property's key, or `title`. */
   key: string;
   descending: boolean;
+  /** Those alike by it, by this (1122). */
+  then?: { key: string; descending: boolean };
 }
 
 /**
@@ -207,10 +209,21 @@ export function readFilter(v: unknown): Filter | null {
 /** A title's place as said: a whole number, not below 0 (else 0, first). */
 export const titleAtOf = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0);
 
+/** A sort's key and which way, as the file says them; null where it says none. */
+function sortKeyOf(v: unknown): { key: string; descending: boolean } | null {
+  const s = obj(v);
+  const key = typeof s.key === 'string' ? s.key.trim() : '';
+  return columnKey(key) ? { key, descending: s.order === 'descending' } : null;
+}
+function readSort(v: unknown): Sort | null {
+  const sort = sortKeyOf(v);
+  const then = sort && sortKeyOf(obj(v).then);
+  return sort && then && then.key !== sort.key ? { ...sort, then } : sort;
+}
+const sortBody = (s: { key: string; descending: boolean }) => ({ key: s.key, order: s.descending ? 'descending' : 'ascending' });
+
 function readList(v: unknown): ListView {
   const o = obj(v);
-  const s = obj(o.sort);
-  const sortKey = typeof s.key === 'string' && columnKey(s.key.trim()) ? s.key.trim() : null;
   return {
     body: o.body !== false,
     titleAt: titleAtOf(o.titleAt),
@@ -218,7 +231,7 @@ function readList(v: unknown): ListView {
     open: OPEN_AS.includes(o.open as OpenAs) ? (o.open as OpenAs) : 'page',
     ...(o.openAdded === true ? { openAdded: true } : {}),
     filters: Array.isArray(o.filter) ? o.filter.map(readFilter).filter((f): f is Filter => !!f) : [],
-    sort: sortKey ? { key: sortKey, descending: s.order === 'descending' } : null,
+    sort: readSort(o.sort),
   };
 }
 
@@ -290,7 +303,7 @@ function listBody(l: ListView): Record<string, unknown> {
   if (l.open !== 'page') body.open = l.open;
   if (l.openAdded) body.openAdded = true;
   if (l.filters.length) body.filter = l.filters.map((f) => (f.value === null || f.value === '' ? { key: f.key, op: f.op } : { key: f.key, op: f.op, value: f.value }));
-  if (l.sort) body.sort = { key: l.sort.key, order: l.sort.descending ? 'descending' : 'ascending' };
+  if (l.sort) body.sort = { ...sortBody(l.sort), ...(l.sort.then ? { then: sortBody(l.sort.then) } : {}) };
   return body;
 }
 

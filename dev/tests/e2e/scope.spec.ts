@@ -351,3 +351,42 @@ test('a component’s settings for you set otherwise in one workspace, in its to
     await hub.close();
   }
 });
+
+test('Settings › Notifications, refused by the system (1123): its button opens the system’s settings, and what was said there is read on coming back', async ({ page }) => {
+  const hub = await ownHub();
+  try {
+    // An app whose person has said no to its notifications, and then says yes in the system's settings.
+    await page.addInitScript(() => {
+      const w = window as unknown as { kuraaPlatform: unknown; opened: number; allowed: boolean };
+      w.opened = 0;
+      w.allowed = false;
+      w.kuraaPlatform = {
+        report: { notify: '1.5' },
+        call: async (service: string, method: string) => {
+          if (service !== 'notify') return null;
+          if (method === 'openSettings') return (w.opened += 1) > 0;
+          return method === 'allow' ? w.allowed : null;
+        },
+        on: () => () => undefined,
+      };
+    });
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-notifications').click();
+    const allow = page.getByTestId('notifications-allow');
+    await expect(allow).toHaveText('Allow notifications…');
+    await allow.click();
+    await expect(allow).toHaveText('Open the system’s settings…');
+    await allow.click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { opened: number }).opened)).toBe(1);
+    await page.evaluate(() => {
+      (window as unknown as { allowed: boolean }).allowed = true;
+      window.dispatchEvent(new Event('focus'));
+    });
+    await expect(allow).toBeHidden();
+    await expect(page.getByTestId('settings-window')).toContainText('Notifications are allowed.');
+  } finally {
+    await hub.close();
+  }
+});

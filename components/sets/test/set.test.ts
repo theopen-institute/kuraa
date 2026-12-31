@@ -71,6 +71,15 @@ describe('a set’s file', () => {
     expect(readSet('x', 'views: [{ type: list, titleAt: one }]').list.titleAt).toBe(0);
   });
 
+  it('reads and writes what comes after a sort (1122); one that is no field, or the sort’s own, passed over', () => {
+    const s = readSet('t', 'views: [{ type: list, sort: { key: doing, order: descending, then: { key: file.modified, order: descending } } }]');
+    expect(s.list.sort).toEqual({ key: 'doing', descending: true, then: { key: 'file.modified', descending: true } });
+    expect(writeSet(s)).toContain('    sort:\n      key: doing\n      order: descending\n      then:\n        key: file.modified\n        order: descending\n');
+    expect(readSet('t', writeSet(s)).list.sort).toEqual(s.list.sort);
+    expect(readSet('t', 'views: [{ type: list, sort: { key: doing, then: { key: doing } } }]').list.sort).toEqual({ key: 'doing', descending: false });
+    expect(readSet('t', 'views: [{ type: list, sort: { key: doing, then: due } }]').list.sort).toEqual({ key: 'doing', descending: false });
+  });
+
   it('changes only what changed: comments, other views and unknown keys kept', () => {
     const was = [
       '# Our to-dos.',

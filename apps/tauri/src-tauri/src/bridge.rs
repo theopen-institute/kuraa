@@ -66,7 +66,7 @@ pub fn platform_report() -> Value {
     }
     // The system's notifications (0391), from the app as it is bundled.
     if crate::notifications::offered() {
-        report.insert("notify".into(), json!("1.4"));
+        report.insert("notify".into(), json!("1.5"));
     }
     // The system's search (0391, step 3), for the host: the page is never given it (its side is the host's).
     if crate::spotlight::offered() {
@@ -327,6 +327,14 @@ pub async fn notify_show(app: AppHandle, webview: Webview, mut notification: Val
 pub async fn notify_allow(app: AppHandle, webview: Webview) -> Result<bool, String> {
     only(&app, &webview, OWN)?;
     Ok(crate::notifications::allow().await)
+}
+
+/// The system's settings of Kuraa's notifications opened (1123), where the person has said no to them: whether they were.
+/// From this app's own pages.
+#[tauri::command]
+pub fn notify_open_settings(app: AppHandle, webview: Webview) -> Result<bool, String> {
+    only(&app, &webview, OWN)?;
+    Ok(crate::notifications::open_settings(&app))
 }
 
 /// Whose the notifications a page asks of are (0479): its window's person's alone, never someone else's signed in here.

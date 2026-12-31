@@ -17,7 +17,7 @@ fn main() {
 }
 
 /// Every command; the last is the tests' alone.
-const WITH_TESTS: [&str; 42] = [
+const WITH_TESTS: [&str; 43] = [
     "open_folder",
     "leave",
     "home",
@@ -43,6 +43,7 @@ const WITH_TESTS: [&str; 42] = [
     "device_facts",
     "notify_show",
     "notify_allow",
+    "notify_open_settings",
     "notify_clear",
     "notify_withdraw",
     "links_take",

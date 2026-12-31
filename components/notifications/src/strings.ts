@@ -6,6 +6,9 @@ export const S = {
   allow: 'Allow notifications…',
   allowed: 'Notifications are allowed.',
   notAllowed: 'Turn notifications on for Kuraa in the system’s settings.',
+  /** Where the app can open them itself (1123): in the Allow button's place, and why. */
+  refused: 'Notifications are off for Kuraa in the system’s settings.',
+  openSettings: 'Open the system’s settings…',
   none: 'This device shows no notifications.',
   // The list (1114 §2).
   needsYou: 'Needs you',

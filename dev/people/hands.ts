@@ -3,21 +3,20 @@
 // namespaces share: POST /act {act, args}, /glance (what the page shows now, touching nothing), /shot (a picture and the
 // page as a screen reader has it), /quit.
 //
-//   node --import tsx dev/people/hands.ts <name> <socket> <url> <chromium|webkit> <desk|phone> <evidence folder> <seed> [<token>]
+//   node --import tsx dev/people/hands.ts <name> <socket> <url> <chromium|webkit> <desk|phone> <evidence folder> <seed> <profile> [<token>]
 //   with a token, the page is the desktop app's (its bridge, `window.kuraa`, gives the hub's address and code)
-import { chromium, devices, webkit, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { chromium, devices, webkit, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { acts, type Hands } from './acts.js';
+import { acts, perform, type Hands } from './acts.js';
 import { marksIn, rngOf } from './words.js';
 
-const [name, socket, url, engine, size, evidence, seed, appToken] = process.argv.slice(2) as [string, string, string, string, string, string, string, string?];
+const [name, socket, url, engine, size, evidence, seed, profile, appToken] = process.argv.slice(2) as [string, string, string, string, string, string, string, string, string?];
 const phone = size === 'phone';
 mkdirSync(evidence, { recursive: true });
 rmSync(socket, { force: true });
 
-let browser: Browser | null = null;
 let context: BrowserContext | null = null;
 let page: Page | null = null;
 /** What the page said went wrong since last asked. */
@@ -27,13 +26,17 @@ let failed: string[] = [];
 
 async function openPage(): Promise<Page> {
   if (page && !page.isClosed()) return page;
-  if (!browser?.isConnected()) {
-    browser = await (engine === 'webkit' ? webkit : chromium).launch(engine === 'webkit' ? {} : { args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-    context = null;
+  // Its profile a folder of the device's: what a page stored is there the next time the browser is opened, as anyone's.
+  if (!context) {
+    const looks = phone ? { ...devices['iPhone 15'], reducedMotion: 'reduce' as const } : { viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce' as const };
+    const { defaultBrowserType: _, ...o } = { defaultBrowserType: '', ...looks };
+    context = await (engine === 'webkit' ? webkit.launchPersistentContext(profile, o) : chromium.launchPersistentContext(profile, { ...o, args: ['--no-sandbox', '--disable-dev-shm-usage'] }));
+    context.once('close', () => (context = page = null));
   }
-  // The context kept between pages, as a browser keeps what a page stored.
-  context ??= await browser.newContext(phone ? { ...devices['iPhone 15'], reducedMotion: 'reduce' } : { viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce' });
+  // It opens with an empty tab of its own, closed once ours is there: with no tab at all it would end.
+  const empty = context.pages();
   page = await context.newPage();
+  for (const e of empty) await e.close().catch(() => undefined);
   // tsx keeps each function's name by a helper of its own, which what is sent to the page asks for too.
   await page.addInitScript({ content: 'globalThis.__name ??= (f) => f;' });
   // What is copied is kept where an act can read it: a browser no one looks at has no clipboard to paste from.
@@ -130,7 +133,7 @@ async function act(what: string, args: Record<string, unknown>) {
   const t0 = Date.now();
   try {
     await tidy().catch(() => undefined);
-    const done = await fn(hands, args);
+    const done = await perform(hands, what, args);
     return { ok: true, ms: Date.now() - t0, ...done };
   } catch (e) {
     wrong = true;
@@ -148,8 +151,8 @@ createServer((req, res) => {
     if (req.url === '/glance') return void glance().then(answer, wrong);
     if (req.url === '/shot') return void shot(asked.as ?? 'now').then(answer, wrong);
     if (req.url === '/act') return void (last = last.then(() => act(asked.act ?? '', asked.args ?? {})).then(answer, wrong));
-    if (req.url === '/quit') return void Promise.resolve(browser?.close()).finally(() => (answer({}), setTimeout(() => process.exit(0), 100)));
+    if (req.url === '/quit') return void Promise.resolve(context?.close()).finally(() => (answer({}), setTimeout(() => process.exit(0), 100)));
     res.writeHead(404).end('{}');
   });
 }).listen(socket, () => console.log(`hands ready: ${name}`));
-process.once('SIGTERM', () => void Promise.resolve(browser?.close()).finally(() => process.exit(0)));
+process.once('SIGTERM', () => void Promise.resolve(context?.close()).finally(() => process.exit(0)));

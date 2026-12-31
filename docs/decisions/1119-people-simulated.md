@@ -37,6 +37,19 @@ long time on poor networks, and it leaves only what a report says.
   role changed, a device or person removed, every device lost, a server down.
 - **Each sentence typed has a mark of its own**, in a ledger from the keys to every device's files. So work lost,
   doubled, garbled or never written is told from work someone took out.
+- **More people than are on at once.** A dozen people on fourteen devices, about five on together, by turns, as most have
+  Kuraa closed most of the time: each comes back to their own files, identity and browser, hours or days behind. So a
+  run's size is the devices on at once (`--at-once`; each takes 0.8 to 1 GB), not its people. Asked by the owner
+  (2026-12-31): *"Couldn't we have more users if only a few ran at once?"*
+- **Several workspaces and servers, each a case of its own** (`cast.ts`): one shared by nine, with a folder three of them
+  read, encrypted; one with someone who may only read; one of two people, end-to-end encrypted, on both servers; one on no
+  server, whose work moves only while two of its people are on together.
+- **People come and go as the others work** (`comings.ts`): by a link, by words said aloud, into an encrypted workspace
+  while all its people are off; they leave, or are taken out as they type or while their computer is off, and come back;
+  a folder's readers change; a server crashes, is cut off, slow, taken out and brought back.
+- **Each evening those on are reckoned; every few days, everyone** (`--meet`): called in by turns, twice round, until
+  every device can have what every other wrote. Then no copy may differ from another, and each device and server is
+  looked through, its history too, for any sentence written where its person was no reader.
 - **What is watched**: that all devices agree once all is quiet; that each sentence is in every copy, once; that a page
   shows what its disk has; the page's errors, alerts that stay, a page that freezes or says it is not connected when it
   is; a host that dies; how long joins take; that whoever is out reads nothing written after. An act that cannot be done
@@ -48,8 +61,8 @@ long time on poor networks, and it leaves only what a report says.
 ## How
 
 `node dev/people/people.mjs up --hours 8`; the rest is at its top, and in the wiki
-([Developing Kuraa](../wiki/Development.md)). It has a Podman machine of its own (`people`, 6 GB: each person with a
-browser takes about 0.9 GB).
+([Developing Kuraa](../wiki/Development.md)). It has a Podman machine of its own (`people`, 7 GB: each device on, with
+its browser, takes about 0.9 GB).
 
 ## Steps
 

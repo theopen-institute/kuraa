@@ -10,6 +10,8 @@ export interface Hands {
   url: string;
   phone: boolean;
   r: Rng;
+  /** The workspace their page was last seen at: a phone's page names it only while its drawer is out. */
+  at?: string;
   page(): Promise<Page>;
   close(): Promise<void>;
 }
@@ -24,6 +26,8 @@ export interface Done {
   unsure?: string[];
   /** The document it was done in. */
   path?: string | null;
+  /** The workspace it was done in. */
+  workspace?: string;
   /** What it made, for the one who told it to (an invite link). */
   made?: string;
 }
@@ -142,6 +146,28 @@ async function shown(p: Page, words: string, within = 5_000): Promise<number> {
   return Date.now() - t0;
 }
 
+/** What changes a workspace's documents: not done where someone may only read. */
+const CHANGES = new Set(['write', 'addTo', 'newDocument', 'cut', 'embolden', 'rename', 'bin', 'workIn']);
+
+/** An act, in the workspace it is for (`in`), and where it was done said with it. `reads`: those they may only read. */
+export async function perform(h: Hands, what: string, args: Record<string, unknown>): Promise<Done> {
+  const p = await h.page();
+  const at = async () => (h.at = (await p.getByTestId('workspace-name').textContent({ timeout: 300 }).catch(() => null))?.trim() || h.at);
+  if (args.in) {
+    const went = await acts.switchWorkspace!(h, { to: args.in });
+    if (went.nothing && went.said !== 'there already') throw new Error(`${String(args.in)} is not among their workspaces`);
+    h.at = String(args.in);
+  } else if (!p.isClosed()) await at();
+  if (CHANGES.has(what) && ((args.reads as string[] | undefined) ?? []).includes(h.at ?? '')) {
+    // Known by the page to be so, or a finding: the text of what they may only read takes no typing.
+    if ((await editor(p).isVisible()) && (await editor(p).getAttribute('contenteditable', { timeout: 1_000 }).catch(() => null)) === 'true') throw new Error(`They may only read ${h.at}, and its text can be typed in`);
+    return nothing('only reads here');
+  }
+  const done = await acts[what]!(h, args);
+  if (!p.isClosed()) await at();
+  return { workspace: h.at, ...done };
+}
+
 export const acts: Record<string, Act> = {
   /** The first time: the page opened with the device's code, the welcome answered. */
   async begin(h, { token, called }) {
@@ -177,7 +203,7 @@ export const acts: Record<string, Act> = {
     return { path };
   },
 
-  async makeWorkspace(h, { called }) {
+  async makeWorkspace(h, { called, sealed }) {
     const p = await h.page();
     if (await p.getByTestId('no-workspace').isVisible()) await press(h, p.getByTestId('add-workspace-button'));
     else {
@@ -187,6 +213,7 @@ export const acts: Record<string, Act> = {
     }
     const dialog = p.getByTestId('add-workspace');
     await dialog.getByTestId('add-workspace-name').fill(String(called));
+    if (sealed) await dialog.getByTestId('add-workspace-sealed-box').check({ timeout: PACE });
     await press(h, dialog.getByTestId('add-workspace-submit'));
     await dialog.waitFor({ state: 'detached', timeout: 30_000 });
     return { said: `made ${String(called)}` };
@@ -211,7 +238,7 @@ export const acts: Record<string, Act> = {
   },
 
   /** A link for a person or a server, made in Settings › Workspace › People. */
-  async invite(h, { server }) {
+  async invite(h, { server, reads }) {
     const p = await h.page();
     await sidebar(h, p);
     await press(h, p.getByTestId('sidebar-settings'));
@@ -226,6 +253,7 @@ export const acts: Record<string, Act> = {
     } else {
       await press(h, p.getByTestId('invite-button'));
       const dialog = p.getByTestId('invite');
+      if (reads) await press(h, dialog.getByTestId('invite-only-read'));
       await press(h, dialog.getByTestId('invite-create'));
       made = await dialog.getByTestId('invite-code').inputValue({ timeout: 30_000 });
       await press(h, dialog.getByRole('button', { name: 'Done' }));
@@ -234,7 +262,8 @@ export const acts: Record<string, Act> = {
     return { made };
   },
 
-  async switchWorkspace(h, { to }) {
+  /** To another of theirs: `to`, or any but those of `not` (which they are out of). */
+  async switchWorkspace(h, { to, not }) {
     const p = await h.page();
     await sidebar(h, p);
     const now = (await p.getByTestId('workspace-name').textContent())?.trim();
@@ -244,7 +273,7 @@ export const acts: Record<string, Act> = {
     const all = menu.locator('[data-testid^="workspace:"]');
     await all.first().waitFor({ timeout: PACE });
     const names = (await all.allTextContents()).map((t) => t.trim());
-    const others = names.map((n, i) => ({ n, i })).filter(({ n }) => (to ? n.includes(String(to)) : !(now && n.includes(now))));
+    const others = names.map((n, i) => ({ n, i })).filter(({ n }) => (to ? n.includes(String(to)) : !(now && n.includes(now)) && !((not as string[] | undefined) ?? []).some((x) => n.includes(x))));
     if (!others.length) {
       await p.keyboard.press('Escape');
       return nothing('no other workspace');
@@ -505,6 +534,71 @@ export const acts: Record<string, Act> = {
     return { said };
   },
 
+  // A folder only some of them read.
+
+  /** The owner's box: what only some can read is kept from the servers too. */
+  async sealPrivate(h) {
+    const p = await h.page();
+    await atWorkspace(h, p);
+    const privacy = p.getByTestId('privacy');
+    await privacy.getByTestId('private-sealed').getByRole('checkbox').click({ timeout: PACE });
+    await press(h, p.getByTestId('ask').getByRole('button', { name: 'Encrypt' }));
+    await privacy.getByTestId('reading-line').filter({ hasText: 'Only private files are end-to-end encrypted.' }).waitFor({ timeout: PACE });
+    await outOfSettings(h, p);
+    return { said: 'private files encrypted' };
+  },
+  async makeFolder(h, { folder }) {
+    const p = await h.page();
+    await sidebar(h, p);
+    await menuOf(h, p, p.getByTestId('new-menu'));
+    await press(h, p.getByTestId('context:new-folder'));
+    const ask = p.getByTestId('ask');
+    await ask.locator('input').fill(String(folder), { timeout: PACE });
+    await press(h, ask.getByRole('button', { name: 'Create' }));
+    await p.getByTestId(`folder:${String(folder)}`).waitFor({ timeout: PACE });
+    return { said: `made ${String(folder)}/` };
+  },
+  /** Who can read a folder, chosen by name, in its Permissions. */
+  async limitFolder(h, { folder, to }) {
+    const p = await h.page();
+    await sidebar(h, p);
+    await menuOf(h, p, p.getByTestId(`folder:${String(folder)}`));
+    await press(h, p.getByTestId('context:folder-permissions'));
+    const dialog = p.getByTestId('permissions-dialog');
+    await dialog.getByTestId('read-chosen').check({ timeout: PACE });
+    const boxes = dialog.locator('[data-testid^="read-person:"]');
+    await boxes.first().waitFor({ timeout: PACE });
+    const names = await boxes.evaluateAll((all) => all.map((b) => b.getAttribute('data-testid')!.slice('read-person:'.length)));
+    const missing = (to as string[]).filter((n) => !names.includes(n));
+    if (missing.length) throw new Error(`${missing.join(' and ')} cannot be chosen: there are ${names.join(', ')}`);
+    for (const [i, n] of names.entries()) await boxes.nth(i).setChecked((to as string[]).includes(n), { timeout: PACE });
+    await pause(h, p);
+    await press(h, dialog.getByTestId('permissions-save'));
+    await dialog.waitFor({ state: 'detached', timeout: 30_000 });
+    return { said: `${String(folder)}/ is read by ${(to as string[]).join(', ')}` };
+  },
+  /** At a document in a folder, one there or a new one, a sentence written in it. */
+  async workIn(h, { folder }) {
+    const p = await h.page();
+    await sidebar(h, p);
+    const row = p.getByTestId(`folder:${String(folder)}`);
+    if (!(await row.waitFor({ timeout: 5_000 }).then(() => true, () => false))) return nothing(`no folder ${String(folder)} here`);
+    if ((await p.locator('[role="treeitem"]').filter({ has: row }).last().getAttribute('aria-expanded')) === 'false') await press(h, p.getByTestId(`fold:${String(folder)}`));
+    const inside = p.locator(`[role="treeitem"] [data-testid^="file:${String(folder)}/"][data-testid$=".md"]`);
+    const n = await inside.count();
+    if (!n || h.r() < 0.25) {
+      await menuOf(h, p, row);
+      await press(h, p.getByTestId('context:new-file'));
+      const dialog = p.getByTestId('new-file');
+      await dialog.locator('input[name="title"]').fill(title(h.r), { timeout: PACE });
+      await press(h, dialog.getByRole('button', { name: 'Create' }));
+      await dialog.waitFor({ state: 'detached', timeout: PACE });
+      await p.waitForFunction((f) => document.querySelector('[role="treeitem"][aria-current="page"][data-path$=".md"]')?.getAttribute('data-path')?.startsWith(f), `${String(folder)}/`, { timeout: PACE });
+      await editor(p).waitFor({ timeout: PACE });
+    } else await acts.openDocument!(h, { path: await pathOf(inside.nth(Math.floor(h.r() * n))) });
+    return acts.write!(h, { sentences: 1 });
+  },
+
   // Who they are, and on which devices.
 
   /** Someone who uses Kuraa already, on a new device: the words it shows, for their other device to take. */
@@ -633,6 +727,95 @@ export const acts: Record<string, Act> = {
     await p.getByTestId('device-removed').waitFor({ timeout: 60_000 });
     await outOfSettings(h, p);
     return { said: 'left' };
+  },
+  /** A workspace they are out of joined again, by its own Join again and the new link they were sent. */
+  async rejoin(h, { link }) {
+    const p = await h.page();
+    await atWorkspace(h, p);
+    await press(h, p.getByTestId('rejoin'));
+    const dialog = p.getByTestId('add-workspace');
+    await dialog.getByTestId('add-workspace-invitation').fill(String(link));
+    await press(h, dialog.getByTestId('add-workspace-submit'));
+    const failed = dialog.getByRole('alert');
+    await Promise.race([dialog.waitFor({ state: 'detached', timeout: 120_000 }), failed.waitFor({ timeout: 120_000 })]);
+    if (await failed.isVisible().catch(() => false)) throw new Error(`Joining again failed, saying: ${(await failed.textContent())?.trim()}`);
+    await p.getByTestId('device-removed').waitFor({ state: 'detached', timeout: 60_000 });
+    await outOfSettings(h, p);
+    return { said: 'joined again' };
+  },
+  /** Its copy on this device taken away, its folder too. */
+  async removeCopy(h) {
+    const p = await h.page();
+    await atWorkspace(h, p);
+    await press(h, p.getByTestId('menu-remove-workspace'));
+    const ask = p.getByTestId('ask');
+    await ask.waitFor({ timeout: PACE });
+    if (await ask.getByTestId('ask-check').isVisible()) await ask.getByTestId('ask-check').check();
+    await press(h, ask.getByRole('button', { name: 'Remove this device' }));
+    await ask.waitFor({ state: 'detached', timeout: 30_000 });
+    await p.waitForTimeout(2_000);
+    await outOfSettings(h, p);
+    h.at = undefined;
+    return { said: 'its copy removed' };
+  },
+  /** A device given up for now: what is on it stays, and whoever opens it next is asked who they are. */
+  async signOut(h) {
+    const p = await h.page();
+    await atYou(h, p);
+    await press(h, p.getByTestId('device-sign-out'));
+    const dialog = p.getByTestId('sign-out-dialog');
+    await press(h, dialog.getByTestId('sign-out-confirm'));
+    await p.getByRole('dialog', { name: 'Welcome to Kuraa' }).waitFor({ timeout: 60_000 });
+    return { said: 'signed out' };
+  },
+  /** And theirs again: chosen by name among those who used it. */
+  async signInAgain(h, { called }) {
+    const p = await h.page();
+    const welcome = p.getByRole('dialog', { name: 'Welcome to Kuraa' });
+    await press(h, welcome.getByTestId('welcome-existing'));
+    await press(h, welcome.getByTestId(`who-is:${String(called)}`));
+    await welcome.waitFor({ state: 'detached', timeout: 60_000 });
+    await p.locator('[data-testid="workspace-name"], [data-testid="show-navigation"]').first().waitFor({ state: 'attached', timeout: 60_000 });
+    return { said: `${String(called)} again` };
+  },
+  /** A link made and its words said aloud, the dialog left open while someone types them (`wordsTaken`). */
+  async sayWords(h) {
+    const p = await h.page();
+    await atWorkspace(h, p);
+    await press(h, p.getByTestId('invite-button'));
+    const dialog = p.getByTestId('invite');
+    await press(h, dialog.getByTestId('invite-create'));
+    // Through a server, the words are shown only if asked for (0850).
+    const words = dialog.getByTestId('pairing-code');
+    const ask = dialog.getByTestId('invite-words');
+    await words.or(ask).first().waitFor({ timeout: 60_000 });
+    if (await ask.isVisible()) await press(h, ask);
+    await words.waitFor({ timeout: 60_000 });
+    return { made: (await words.textContent())!.trim() };
+  },
+  /** Who joined by them is said there. */
+  async wordsTaken(h) {
+    const p = await h.page();
+    const dialog = p.getByTestId('invite');
+    const handed = dialog.getByTestId('invite-handed');
+    try {
+      await p.locator('[data-testid="invite-handed"][data-state="in"]').waitFor({ timeout: 60_000 });
+      return { said: (await handed.textContent())?.replace(/\s+/g, ' ').trim() };
+    } finally {
+      await dialog.getByRole('button', { name: 'Done' }).click({ timeout: PACE }).catch(() => undefined);
+      await outOfSettings(h, p);
+    }
+  },
+  /** A server taken out of the workspace: it stops, and deletes its copy. */
+  async takeServerOut(h, { called }) {
+    const p = await h.page();
+    await atWorkspace(h, p);
+    await press(h, p.getByTestId(`server:${String(called)}`));
+    await press(h, p.getByTestId('member-remove'));
+    await press(h, p.getByTestId('ask').getByRole('button', { name: 'Remove' }));
+    await p.getByTestId(`server:${String(called)}`).waitFor({ state: 'detached', timeout: 30_000 });
+    await outOfSettings(h, p);
+    return { said: `${String(called)} taken out` };
   },
   /** That this device is out of the workspace is said to its person. */
   async toldOut(h) {

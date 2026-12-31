@@ -157,6 +157,16 @@ export class Net {
     if (on && m.router) inNs(m.ns, 'ip', 'route', 'replace', 'default', 'via', `${m.router.lan}.1`);
   }
 
+  /** `m`'s own line made poor, out of it, or as it was (null). */
+  shape(m: Machine, s: Shape | null): void {
+    try {
+      inNs(m.ns, 'tc', 'qdisc', 'del', 'dev', 'eth0', 'root');
+    } catch {
+      // As it came.
+    }
+    if (s) netem(m.ns, 'eth0', s);
+  }
+
   /** `m` gone from the sim: its programs stopped before. */
   unplugForGood(m: Machine): void {
     ip('netns', 'delete', m.ns);

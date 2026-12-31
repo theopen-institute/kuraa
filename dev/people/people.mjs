@@ -1,8 +1,10 @@
-// The people sim: a few people using Kuraa through its page, each at a device of their own on networks of their own (the
+// The people sim: a dozen people, a few at a time, using Kuraa through its page, each at a device of their own on networks of their own (the
 // network sim's, decision 0921), for hours. It runs by itself; what it finds is in test-results/people/ (report.md,
 // findings.jsonl, evidence/, diary.jsonl, logs/).
 //
-//   node dev/people/people.mjs up [--hours 8] [--day 20] [--seed 1] [--only episodes]   begin a run (the web client built already)
+//   node dev/people/people.mjs up [--hours 8] [--day 20] [--seed 1] [--at-once 5] [--meet 3] [--only episodes|comings]   begin a run (the web
+//                                                                     client built already): so many devices on together,
+//                                                                     everyone called in every so many days
 //   node dev/people/people.mjs status                                 how it stands, and what was found
 //   node dev/people/people.mjs look <who>                             a picture of their page, and what it shows
 //   node dev/people/people.mjs take|give <who>                        play them yourself; give them back to the script
@@ -10,8 +12,10 @@
 //   node dev/people/people.mjs tell <beats.json>                      acts for the script to do next, in their turn
 //   node dev/people/people.mjs befall <who> lid|travel|offline|quit|crash [<seconds>]
 //   node dev/people/people.mjs plant lose|double                      a fault made on purpose: the watch must find it
+//   node dev/people/people.mjs comes <who>                            their turn now: their device on, another's off for it
+//   node dev/people/people.mjs rollcall                               everyone called in by turns, and every device compared
 //   node dev/people/people.mjs evening                                all quiet now, and reckoned
-//   node dev/people/people.mjs episode [<name>]                       the next episode, or one by name (episodes.ts), now
+//   node dev/people/people.mjs episode [<name>]                       the next episode, or one by name (episodes.ts, comings.ts), now
 //   node dev/people/people.mjs stop                                   end the run, the machine left for the next
 //   node dev/people/people.mjs down [--keep-machine]                  end it, and the machine it ran in
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -45,7 +49,7 @@ function up() {
       state = JSON.parse(execFileSync('podman', ['machine', 'inspect', MACHINE], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))[0]?.State;
     } catch {
       say(`making the Podman machine ${MACHINE}…`);
-      execFileSync('podman', ['machine', 'init', '--rootful', '--cpus', '4', '--memory', '6144', '--disk-size', '40', MACHINE], { stdio: 'inherit' });
+      execFileSync('podman', ['machine', 'init', '--rootful', '--cpus', '4', '--memory', '7168', '--disk-size', '40', MACHINE], { stdio: 'inherit' });
     }
     if (state !== 'running') execFileSync('podman', ['machine', 'start', '--quiet', MACHINE], { stdio: 'inherit' });
   }
@@ -90,14 +94,14 @@ else if (what === 'stop') podman(['exec', BOX, 'bash', '-c', 'pkill -TERM -f "de
 else if (what === 'down') {
   spawnSync('podman', [...via, 'rm', '-f', '-t', '20', BOX], { stdio: 'inherit' });
   if (machined && !rest.includes('--keep-machine')) spawnSync('podman', ['machine', 'rm', '-f', MACHINE], { stdio: 'inherit' });
-} else if (what === 'status' || what === 'evening') tell(what);
-else if (['look', 'take', 'give'].includes(what)) tell(what, { who: rest[0] });
+} else if (['status', 'evening', 'rollcall'].includes(what)) tell(what);
+else if (['look', 'take', 'give', 'comes'].includes(what)) tell(what, { who: rest[0] });
 else if (what === 'do') tell('do', { who: rest[0], act: rest[1], args: rest[2] ? JSON.parse(rest[2]) : {} });
 else if (what === 'tell') tell('tell', { beats: JSON.parse(readFileSync(rest[0], 'utf8')) });
 else if (what === 'befall') tell('befall', { who: rest[0], what: rest[1], s: rest[2] });
 else if (what === 'plant') tell('plant', { what: rest[0] });
 else if (what === 'episode') tell('episode', { name: rest[0] });
 else {
-  say('up, status, look, take, give, do, tell, befall, episode, plant, evening, stop or down: see the top of dev/people/people.mjs');
+  say('up, status, look, take, give, do, tell, befall, episode, comes, rollcall, plant, evening, stop or down: see the top of dev/people/people.mjs');
   exit(2);
 }

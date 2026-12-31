@@ -8,7 +8,9 @@ import { marksIn, pick, type Rng } from './words.js';
 
 /** A workspace as a device keeps it. */
 export interface Kept {
+  /** The device, and whose it is. */
   who: string;
+  person: string;
   name: string;
   path: string;
 }
@@ -20,6 +22,8 @@ interface Line {
   state: 'written' | 'removed' | 'unsure';
   /** The workspace it is in: known once it is in the files of the device it was typed on. */
   workspace?: string;
+  /** The workspace the page was at as it was typed. */
+  typedIn?: string;
   seen?: number;
   /** Who took it out, and when. */
   by?: string;
@@ -40,6 +44,14 @@ export interface Finding {
   evidence?: string[];
   more?: Record<string, unknown>;
 }
+/** Who may read a workspace, or a folder of it that only some read, and since when: each change after the one before. */
+interface Audience {
+  workspace: string;
+  folder: string | null;
+  past: { at: number; who: Set<string> }[];
+}
+/** A change of who reads what takes a while to be known everywhere: what is written meanwhile may go either way. */
+const GRACE = 120_000;
 interface Found {
   kind: string;
   who: string;
@@ -65,6 +77,7 @@ interface Said {
   removed?: string[];
   unsure?: string[];
   path?: string | null;
+  workspace?: string;
 }
 
 /** A workspace's files, as people have them: not git's, nor Kuraa's own folder. */
@@ -115,7 +128,7 @@ export class Watch {
   private readonly lines = new Map<string, Line>();
   private readonly findings = new Map<string, Finding>();
   private readonly acts = new Map<string, { done: number; nothing: number; failed: number; ms: number[] }>();
-  private readonly evenings: { day: number; seconds: number | null }[] = [];
+  private readonly evenings: { day: number; seconds: number | null; all: boolean }[] = [];
   private readonly episodes: { day: number; name: string; whole: boolean }[] = [];
   private readonly joins: { who: string; what: string; ms: number }[] = [];
   private readonly crashes = new Map<string, number>();
@@ -123,11 +136,56 @@ export class Watch {
   private readonly since = new Map<string, number>();
   /** The documents there twice, each with all its copies' paths: three of one are one finding, not three pairs. */
   private readonly families: { workspace: string; paths: Set<string> }[] = [];
+  private readonly audiences: Audience[] = [];
+  /** Who may only read a workspace: `<person>|<workspace>`. */
+  private readonly onlyRead = new Set<string>();
   private looks = 0;
   private readonly read = new Map<object, number>();
 
-  constructor(private readonly out: string) {
+  /** `personOf`: whose a device is. */
+  constructor(private readonly out: string, private readonly personOf: (who: string) => string) {
     mkdirSync(join(out, 'evidence'), { recursive: true });
+  }
+
+  /** From now on, these read it: people, and servers where they can. */
+  readBy(workspace: string, folder: string | null, who: Iterable<string>): void {
+    let a = this.audiences.find((x) => x.workspace === workspace && x.folder === folder);
+    if (!a) this.audiences.push((a = { workspace, folder, past: [] }));
+    a.past.push({ at: Date.now(), who: new Set(who) });
+  }
+  readersOf(workspace: string, folder: string | null = null): Set<string> {
+    return new Set(this.audiences.find((x) => x.workspace === workspace && x.folder === folder)?.past.at(-1)!.who);
+  }
+  knows(workspace: string): boolean {
+    return this.audiences.some((x) => x.workspace === workspace && x.folder === null);
+  }
+  foldersIn(workspace: string): string[] {
+    return this.folders(workspace).map((x) => x.folder!);
+  }
+  mayOnlyRead(person: string, workspace: string): void {
+    this.onlyRead.add(`${person}|${workspace}`);
+  }
+  private folders(workspace: string): Audience[] {
+    return this.audiences.filter((x) => x.workspace === workspace && x.folder !== null);
+  }
+  private audienceOf(workspace: string | undefined, path: string | null): Audience | undefined {
+    return this.audiences.find((x) => x.workspace === workspace && x.folder !== null && !!path?.startsWith(`${x.folder}/`)) ?? this.audiences.find((x) => x.workspace === workspace && x.folder === null);
+  }
+  /** Whether someone was to read what was written then: at any time since, or up to a moment before. */
+  private mayHave(person: string, l: Line): boolean {
+    if (this.personOf(l.who) === person) return true;
+    const a = this.audienceOf(l.workspace ?? l.typedIn, l.path);
+    return !a || a.past.some((x, i) => x.who.has(person) && (a.past[i + 1]?.at ?? Infinity) + GRACE >= l.at);
+  }
+  /** Whether what they wrote then was theirs to write there: with a moment on either side, neither yes nor no. */
+  private wrote(l: Line): 'yes' | 'no' | 'as it changed' {
+    const a = this.audienceOf(l.workspace ?? l.typedIn, l.path);
+    if (!a) return 'yes';
+    const p = this.personOf(l.who);
+    const has = (t: number) => !!a.past.findLast((x) => x.at <= t)?.who.has(p);
+    const [before, then, after] = [has(l.at - GRACE), has(l.at), has(l.at + GRACE)];
+    if (before === then && then === after) return then ? 'yes' : 'no';
+    return 'as it changed';
   }
 
   /** `beside`: what was said in the comments of a document it deleted, which go with it (commentsOn). */
@@ -141,8 +199,13 @@ export class Watch {
     } else a.failed++;
     const now = Date.now();
     const comment = what === 'comment' || what === 'answer';
-    for (const mark of s.wrote ?? []) this.lines.set(mark, { mark, who, at: now, path: s.path ?? null, state: 'written', comment });
-    for (const mark of s.unsure ?? []) this.lines.set(mark, { mark, who, at: now, path: s.path ?? null, state: 'unsure' });
+    const line = { who, at: now, path: s.path ?? null, typedIn: s.workspace };
+    // Written where they are out already: theirs alone, and no one else's to have.
+    for (const mark of s.wrote ?? []) {
+      const l: Line = { ...line, mark, state: 'written', comment };
+      this.lines.set(mark, Object.assign(l, this.wrote(l) === 'no' ? { state: 'unsure' } : {}));
+    }
+    for (const mark of s.unsure ?? []) this.lines.set(mark, { ...line, mark, state: 'unsure' });
     // One said a moment ago is in no file yet: known by the document it was said on.
     const saidOn = what === 'bin' && s.removed ? [...this.lines.values()].filter((l) => l.comment && l.path === s.path).map((l) => l.mark) : [];
     for (const mark of [...(s.removed ?? []), ...(s.removed ? [...beside, ...saidOn] : [])]) {
@@ -254,7 +317,10 @@ export class Watch {
       for (const k of kept.filter((x) => theirs.has(x.name))) for (const [path, text] of filesOf(k.path)) for (const m of marksIn(written(path, text))) in_.set(m, k.name);
       for (const l of waiting.filter((x) => x.who === who)) {
         const w = in_.get(l.mark);
-        if (w) Object.assign(l, { workspace: w, seen: Date.now() });
+        if (w) {
+          Object.assign(l, { workspace: w, seen: Date.now() });
+          if (this.onlyRead.has(`${this.personOf(who)}|${w}`) && !l.comment) got.push({ kind: 'wrote-only-reading', who, what: `may only read ${w}, and what they typed is in its files (${l.path ?? '?'})`, more: { mark: l.mark } });
+        }
         else if (Date.now() - l.at > 120_000 && !l.late) {
           // Said once; the evening still reckons it, as it may come yet.
           l.late = true;
@@ -291,25 +357,38 @@ export class Watch {
     return got;
   }
 
-  /** Where the devices of a workspace do not have the same files. */
+  /** Where the devices of a workspace do not have the same files: of a folder only some read, theirs alone, and no one else's have any of it. */
   differs(kept: Kept[]): string[] {
     const got: string[] = [];
     for (const name of new Set(kept.map((k) => k.name))) {
-      const [first, ...rest] = kept.filter((k) => k.name === name).map((k) => ({ who: k.who, files: filesOf(k.path) }));
-      for (const other of rest) for (const path of new Set([...first!.files.keys(), ...other.files.keys()])) {
-        const a = first!.files.get(path);
-        const b = other.files.get(path);
-        if (a !== b) got.push(`${name}/${path}: ${a === undefined ? `not on ${first!.who}'s` : b === undefined ? `not on ${other.who}'s` : `${first!.who}'s ${short(a)}, ${other.who}'s ${short(b)}`}`);
+      const all = kept.filter((k) => k.name === name).map((k) => ({ who: k.who, person: k.person, files: filesOf(k.path) }));
+      const folders = this.folders(name).map((f) => ({ folder: f.folder!, readers: f.past.at(-1)!.who }));
+      const inside = (path: string) => folders.find((f) => path.startsWith(`${f.folder}/`));
+      // The empty file that keeps a folder says nothing to anyone.
+      const theirs = (path: string) => !path.endsWith('.gitkeep');
+      for (const part of [null, ...folders]) {
+        const [first, ...rest] = all.filter((c) => !part || part.readers.has(c.person));
+        for (const other of rest) for (const path of new Set([...first!.files.keys(), ...other.files.keys()])) {
+          if (inside(path) !== (part ?? undefined) || !theirs(path)) continue;
+          const a = first!.files.get(path);
+          const b = other.files.get(path);
+          if (a !== b) got.push(`${name}/${path}: ${a === undefined ? `not on ${first!.who}'s` : b === undefined ? `not on ${other.who}'s` : `${first!.who}'s ${short(a)}, ${other.who}'s ${short(b)}`}`);
+        }
+        if (part) for (const c of all.filter((x) => !part.readers.has(x.person))) for (const path of c.files.keys()) if (inside(path) === part && theirs(path)) got.push(`${name}/${path}: on ${c.who}'s, who may not read it`);
       }
     }
     return got;
   }
 
-  /** Every sentence written and not taken out is in every device's copy, once. */
-  reckon(kept: Kept[]): Found[] {
+  /**
+   * Every sentence written and not taken out is in every copy of those who are to have it, once. `away`: the copies of
+   * devices that are off, which may hold what has not come yet, and are not looked at themselves.
+   */
+  reckon(kept: Kept[], away: Kept[] = []): Found[] {
     const got: Found[] = [];
     for (const name of new Set(kept.map((k) => k.name))) {
-      const copies = kept.filter((k) => k.name === name).map((k) => ({ who: k.who, files: filesOf(k.path) }));
+      const copies = kept.filter((k) => k.name === name).map((k) => ({ who: k.who, person: k.person, files: filesOf(k.path) }));
+      const elsewhere = new Set(away.filter((k) => k.name === name).flatMap((k) => [...filesOf(k.path)].flatMap(([path, text]) => marksIn(written(path, text)))));
       for (const c of copies) {
         const where = new Map<string, string[]>();
         for (const [path, text] of c.files) for (const m of marksIn(written(path, text))) where.set(m, [...(where.get(m) ?? []), path]);
@@ -318,7 +397,13 @@ export class Watch {
           if (l.workspace !== name || l.told) continue;
           const at = where.get(l.mark) ?? [];
           if (l.state === 'written' && !at.length) {
+            if (elsewhere.has(l.mark) || !this.audienceOf(name, l.path)?.past.at(-1)!.who.has(c.person)) continue;
             l.told = true;
+            // Written as they were being taken out, or let in: whether it was taken is the app's to say, and seldom.
+            if (this.wrote(l) !== 'yes') {
+              got.push({ kind: 'written-as-readers-changed', who: l.who, what: `is not in ${c.who}'s copy of ${name}: a sentence ${l.who} wrote as who reads it changed (${l.path ?? '?'})`, more: { mark: l.mark } });
+              continue;
+            }
             // Its letters there with others between: two people typed at one place (a known limit of live editing).
             const garbled = new RegExp([...l.mark].join('.{0,8}?')).test(all);
             got.push({ kind: garbled ? 'sentence-garbled' : 'sentence-lost', who: l.who, what: `${garbled ? 'another’s words are among the letters of' : 'nobody took out, and it is gone from'} ${c.who}'s copy of ${name}: a sentence ${l.who} wrote (${l.path ?? '?'})`, more: { mark: l.mark, written: new Date(l.at).toISOString() } });
@@ -344,6 +429,24 @@ export class Watch {
     return kept.some((k) => k.who === l.who && k.name === l.workspace) ? { mark: l.mark, who: l.who, workspace: l.workspace! } : null;
   }
 
+  /** What someone is never to have: every sentence written where they were no reader, or were no more. */
+  notFor(person: string): string[] {
+    return [...this.lines.values()].filter((l) => !this.mayHave(person, l)).map((l) => l.mark);
+  }
+  about(mark: string): string {
+    const l = this.lines.get(mark);
+    return l ? `${l.who} wrote it at ${new Date(l.at).toISOString().slice(11, 19)} in ${l.workspace ?? l.typedIn ?? '?'}/${l.path ?? '?'}` : 'of no one';
+  }
+
+  /** What is in one copy of a workspace and not in another's, of what its person is to have: `asOf`, only what was written by then. */
+  lacks(from: Kept, to: Kept, asOf: number): string[] {
+    const has = new Set([...filesOf(to.path).values()].flatMap(marksIn));
+    return [...filesOf(from.path).values()].flatMap(marksIn).filter((m) => {
+      const l = this.lines.get(m);
+      return !has.has(m) && l?.state === 'written' && l.at <= asOf && !!this.audienceOf(from.name, l.path)?.past.at(-1)!.who.has(to.person);
+    });
+  }
+
   /** Whether a sentence is anywhere in these copies. */
   holds(kept: Kept[], mark: string): boolean {
     return kept.some((k) => [...filesOf(k.path).values()].some((t) => t.includes(mark)));
@@ -355,8 +458,9 @@ export class Watch {
     this.episodes.push({ day, name, whole });
   }
 
-  agreed(day: number, seconds: number | null): void {
-    this.evenings.push({ day, seconds });
+  /** `all`: every device compared, those that had been off too. */
+  agreed(day: number, seconds: number | null, all = false): void {
+    this.evenings.push({ day, seconds, all });
   }
 
   /** A fault made on purpose in a device's files, for the watch to find: a sentence taken out, or one put in twice. */
@@ -388,7 +492,7 @@ export class Watch {
     writeFileSync(join(this.out, 'report.md'), [
       `# People sim, seed ${world.seed}, after day ${world.day}`, '',
       `${world.bodies.join('; ')}. Until ${world.until}.`, '',
-      `${s.sentences} sentences written, ${s.removed} taken out. Evenings: ${this.evenings.map((e) => (e.seconds === null ? `day ${e.day} **did not agree**` : `day ${e.day} agreed in ${Math.round(e.seconds)} s`)).join(', ')}.`, '',
+      `${s.sentences} sentences written, ${s.removed} taken out. Evenings: ${this.evenings.map((e) => (e.seconds === null ? `day ${e.day}${e.all ? ', everyone,' : ''} **did not agree**` : `day ${e.day}${e.all ? ', everyone,' : ''} agreed in ${Math.round(e.seconds)} s`)).join(', ')}.`, '',
       `Episodes: ${this.episodes.map((e) => `${e.name}${e.whole ? '' : ' **(broken off)**'}`).join(', ') || 'none yet'}.`, '',
       `Joins, in seconds: ${this.joins.map((j) => `${j.who} ${Math.round(j.ms / 100) / 10}`).join(', ')}.`, '',
       '## Findings', '',

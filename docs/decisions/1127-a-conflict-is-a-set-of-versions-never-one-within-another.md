@@ -26,6 +26,9 @@ document. So each exchange doubled them.
 3. **The cursor stays in one's own version.** As a conflict comes over the passage being typed in, its paragraph is
    replaced, and the cursor was left at the end of the block: in the original, where what was typed next went, to be
    dropped as a version was chosen. It is put where it was in the text it was in.
+   What was typed last and is in no version is put back there: a letter typed as the merge was on its way went with the
+   paragraph, and a version's text ends with its last word, not the space after it (*byhand*; found by the release's CI,
+   2026-12-31). Not in a conflict there already, where someone else may have taken it out.
 4. More than two versions are said as so many (*3 versions of this passage*). Each is chosen as before, and *Keep both*
    keeps them all.
 

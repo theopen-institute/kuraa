@@ -116,8 +116,8 @@ this device* is on.
    front, of every workspace open on the device and not the one in the window alone, and dismissed on all your
    devices at once; their buttons the window's to do, in that workspace, gone to first where it is another. A claim
    dismissed in People is dismissed in the list, and the other way (one dismissed in a browser before is still
-   hidden in People there). A claim reaches a device with no word that its people changed, so the host works it
-   out too each time a page asks about its peers; with no page open, at the next change of its devices. The mark
+   hidden in People there). Whatever changes a workspace's devices, people or backups says so to its host by one method
+   (`linkChanged`), which tells the pages and looks at the copies again. The mark
    says first the window's own, then what is of the workspace open in it, then the rest, so a claim made in the
    workspace in front is not behind an older thing of none (*Save recovery key +1*). A workspace's host served
    alone, by no hub (tests), has no list, and says these in People only. Their bars are gone. Sync trouble that lasts is the core's condition (owner, 2026-12-30): each

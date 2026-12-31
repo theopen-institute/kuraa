@@ -30,7 +30,7 @@ export interface AcknowledgedOptions {
  * not acknowledged (the provider's count). As an edit is made here while the
  * host has everything, the room as it was before is kept (one copy, until the
  * host has everything again), and what comes from the host meanwhile is added
- * to it (1137): the two differ by the edits made here alone, never by what
+ * to it (1138): the two differ by the edits made here alone, never by what
  * others typed.
  */
 export function trackAcknowledged(ydoc: Y.Doc, unsynced: () => number, o: AcknowledgedOptions = {}): Acknowledged {

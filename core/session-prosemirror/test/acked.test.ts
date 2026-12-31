@@ -84,7 +84,7 @@ describe('edits the host had not acknowledged when their room was replaced', () 
     };
   }
 
-  it('are none where someone only clicked in the document, whatever others type after (1137)', () => {
+  it('are none where someone only clicked in the document, whatever others type after (1138)', () => {
     const { bo, kept, acked, ada } = together();
     // As the editor's binding does at each click and each move of the cursor: a transaction with nothing in it.
     bo.transact(() => updateDocument(bo, read(bo)));
@@ -94,7 +94,7 @@ describe('edits the host had not acknowledged when their room was replaced', () 
     acked.stop();
   });
 
-  it('are what was typed here alone, not what others typed while it was on its way (1137)', () => {
+  it('are what was typed here alone, not what others typed while it was on its way (1138)', () => {
     const { acked, ada, types, left } = together();
     types('We counted', 'Bo: ');
     ada('It rained', 'Ada, half a wo');
@@ -105,7 +105,7 @@ describe('edits the host had not acknowledged when their room was replaced', () 
     acked.stop();
   });
 
-  it('of an earlier page are gone on from, with what others typed before and since (1137)', async () => {
+  it('of an earlier page are gone on from, with what others typed before and since (1138)', async () => {
     const first = together();
     first.types('We counted', 'Bo: ');
     first.acked.stop();

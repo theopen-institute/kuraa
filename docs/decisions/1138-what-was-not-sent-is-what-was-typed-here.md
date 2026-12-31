@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0136]
 ---
-# 1137 · What was not sent is what was typed here, never what others typed
+# 1138 · What was not sent is what was typed here, never what others typed
 
 > Found by the people sim ([1119](1119-people-simulated.md)). A sentence stood twice in a document, after half of
 > itself. One person had clicked in the document while another was typing it, and had gone on to another document. When

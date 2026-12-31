@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-223 not decided and 367 left for later, in 316 records.
-219 not decided and 362 left for later, in 315 records.
+220 not decided and 362 left for later, in 316 records.
 
 - [Writing in the editor](#writing-in-the-editor): 19
 - [Formats and files](#formats-and-files): 24
@@ -18,8 +17,6 @@ not listed. See the [index](README.md) for the records themselves.
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 97
-- [Identity, keys and permissions](#identity-keys-and-permissions): 98
-- [Sync, history and backups](#sync-history-and-backups): 96
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 55
@@ -1333,9 +1330,9 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A device cut off without stopping (its power gone, the app killed) while it leads still keeps what others typed since the file was last written, and merges it in as the document is next opened there.
 
-### [1137](1137-what-was-not-sent-is-what-was-typed-here.md) What was not sent is what was typed here, never what others typed
+### [1138](1138-what-was-not-sent-is-what-was-typed-here.md) What was not sent is what was typed here, never what others typed
 
-*Not decided* ([Not decided](1137-what-was-not-sent-is-what-was-typed-here.md#not-decided)):
+*Not decided* ([Not decided](1138-what-was-not-sent-is-what-was-typed-here.md#not-decided)):
 
 - What a page of an earlier version kept is read as it is: a document clicked in then may have others' words carried into it once more, the first time it is opened after the update.
 

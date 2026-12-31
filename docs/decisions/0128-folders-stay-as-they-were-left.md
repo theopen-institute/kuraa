@@ -5,7 +5,7 @@ area: interface
 # 0128 · Folders stay open or closed as they were left
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0379](0379-folds-follow-you.md) and [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md).
+> Changed by [0379](0379-folds-follow-you.md), [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) and [1122](1122-a-sets-second-sort-and-its-one-row-from-the-first.md).
 <!-- /made -->
 
 *Since [0379](0379-folds-follow-you.md): folds are kept with your settings, by workspace id, and follow you to your other devices.*

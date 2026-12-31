@@ -30,7 +30,9 @@ async function load() {
     people.value = null;
   }
 }
-onMounted(load);
+/** Not yet read, whether there is anything to say (1121). */
+const waiting = shallowRef(true);
+onMounted(() => load().finally(() => (waiting.value = false)));
 // Busy while something is done, what went wrong said, the people read again after (actions.ts).
 const { busy, error, act } = useAction(async () => {
   await load();
@@ -64,6 +66,7 @@ async function ownerReads(e: Event) {
 </script>
 
 <template>
+  <span v-if="waiting" hidden data-waiting />
   <section v-if="people?.founded" class="menu-section" data-testid="privacy">
     <h3>{{ S.privacy.title }}</h3>
     <!-- Unsealed (0914): said, with the owner's Seal… beside what it would change. -->

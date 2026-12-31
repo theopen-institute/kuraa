@@ -267,6 +267,23 @@ pub fn badge(count: u64) {
     let _ = count;
 }
 
+/// The system's settings of Kuraa's notifications opened (1123): whether they were. By the pane's name from before macOS
+/// 13, which the systems since know it by too.
+pub fn open_settings(app: &tauri::AppHandle) -> bool {
+    if !cfg!(target_os = "macos") || !offered() {
+        return false;
+    }
+    use tauri_plugin_opener::OpenerExt;
+    let pane = format!("x-apple.systempreferences:com.apple.preference.notifications?id={}", app.config().identifier);
+    match app.opener().open_url(&pane, None::<&str>) {
+        Ok(()) => true,
+        Err(e) => {
+            crate::shell::log(app, format!("[tauri] could not open the system's notification settings: {e}"));
+            false
+        }
+    }
+}
+
 /// The one shown with this tag taken away, if it is still there (0651); `person`, theirs (0479); nothing where the app
 /// shows none.
 pub fn withdraw(tag: &str, person: Option<&str>) {

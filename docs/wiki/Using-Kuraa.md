@@ -340,7 +340,8 @@ component brings them, before **Components**, where all of them are turned on an
   comes from (Kuraa's own first); a component's own are on its page too. A kind turned off is none at all: not in the list, not said by the system, on
   every computer and phone of yours. What needs you (a question only you can answer, work of yours at risk) has no
   switch. First among them, **Notifications on this device**, for this computer or phone alone: off, it does not
-  interrupt you (the system says nothing), and the list is still there;
+  interrupt you (the system says nothing), and the list is still there. Where you have refused Kuraa's notifications,
+  **Open the system's settings…** goes to where they are turned on;
 - **Connections**: your library's sources (Zotero, a CSL JSON file), your sites and your tablets, a line each saying
   whose is connected, with **Connect…** or **Change…** for its key or address, and what Kuraa may change there. Your
   servers are in *You*; the sites linked to a workspace and your personal backup of it are in *Workspace*
@@ -735,7 +736,9 @@ drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn i
 (its settings kept: still under the title, filtered and sorted by), click one for its settings (its name, kind,
 default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
 the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
-every condition holds for, **Sort** sorts them by the title or a column (or by the folder's order, as arranged), and a
+every condition holds for, **Sort** sorts them by the title or a column (or by the folder's order, as arranged), those
+alike by it by another with **Then by…** (in progress first, then the newest;
+[1122](../decisions/1122-a-sets-second-sort-and-its-one-row-from-the-first.md)), and a
 column's heading sorts by it too, and dragged, arranges the columns; a row you change in a sorted list stays where it is while you work there, so the
 next click lands where you aim ([0540](../decisions/0540-a-changed-row-stays-put.md)), and glides to its place once the
 mouse leaves the list (from the keyboard, once you leave it; on a touch screen, two seconds after your last change;
@@ -968,7 +971,9 @@ code they use that this workspace's codebook lacks is added, with the codes it i
 workspace they came from, and the move's note says how many. Those codes are there for now: Codes shows them *from
 Fieldwork*, say, with **Keep**, and as any code they can be merged into one of this codebook's or deleted. A code the
 codebook does not hold for some other reason (Coding was off where they landed, or the codebook could not be changed)
-is shown by its name where another workspace on this computer has it, *Distrust (from Fieldwork)*, and clicking it
+is added by itself, the same way, once you open a document here on a computer that also has the workspace holding it,
+where a coding of yours uses it ([1124](../decisions/1124-your-codes-found-elsewhere-brought.md)). One that only
+others' codings use is shown by its name, *Distrust (from Fieldwork)*, and clicking it
 offers **Add to this codebook**, or adding every code from there used here; Codes lists them too, under *Used here, not
 in this codebook*. One no codebook on the computer holds says *A code not in this codebook*, and **Name this code…**
 gives it a name, or makes it one with a code you choose, so that every coding of it comes back at once

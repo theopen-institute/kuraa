@@ -1,4 +1,4 @@
-// `platform.notify` (0391; 1.1 clear, 0402; 1.2 a person's, 0479; 1.3 withdraw, 0651; 1.4 badge, 1114): the system's
+// `platform.notify` (0391; 1.1 clear, 0402; 1.2 a person's, 0479; 1.3 withdraw, 0651; 1.4 badge, 1114; 1.5 openSettings, 1123): the system's
 // notifications.
 // A file for each point since 0792 R7; the kit's entry gives them all.
 
@@ -57,4 +57,10 @@ export interface NotifyService {
    * allows it, as the system has it. An app from before does nothing. @since platform.notify 1.4
    */
   badge?(count: number): Promise<void>;
+  /**
+   * The system's own settings of Kuraa's notifications opened (1123), where the person has said no to them and only they
+   * can say otherwise: whether they were. The page's side alone; absent in a browser, which has none a page can open. An
+   * app from before opens nothing: false. @since platform.notify 1.5
+   */
+  openSettings?(): Promise<boolean>;
 }

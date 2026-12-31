@@ -1345,3 +1345,58 @@ test('a set as a calendar: each document on its day, moved to another by draggin
   await expect(page.getByTestId('set-head')).toBeVisible();
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - type: calendar\n    date: due\n  - type: list\n');
 });
+
+test('a set sorted by one field, then by another (1122): chosen from Sort, said on it, kept in its file', async ({ page }) => {
+  const folder = `then-${Date.now().toString(36)}`;
+  for (const [name, doing, points] of [['apple', true, 1], ['pear', false, 3], ['plum', true, 2], ['fig', false, 4]] as const) {
+    expect((await doc(`${folder}/${name}.md`, `---\ntitle: ${name}\ndoing: ${doing}\npoints: ${points}\n---\n`)).status).toBe(201);
+  }
+  const properties = [{ key: 'doing', name: 'Doing', type: 'checkbox' }, { key: 'points', name: 'Points', type: 'number' }];
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties, list: { sort: { key: 'doing', descending: true } } }) })).status).toBe(200);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect.poll(rowsIn(page)).toBe('apple.md plum.md fig.md pear.md');
+  const sort = page.getByTestId('set-sort-toggle');
+  const menu = page.getByTestId('context-menu');
+  await sort.click();
+  await menu.getByTestId('set-sort-then').click();
+  // Nothing yet; the sort's own field is not offered again.
+  await expect(menu.getByTestId('set-then-key:')).toHaveAttribute('aria-checked', 'true');
+  await expect(menu.getByTestId('set-then-key:doing')).toHaveCount(0);
+  await menu.getByTestId('set-then-key:points').click();
+  await expect(sort).toHaveText('Sort · Doing ▼, Points ▲');
+  await expect.poll(rowsIn(page)).toBe('apple.md plum.md pear.md fig.md');
+  await sort.click();
+  await menu.getByTestId('set-sort-then').click();
+  await menu.getByTestId('set-then-order:descending').click();
+  await expect.poll(rowsIn(page)).toBe('plum.md apple.md fig.md pear.md');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    sort:\n      key: doing\n      order: descending\n      then:\n        key: points\n        order: descending\n');
+  // Its heading pressed, the other way: what comes after stays.
+  await page.getByTestId('set-sort-toggle').click();
+  await menu.getByTestId('set-sort-order:ascending').click();
+  await expect.poll(rowsIn(page)).toBe('fig.md pear.md plum.md apple.md');
+});
+
+test('a set seen before is one row in the sidebar from the first, however late the host says which folders are sets (1122)', async ({ page }) => {
+  const folder = `aaa-whole-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/inside.md`, '# Inside\n')).status).toBe(201);
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder }) })).status).toBe(200);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await expect(page.getByTestId(`mark:set:${folder}`)).toBeVisible();
+  // Kept with your settings, a moment after.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('kuraa:you-feature:files') ?? '')).toContain(folder);
+
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/features/sets/sets**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.getByTestId(`folder:${folder}`)).toBeVisible();
+  await expect(page.getByTestId(`mark:set:${folder}`)).toHaveCount(0);
+  await expect(page.getByTestId(`file:${folder}/inside.md`)).toHaveCount(0);
+  release();
+  await expect(page.getByTestId(`mark:set:${folder}`)).toBeVisible();
+  await expect(page.getByTestId(`file:${folder}/inside.md`)).toHaveCount(0);
+});

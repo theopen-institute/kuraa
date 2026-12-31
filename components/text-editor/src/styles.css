@@ -15,11 +15,13 @@
 
 /* A narrow pane: the page's margins and the title made smaller, so the words fit; a document in another's view (0148)
    too (0343). Marks beside the text (a comment's, a code's) have the right margin made room for: at most this narrow,
-   there is no margin beside the text otherwise, and they would reach past the pane's edge. Its text never scrolls
+   there is no margin beside the text otherwise, and they would reach past the pane's edge. Made in every document while
+   a component that marks the margin is on (1121: annotations), so that no line is wrapped again as a document opens or its
+   first mark comes; but in the inspector's notes, only while there is one. Its text never scrolls
    sideways (0343): it wraps, and what is wider than it (a table, a block of code) scrolls on its own. */
 @container (max-width: 480px) {
   .editor-mount:not(.editor-mount-lines), .editor-embedded .editor-mount:not(.editor-mount-lines) { padding-left: var(--sp-18); padding-right: var(--sp-18); }
-  .editor-scroll.editor-margin-marks .editor-mount:not(.editor-mount-lines) { padding-right: var(--sp-40); }
+  .editor-scroll:is(.editor-margin-marks, .editor-margin-kept:not(.editor-compact *)) .editor-mount:not(.editor-mount-lines) { padding-right: var(--sp-40); }
   .editor-scroll:not(:has(> .editor-mount-lines)) { overflow-x: hidden; }
   .editor-prose h1.editor-title { font-size: calc(1em + 0.45em * var(--doc-headings)); }
 }

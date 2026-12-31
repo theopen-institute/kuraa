@@ -73,6 +73,7 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
   notify: {
     show: (notification) => invoke<boolean>('notify_show', { notification }),
     allow: () => invoke<boolean>('notify_allow'),
+    openSettings: () => invoke<boolean>('notify_open_settings'),
     // The page's person's alone (0479), as the app has them: who else is signed in here keeps theirs.
     clear: (person) => invoke('notify_clear', { person: person ?? null }),
     withdraw: (tag, person) => invoke('notify_withdraw', { tag: String(tag), person: person ?? null }),

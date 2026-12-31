@@ -217,3 +217,52 @@ test('Open a folder… in the browser: chosen in the folder picker, asked before
     await hub.close();
   }
 });
+
+test('nothing shown in Settings is moved down by an answer that comes after it (1121)', async ({ page }) => {
+  const { hub } = await yourWorkspaces();
+  try {
+    // Each question answered at a time of its own, so that what is lower is often known first; six asked in turn (your
+    // keys') still within the second and a half that anything is held back for.
+    await page.route('**/api/**', async (route) => {
+      const wait = [...new URL(route.request().url()).pathname].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 150, 7);
+      await new Promise((r) => setTimeout(r, wait));
+      await route.continue().catch(() => undefined);
+    });
+    // In the app that runs its host, where Settings has the most in it.
+    await page.addInitScript(({ url, token }) => {
+      (window as unknown as { kuraa: unknown }).kuraa = {
+        config: () => ({ hostUrl: url, token, name: 'Owner', email: '', managesHost: true }),
+        openFolder: async () => undefined, leave: async () => undefined, home: async () => undefined,
+      };
+    }, { url: hub.url, token: hub.token });
+    // Where each part of a section is seen, at every frame: more than one place, and it was moved.
+    await page.addInitScript(() => {
+      const seen = new Map<Element, number[]>();
+      const look = () => {
+        const content = document.querySelector('.settings-content');
+        for (const el of content?.querySelectorAll('.settings-part, .menu-section, .pref-group, .settings-topic') ?? []) {
+          if (!el.checkVisibility({ visibilityProperty: true })) continue;
+          const at = Math.round(el.getBoundingClientRect().top + content!.scrollTop);
+          const places = seen.get(el) ?? [];
+          if (!places.some((p) => Math.abs(p - at) <= 1)) seen.set(el, [...places, at]);
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+      (window as unknown as { moved: () => string[] }).moved = () => [...seen].filter(([, p]) => p.length > 1).map(([el, p]) => `${el.getAttribute('data-testid') ?? el.textContent!.trim().slice(0, 40)}: ${p.join(', ')}`);
+    });
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    const waiting = page.locator('.settings-content [data-waiting]:visible, .settings-content span[data-waiting]');
+    await expect(page.getByTestId('devices')).toBeVisible();
+    for (const [tab, shown] of [['you', 'reports'], ['host', 'disk-use'], ['notifications', 'settings-topic-notifications']] as const) {
+      await page.getByTestId(`settings-tab-${tab}`).click();
+      await expect(page.getByTestId(shown)).toBeVisible();
+    }
+    await expect(waiting).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { moved: () => string[] }).moved())).toEqual([]);
+  } finally {
+    await hub.close();
+  }
+});

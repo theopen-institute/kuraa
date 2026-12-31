@@ -99,16 +99,28 @@ describe('codes the codebook does not hold', () => {
   it('are listed with how many codings name them, and where they are found', async () => {
     const { part } = setUp();
     expect(await callRoute(part.routes, MISSING, {})).toEqual([
-      { id: 'urn:doubt', count: 1, found: { label: 'Distrust', color: '#778899', workspace: 'Fieldwork' } },
-      { id: 'urn:trust', count: 2, found: { label: 'Trust', color: '#445566', workspace: 'Fieldwork' } },
-      { id: 'urn:nowhere', count: 1, found: null },
+      { id: 'urn:doubt', count: 1, found: { label: 'Distrust', color: '#778899', workspace: 'Fieldwork' }, yours: true },
+      { id: 'urn:trust', count: 2, found: { label: 'Trust', color: '#445566', workspace: 'Fieldwork' }, yours: true },
+      { id: 'urn:nowhere', count: 1, found: null, yours: true },
     ]);
+  });
+
+  it('say which your own codings name, not those only someone else’s do (1124)', async () => {
+    const bo = 'b'.repeat(64);
+    const { part } = setUp({ files: {
+      [CODEBOOK]: writeCodebook(here),
+      'a.md': 'One. Two.',
+      [mine('a.md')]: writePage([coding('urn:uuid:1', 'urn:trust', 'One.')], FAKE_ME)!,
+      [`a.md${SUFFIX}/@${bo}.jsonld`]: writePage([{ ...coding('urn:uuid:2', 'urn:distrust', 'Two.'), creator: { id: bo, type: 'Person', name: 'Bo' } }], bo)!,
+    } });
+    expect((await callRoute(part.routes, MISSING, {})).map((m) => [m.id, !!m.yours])).toEqual([['urn:distrust', false], ['urn:trust', true]]);
   });
 
   it('are brought where found, each with what it needs, those found nowhere left', async () => {
     const { part, book } = setUp();
     const r = await callRoute(part.routes, BRING, { body: {} });
     expect(r.brought).toBe(3);
+    expect(r.said).toBe('3 codes were added to the codebook from Fieldwork. Keep, merge or delete them in Codes.');
     expect(book().codes.map((c) => c.id).sort()).toEqual(['urn:care', 'urn:distrust', 'urn:doubt', 'urn:feeling', 'urn:trust']);
     expect((await callRoute(part.routes, MISSING, {})).map((m) => m.id)).toEqual(['urn:nowhere']);
   });

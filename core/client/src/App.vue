@@ -1628,7 +1628,7 @@ async function pressNotification(n: NotificationListed, action: string) {
 }
 const pressing = ref(false);
 // The window's row (0514, WindowRow.vue): where it is drawn and what it shows, and the window's lower right (windowRow.ts).
-const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, rowWaiting, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
+const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, buttonsOverTop, rowOthers, rowPerson, rowProps, rowWaiting, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
   shell: () => props.shell,
   pageAlone,
   compact,
@@ -1760,7 +1760,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
 </script>
 
 <template>
-  <div :class="['app', { 'page-alone': pageAlone }]">
+  <div :class="['app', { 'page-alone': pageAlone, 'buttons-over-top': !!buttonsOverTop }]" :style="buttonsOverTop ? { '--window-buttons': buttonsOverTop } : undefined">
     <WindowRow
       v-if="rowTop"
       v-bind="rowProps"
@@ -1772,20 +1772,20 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
     <div v-if="severalSignedIn && !rowShown" class="person-band" :style="{ backgroundColor: settings.color }" :title="settings.name" data-testid="person-band" />
     <!-- The page alone (0120) left on a touch screen (0349): its keyboard has no Escape, and an iPhone no full screen to leave. -->
     <button v-if="pageAlone" type="button" class="page-alone-leave" :aria-label="S.app.leavePageAloneLabel" data-testid="page-alone-leave" @click="fh.setPageAlone(false)">{{ S.app.leavePageAlone }}</button>
-    <div v-if="rejected" class="banner warn" role="alert" data-testid="rejected-banner">
+    <div v-if="rejected" class="banner warn" role="alert" data-testid="rejected-banner" :data-tauri-drag-region="buttonsOverTop ? 'deep' : undefined">
       <template v-if="shell.managesHost">{{ S.offline.rejectedManaged }} <button type="button" data-testid="reconnect" @click="reconnect">{{ S.offline.reconnect }}</button></template>
       <template v-else>{{ S.offline.rejected }} <button type="button" data-testid="change-code" @click="openSettings('you')">{{ S.offline.changeCode }}</button></template>
     </div>
-    <div v-else-if="offline" class="banner warn" role="status" data-testid="offline-banner">
+    <div v-else-if="offline" class="banner warn" role="status" data-testid="offline-banner" :data-tauri-drag-region="buttonsOverTop ? 'deep' : undefined">
       <strong>{{ S.offline.title }}</strong> {{ S.offline.kept }} <span v-if="status?.unsynced" data-testid="offline-unsent">{{ S.offline.unsent(status.unsynced) }}</span>
       <button type="button" data-testid="offline-retry" @click="path && type ? rooms.reconnect(layout.active) : loadLink()">{{ S.offline.retry }}</button>
     </div>
-    <div v-if="saving" class="banner warn" role="status" data-testid="saving-banner">
+    <div v-if="saving" class="banner warn" role="status" data-testid="saving-banner" :data-tauri-drag-region="buttonsOverTop ? 'deep' : undefined">
       <strong>{{ saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ saving.message }}
       <template v-if="saving.state === 'failing'"> {{ S.saving.retrying }}</template>
     </div>
     <!-- What is urgent of the device's notifications (1114 §3): one bar, the first with its own buttons, and how many more. -->
-    <div v-if="urgent[0]" class="banner warn" role="alert" data-testid="notification-bar">
+    <div v-if="urgent[0]" class="banner warn" role="alert" data-testid="notification-bar" :data-tauri-drag-region="buttonsOverTop ? 'deep' : undefined">
       <strong>{{ urgentIn ? S.app.inWorkspace(urgentIn, urgent[0].title) : urgent[0].title }}</strong> {{ urgent[0].body }}
       <button v-for="a in urgent[0].actions ?? []" :key="a.id" type="button" :disabled="pressing" :data-testid="`notification-bar-${a.id}`" @click="notificationsService.act(urgent[0].key, a.id)">{{ a.label }}</button>
       <button type="button" data-testid="notification-bar-dismiss" @click="notificationsService.dismiss(urgent[0].key)">{{ S.common.dismiss }}</button>

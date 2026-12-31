@@ -48,6 +48,8 @@ const servers = shallowRef<YourServer[] | null>(null);
 const serverDevice = shallowRef<DeviceServers | null>(null);
 /** Off the list, still keeping your settings, sealed (0963). */
 const carrying = shallowRef<CarryingServer[]>([]);
+/** Not yet read, whether there are any to show (1121): what is beneath waits for them to have their place. */
+const waiting = ref(true);
 /** The list, and those off it still keeping your settings, as the hub says them. */
 async function load() {
   const r = await props.hub.servers.yourServersCarrying();
@@ -58,6 +60,7 @@ onMounted(async () => {
   await load().catch(() => undefined);
   for (const s of servers.value ?? []) void check(s.key);
   if (!servers.value) serverDevice.value = await props.hub.servers.deviceServers().catch(() => null);
+  waiting.value = false;
 });
 
 /** Whether each is reached (0520), by key: absent or `checking` while asked. */
@@ -327,6 +330,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
 </script>
 
 <template>
+  <span v-if="waiting" hidden data-waiting />
   <!-- A browser signed in to a server (0539): what it may know, and that the rest is not here. -->
   <section v-if="!servers && serverDevice" v-show="!hidden" class="settings-part">
     <fieldset class="pref-group" data-testid="settings-your-servers-server-device">

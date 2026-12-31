@@ -297,30 +297,53 @@ export function newFields(filters: readonly Filter[], properties: readonly Prope
   return fields;
 }
 
-/** The sort a column's heading pressed asks for: by it, then the other way, then none (the folder's order again). */
-export const nextSort = (sort: Sort | null, key: string): Sort | null => (sort?.key !== key ? { key, descending: false } : sort.descending ? null : { key, descending: true });
+/** The sort a column's heading pressed asks for: by it, then the other way (what comes after it kept), then none (the folder's order again). */
+export const nextSort = (sort: Sort | null, key: string): Sort | null => (sort?.key !== key ? { key, descending: false } : sort.descending ? null : { ...sort, descending: true });
 
-/** In a sort's order (those without a value last, whichever way; a box not checked is unchecked), else as they came (the folder's order). */
+/** A sort by this field, the way the last went; what came after it kept, but where it is this one (1122). */
+export const sortedBy = (sort: Sort | null, key: string): Sort => ({ key, descending: sort?.descending ?? false, ...(sort?.then && sort.then.key !== key ? { then: sort.then } : {}) });
+
+/** A sort without the fields there are no longer: by what came after, where the first is gone (1122). */
+export function sortWithin(sort: Sort | null, has: (key: string) => boolean): Sort | null {
+  if (!sort) return null;
+  const then = sort.then && has(sort.then.key) ? sort.then : null;
+  if (!has(sort.key)) return then;
+  return { key: sort.key, descending: sort.descending, ...(then ? { then } : {}) };
+}
+
+/**
+ * In a sort's order (those without a value last, whichever way; a box not checked is unchecked), those alike by it in its
+ * `then`'s (1122), else as they came (the folder's order).
+ */
 export function sorted(items: readonly SetItem[], sort: Sort | null, properties: readonly Property[], titleOf: (item: SetItem) => string): SetItem[] {
   if (!sort) return [...items];
-  const keyed = items.map((item, at) => {
-    const s = subject(item, sort.key, properties, titleOf);
-    // A box not checked is unchecked, never without a value (as `unchecked` holds for it): else, with no default, the
-    // checked always came first whichever way.
-    return { item, at, v: s?.kind === 'checkbox' ? s.value === true : (s?.value ?? null) };
-  });
   const rank = (v: Value): number | string | null => {
     if (isEmpty(v)) return null;
     if (typeof v === 'boolean') return v ? 1 : 0;
     if (typeof v === 'number') return v;
     return Array.isArray(v) ? v.join(', ') : v;
   };
+  const by = [sort, ...(sort.then ? [sort.then] : [])];
+  const keyed = items.map((item, at) => ({
+    item,
+    at,
+    ranks: by.map(({ key }) => {
+      const s = subject(item, key, properties, titleOf);
+      // A box not checked is unchecked, never without a value (as `unchecked` holds for it): else, with no default, the
+      // checked always came first whichever way.
+      return rank(s?.kind === 'checkbox' ? s.value === true : (s?.value ?? null));
+    }),
+  }));
   keyed.sort((a, b) => {
-    const x = rank(a.v);
-    const y = rank(b.v);
-    if (x === null || y === null) return x === y ? a.at - b.at : x === null ? 1 : -1;
-    const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' });
-    return (sort.descending ? -c : c) || a.at - b.at;
+    for (const [i, { descending }] of by.entries()) {
+      const x = a.ranks[i]!;
+      const y = b.ranks[i]!;
+      if (x === null && y === null) continue;
+      if (x === null || y === null) return x === null ? 1 : -1;
+      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' });
+      if (c) return descending ? -c : c;
+    }
+    return a.at - b.at;
   });
   return keyed.map((k) => k.item);
 }

@@ -32,6 +32,7 @@ export function withdrawnOf(message: unknown): string | null {
 function mountSettings(el: HTMLElement, ctx: PageContext, list: PageNotificationsService | null): () => void {
   el.classList.add('notifications-settings');
   let stopped = false;
+  let unlisten = () => {};
   // Notifications on this device (1114 §7), the device's: whether it interrupts you; the list stays. Where it is
   // this page's to say.
   const here = document.createElement('label');
@@ -62,12 +63,32 @@ function mountSettings(el: HTMLElement, ctx: PageContext, list: PageNotification
     allow.type = 'button';
     allow.textContent = S.allow;
     allow.dataset.testid = 'notifications-allow';
+    // Refused, only the person can say otherwise, in the system's own settings: the button opens them, where the app can
+    // (1123), and what they said there is read as they come back.
+    let refused = false;
+    const told = (yes: boolean) => {
+      refused = !yes;
+      allow.hidden = yes;
+      allow.textContent = refused && notify.openSettings ? S.openSettings : S.allow;
+      said.textContent = yes ? S.allowed : notify.openSettings ? S.refused : S.notAllowed;
+    };
     allow.addEventListener('click', () => {
+      if (refused && notify.openSettings) {
+        void notify.openSettings().then((opened) => {
+          if (!opened) said.textContent = S.notAllowed;
+        });
+        return;
+      }
       void notify.allow().then((yes) => {
-        said.textContent = yes ? S.allowed : S.notAllowed;
+        told(yes);
         ctx.you.set({ ...ctx.you.get(), asked: true });
       });
     });
+    const back = () => {
+      if (refused && notify.openSettings) void notify.allow().then((yes) => { if (yes && !stopped) told(true); }, () => undefined);
+    };
+    window.addEventListener('focus', back);
+    unlisten = () => window.removeEventListener('focus', back);
     el.append(allow);
   } else {
     said.textContent = S.none;
@@ -75,6 +96,7 @@ function mountSettings(el: HTMLElement, ctx: PageContext, list: PageNotification
   el.append(said);
   return () => {
     stopped = true;
+    unlisten();
   };
 }
 

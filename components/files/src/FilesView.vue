@@ -718,6 +718,13 @@ function menuFor(el: HTMLElement, path: string, kind: 'file' | 'folder' | 'top')
 // file, else the first); the arrows, Home and End, → and ← and type-ahead
 // reka-ui's tree's (0512); the rest from treeKey.
 const items = computed(() => visibleItems(tree.value, collapsed.value, isWhole));
+/**
+ * A whole folder is kept as one closed too (1122): what says it is whole (a component, asking its host) is known a moment
+ * after the tree is drawn, and until then it was drawn as a folder that is open, all its documents in the sidebar.
+ */
+watch(() => items.value.filter((i) => i.whole && !collapsed.value.has(i.path)).map((i) => i.path), (open) => {
+  if (open.length) collapsed.value = new Set([...collapsed.value, ...open]);
+});
 /** The rows as reka-ui's tree is given them, and the folders open, by key: it draws those shown, one list. */
 const rows = computed(() => rowsOf(tree.value, isWhole));
 const openKeys = computed(() => openFolders(tree.value, collapsed.value));

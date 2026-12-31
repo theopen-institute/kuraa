@@ -100,6 +100,11 @@ export function useWindowRow(o: WindowRowOptions) {
   const WINDOW_BUTTONS_ROOM = 88;
   const navWindowButtons = computed(() => (rowShown.value && !rowTop.value && rowButtons.value ? WINDOW_BUTTONS_ROOM : 0));
   /**
+   * The window's buttons with no row under them along the window's top: a banner, over navigation and the panes, is under
+   * them then, and leaves them the same room (1121).
+   */
+  const buttonsOverTop = computed(() => (rowButtons.value && !rowTop.value ? `${WINDOW_BUTTONS_ROOM}px` : null));
+  /**
    * Who else has the open document open, each once, with their colour: the same list kept while they are the same, as
    * the standing changes at each keystroke (0831 R5).
    */
@@ -207,5 +212,5 @@ export function useWindowRow(o: WindowRowOptions) {
     if (n) o.openNotification(n);
   }
 
-  return { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, rowWaiting, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting };
+  return { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, buttonsOverTop, rowOthers, rowPerson, rowProps, rowWaiting, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting };
 }

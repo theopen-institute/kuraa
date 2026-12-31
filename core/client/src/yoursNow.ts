@@ -23,14 +23,14 @@ export interface YoursAsking {
 
 /**
  * Your workspaces as the hub has them now, asked as the component mounts and every few seconds until it unmounts; null
- * where it keeps no settings of yours. One answer however many lists show them (0363, 0497; since 0880 Settings › You
+ * where it keeps no settings of yours, `known` saying whether it has answered. One answer however many lists show them (0363, 0497; since 0880 Settings › You
  * alone), kept under the hub it is from; not asked while your computers are being asked.
  */
-export function useYoursNow(hub: () => HubApi | null): { now: Readonly<Ref<YoursNow | null>>; load: () => Promise<void> } & YoursAsking {
+export function useYoursNow(hub: () => HubApi | null): { now: Readonly<Ref<YoursNow | null>>; known: Readonly<Ref<boolean>>; load: () => Promise<void> } & YoursAsking {
   const asking = ref(false);
   const error = shallowRef<unknown>(null);
   let stopped = false;
-  const { value: now, load, set } = useForApi<YoursNow | null, HubApi>('yours', hub, (h) => h.yourSettings.yoursNow().catch(() => null), () => null, { pollMs: YOURS_POLL_MS, enabled: () => !asking.value });
+  const { value: now, known, load, set } = useForApi<YoursNow | null, HubApi>('yours', hub, (h) => h.yourSettings.yoursNow().catch(() => null), () => null, { pollMs: YOURS_POLL_MS, enabled: () => !asking.value });
   async function ask() {
     const h = hub();
     if (!h || asking.value) return;
@@ -47,7 +47,7 @@ export function useYoursNow(hub: () => HubApi | null): { now: Readonly<Ref<Yours
     }
   }
   onBeforeUnmount(() => void (stopped = true));
-  return { now, load, asking, error, ask };
+  return { now, known, load, asking, error, ask };
 }
 
 /**

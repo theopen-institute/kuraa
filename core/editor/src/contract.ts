@@ -3,10 +3,10 @@
 // of its own, text-editor (0423), and its points are declared here, apart from it, so that a component contributes to
 // them without depending on that component (0418 §3). Types and tokens only: no code of the editor's.
 //
-//   editor.plugins 1.4     what a component does in each open document: plugins, at-cursor, the margin, what it does
+//   editor.plugins 1.5     what a component does in each open document: plugins, at-cursor, the margin, what it does
 //                          with the selection (the text's right-click menu, 0791), its editor commands (1.1: isRemote;
 //                          1.2: a margin mark's testid; 1.3: the margin told whether its pane is narrow; 1.4: the documents
-//                          shown as one text with it)
+//                          shown as one text with it; 1.5: that it marks the margin, its room kept)
 //   editor.overTitle 1.1   a part of the band over a document's title, and what it offers in the row above it (1.1:
 //                          several offers, and those that change nothing, 0530)
 //   editor.underTitle 1.0  a part of the line under a document's title
@@ -45,8 +45,9 @@ import type { EditorView } from 'prosemirror-view';
  * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
  */
 export const POINTS = Object.freeze({
-  // editor.plugins 1.4 (1115): the documents shown as one text with it (`EditorDocument.together`).
-  'editor.plugins': '1.4', // contribution point
+  // editor.plugins 1.4 (1115): the documents shown as one text with it (`EditorDocument.together`). 1.5 (1121): that a
+  // component marks the margin (`EditorPlugins.marksMargin`).
+  'editor.plugins': '1.5', // contribution point
   'editor.overTitle': '1.1', // contribution point
   'editor.underTitle': '1.0', // contribution point
   // editor.embed 1.1 (1115): the documents a view shows as one text (`EmbedOptions.together`), and when an editor is open
@@ -216,6 +217,12 @@ export interface EditorParts {
 /** A contribution to `editor.plugins`: what it does in each open document, given the document. @since editor.plugins 1.0 */
 export interface EditorPlugins {
   open(document: EditorDocument): EditorParts;
+  /**
+   * That it puts marks in the margin (`EditorParts.margin`): in a narrow pane, where there is no margin otherwise, every
+   * document's text then leaves them their room, marked or not, so that no line is wrapped again as the first mark
+   * comes or as the document opens. Absent, the room is made only while there is a mark. @since editor.plugins 1.5
+   */
+  marksMargin?: boolean;
 }
 
 /** `editor.plugins` 1.x, a contribution point: the editor's plugins: `contribute(EDITOR_PLUGINS, { open(document) { … } })`. @since editor.plugins 1.0 */

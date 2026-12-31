@@ -33,7 +33,7 @@ export function fakePlatform(o: { services?: Partial<PlatformServices>; lacks?: 
     popupMenus: { show: rec('popupMenus', 'show', async () => null) },
     haptics: { impact: rec('haptics', 'impact', () => undefined), selection: rec('haptics', 'selection', () => undefined), notice: rec('haptics', 'notice', () => undefined) },
     device: { facts: rec('device', 'facts', () => ({})), onChange: rec('device', 'onChange', none) },
-    notify: { show: rec('notify', 'show', async () => true), allow: rec('notify', 'allow', async () => true), onOpen: rec('notify', 'onOpen', none), clear: rec('notify', 'clear', async () => undefined) },
+    notify: { show: rec('notify', 'show', async () => true), allow: rec('notify', 'allow', async () => true), onOpen: rec('notify', 'onOpen', none), clear: rec('notify', 'clear', async () => undefined), openSettings: rec('notify', 'openSettings', async () => true) },
     links: { onLink: rec('links', 'onLink', none) },
     searchIndex: { put: rec('searchIndex', 'put', async () => undefined), remove: rec('searchIndex', 'remove', async () => undefined), forget: rec('searchIndex', 'forget', async () => undefined), clear: rec('searchIndex', 'clear', async () => undefined) },
     keyStore: {

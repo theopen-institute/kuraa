@@ -1,17 +1,20 @@
-// System notifications' page part (0391; 0417 §3): a device's feature (0417 §10), on or off in Settings › Components;
-// on its page there, your switches, one for each kind (yours: kept with your settings, `ctx.you`, so the kinds you
-// turned off are off on every device of yours that has it on), and asking you once,
+// Notifications' page part (0391; 0417 §3): a person's feature (1114 §6), on or off in Settings › Components;
+// on its page there, whether this device interrupts you (1114 §7; the kinds' switches are the core's, one of your
+// settings), and asking you once,
 // while Kuraa is in front, whether the system may show them (a phone asks only then; a browser only from a click, so
 // its panel has a button for it). Where the host has no app of its own (a server, a browser's), it tells the pages of
-// the workspace, and this shows it through the page's own notifications, only while the page is not in front.
+// the workspace, and this shows it through the page's own notifications, only while the page is not in front. And the
+// list of the device's notifications (1114 §2; list.ts), drawn in the frame the shell opens from its mark; and a dot
+// in the file list beside each document something new is about (§5), as a mark on its file.
 //
-// Sealed (0426): it imports only the page's kit and its own files; what it draws is its own (`notifications-…`) or
-// feature-ui's common classes (`pref-check`, `pref-hint`), so it brings no styles. dev/tools/component-test/test/sealed.test.ts
-// checks it as a component from elsewhere.
-import { NOTICE_KINDS, noticeKindOn, type FeatureSettings } from '@kuraa-writer/feature-kit';
-import { contribute, definePage, SHELL_SETTINGS, type PageContext } from '@kuraa-writer/page-kit';
+// Sealed (0426): it imports only the page's kit and its own files; what it draws is its own (`notifications-…`,
+// styles.css) or feature-ui's common classes (`pref-check`, `pref-hint`, `muted`, `empty`).
+// dev/tools/component-test/test/sealed.test.ts checks it as a component from elsewhere.
+import { contribute, definePage, KURAA_FILE_MARKS, KURAA_PAGE_NOTIFICATIONS, SHELL_NOTIFICATIONS, SHELL_SETTINGS, type FileMark, type PageContext, type PageNotificationsService } from '@kuraa-writer/page-kit';
 import type { SystemNotification } from '@kuraa-writer/platform-kit';
+import { freshPaths, mountList } from './list.js';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** A notification the host told the pages to show: `{ notification }`, or null. */
 export function toldOf(message: unknown): SystemNotification | null {
@@ -25,25 +28,32 @@ export function withdrawnOf(message: unknown): string | null {
   return typeof tag === 'string' && tag ? tag : null;
 }
 
-/** Your switches: each kind on unless turned off, and asking the system where it can. */
-function mountSettings(el: HTMLElement, ctx: PageContext): () => void {
+/** What is this device's (1114 §7): whether it interrupts you, and asking the system where it can. The kinds' switches are the core's. */
+function mountSettings(el: HTMLElement, ctx: PageContext, list: PageNotificationsService | null): () => void {
   el.classList.add('notifications-settings');
-  const boxes = NOTICE_KINDS.map((kind) => {
-    const [label, about] = S.kinds[kind];
-    const row = document.createElement('label');
-    row.className = 'pref-check';
-    const box = document.createElement('input');
-    box.type = 'checkbox';
-    box.dataset.testid = `notifications-${kind}`;
-    box.addEventListener('change', () => ctx.you.set({ ...ctx.you.get(), [kind]: box.checked }));
-    const hint = document.createElement('span');
-    hint.className = 'pref-hint';
-    hint.textContent = about;
-    row.append(box, ` ${label}`);
-    if (about) row.append(hint);
-    el.append(row);
-    return [kind, box] as const;
+  let stopped = false;
+  // Notifications on this device (1114 §7), the device's: whether it interrupts you; the list stays. Where it is
+  // this page's to say.
+  const here = document.createElement('label');
+  here.className = 'pref-check';
+  here.hidden = true;
+  const hereBox = document.createElement('input');
+  hereBox.type = 'checkbox';
+  hereBox.dataset.testid = 'notifications-here';
+  hereBox.addEventListener('change', () => {
+    const on = hereBox.checked;
+    void list?.setHere(on).catch(() => (hereBox.checked = !on));
   });
+  here.append(hereBox, ` ${S.here}`);
+  el.append(here);
+  void list?.here().then(
+    (on) => {
+      if (on === null || stopped) return;
+      hereBox.checked = on;
+      here.hidden = false;
+    },
+    () => undefined,
+  );
   const notify = ctx.platform('notify');
   const said = document.createElement('p');
   said.className = 'pref-hint';
@@ -63,9 +73,9 @@ function mountSettings(el: HTMLElement, ctx: PageContext): () => void {
     said.textContent = S.none;
   }
   el.append(said);
-  const show = (s: FeatureSettings) => boxes.forEach(([kind, box]) => (box.checked = noticeKindOn(s, kind)));
-  show(ctx.you.get());
-  return ctx.you.onChanged(show);
+  return () => {
+    stopped = true;
+  };
 }
 
 export const notificationsClient = definePage('notifications', (ctx) => {
@@ -81,8 +91,25 @@ export const notificationsClient = definePage('notifications', (ctx) => {
     const tag = withdrawnOf(message);
     if (tag) void ctx.platform('notify')?.withdraw?.(tag);
   });
+  // The documents something new is about (1114 §5), of the open workspace: marked wherever files are shown, until
+  // each is seen (its document opened, the list opened) or dismissed.
+  // Where the page gives no list (the fakes, unsaid), none is marked.
+  const list: PageNotificationsService | null = ctx.service(KURAA_PAGE_NOTIFICATIONS);
+  let fresh = list ? freshPaths(list.now(), list.workspaceOf) : new Set<string>();
+  list?.onChange((now) => {
+    const next = freshPaths(now, list.workspaceOf);
+    const same = next.size === fresh.size && [...next].every((p) => fresh.has(p));
+    fresh = next;
+    if (!same) ctx.files.marksChanged();
+  });
   return {
-    contributes: [contribute(SHELL_SETTINGS, { place: 'device', label: S.label, inline: true, mount: (el) => mountSettings(el, ctx) })],
+    contributes: [
+      contribute(KURAA_FILE_MARKS, { mark: (path): FileMark | null => (fresh.has(path) ? { label: S.freshHere, color: 'var(--accent)', testid: `new:${path}` } : null) }),
+      contribute(SHELL_SETTINGS, { place: 'device', label: S.label, inline: true, mount: (el) => mountSettings(el, ctx, list) }),
+      // The list (1114 §2): the device's notifications, asked for as it is opened.
+      contribute(SHELL_NOTIFICATIONS, { mount: (el, frame) => mountList(el, frame, ctx.service(KURAA_PAGE_NOTIFICATIONS)) }),
+    ],
+    styles: STYLES,
   };
 });
 

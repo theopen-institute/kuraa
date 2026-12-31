@@ -146,7 +146,7 @@ describe('the change feed', () => {
     await start();
     const page = follow(host.url, host.token);
     await ready(page);
-    expect(page.said.find((m) => m.type === 'ready')?.says).toEqual(['peers', 'backups', 'downloads']);
+    expect(page.said.find((m) => m.type === 'ready')?.says).toEqual(['peers', 'backups', 'downloads', 'notifications']);
     const feed = host.host.changes!;
     for (let i = 0; i < 3; i++) feed.told('peers');
     feed.told('downloads');

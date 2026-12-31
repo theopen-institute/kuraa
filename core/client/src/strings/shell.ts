@@ -87,6 +87,7 @@ export const shellStrings = {
     settings: 'Settings',
     /** The shortcuts sheet, opened to change them (0526). */
     changeShortcuts: 'Change shortcuts…',
+    notifications: 'Notifications',
   }, 'commands'),
 
   /** The main area's panes and their tabs (0178). */
@@ -236,8 +237,18 @@ export const shellStrings = {
     updateReadySignTip: (version: string) => `Kuraa ${version} is ready. Restart to install it.`,
     updateHeldSign: 'Update waiting',
     updateHeldSignTip: (version: string) => `Kuraa ${version} is waiting for your servers to update`,
-    /** In the window's row, while your recovery key is on this device only (0577, 0949): pressed, Save it… in Settings › You. */
-    recoverySign: 'Save recovery key',
+    /** What waits, and how many more with it (1114 §1): "Update ready +2". */
+    waitingAndMore: (first: string, more: number) => `${first} +${more}`,
+    /** After the bar's urgent thing, how many more are urgent (1114 §3). */
+    andMore: (n: number) => `and ${n} more`,
+    /** Something of another workspace, said in this one's window (1114 §2): its name before it. */
+    inWorkspace: (workspace: string, what: string) => `${workspace}: ${what}`,
+    /** On the note in the corner for something new (1114 §4): its document, or the list where several are new. */
+    notificationOpen: 'Open',
+    /** Nothing waits, and something is new (1114 §1). */
+    notificationsNew: (n: number) => `${n} new`,
+    /** Navigation's button, while something waits or is new and navigation is put away (1114 §1). */
+    showNavigationWaiting: 'Show navigation: something waits for you',
     /** Who else has the open document open, in the window's row (0514). */
     hereNow: (names: string[]) => `Here now: ${names.join(', ')}`,
     /** Over their names, listed at a phone's width (1000 C2). */
@@ -321,15 +332,6 @@ export const shellStrings = {
     retrying: 'Kuraa keeps trying. Your edits are kept in the meantime.',
   }, 'saving'),
 
-  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821). */
-  heldDeletions: messages('core', {
-    title: (n: number) => `${count(n, 'file', 'files')} deleted outside Kuraa.`,
-    body: 'Others still have them, in case it was a mistake.',
-    delete: 'Delete for everyone',
-    restore: 'Put them back',
-    which: (paths: string[]) => (paths.length > 12 ? `${paths.slice(0, 12).join('\n')}\n…and ${paths.length - 12} more` : paths.join('\n')),
-  }, 'heldDeletions'),
-
   /** Changes of yours that were not kept (1084), over the page; and their files, in its dialog. */
   notKept: messages('core', {
     title: (n: number) => `Your changes to ${count(n, 'file', 'files')} were not kept.`,
@@ -337,22 +339,6 @@ export const shellStrings = {
     heading: 'Changes not kept',
     save: 'Save a copy…',
   }, 'notKept'),
-
-  /** This device's copy of the history damaged, and not mended (0826). */
-  historyDamaged: messages('core', {
-    title: 'This device’s copy of the history is damaged.',
-    body: 'Your files are fine, and your other devices have the whole history. Kuraa tries to mend it each day.',
-  }, 'historyDamaged'),
-
-  /** Many files deleted on another device, put away on this one (0822). */
-  deletedElsewhere: messages('core', {
-    title: (n: number, by: string[]) => (by.length ? `${list(by)} deleted ${count(n, 'file', 'files')}.` : `${count(n, 'file was', 'files were')} deleted on another device.`),
-    trash: 'They are in the Trash on this computer.',
-    kept: (days: number) => `Kuraa keeps them here for ${days} days.`,
-    ok: 'OK',
-    putBack: 'Put them back for everyone',
-    putBackTitle: 'Restore those you can change, on every device',
-  }, 'deletedElsewhere'),
 
   menu: messages('core', {
     source: 'Source',

@@ -18,7 +18,7 @@ import { HttpError } from './base/errors.js';
 import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
-import { HUB_DEVICE, HUB_PEOPLE, HUB_SERVERS, HUB_SETTINGS, HUB_WORKSPACES, HUB_YOURS, isYouStep, type CoreRoute, type YouSettings } from '@kuraa-writer/core-routes';
+import { HUB_DEVICE, HUB_NOTIFICATIONS, HUB_PEOPLE, HUB_SERVERS, HUB_SETTINGS, HUB_WORKSPACES, HUB_YOURS, isYouStep, type CoreRoute, type YouSettings } from '@kuraa-writer/core-routes';
 import { dispatch, MAX_BODY, PART_BODY, requestUrl, sameToken, send, sendError, SENT, serve, tokenOf, withStatus, type Asked, type CoreAnswer, type RouteIn, type ServedIn } from './http-core.js';
 import { anyObject, body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
@@ -40,6 +40,9 @@ import type { PutAway } from './putAway.js';
 import type { HubComponents } from './hub-components.js';
 import type { DeviceSettings } from './hub-device-settings.js';
 import type { DiskUseReader } from './diskUse.js';
+import { EVENTS_MOST, type NotificationList } from './notificationList.js';
+import type { NotificationListed } from '@kuraa-writer/feature-kit';
+import type { Notices } from './notices.js';
 import type { LeftHistories } from './leftHistories.js';
 import type { HubFolders } from './hub-folders.js';
 import type { HubJoins } from './hub-joins.js';
@@ -108,11 +111,19 @@ export interface HubServed {
  */
 export interface HubParts {
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, past versions, its features and slots. */
-  readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'updateLooks' | 'setUpdateLooks' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'personHere' | 'setPersonHere' | 'deviceSlots' | 'setDeviceSlot' | 'componentOptions' | 'setComponentOptions'>;
+  readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'updateLooks' | 'setUpdateLooks' | 'notificationsHere' | 'setNotificationsHere' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'personHere' | 'setPersonHere' | 'deviceSlots' | 'setDeviceSlot' | 'componentOptions' | 'setComponentOptions'>;
   /** Reports of what went wrong (0936, hub-reports.ts): one sent, or given as a file. */
   readonly reports: Pick<HubReports, 'send' | 'asFile' | 'whereTo'>;
   /** What the workspaces here take on the disk (0742). */
   readonly diskReader: Pick<DiskUseReader, 'read'>;
+  /** The device's list of notifications (1113), and what its person makes of each; null where the hub keeps none (a server's). */
+  readonly notifications: Pick<NotificationList, 'seen' | 'dismiss'> | null;
+  /** The list as its person's pages are given it: none of a kind they turned off (1114 §7). */
+  listedNotifications(): Promise<NotificationListed[]>;
+  /** The notices' listeners, for the kinds a person may turn off. */
+  readonly notices: Pick<Notices, 'groups'>;
+  /** A button of one pressed: those who raised it told (`DeviceServices.answerNotification`). */
+  answerNotification(key: string, action: string): Promise<'answered' | 'gone' | 'unanswered'>;
   readonly leftHistories: Pick<LeftHistories, 'remove' | 'putBack'>;
   /** Its workspaces' folders (hub-folders.ts): one opened, this computer's folders browsed, one found again or moved. */
   readonly places: Pick<HubFolders, 'openFolder' | 'duplicate' | 'fork' | 'folders' | 'found' | 'takeBack' | 'move'>;
@@ -365,6 +376,31 @@ const deviceRoutes: HubRoute[] = [
   served(HUB_DEVICE.name, 'token', async ({ parts }) => ({ ...(await parts.device.deviceName()), release: kuraaVersion() })),
   served(HUB_DEVICE.setName, 'owner', async ({ parts, body: read }) => parts.device.setDeviceName((await read(z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name)),
   served(HUB_DEVICE.saving, 'token', async ({ parts }) => parts.device.saveChoices()),
+  // The device's notifications (1113, 1114), its person's: the list, and what they make of each.
+  served(HUB_NOTIFICATIONS.list, 'yours', async ({ parts }) => ({ notifications: await parts.listedNotifications() })),
+  served(HUB_NOTIFICATIONS.here, 'owner', async ({ parts }) => parts.device.notificationsHere()),
+  served(HUB_NOTIFICATIONS.setHere, 'owner', async ({ parts, body: read }) => parts.device.setNotificationsHere(await read(z.unknown()))),
+  served(HUB_NOTIFICATIONS.kinds, 'yours', async ({ parts }) => ({ groups: parts.notifications ? parts.notices.groups() : [] })),
+  served(HUB_NOTIFICATIONS.seen, 'yours', async ({ parts, body: read }) => {
+    const { keys } = await read(z.object({ keys: z.array(z.string().max(600)).max(EVENTS_MOST) }, { error: 'The notifications seen, by their keys (keys)' }));
+    parts.notifications?.seen(keys);
+    return { notifications: await parts.listedNotifications() };
+  }),
+  served(HUB_NOTIFICATIONS.dismiss, 'yours', async ({ parts, body: read }) => {
+    const { key } = await read(z.object({ key: z.string().max(600) }, { error: 'The notification dismissed, by its key (key)' }));
+    if (!parts.notifications?.dismiss(key)) throw new HttpError(404, 'That notification is no longer there');
+    return { notifications: await parts.listedNotifications() };
+  }),
+  served(HUB_NOTIFICATIONS.act, 'yours', async ({ parts, body: read }) => {
+    const { key, action } = await read(z.object({ key: z.string().max(600), action: z.string().max(200) }, { error: 'The notification, by its key (key), and its button pressed (action)' }));
+    // What the component that raised it refuses is its word to the person, not a fault of the hub's.
+    const how = await parts.answerNotification(key, action).catch((e: unknown) => {
+      throw e instanceof HttpError ? e : new HttpError(422, e instanceof Error ? e.message : String(e));
+    });
+    if (how === 'gone') throw new HttpError(404, 'That notification is no longer there');
+    if (how === 'unanswered') throw new HttpError(409, 'Nothing here answers that now');
+    return { notifications: await parts.listedNotifications() };
+  }),
   // What the workspaces here take on the disk (0742): the owner's, as their folders are (0047).
   served(HUB_DEVICE.disk, 'owner', async ({ parts }) => parts.diskReader.read()),
   served(HUB_DEVICE.removeHistory, 'owner', async ({ parts, body: read }) => ({ left: await parts.leftHistories.remove((await read(z.object({ id: z.string() }, { error: 'The history to remove (id)' }))).id) })),

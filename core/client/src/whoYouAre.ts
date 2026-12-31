@@ -78,14 +78,11 @@ export function useWhoYouAre(ctx: WhoYouAreContext) {
     void personShellFor(api.value).then((p) => (p && settings.value.name === name ? ensureIdentity(p, name) : undefined)).catch(() => undefined).then(askRecovery);
   }, { immediate: true });
 
-  // Your recovery key on this device only (0577, 0949): said in the window's row, with what else waits for you, until it is
-  // saved elsewhere. Asked once there is an identity, and again as Settings closes (App.vue), where it is saved.
-  const recoveryHere = ref(false);
+  // Your recovery key on this device only (0577, 0949) is said by the hub, in its list (1113 §5), as it reads who you
+  // are: read once there is an identity, so that it is said from then.
   function askRecovery() {
     if (!hubKnown.value) return;
-    void personShellFor(api.value)
-      .then((p) => p?.get())
-      .then((i) => (recoveryHere.value = i?.identity?.recovery === 'here'), () => undefined);
+    void personShellFor(api.value).then((p) => p?.get()).catch(() => undefined);
   }
 
   // Never from a name this browser kept alone, where the host has no identity (0637): it may be someone else's, kept by a
@@ -100,5 +97,5 @@ export function useWhoYouAre(ctx: WhoYouAreContext) {
     }).catch(() => undefined);
   }
 
-  return { askingWho, awayName, recoveryHere, askRecovery, useSettings };
+  return { askingWho, awayName, useSettings };
 }

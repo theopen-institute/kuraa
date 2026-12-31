@@ -490,7 +490,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1109](1109-ten-more-open-questions-answered.md) | Ten more open questions answered | in progress; changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md) |
 | [1111](1111-ten-more-open-questions-answered-again.md) | Ten more open questions, on files, templates and reading | done |
 | [1112](1112-ten-more-open-questions-headings-books-and-merging.md) | Ten more open questions, on headings, books, Word's comments and merging | done |
-| [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) | Notifications shown: a mark, its list, and one bar | decided |
+| [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) | Notifications shown: a mark, its list, and one bar | in progress |
 | [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) | Ten more open questions, on books, files' fields, and things done by hand | done; changed by [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) |
 | [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) | Ten more open questions, on finding, pictures, sets and books' chapters | done; changed by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) |
 | [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) | Ten more open questions, on choosing, searching and moving by the keyboard | done |
@@ -1138,7 +1138,7 @@ and [0586](0586-shapes.md).
 | [1033](1033-a-khaanis-favorites.md) | A Khaani's favorites, first in each list | done; changed by [1111](1111-ten-more-open-questions-answered-again.md) |
 | [1034](1034-a-components-release-tested-by-its-own.md) | A component's release tested by its own tests, in the apps people have | done |
 | [1097](1097-a-service-asked-for-as-components-change.md) | A service asked for as the components in use change | done |
-| [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) | Notifications: kept by the core, said by a component, reaching a phone that sleeps | decided |
+| [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) | Notifications: kept by the core, said by a component, reaching a phone that sleeps | in progress |
 
 ## The desktop and phone apps
 
@@ -1364,5 +1364,5 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [1087](1087-a-sets-file-merged-by-its-settings.md) | A set's file merged by its settings, the later choice kept | decided; changed by [1109](1109-ten-more-open-questions-answered.md) |
 | [1094](1094-the-last-screen-shown-as-the-app-starts.md) | The last screen shown as the iPhone app starts, and its page loaded while the host gets ready | in progress; changed by [1096](1096-no-picture-of-the-last-screen.md) |
 | [1109](1109-ten-more-open-questions-answered.md) | Ten more open questions answered | in progress; changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md) |
-| [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) | Notifications: kept by the core, said by a component, reaching a phone that sleeps | decided |
-| [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) | Notifications shown: a mark, its list, and one bar | decided |
+| [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) | Notifications: kept by the core, said by a component, reaching a phone that sleeps | in progress |
+| [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) | Notifications shown: a mark, its list, and one bar | in progress |

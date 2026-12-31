@@ -8,18 +8,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-223 not decided and 359 left for later, in 315 records.
+223 not decided and 364 left for later, in 315 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 26
 - [Reading and research](#reading-and-research): 85
-- [The window](#the-window): 90
+- [The window](#the-window): 92
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
-- [Components and the core](#components-and-the-core): 52
+- [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 28
 
@@ -891,6 +891,8 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](1114-notifications-shown-a-mark-its-list-and-one-bar.md#later)):
 
+- A part asking whether its kind is wanted before it works anything out (`ctx.notifications`), when one's work is heavy enough to be worth a point of the kit.
+- Several events about one document said as one line of words (Mateo and Ana commented), the words the raising component's; they are folded under their count meanwhile.
 - A component drawing its own row in the list.
 - Something put off until later (Remind me tomorrow).
 
@@ -2020,6 +2022,9 @@ not listed. See the [index](README.md) for the records themselves.
 - Web Push, for a browser with no tab open.
 - A digest, by mail or otherwise, as another way to tell.
 - A widget reading the shelf's list.
+- From the review of 2026-12-30, left as they are for now: a notification's words are those of the day it was raised (an event kept thirty days stays in the language it was said in); an event stays after its component…
+- The files of devices long gone, in the store's `notifications/`, cleared.
+- What a person saw in a browser on a server carried to their other devices (a server device has no settings key).
 
 ## The desktop and phone apps
 

@@ -73,6 +73,8 @@ export interface AppCommandsContext {
   toggleHelp: () => void;
   /** The shortcuts sheet opened to change them (0526). */
   changeShortcuts: () => void;
+  /** How to open the list of the device's notifications (1114 §2); null where no part in use draws one. */
+  notifications?: () => (() => void) | null;
   /** Send a report… (0936): none where this page does not run its device's hub. */
   sendReport?: () => void;
   /** One of the app's commands without keys at first, as you gave it keys (0526): '' for none. */
@@ -104,6 +106,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
     const group = S.help.findYourWay;
     const t = ctx.activeTab();
     const several = L.groupOrder(layout.value).length > 1;
+    const notificationList = ctx.notifications?.() ?? null;
     /** The keys you gave one of the app's commands that has none at first (0526), if any. */
     const given = (id: string) => {
       const k = ctx.coreKeys(id);
@@ -191,6 +194,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
       { id: 'core:settings', label: c.settings, ...(APP_KEYS.menu || APP_KEYS.preferences ? { keys: APP_KEYS.menu || APP_KEYS.preferences } : {}), group: S.help.app, run: () => ctx.openSettings() },
       { id: 'core:help', label: S.menu.help, ...app('help'), group: S.help.app, run: () => ctx.toggleHelp() },
       { id: 'core:change-shortcuts', label: c.changeShortcuts, group: S.help.app, run: () => ctx.changeShortcuts() },
+      ...(notificationList ? [{ id: 'core:notifications', label: c.notifications, ...given('core:notifications'), group: S.help.app, run: notificationList }] : []),
       ...(ctx.sendReport ? [{ id: 'core:send-report', label: S.reports.open, group: S.help.app, run: ctx.sendReport }] : []),
       // Edit › Undo and Redo (0398): the text's where it is typed, else the files' (0397). Done once what closed for it
       // (Go to file's list) has given the focus back to where it was.

@@ -76,6 +76,7 @@ The core's contribution points:
 | `shell.folder-text` | page-kit | Which file in a folder is its text, a slot (one choice with the host's `kuraa.folder-text`) |
 | `shell.popup-menus` | page-kit | The page's menus drawn another way (the system's), a slot of the device's |
 | `shell.theme-editor` | page-kit | A theme editor, offered in Settings › You › Theme and opened in a window of its own (each in use, not a slot) |
+| `shell.notifications` | page-kit | The list of the device's notifications, drawn in the frame the shell opens from its mark: a popover, a sheet at a phone's width (the first in use) |
 | `kuraa.file-marks` | page-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |
 | `shown.places` | `@kuraa-writer/editor/contract` | Where something is shown in a file's view |
@@ -88,6 +89,7 @@ The core's service points, besides the contexts (`kuraa.page`, `kuraa.host`):
 | `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks` | page-kit | A document's live state; what a document's format does in an editor; the blocks drawn in it |
 | `kuraa.documents`, `kuraa.renders`, `kuraa.tools`, `kuraa.code`, `kuraa.publications`, `kuraa.backups`, `kuraa.sync-state` | page-kit | Documents' headers, renders, tools, the open document's code session, publications, your backups, how the workspace syncs |
 | `kuraa.running` | page-kit | What the host runs and where (`info()`, `onInfo`), and its run routes: a document's runs, running chunks, a session interrupted or restarted, outputs cleared, packages (each run said to the room as the word `kuraa.runs`) |
+| `kuraa.page.notifications` | page-kit | The device's notifications, of every workspace and component (`now()`, `onChange`), and what is made of each: `seen`, `dismiss`, `act` (a button of its own), `open`; for a part that may `notifications.read` |
 | `shown.view` | page-kit | A file shown by its format's view |
 | `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` | host-kit | A person part, its credentials, what it fetches when first needed |
 | `kuraa.workspaces` | host-kit | The person's workspaces on this device, to a person part: the list, told as one opens, closes, is renamed or taken off it, or the person leaves; read and changed through each one's own host, as `may` says |
@@ -692,11 +694,78 @@ a component never imports it.
 | `workspaces.edit` | host: `kuraa.workspaces`' `edit` |
 | `you.styles` | host: `otherWorkspaces.keepYours`, `removeYours` (an export style kept as the person's own, or taken away) |
 | `notify` | host: `notice`, and listening to the hub's notices (`kuraa.notices`, with the platform's `notify`); page: `notify`, and the platform's `notify` |
+| `notifications.read` | page: `kuraa.page.notifications` (the person's notifications, of every workspace on the device and every component) |
 | `network` | host: `ctx.fetch`, only to the hosts it declares (its manifest's `hosts`, its credentials'); a format's service: its downloads, listed only then |
 
 `npx kuraa-component check` works out from the code which points (at which version) and which `may` entries a
 component needs, and says where its manifest falls short; also where its code uses the platform's own `fetch` (or
 Node's network modules) without `network`, which the host cannot check in its process.
+
+A notice its host part says (`ctx.notice({ kind, title, … })`, what the person hears of while Kuraa is not in front) is
+of a kind its manifest declares ([1113](../decisions/1113-notifications-kept-by-the-core-said-by-a-component.md) §4,
+`kuraa.host` 6.11), so that the person has a switch for it:
+
+```json
+"may": ["notify"],
+"notices": { "kinds": [{ "id": "acme.cloud.synced", "label": "A sync finished" }, { "id": "acme.cloud.full", "label": "Storage nearly full", "off": true }] }
+```
+
+A kind's id is its feature's id, or that, a dot and a word of its own; its `label` is what its switch is called; `off`
+says it is off until the person turns it on. A notice of a kind the manifest does not declare is refused, as an entry
+`may` leaves out is. The core has three of its own, which no component takes: `done` (a long render or run), `sync`
+(sync trouble that lasts) and `update` (an update ready). A component whose manifest declares none may still say the four of before
+(`comments`, `done`, `sync`, `update`) until Kuraa 0.42. A listener to the hub's notices is told each notice said with
+its kind as declared (`declared`, `kuraa.notices` 1.1), and when what one told of is over (`over`, 1.2: a condition
+no longer true, by the tag it was said with), to take away what the system shows of it. Sync trouble is a notice like
+any other, said once it has lasted an hour; the event of its own it had (`sync`) is told no more. The person's switches are the core's to keep and to draw (one of their
+settings; under Settings › Notifications, and on the declaring component's own page): a kind turned off is none at
+all, so a listener is told none of it and the device's list has none. The page's `kuraa.page.notifications`
+service's `here()` and `setHere(on)` (1.1) read and change whether the device interrupts its person at all: off, no
+listener is told anything. The core's kind `needs` (what needs the person) is never asked
+about and has no switch.
+
+A notice is said once and forgotten. What the person should be able to come back to is a notification, raised into the
+device's list (`ctx.notifications`, `kuraa.host` 6.11, under the same `may` and kinds):
+
+```ts
+// What happened, once: kept until the person dismisses it, thirty days at most. `at` is when it happened.
+ctx.notifications.raise({ key: `reply/${reply.id}`, kind: 'acme.cloud.synced', at: reply.at, title: 'Ana replied to your comment', about: { path, anchor }, by: reply.by });
+// What is true until it is not: raised while it is, withdrawn as it ends.
+ctx.notifications.raise({ key: 'full', kind: 'acme.cloud.full', nature: 'condition', title: 'Storage nearly full' });
+ctx.notifications.withdraw('full');
+```
+
+- **The key and the time are the fact.** The key comes from what it is about (a comment's id), and `at` from when that
+  happened as the data says it (the comment's time), never from the moment the part worked it out: so each of the
+  person's devices, working out the same notification, gives it the same key and time, and what they saw or dismissed
+  on one is seen or dismissed on all. Raised again the same, nothing changes, so a part may raise what it works out
+  each time it looks; raised with a later `at` under the same key (more comments on the document), it is news again.
+  An event that is kept must say `at`; one older than thirty days is not kept. A key is its component's own, in the
+  workspace its part is for: the same key in two workspaces is two.
+- **A condition is true while its part says so**: out of the list as the part closes (the component turned off, the
+  workspace closed), so a part raises what is true as it starts; raised again then, it is the one that was true
+  before, and stays dismissed where the person dismissed it. `withdraw` says its fact is over: true again later, it
+  is another. Give `at` (since when) where the data says it, so that a dismissal on one device holds on another;
+  without it, a condition is true since this device first raised it.
+- **`importance`**: `passing` is told once and not kept; `urgent`, for what only the person can answer or their work
+  at risk, makes a condition take the bar over the page; unsaid, it is kept in the list and no more.
+- **What is new is said by the system too**, where Kuraa is not in front, as a notice is: a part raises a
+  notification or says a notice (`ctx.notice`, for what is said once and not kept), not both. What a part raises
+  together about one document is said once, the newest's words (five comments a merge brings are five entries in
+  the list and one line from the system): so raise what you have worked out in one go, the oldest first.
+- **What it is about**: `about.path`, a document of the workspace, and `about.anchor`, a place in it. The
+  list's row opens the document there where the place is given as a search match says one, `{ line, at, query,
+  caseSensitive }` (the line from 1, where the words start in it, the words): they are found again in the document as
+  it is then, so what was typed before them meanwhile does not matter.
+- **Its buttons** (`actions: [{ id, label }]`, four at most) are drawn by the page and answered by the part:
+  `ctx.notifications.onAction((key, action) => …)` is told the key it raised and the button's id. Pressing a button
+  takes nothing away: the part withdraws the notification as its fact ends. What the listener throws is said to the
+  person, in its words.
+- **No component draws its own row.** The list (the Notifications component's, through `shell.notifications` and
+  `kuraa.page.notifications`) draws each one's words and buttons, under the document it is about.
+- In a test, the fake's `raised` holds what the part has raised and not withdrawn, and `pressAction(key, action)`
+  presses a button; given the kinds the manifest declares (`noticeKinds`), the fake refuses another kind as the host
+  does.
 
 What a page part returns is checked as it starts, by page-kit's `checkedPagePart`, which the page, `check` and the fakes
 all use: a part whose function is `async` (a part is returned at once, and what takes time is started from it), or
@@ -866,7 +935,7 @@ shared, its class names, the versions its sources use), starts a real host with 
 and gives fakes for each context, so that a part can be tested without the app: `fakePageContext` (its
 `settingsSchema` refusing a save as the host does, `syncState` for `kuraa.sync-state`, `rooms` for `kuraa.rooms`, made
 with `fakeRooms` (its `say` says a word to a room), `services` for `kuraa.formats`, `kuraa.blocks`, `kuraa.code` and `kuraa.running`, made with `fakeFormats`,
-`fakeBlocks`, `fakeCode` and `fakeRunning` (what was `asked`), and its part's own services as its part offers them once started, read as the page reads them (one not under its id, or of another major than its manifest provides, refused); `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
+`fakeBlocks`, `fakeCode` and `fakeRunning` (what was `asked`), for `kuraa.page.notifications`, made with `fakePageNotifications` (what was `done`), and its part's own services as its part offers them once started, read as the page reads them (one not under its id, or of another major than its manifest provides, refused); `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
 followed and layers over an editor recorded), `fakeHostContext` (its settings
 as the feature's schema makes them, `yours` for what it keeps beside the person's keys), `fakePersonContext`
 (`contributions` to its points, told by `setContributions`), both with `downloads` (fetched by nobody, recorded in

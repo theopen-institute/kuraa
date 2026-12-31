@@ -1,5 +1,5 @@
 ---
-status: decided
+status: in progress
 area: components
 changes: [0351, 0391, 0400, 0628, 1009, 1084]
 ---
@@ -12,7 +12,7 @@ changes: [0351, 0391, 0400, 0628, 1009, 1084]
 > since the host is too big for quick processing. Anything you build should be based on extensibility more broadly. If
 > we need a push notification architecture, think about that too. 2. Yes 3. Yes"*.
 
-**Status: decided by the owner (2026-12-30), §8 as its step A alone. Nothing built. The list's look and use (UI and UX) are [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md)'s.**
+**Status: decided by the owner (2026-12-30), §8 as its step A alone. Step 1's kinds built, and step 2's list, not yet raised into. The list's look and use (UI and UX) are [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md)'s.**
 
 Shown §7, §8 and four questions, the owner: *"8 feels quite complicated. Can it be simplified for the same
 functionality, or is this design more robust?"*, and *"Otherwise, yes to 1"* (§7), *"do what you recommend for 3"*
@@ -75,6 +75,11 @@ interface Notification {
 
 `page.notify()` and `ctx.notice` stay, as a passing event with a key made for it: what calls them now goes on working.
 
+*As built:* a key is its source's own in the workspace it is raised in, so the list's key has the workspace between
+the two (`comments:field-notes:c_81f2`; of no workspace, `core::update`): a document's path, or a word like
+`unpublished`, is the same in two workspaces, and one must not take the other's place. The kept form is
+`NotificationKept`, as `Notification` is the browser's own.
+
 ## 3. Worked out, not sent; what is read, carried
 
 - **Each device works out its own notifications from what it holds**: the reply is in the comments, the trouble in the
@@ -91,9 +96,43 @@ interface Notification {
   }
   ```
 
+  *As built:* what is seen is kept by key too, as what is dismissed is (`{ seen?, dismissed? }` for each key), not as
+  a newest time for each source: each device works a notification out at a time of its own, so a time seen on one
+  device says nothing of what another works out later, and one that syncs late would be older than the newest seen
+  and never new.
+
+  *As built, after a review (2026-12-30):* **the key and the time are the fact.** A notification says when its fact
+  happened (`at`, as the data says it: an event that is kept must, a condition may), never later than now. What was
+  seen or dismissed is the fact of that time: an event is new until seen at or after its time, and one dismissed at
+  or after it is not taken again; the same key with a later time is news again; an event thirty days old is not
+  kept. As first built the time was the moment a device raised it, so that a condition dismissed came back at each
+  restart (its part raising it again looked like its being true again) and an event came back as new once what was
+  made of it was forgotten. A condition that says no time is true since this device first raised it, which the list
+  remembers past the part that raised it, until its source withdraws it: closed and raised again (the hub restarted,
+  the workspace opened again, the component turned off and on) it is the one that was true, dismissed still; withdrawn
+  and true again, another. What another device says it made of something at a time to come (its clock ahead) is
+  taken as made now.
+
   Dismissed on one device, so on all: each device withdraws its system notification of that key as the read state
   reaches it. **Kept in a file of its own in Yours** (0429), so it reaches a device through a server whichever of the
   person's devices are on; apart from the settings' file, whose history stays small (1088).
+
+  *As built:* each device writes a file of its own there (`notifications/<its key>/read.json`), so no two devices
+  write one file and nothing is merged; a device takes the later of each entry across the files. A file is **sealed
+  with the settings key** (0206, 0454), which the person's computers have and no server has: the store is kept by
+  servers too, and the keys in it name workspaces, components and what a notification was about. And it is signed by
+  its device and taken only where a key of the person's signed it, as each of their settings is and by the same
+  signature (0673: the file is a setting as it is kept, under a name of its device's own, so the signers sign
+  nothing new): a server could else say something was dismissed. In the store a key names its workspace by the
+  workspace's own id (0394), the same on every device, and in a device's list by that device's name for it; what is
+  of a workspace not shared is not carried, and what is of one not on a device is not taken there. A device's file
+  only grows, but for what is thirty days old: what it cannot name now (a workspace's folder away) it does not take
+  back. **A dismissal is written at once; what was only seen, with the next write there is** (the store moved, a
+  workspace opened, something dismissed, the hub closing), so that looking through what is new is not a commit to
+  the store for each: no timer. A device removed leaves its file, no longer taken: what was dismissed only there,
+  and on no device that wrote since, is as it was before. *Known limits:* a browser on a server (a server device)
+  has no settings key and signs nothing there, so what is seen there is not carried; nor is it where a hub only
+  reads the store (0582). The files of devices long gone are not cleared.
 - **No new way in**: another person reaches you only through shared data you already take. A notification is not a
   message anyone can send you (§8 keeps to this).
 
@@ -218,13 +257,77 @@ read state checked in the extension, and other providers than Apple's until ther
 
 ## Steps
 
-1. The kits and the manifest's kinds; `kuraa.notices` 2.0, 1.0 translated.
+1. The manifest's kinds: declared (`notices.kinds`), a notice of a kind its feature does not declare refused, the
+   core's three its own (`done`, `sync`, `update`), each notice told to listeners with its kind as declared
+   (`kuraa.host` 6.11, `kuraa.notices` 1.1). *Built.* The `Notification`, raising and withdrawing come with the list
+   they are raised into (step 2); `kuraa.notices` 2.0 with 1.0 translated, with the ways to tell (step 3).
 2. The core: each device's list, the read state carried in the person's own space (Yours, 0429), the place over the
-   page, the toast for passing ones.
+   page, the toast for passing ones. *Built so far: what a notification is (feature-kit's `NotificationGiven`,
+   `NotificationKept`), and the list (`notificationList.ts`): raised and withdrawn by key, events kept thirty days
+   across restarts, conditions while their source says so, passing ones told and not kept; the hub's list, kept beside
+   its list of workspaces, none on a server; a component's part raising into it and withdrawing (`ctx.notifications`,
+   `kuraa.host` 6.11), its conditions over as the part closes, a workspace's as it closes, and all of a workspace's
+   as it is taken off the device; what the person makes of each kept with the list (seen, dismissed), and taken in
+   from another device's; the list given to its person's pages with it (`/hub/api/notifications`, seen, dismiss),
+   which every open workspace's feed tells of its changes; the page reading it, and the mark from it (1114's step 1).
+   The read state carried in the person's settings' store (`readCarried.ts`), each device's file signed by it.
+   A notification's buttons answered by the part that raised it (`ctx.notifications.onAction`; the hub's
+   `/hub/api/notifications/act`), and the place over the page: the one bar, for what is urgent (1114's step 2).
+   After a review (2026-12-30): a notification's time its fact's, and a condition's since remembered; the read
+   state's files sealed, never losing what they cannot name, a dismissal written at once and what was seen with the
+   next write; the core's own handle (`coreNotifications`: its kinds, its buttons answered); what is new told to the
+   notices' listeners as a notice is, so the system says it where Kuraa is not in front; `about.anchor` JSON, as
+   the kit's; `group` taken out until the list draws groups (step 3); a nature or an importance misspelt refused.
+   A notification's place in its document (`about.anchor`) is opened where it is given as a search match says one
+   (its line and the words there, found again in the document as it is then: offsets would be moved by any edit
+   before them meanwhile, as the first trial showed, the document's id having been written into its header); the
+   comments' give their passage so, a reply's the comment's it answers.
+   Left to the steps they belong with: today's bars moved into it (step 4); the note in the corner for what is new or
+   passing, with the other ways to tell (step 3).*
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under
-   the Notifications topic and on each component's page. Its list waits for the UI record.
+   the Notifications topic and on each component's page. Its list waits for the UI record. *Of this, built: the list
+   (1114's step 3), the component's through `shell.notifications` and `kuraa.page.notifications`. The switches of the kinds, from the manifests, one of your settings
+   and the core's to keep and draw, and a kind turned off none at all (1114's step 6). The device's one switch too. `kuraa.notices` stays at 1.x (1.2): the `sync` event is told no more and `over` is new, which a listener of before takes without change, so no 2.0 was needed.*
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.
-5. The comments' notifications worked out from changes, in the host half until §7 gives background parts.
+   *Built, of 1114's table: deletions made outside the app held for an answer (0821) and this device's history
+   damaged (0826), raised by the workspace's host itself as the core's (`host-conditions.ts`), of a kind of the
+   core's for what needs you (`needs`): urgent conditions, in the one bar wherever the person is on the device,
+   naming the workspace where it is another; the held ones with Delete for everyone and Put them back, answered by
+   the host; more files gone since is a later fact, so that one dismissed asks again. Their two bars, and the page's
+   asking for them every few seconds, are gone. The words are the host's, in English (the page's were the language
+   pack's): as for every notification, under Later. Which files are held is said by the first three names and how
+   many more, not all of them. Many files deleted on another device (0822) are an event of the core's kind
+   `deletions`, saying who deleted them and where they went, with Put them back for everyone (0824), answered by
+   the host and then over; said by the system where Kuraa is not in front, as any event; which were told is kept
+   beside what is put away, so that the button still works after the host closed and opened again. Its bar, its OK
+   and its question every few seconds are gone. Changes of yours not kept (1084) are in the one bar as one of the
+   window's own that wait, with the update and the recovery key (`ownNotifications.ts`: each a key, its words and
+   its buttons, done by the window): the window's, not the hub's, because what was seen of them is this browser's,
+   one answer with the document's own bar, and See them… is a dialog of the window's; urgent, so in the bar, with
+   See them… and Dismiss as before, and not said of the document open. The rule that comes of it: who knows the
+   fact and answers its buttons raises it, a workspace's host or the window, and the person sees one list either
+   way. Separate copies, a claim of ownership and a backup wanted are in the mark, as the window's own
+   (1114's step 2). Sync trouble that has lasted an hour is the core's condition, raised by the hub as it looks
+   (1114's step 2). Your recovery key on this device only is the hub's condition (owner, 2026-12-30), of no
+   workspace (`core::recovery`, of the kind that needs you): raised and withdrawn wherever the hub reads who you
+   are (at its start, as the window asks, as the key is saved), so dismissed it stays dismissed and the system says
+   it once; its Save it… is the window's to do, as it opens Settings (`windowAnswers` in App.vue: the buttons of the
+   hub's own that open something of the window's). An update stays the window's: it is the app's, and what its
+   buttons do is this window's. The host's routes the moved bars asked (deletions held, deleted elsewhere,
+   the history's check) are gone: their facts are in the list and their buttons answered there. A server you run
+   (its owner, or an admin) that says a newer release it could take (0951) is a condition of the core's too
+   (`core::server-newer/<its key>`, of the kind `update`), while it says so; See it… is the window's, its own view in
+   Settings › You, where Update… is. The hub's part of it is tried by no test with a server (the words and the
+   window's answer are).*
+5. The comments' notifications worked out from changes, in the host half until §7 gives background parts. *Built:
+   someone else's comment on a document of yours, and their reply to a comment of yours, raised from what a merge
+   brings (as the notice of 0391 was worked out), each an event of its own: its key the comment's id, its time the
+   comment's, about its document, by the person whose file it is in; one taken back there withdrawn here. Not one
+   for each document with a count, which two devices that sync at different moments would work out differently. The
+   list shows them under their document; the hub tells what is new to the notices' listeners once for each thing
+   it is about, of what a part raises together (the newest's words, under one tag), so a merge that brings five
+   comments on a document is one line from the system as before, without its count. Comments needs `kuraa.host`
+   6.11. Known limit: a comment made more than thirty days before it reaches this device is not kept (§3).*
 6. §7: R2's remainder; the host in two stages; background parts, the comments' first; a round's start and memory on
    the iPhone said beside the whole host's.
 7. §8's step A: the relay's visible push and the sender's part.
@@ -241,3 +344,9 @@ read state checked in the extension, and other providers than Apple's until ther
 - Web Push, for a browser with no tab open.
 - A digest, by mail or otherwise, as another way to tell.
 - A widget reading the shelf's list.
+- From the review of 2026-12-30, left as they are for now: a notification's words are those of the day it was raised
+  (an event kept thirty days stays in the language it was said in); an event stays after its component is turned
+  off, its buttons then answered by nobody ("Nothing here answers that now"); a button's answer has no time limit;
+  a notification for named persons (`for`) raised before the host knows whose it is, is not listed.
+- The files of devices long gone, in the store's `notifications/`, cleared.
+- What a person saw in a browser on a server carried to their other devices (a server device has no settings key).

@@ -7,7 +7,7 @@
 //
 // Not here: what is this device's alone (`…-here`), what only the hub keeps (your keys' names, reports), and a
 // component's own settings for you, which you.ts keeps whole.
-import { shallowRef, type Ref, type ShallowRef } from 'vue';
+import { shallowRef, type InjectionKey, type Ref, type ShallowRef } from 'vue';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { YouSettings } from './api.js';
 import { exceptionsOf } from './features.js';
@@ -61,6 +61,8 @@ const TABLE = {
   /** The workspaces as you arranged them (0463), and those hidden from the menu (0880). */
   workspaceOrder: json('kuraa:workspace-order', cleanOrder, { emptyNotKept: true }),
   workspaceHidden: json('kuraa:workspace-hidden', cleanOrder, { emptyNotKept: true }),
+  /** The kinds of notification you turned off or on (1114 §7), by kind. */
+  noticeKinds: json('kuraa:notice-kinds', switchesOf),
   /** Your shortcuts (0526), by slot. */
   shortcuts: json('kuraa:shortcuts', (v) => checkedShortcuts(v) ?? {}),
 } satisfies { [K in YouKey]?: Kept<NonNullable<YouSettings[K]>> };
@@ -79,6 +81,9 @@ export interface YourSettings {
   /** Every setting of yours this page has, for you.ts to walk: these, who you are and your theme. */
   rows: YouRows;
 }
+
+/** Your settings, for what is drawn deep in the window (Settings' parts): App.vue provides them. */
+export const YOUR_SETTINGS: InjectionKey<YourSettings> = Symbol('your settings');
 
 export interface YourSettingsOptions {
   /** Who you are, as this browser keeps it with the host's address (settings.ts); none in a test. */

@@ -5,7 +5,7 @@
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
-import { droppedTree, type ConnectionInfo, type DocumentVersion, type Json, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
+import { droppedTree, SHELL_NOTIFICATIONS, type ConnectionInfo, type DocumentVersion, type Json, type NotificationListed, type OpenIn, type PageNotificationsService, type RoomsService, type WindowTransient } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
@@ -17,11 +17,10 @@ import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
 import { isComplete, loadSettings, type Settings } from './settings.js';
 import { useNameInFiles } from './nameInFiles.js';
-import { makeYourSettings } from './yourSettings.js';
+import { makeYourSettings, YOUR_SETTINGS } from './yourSettings.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
-import { useHeldDeletions } from './heldDeletions.js';
 import { seen, unseenOf } from './notKept.js';
 import { useDismissed, type CopiesNews } from './claims.js';
 import { useBackupWanted } from './backupWanted.js';
@@ -39,6 +38,7 @@ import { useWorkspaceSync } from './workspaceSync.js';
 import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { fedBy } from './feedSays.js';
+import { useNotificationList, useWhileLooking, waitingOf } from './notificationList.js';
 import { useRenames } from './renames.js';
 import { RecentFiles } from './recentFiles.js';
 import { notYoursOf } from './notYours.js';
@@ -99,7 +99,8 @@ import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, withException, withoutExceptions } from './features.js';
-import { providersFor } from './pointsInUse.js';
+import { contributedTo, providersFor } from './pointsInUse.js';
+import { CORE_RECOVERY, CORE_SERVER_NEWER, backupEntry, copiesEntry, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
@@ -153,6 +154,7 @@ for (const b of props.blocks ?? []) {
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
 /** Your settings as this browser keeps them, each a row of one table (1000 S8, yourSettings.ts); changed, sent with `you`. */
 const yours = makeYourSettings({ settings, changed: (some) => you.change(some) });
+provide(YOUR_SETTINGS, yours);
 const { editorsOff, editingIn, personFeatures, personFeaturesIn } = yours.value;
 // The formats: the app's own and components' (0196, step 7), those the host has on, which open as source for
 // this person, and a file's type by them (formats.ts).
@@ -188,6 +190,8 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
   onError: (message) => (error.value = message),
   say: (text) => notify(text),
 });
+// The device's notifications (1113, 1114): the hub's list, asked again as a workspace's feed says it changed.
+const notifications = useNotificationList({ hub: () => hubApi.value, host: () => (ready.value ? api.value : null) });
 // How the page's start went, told to the workspace's host once (0981), once all its first screen asked is answered (0986).
 const startQueries = useQueryClient();
 const startAsking = () => startQueries.isFetching() + startQueries.isMutating();
@@ -377,7 +381,7 @@ const shellState = provideShellState(makeShellState({
 }));
 // Who you are as the page starts (whoYouAre.ts): known from the hub where this browser kept no name (0402), a name it
 // kept alone held back (0637), your identity made (0038), signing in again (0402), your recovery key's sign (0949).
-const { askingWho, awayName, recoveryHere, askRecovery, useSettings } = useWhoYouAre({
+const { askingWho, awayName, useSettings } = useWhoYouAre({
   settings,
   given: { overrides: props.overrides, defaults: props.defaults },
   hubKnown,
@@ -464,6 +468,8 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   platform: () => props.shell.platform ?? NO_PLATFORM,
   // How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`).
   syncState: () => syncState,
+  // The device's notifications (1114 §2: `kuraa.page.notifications`).
+  notifications: () => notificationsService,
   // Documents' rooms (0423 §4: `kuraa.rooms`): held by the pane whose document tab one is opened for (0423 step 4:
   // `tab`), else by no pane.
   rooms: () => roomsService,
@@ -508,6 +514,9 @@ watch(() => (path.value && type.value && !viewing.value ? path.value : null), ()
 // Theme editors (0212): a part of You, a provider's (0417 §7; 0434 §5: `shell.theme-editor`), from the features in use. The theme
 // editor is a person's feature (0417 §10), so in use wherever it is on for you, with a workspace open or none.
 const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given })));
+// The parts in use that draw the list of the device's notifications (1114 §2: `shell.notifications`); the first does.
+// Here, before the commands, which say whether there is a list to open.
+const notificationLists = computed(() => contributedTo(fh.features.value, SHELL_NOTIFICATIONS));
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;
@@ -765,7 +774,7 @@ const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, w
 
 // A workspace and a document opened from outside the page (0391: a notification clicked, a link from another app), a
 // file's row dragged out of it (0469), and a link to the open document copied (0502) (externalOpen.ts).
-const { copyLink } = useExternalOpen({
+const { openIn: openInWorkspace, copyLink } = useExternalOpen({
   platform: () => props.shell.platform,
   switchWorkspace: (id) => switchWorkspace(id),
   openAtText: (p) => openAtText(p),
@@ -782,10 +791,6 @@ const { copyLink } = useExternalOpen({
 
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
 const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, openYourServer, hostSettingsSaved } = useSettingsWindow({ docMenu });
-// Your recovery key asked again as Settings closes, the window or the first-run dialog, where it may have been saved.
-watch(() => settingsOpen.value || editingSettings.value, (open, was) => {
-  if (was && !open) askRecovery();
-});
 
 
 /**
@@ -1021,6 +1026,7 @@ const { refreshTree } = useWorkspaceTree({
   },
   featureMessage: (feature, message) => fh.messages.emit(feature, message, null),
   toolsChanged: () => void toolsKey.value++,
+  notificationsChanged: () => void notifications.load(),
 });
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu
@@ -1227,11 +1233,8 @@ const openSyncNow = () => openSync.value;
 /** The open document's saving held up, for its banner: the window drawn again as that changes, not at each standing. */
 const saving = computed(() => status.value?.saving ?? null);
 
-// Files deleted many at once, outside the app or on another device: your answers, from the bars over the page (0821,
-// 0822, 0824; heldDeletions.ts).
-const { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDeletions({ loadLink });
-// Your changes that were not kept, in any file (1084; notKept.ts): over the page until seen. Not said of the one open,
-// whose own bar says so.
+// Your changes that were not kept, in any file (1084; notKept.ts): in the one bar over the page until seen (1114 §3),
+// as one of the window's own that wait (ownNotifications.ts). Not said of the one open, whose own bar says so.
 const notKeptToSay = computed(() => unseenOf(link.value?.notKept ?? []).filter((f) => f.path !== path.value));
 /** Those the dialog lists, while it is open. */
 const notKeptShown = shallowRef<NotKeptFile[] | null>(null);
@@ -1245,9 +1248,9 @@ function closeNotKept(open?: string) {
 // by the workspace it is said of; a claim by its own ID, the same wherever it is said.
 const { isDismissed: isCopiesDismissed, dismiss: dismissCopies } = useDismissed();
 const copiesKey = (n: CopiesNews) => (n.key.startsWith('two:') ? `${chosen.value ?? ''}|${n.key}` : n.key);
-const copiesToSay = computed(() => (link.value?.copies ?? []).filter((n) => !isCopiesDismissed(copiesKey(n))));
+const copiesNow = computed(() => link.value?.copies ?? []);
 // A copy of a workspace that is backed up, itself with no backup yet (1077; backupWanted.ts).
-const { backupWanted, addWantedBackup, dismissWantedBackup } = useBackupWanted({ link, loadLink });
+const { backupWanted, backupDismissed, addWantedBackup, dismissWantedBackup } = useBackupWanted({ link, loadLink });
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
 const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value, own: () => props.shell.managesHost });
@@ -1402,6 +1405,8 @@ const { core, commandList } = useAppCommands({
   changeShortcuts,
   // Send a report… (0936): where this page runs its device's hub, whose logs a report holds.
   ...(props.shell.managesHost && !props.shell.signedIn ? { sendReport: () => void (reporting.value = true) } : {}),
+  // The list of the device's notifications (1114 §2), where a part in use draws one.
+  notifications: () => (notificationLists.value.length ? () => void openNotificationList() : null),
   coreKeys,
   editorKeys: (keys) => shortcuts.editorKeys(keys),
   undo: (redo) => undoWhereFocused(redo, (r) => fileOps.undo(r)),
@@ -1439,8 +1444,172 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   pageMountOf,
 });
 
+// What the window itself knows waits (an update, your recovery key, changes of yours not kept), with the hub's list:
+// one list (1114 §1, §2).
+const ownNotifications = useOwnNotifications(() => {
+  const update = updateWaiting.value;
+  const notKept = notKeptToSay.value;
+  const backup = backupWanted.value;
+  return [
+    ...(update ? [updateEntry(update, () => (notice.value = update.notice))] : []),
+    ...(notKept.length ? [notKeptEntry(notKept.length, () => (notKeptShown.value = notKept), () => seeNotKept(notKept))] : []),
+    // Of the open workspace's copies (1074), and its backup where it is a copy with none (1077): in the mark.
+    ...copiesNow.value.map((n) => copiesEntry(n, { dismissed: isCopiesDismissed(copiesKey(n)), see: () => openSettings('workspace'), dismiss: () => dismissCopies(copiesKey(n)) })),
+    ...(backup ? [backupEntry(backup.another ? S.copies.lacksBackup(backup.url) : S.copies.noBackup(backup.url), { dismissed: backupDismissed.value, add: () => void addWantedBackup(), dismiss: dismissWantedBackup })] : []),
+  ];
+});
+const allNotifications = computed(() => [...ownNotifications.listed.value, ...notifications.listed.value]);
+/**
+ * One of the device's notifications opened (1114 §1, §2): the window's own as the window shows it; another seen, and
+ * its document opened, in its workspace, where it is about one. About nothing that opens: false, and from the mark
+ * where no list shows them, what it says said again.
+ */
+/**
+ * Buttons of the hub's own notifications that the window does itself, by the notification's key and the button's id:
+ * what opens something of the window's (Settings), which no host can.
+ */
+function windowAnswers(key: string): Record<string, () => void> | undefined {
+  if (key === CORE_RECOVERY) return { save: () => void openSettingsAt({ section: 'you', open: 'save-recovery' }) };
+  // A server you run that could be updated (0951): its own view, where Update… is.
+  if (key.startsWith(CORE_SERVER_NEWER)) return { see: () => openYourServer(key.slice(CORE_SERVER_NEWER.length)) };
+  return undefined;
+}
+function openNotification(n: NotificationListed, from: 'mark' | 'list' = 'mark'): boolean {
+  if (ownNotifications.own(n.key)) {
+    ownNotifications.open(n.key);
+    return true;
+  }
+  // One whose button is the window's: opened, it is its first button's.
+  const answer = Object.values(windowAnswers(n.key) ?? {})[0];
+  if (answer) {
+    answer();
+    return true;
+  }
+  void notifications.seen([n.key]);
+  const ws = n.about?.workspace;
+  const p = n.about?.path;
+  // Its place in the document, where what raised it gave one (`about.anchor`) as a search match says one: its line and
+  // the words there, found in the document as it is now.
+  const a = n.about?.anchor as Partial<MatchTarget> | null | undefined;
+  const at: MatchTarget | null = a && typeof a === 'object' && typeof a.line === 'number' && typeof a.at === 'number' && typeof a.query === 'string' && a.query ? { line: a.line, at: a.at, query: a.query, caseSensitive: a.caseSensitive !== false } : null;
+  if (ws && ws !== chosen.value) void openInWorkspace(ws, p).then((opened) => void (opened && p && at && openMatch(p, at)));
+  else if (p && at) void openMatch(p, at);
+  else if (p) void openAtText(p);
+  else {
+    if (from === 'mark') notify(n.body ? `${n.title}. ${n.body}` : n.title);
+    return false;
+  }
+  return true;
+}
+/** The workspace one is of, by its name, where that is not the one open. */
+const elsewhereName = (n: NotificationListed | undefined) => {
+  const ws = n?.about?.workspace;
+  return ws && ws !== chosen.value ? (hub.value?.find((w) => w.id === ws)?.name ?? null) : null;
+};
+/** The list given to the part that draws it (`kuraa.page.notifications`). */
+const notificationsService: PageNotificationsService = {
+  now: () => allNotifications.value,
+  onChange: (fn) => watch(allNotifications, (list) => fn(list)),
+  seen: (keys) => notifications.seen(keys.filter((key) => !ownNotifications.own(key))),
+  dismiss: async (key) => (ownNotifications.own(key) ? ownNotifications.dismiss(key) : notifications.dismiss(key)),
+  act: async (key, action) => {
+    // The window's own: done by the window, the list out of its way.
+    if (ownNotifications.own(key)) {
+      listOpen?.close('done');
+      return ownNotifications.act(key, action);
+    }
+    const answer = windowAnswers(key)?.[action];
+    if (answer) {
+      listOpen?.close('done');
+      return answer();
+    }
+    const n = notifications.listed.value.find((l) => l.key === key);
+    if (n) await pressNotification(n, action);
+  },
+  open: (key) => {
+    const n = allNotifications.value.find((l) => l.key === key);
+    return !!n && openNotification(n, 'list');
+  },
+  workspaceOf: (key) => elsewhereName(allNotifications.value.find((l) => l.key === key)),
+  here: async () => (await hubApi.value?.notifications.here()) ?? null,
+  setHere: async (on) => void (await hubApi.value?.notifications.setHere(on)),
+};
+// The list (1114 §2), drawn by the first part in use that contributes one (`notificationLists`), in a popover from
+// the mark; a sheet at a phone's width. Opened again while open, it closes.
+let listOpen: WindowTransient | null = null;
+/** What the list is opened by: the mark; where there is none, navigation's button while it is seen (it carries the dot). */
+const markEl = () => {
+  const mark = document.querySelector<HTMLElement>('[data-testid="window-waiting"]');
+  if (mark) return mark;
+  const nav = document.querySelector<HTMLElement>('[data-testid="show-navigation"]');
+  return nav?.getClientRects().length ? nav : null;
+};
+/** The list opened (or, open, closed); false where no part draws one. */
+function openNotificationList(): boolean {
+  const part = notificationLists.value[0];
+  if (!part) return false;
+  if (listOpen?.open()) {
+    listOpen.close('done');
+    return true;
+  }
+  const by = markEl();
+  try {
+    listOpen = windowPrimitives.popover(
+      () => markEl() ?? { x: window.innerWidth - 24, y: window.innerHeight - 24 },
+      (el, transient) => part.value.mount(el, { close: () => transient.close('done') }),
+      { label: S.commands.notifications, testid: 'notification-list', owner: () => markEl() ?? by },
+    );
+  } catch (e) {
+    // A part that cannot draw it: as with none, the mark opens what it names.
+    console.error(`[kuraa] the feature ${part.active.feature.id} could not draw the list of notifications`, e);
+    return false;
+  }
+  return true;
+}
+// While you are looking (1114 §4): what is new about the document open in front of you is seen, and nothing said;
+// what else is new is a note in the corner, with Open, while this window is in front (not in front, the system's).
+useWhileLooking({
+  listed: notifications.listed,
+  known: notifications.known,
+  workspace: () => chosen.value,
+  path: () => path.value,
+  seen: notifications.seen,
+  say: (news) => {
+    const n = news[0]!;
+    const elsewhere = elsewhereName(n);
+    // One: its words, opened where it is about a document; several: how many, and the list.
+    const open = news.length > 1 ? pressMark : n.about?.path || elsewhere ? () => void openNotification(n) : null;
+    notice.value = {
+      kind: 'info',
+      text: news.length > 1 ? S.app.notificationsNew(news.length) : elsewhere ? S.app.inWorkspace(elsewhere, n.title) : n.title,
+      ...(open ? { actions: [{ label: S.app.notificationOpen, run: open, testid: 'notification-open' }] } : {}),
+      fades: true,
+    };
+  },
+});
+/** The mark pressed: the list; with no part to draw one, the first that waits opened. */
+function pressMark() {
+  if (!openNotificationList()) sayWaiting();
+}
+// The one bar (1114 §3): what is urgent of the device's notifications, the first with its own buttons, and how many more.
+const urgent = computed(() => waitingOf(allNotifications.value).urgent);
+/** The workspace an urgent one is of, by its name, where that is not the one open. */
+const urgentIn = computed(() => elsewhereName(urgent.value[0]));
+/** A button of a notification's pressed: answered by the component that raised it; why it did nothing said, where it did not. */
+async function pressNotification(n: NotificationListed, action: string) {
+  // One at a time: a second press while the first is answered does nothing.
+  if (pressing.value) return;
+  pressing.value = true;
+  try {
+    const why = await notifications.act(n.key, action);
+    if (why) notify(why, 'warn');
+  } finally {
+    pressing.value = false;
+  }
+}
+const pressing = ref(false);
 // The window's row (0514, WindowRow.vue): where it is drawn and what it shows, and the window's lower right (windowRow.ts).
-const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
+const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, rowWaiting, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
   shell: () => props.shell,
   pageAlone,
   compact,
@@ -1454,9 +1623,8 @@ const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOth
   panesArea,
   status,
   docMenu,
-  updateWaiting,
-  recoveryHere,
-  openRecovery: () => openSettingsAt({ section: 'you', open: 'save-recovery' }),
+  notifications: allNotifications,
+  openNotification,
   severalSignedIn,
   paneApp: () => paneApp,
 });
@@ -1577,7 +1745,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
     <WindowRow
       v-if="rowTop"
       v-bind="rowProps"
-      @waiting="sayWaiting"
+      @waiting="pressMark"
       @menu="openDocMenu"
       @person="openSettings('you')"
     />
@@ -1597,39 +1765,13 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       <strong>{{ saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ saving.message }}
       <template v-if="saving.state === 'failing'"> {{ S.saving.retrying }}</template>
     </div>
-    <!-- Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). -->
-    <div v-if="link?.heldDeletions?.length" class="banner warn" role="alert" data-testid="held-deletions-banner">
-      <strong :title="S.heldDeletions.which(link.heldDeletions)">{{ S.heldDeletions.title(link.heldDeletions.length) }}</strong> {{ S.heldDeletions.body }}
-      <button type="button" data-testid="held-deletions-delete" @click="answerHeld('delete')">{{ S.heldDeletions.delete }}</button>
-      <button type="button" data-testid="held-deletions-restore" @click="answerHeld('restore')">{{ S.heldDeletions.restore }}</button>
-    </div>
-    <!-- This device's history damaged, and not mended (0826). -->
-    <div v-if="link?.historyProblem" class="banner warn" role="alert" data-testid="history-damaged-banner">
-      <strong :title="link.historyProblem">{{ S.historyDamaged.title }}</strong> {{ S.historyDamaged.body }}
-    </div>
-    <!-- Many files deleted on another device, put away on this one (0822): told once. -->
-    <div v-for="d in link?.deletedElsewhere ?? []" :key="d.id" class="banner info" role="status" data-testid="deleted-elsewhere-banner">
-      <strong :title="'kept' in d.where ? d.where.kept : undefined">{{ S.deletedElsewhere.title(d.count, d.by) }}</strong> {{ 'trash' in d.where ? S.deletedElsewhere.trash : S.deletedElsewhere.kept(30) }}
-      <button type="button" data-testid="deleted-elsewhere-put-back" :title="S.deletedElsewhere.putBackTitle" @click="putBackDeletedElsewhere(d.id)">{{ S.deletedElsewhere.putBack }}</button>
-      <button type="button" data-testid="deleted-elsewhere-ok" @click="seenDeletedElsewhere(d.id)">{{ S.deletedElsewhere.ok }}</button>
-    </div>
-    <!-- Changes of yours that were not kept, in any file (1084): said once, wherever you are in it. -->
-    <div v-if="notKeptToSay.length" class="banner warn" role="status" data-testid="not-kept-banner">
-      {{ S.notKept.title(notKeptToSay.length) }}
-      <button type="button" data-testid="not-kept-see" @click="notKeptShown = notKeptToSay">{{ S.notKept.see }}</button>
-      <button type="button" data-testid="not-kept-dismiss" @click="seeNotKept(notKeptToSay)">{{ S.common.dismiss }}</button>
-    </div>
-    <!-- Someone claimed ownership of it, or it goes on as two copies (1074): said once, wherever you are in it. -->
-    <div v-for="n in copiesToSay" :key="n.key" class="banner warn" role="status" data-testid="copies-banner">
-      {{ n.text }}
-      <button type="button" data-testid="copies-see" @click="openSettings('workspace')">{{ S.copies.see }}</button>
-      <button type="button" data-testid="copies-dismiss" @click="dismissCopies(copiesKey(n))">{{ S.common.dismiss }}</button>
-    </div>
-    <!-- A copy whose original is backed up, and it is not (1077): asked for an address. -->
-    <div v-if="backupWanted" class="banner warn" role="status" data-testid="backup-wanted-banner">
-      {{ backupWanted.another ? S.copies.lacksBackup(backupWanted.url) : S.copies.noBackup(backupWanted.url) }}
-      <button type="button" data-testid="backup-wanted-add" @click="addWantedBackup">{{ S.copies.addBackup }}</button>
-      <button type="button" data-testid="backup-wanted-dismiss" @click="dismissWantedBackup">{{ S.common.dismiss }}</button>
+    <!-- What is urgent of the device's notifications (1114 §3): one bar, the first with its own buttons, and how many more. -->
+    <div v-if="urgent[0]" class="banner warn" role="alert" data-testid="notification-bar">
+      <strong>{{ urgentIn ? S.app.inWorkspace(urgentIn, urgent[0].title) : urgent[0].title }}</strong> {{ urgent[0].body }}
+      <button v-for="a in urgent[0].actions ?? []" :key="a.id" type="button" :disabled="pressing" :data-testid="`notification-bar-${a.id}`" @click="notificationsService.act(urgent[0].key, a.id)">{{ a.label }}</button>
+      <button type="button" data-testid="notification-bar-dismiss" @click="notificationsService.dismiss(urgent[0].key)">{{ S.common.dismiss }}</button>
+      <button v-if="urgent.length > 1 && notificationLists.length" type="button" data-testid="notification-bar-more" @click="openNotificationList">{{ S.app.andMore(urgent.length - 1) }}</button>
+      <span v-else-if="urgent.length > 1" class="muted" data-testid="notification-bar-more">{{ S.app.andMore(urgent.length - 1) }}</span>
     </div>
     <ErrorBanner v-if="error && !(hubNewer && newerData(error))" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
@@ -1644,6 +1786,19 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       <!-- A phone's width (0294): the page dimmed beside the drawer; pressed, the drawer goes. Here while the drawer is
            closed too, unseen, to come and go with the page (1037). -->
       <div v-if="navDrawer" class="nav-scrim" aria-hidden="true" data-testid="nav-scrim" @click="setNavHidden(true)" />
+      <!-- The mark (1114 §1) while the drawer is open: at its foot's left, as the button that brought it is aside with
+           the page. Pressed, the list. -->
+      <button
+        v-if="navDrawer && !navHidden && !navAway && layoutMount && rowWaiting"
+        type="button"
+        class="window-row-sign nav-drawer-sign"
+        :title="rowWaiting.title"
+        data-testid="window-waiting"
+        @click="pressMark"
+      >
+        <WaitingMark :kind="rowWaiting.kind" />
+        {{ rowWaiting.label }}
+      </button>
       <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away (nor a drawer, 0294). -->
       <WidthDivider v-if="layoutMount && !navHidden && !navDrawer && !navAway" class="nav-divider" :column="navWidth" side="left" :label="S.app.navigationWidth" :away="setNavHidden" data-testid="nav-divider" />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
@@ -1655,6 +1810,8 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
         v-bind="rowProps"
         short
       />
+      <!-- While something waits for you or is new (the mark, 1114 §1), it carries a dot: at a phone's width, and
+           wherever navigation is put away, nothing else of the mark is on the page. -->
       <!-- Hidden, not taken out, while navigation is drawn: a swipe begun on it, the drawer opening under the finger, keeps
            its touches coming to the page (0994; a node taken out would take them with it). A drawer's goes aside with the
            page, out of reach under what dims it (1037). -->
@@ -1662,14 +1819,14 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
         v-if="layoutMount && !navAway"
         v-show="navHidden || navDrawer"
         type="button"
-        class="nav-show"
+        :class="['nav-show', { 'nav-show-waiting': !!rowWaiting }]"
         :inert="!navHidden"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
-        :aria-label="S.app.showNavigation"
+        :aria-label="rowWaiting ? S.app.showNavigationWaiting : S.app.showNavigation"
         :aria-keyshortcuts="keyLabel(APP_KEYS.navigation)"
         data-testid="show-navigation"
         @click="setNavHidden(false); drawerOpened()"
-      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
+      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg><span v-if="rowWaiting" class="nav-show-dot" aria-hidden="true" data-testid="navigation-waiting" /></button>
       <!-- At a phone's width (0994): a grip at the left edge, where the drawer is swiped out from (0342), saying it is
            there; pressed, it opens it too. The button above is the way to it for a screen reader and the keyboard. -->
       <button
@@ -1696,7 +1853,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
           v-if="rowBeside"
           v-bind="rowProps"
           beside
-          @waiting="sayWaiting"
+          @waiting="pressMark"
           @menu="openDocMenu"
           @person="openSettings('you')"
         />
@@ -1809,7 +1966,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
             class="window-row-sign"
             :title="cornerWaiting.title"
             data-testid="window-waiting"
-            @click="sayWaiting"
+            @click="pressMark"
           >
             <WaitingMark :kind="cornerWaiting.kind" />
             {{ cornerWaiting.label }}

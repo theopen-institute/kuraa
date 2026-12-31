@@ -41,6 +41,7 @@ export const CORE_KEYLESS = [
   'core:format-bar',
   'core:document-settings',
   'core:copy-link',
+  'core:notifications',
 ] as const;
 
 /**

@@ -19,7 +19,7 @@
       "features": ["comments"]
     },
     "requires": {
-      "kuraa.host": "6.0",
+      "kuraa.host": "6.11",
       "annotations.kinds": "1.2",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
@@ -37,7 +37,10 @@
       "kuraa.renders": "1.0",
       "platform.save": "1.0"
     },
-    "may": ["notify"]
+    "may": ["notify"],
+    "notices": {
+      "kinds": [{ "id": "comments", "label": "Comments and replies" }]
+    }
   },
   "exports": {
     ".": "./src/index.ts",
@@ -60,6 +63,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@kuraa-writer/component-fakes": "workspace:*",
     "linkedom": "^0.18.15"
   }
 }

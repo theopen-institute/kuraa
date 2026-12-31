@@ -1,5 +1,6 @@
-// A copy of a workspace that was backed up, itself backed up nowhere yet (1077): said over the page, with a button that
-// asks for the address of a repository for it, until one is added or it is dismissed here. Which backup is asked for
+// A copy of a workspace that was backed up, itself backed up nowhere yet (1077): one of the window's own that wait
+// (the mark and the list, 1114 §1; ownNotifications.ts), with a button that asks for the address of a repository for
+// it, until one is added; dismissed here, out of the mark. Which backup is asked for
 // comes with how the workspace syncs (its link).
 import { computed, type Ref } from 'vue';
 import { askText } from './ask.js';
@@ -18,7 +19,8 @@ export function useBackupWanted({ link, loadLink }: BackupWantedContext) {
   const { api, chosen } = useShellState();
   const { isDismissed, dismiss } = useDismissed();
   const key = () => `backup:${chosen.value ?? ''}`;
-  const backupWanted = computed(() => (isDismissed(key()) ? null : (link.value?.backupWanted ?? null)));
+  const backupWanted = computed(() => link.value?.backupWanted ?? null);
+  const backupDismissed = computed(() => isDismissed(key()));
 
   async function addWantedBackup() {
     const { value: wanted } = backupWanted;
@@ -37,5 +39,5 @@ export function useBackupWanted({ link, loadLink }: BackupWantedContext) {
       }
     }
   }
-  return { backupWanted, addWantedBackup, dismissWantedBackup: () => dismiss(key()) };
+  return { backupWanted, backupDismissed, addWantedBackup, dismissWantedBackup: () => dismiss(key()) };
 }

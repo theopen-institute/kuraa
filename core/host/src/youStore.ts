@@ -32,6 +32,8 @@ import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedFile, keepTaken, readTaken, signKept, storeAllSince, take, takenFile, takenText, type Judge } from './settingsTaken.js';
 import { signHex, type SigningKey } from './signer.js';
+import { readStatesSaid, saveReadState, type ReadKeys } from './readCarried.js';
+import type { ReadEntries } from './notificationList.js';
 import { carrySettings } from './carries/index.js';
 import type { SettingsStore } from './carries/carry.js';
 
@@ -94,6 +96,11 @@ export interface YouKeeperOptions {
   copyMs?: number;
   /** Your settings changed: here, or merged from another computer of yours (the hub tells its pages). */
   changed?: () => void;
+  /**
+   * The store moved: a change here, or a merge of another computer's, whatever it changed (your settings, or a file
+   * beside them: what you made of your notifications, 1113 §3).
+   */
+  moved?: () => void;
   /**
    * Kept by a server device (0384): never founded there. Joined from a computer of its person's, where their approval
    * brought the store (`source`). Never handed on (no source for another), and never with the key what is shared among
@@ -226,6 +233,7 @@ export class YouKeeper {
   private async refsMoved(): Promise<void> {
     // What was put aside and could not be filled in yet: a copy's history may be here now.
     void this.fillIn();
+    this.o.moved?.();
     const text = await this.fileText();
     if (text === this.lastText) return;
     this.lastText = text;
@@ -882,6 +890,30 @@ export class YouKeeper {
     const r = this.running;
     if (!r) throw this.notKept();
     if (await removeTheme(r.host, id)) this.o.changed?.();
+  }
+
+  /**
+   * What your devices say you made of your notifications (1113 §3), each as a key of yours signed it, opened with
+   * your settings keys (`keys`); null where your settings cannot be read here now, or nothing is signed here (a
+   * server device's: its person's computers say, and it has no settings key).
+   */
+  async readStates(keys: readonly Buffer[]): Promise<ReadEntries[] | null> {
+    if (!this.readable || this.o.serverDevice) return null;
+    const s = await this.saying().catch(() => null);
+    return s ? readStatesSaid(this.o.dir, s.judge, keys) : null;
+  }
+
+  /**
+   * What you made of your notifications on this device (1113 §3) written into your store, sealed with your settings
+   * key and signed by this device: false where it cannot be now.
+   */
+  async saveReadState(read: ReadEntries, keys: ReadKeys): Promise<boolean> {
+    const r = this.running;
+    if (!r || this.o.serverDevice || this.o.readOnly) return false;
+    const s = await this.saying().catch(() => null);
+    if (!s) return false;
+    await saveReadState(r.host, read, s.signing, Date.now(), keys);
+    return true;
   }
 
   async backups(): Promise<StoredBackup[] | null> {

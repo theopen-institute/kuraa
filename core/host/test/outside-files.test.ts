@@ -92,8 +92,8 @@ describe('files changed outside the app (0373)', () => {
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Chapters');
     const h = await start(dir);
-    const ask = async (init?: RequestInit) => (await (await fetch(`${h.url}/api/outside/held`, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } })).json()) as { held?: string[]; done?: string[] };
-    const held = async () => (await ask()).held ?? [];
+    // As the host has them: the list's condition and its buttons are theirs (host-conditions.ts; 1113 §5).
+    const held = async () => h.host.heldDeletions();
     await until(() => committed(dir).includes('.kuraa/format.json'), 15_000, 'the workspace’s format committed');
     const head = git(dir, 'rev-parse', 'HEAD');
     // Emptied, as a sync program clears a folder a moment: every file gone, the history still there. Held, not committed.
@@ -113,7 +113,7 @@ describe('files changed outside the app (0373)', () => {
     // Most of the workspace deleted: held, then put back as last committed.
     for (const i of [2, 3, 4]) unlinkSync(join(dir, `chapter-${i}.md`));
     await until(async () => (await held()).length === 3, 15_000, 'three of five held');
-    expect((await ask({ method: 'POST', body: JSON.stringify({ answer: 'restore' }) })).done).toEqual(['chapter-2.md', 'chapter-3.md', 'chapter-4.md']);
+    expect(await h.host.answerHeldDeletions('restore')).toEqual(['chapter-2.md', 'chapter-3.md', 'chapter-4.md']);
     expect(readFileSync(join(dir, 'chapter-3.md'), 'utf8')).toBe('# 3\n');
     expect(await held()).toEqual([]);
     expect(committed(dir)).toEqual(expect.arrayContaining(['chapter-2.md', 'chapter-3.md', 'chapter-4.md']));
@@ -121,7 +121,7 @@ describe('files changed outside the app (0373)', () => {
     // deleted for everyone.
     for (const i of [2, 3, 4]) unlinkSync(join(dir, `chapter-${i}.md`));
     await until(async () => (await held()).length === 3, 15_000, 'held again');
-    await ask({ method: 'POST', body: JSON.stringify({ answer: 'delete' }) });
+    await h.host.answerHeldDeletions('delete');
     await until(() => !committed(dir).some((p) => /^chapter-[234]/.test(p)), 15_000, 'the deletions committed once the person said so');
     expect(committed(dir)).toEqual(expect.arrayContaining(['notes.md', 'chapter-5.md']));
   });
@@ -163,7 +163,7 @@ describe('files changed outside the app (0373)', () => {
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Chapters');
     const h = await start(dir);
-    const held = async () => ((await (await fetch(`${h.url}/api/outside/held`, { headers: { authorization: `Bearer ${h.token}` } })).json()) as { held?: string[] }).held ?? [];
+    const held = async () => h.host.heldDeletions();
     await until(() => committed(dir).includes('.kuraa/format.json'), 15_000, 'the workspace’s format committed');
     // One at a time, each committed before the next goes: few, each alone.
     for (const i of [1, 2, 3]) {

@@ -101,6 +101,8 @@ export interface OutsideFilesPort {
    * not where there is no one to ask (the notes app's host): committed as any.
    */
   asks?: boolean;
+  /** Told the deletions held (0821) each time they change: those held now, in order. */
+  heldNow?(paths: string[]): void;
   moves?: {
     find(turn: Turn, changed: readonly Found[]): Promise<OutsideMove[]>;
     commit(turn: Turn, moves: readonly OutsideMove[]): Promise<() => Promise<void>>;
@@ -392,6 +394,19 @@ export class OutsideFiles {
       for (const p of asked) this.heldGone.add(p);
       this.host.log(`${asked.length} files deleted outside the app: held, not deleted for anyone else, until you say whether they go (${this.heldGone.size} held)`);
     }
+    this.sayHeld();
+  }
+
+  /** Those held as last told (heldNow). */
+  private heldSaid = '';
+
+  /** The deletions held told where they changed. */
+  private sayHeld(): void {
+    const paths = this.held();
+    const now = paths.join('\n');
+    if (now === this.heldSaid) return;
+    this.heldSaid = now;
+    this.port.heldNow?.(paths);
   }
 
   /**
@@ -417,6 +432,7 @@ export class OutsideFiles {
   async answerHeld(turn: Turn, answer: 'delete' | 'restore'): Promise<string[]> {
     const paths = this.held();
     this.heldGone.clear();
+    this.sayHeld();
     // Gone no longer, or gone for good: a later deletion of the same file is a burst of its own.
     for (const p of paths) this.goneSince.delete(p);
     if (answer === 'delete') {

@@ -27,7 +27,7 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, NOTICE_KINDS, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -60,6 +60,8 @@ export interface FeaturePort {
   onMemoryLow?(fn: (level: MemoryLevel) => void): () => void;
   /** The person told something while Kuraa is not in front (0391); none said where absent. */
   notice?(n: Notice): void;
+  /** The device's list of notifications (1113), as the host reaches it; none kept where absent. */
+  notifications?: import('./host-ports.js').HostNotifications;
   /** One of a feature's downloads as its part has it (Downloads.given): the host's; the process's device's where absent. */
   download?(f: { id: string; downloads?: Download[] }, id: string): GivenDownload;
   /** A feature's person part's routes, where it runs here (0298): a workspace part's that could be the same are refused. */
@@ -911,6 +913,7 @@ export class HostFeatures {
       ...(f.listedWith !== undefined ? { listedWith: f.listedWith } : {}),
       ...(f.settingsTopic !== undefined ? { settingsTopic: f.settingsTopic } : {}),
       ...(f.onByDefault !== undefined ? { onByDefault: f.onByDefault } : {}),
+      ...(f.noticeKinds?.length ? { noticeKinds: f.noticeKinds } : {}),
       // As the workspace keeps them: the page changes them as they are (its parts have what the schema makes of them).
       settings: this.keptSettings(f.id),
       mayChange,
@@ -949,6 +952,16 @@ export class HostFeatures {
    */
   networkRule(id: string, reached?: () => Promise<readonly string[]>): NetworkRule {
     return { id, may: () => this.pointsOf(id).may.includes('network'), hosts: () => this.hostsOf(id), ...(reached ? { reached } : {}) };
+  }
+
+  /** Whether a kind of notice is a feature's to say (1113 §4): one its component's manifest declares for it (`notices.kinds`). */
+  saysNoticeKind(id: string, kind: unknown): boolean {
+    if (typeof kind !== 'string') return false;
+    const declared = this.loaded.get(id)?.noticeKinds ?? [];
+    // TRANSITION(1113, until 0.42): a component written before kinds were declared (kuraa.host 6.10 and before), its
+    // manifest declaring none, says the four of before, as it could.
+    if (!declared.length) return (NOTICE_KINDS as readonly string[]).includes(kind);
+    return declared.some((k) => k.id === kind);
   }
 
   /** A feature's points, as its component's manifest names them (0403): none where the host has no manifest for it. */
@@ -1287,6 +1300,12 @@ export class HostFeatures {
     onBudget: (fn) => this.port.onBudget?.(fn) ?? (() => undefined),
     onMemoryLow: (fn) => this.port.onMemoryLow?.(fn) ?? (() => undefined),
     notice: (n) => this.port.notice?.(n),
+    notifications: {
+      raise: (feature, given) => this.port.notifications?.raise(feature, given, { me: this.me }),
+      withdraw: (feature, key) => this.port.notifications?.withdraw(feature, key),
+      over: (feature) => this.port.notifications?.over(feature),
+      onAction: (feature, fn) => this.port.notifications?.onAction(feature, fn) ?? (() => undefined),
+    },
     coreService: (point) => this.port.coreService(point),
     // A workspace part's on here, else a person part's (0427 §5): where it runs for this host's person, whatever this
     // workspace has on.

@@ -1,5 +1,5 @@
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { FeatureSettings, ContributionPoint, Contributed, Offer, Contribution, RouteDef, RouteArgs, StandardSchemaV1, RouteAnswer, Json, Budget, Notice, ServicePoint, Anchor, Person, RouteInput, RouteReply, BytesReply, AnyTranslation } from '../feature-kit/index.js';
+import { NotificationGiven, Notice, NoticeKindDeclared, FeatureSettings, Json, ContributionPoint, Contributed, Offer, Contribution, RouteDef, RouteArgs, StandardSchemaV1, RouteAnswer, Budget, ServicePoint, Anchor, Person, RouteInput, RouteReply, BytesReply, AnyTranslation } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 import { Node, Mark, Schema } from 'prosemirror-model';
 
@@ -930,6 +930,115 @@ interface GivenDownload {
 }
 
 /**
+ * The device's notifications as a feature's part raises them (1113 §2; `BaseContext.notifications`): kept in the
+ * device's list for its person, of the workspace a workspace part is for, of none a person part's. Where the device
+ * keeps no list (a server), nothing is kept.
+ */
+interface FeatureNotifications {
+    /**
+     * Raise one. It stays in the list under its key until it is withdrawn, or (an event) the person dismisses it or it
+     * is thirty days old. Raised again with the same key it takes the earlier one's place, and the same again changes
+     * nothing: a part may raise what it works out each time it looks. A condition (`nature`) is true until withdrawn,
+     * and over as the part closes; a passing one (`importance`) is told once and not kept. Its kind is one its manifest
+     * declares (`notices.kinds`): one it does not declare is refused. What is no notification (a key, a kind, a title)
+     * is logged and not kept.
+     */
+    raise(notification: NotificationGiven): void;
+    /** Take away the one raised with this key, its fact over: nothing where there is none. */
+    withdraw(key: string): void;
+    /**
+     * Told as the person presses a button of one this part raised (its `actions`): the key it was raised with and the
+     * button's id. What it throws is said to the person in place of the button's doing anything. A notification stays
+     * until the part withdraws it (or, an event, the person dismisses it): pressing a button takes nothing away. Until
+     * the part closes; returns how to stop.
+     */
+    onAction(fn: (key: string, action: string) => void | Promise<void>): () => void;
+}
+/** One of the hub's events (`kuraa.notices` 1.x). */
+type NoticeEvent = 
+/**
+ * A notice said: by a feature (`ctx.notice`, of the workspace its part is for, or of none), or by the device's app (an
+ * update ready, of none). `declared` (since 1.1): its kind as the core or its feature's manifest declares it (1113 §4),
+ * for its label and whether it is off until the person turns it on (`noticeKindOn`'s third); absent where no manifest
+ * this hub has declares it.
+ */
+{
+    kind: 'said';
+    workspace: string | null;
+    notice: Notice;
+    declared?: NoticeKindDeclared;
+}
+/** A render or a run of this device's ended (`ok`: done; else failed), after `ms`; `format`, a render's ('PDF'). */
+ | {
+    kind: 'done';
+    workspace: string;
+    what: 'render' | 'run';
+    path: string;
+    ok: boolean;
+    ms: number;
+    format?: string;
+}
+/**
+ * Since 1.2: what a notice told of is over (a condition in the device's list no longer true, 1114 §3: a workspace
+ * syncs again), by the tag it was said with, so that what the system shows of it is taken away. Sync trouble itself
+ * is a notice like any other now, said once it has lasted (before 1.2, an event of its own, `sync`, each time the
+ * hub looked: told no more).
+ */
+ | {
+    kind: 'over';
+    workspace: string | null;
+    tag: string;
+};
+/**
+ * A notification as the device's app shows it: platform-kit's `SystemNotification`, said again here, as host-kit takes
+ * nothing of the platform's (0434).
+ */
+interface ShownNotification {
+    title: string;
+    body?: string;
+    /** One of a kind at a time: another with the same tag takes its place. */
+    tag?: string;
+    /** What a click opens: a document of a workspace, else the workspace; `person`, whose (0479). */
+    open?: {
+        workspace: string;
+        path?: string;
+        person?: string;
+    };
+    person?: string;
+}
+/** What a listener may do with what it is told, and whose it is. */
+interface NoticeWays {
+    /** Whose the hub is, on a device several people are signed in on (0479): `SystemNotification.person`. */
+    person?: string;
+    /** Its feature's settings for the person (its page part's `ctx.you`), as their settings keep them now, read as asked; none where none are kept. */
+    settings(): Promise<FeatureSettings>;
+    /**
+     * The device's notifications (platform-kit's `notify`, the host's side: whether one was shown), where its app offers
+     * them; null where it has none (a browser's host).
+     * @may notify
+     */
+    notify: {
+        show(notification: ShownNotification): Promise<boolean>;
+        /** The one shown with this tag taken away, if it is still there (0651); `person`, as it was shown. Absent in an app from before. */
+        withdraw?(tag: string, person?: string): Promise<void>;
+    } | null;
+    /** Tell its feature's page parts open on a workspace (`PageContext.onMessage`): false where none is open. */
+    tellPages(workspace: string, message: Json): boolean;
+    log(message: string): void;
+}
+/** A listener to the hub's events, contributed from its feature's definition (`defineHost({ contributes })`). */
+interface NoticeListener {
+    /** Told of one, in the order they happen; a promise is waited on before the next of that hub's sync rounds. Throwing is logged. */
+    heard(event: NoticeEvent, ways: NoticeWays): void | Promise<void>;
+}
+/**
+ * `kuraa.notices` 1.x, a contribution point: the hub's events (0628), read from the definitions of the features in use
+ * on the device (a device's as switched there, 0417 §10) whose manifest names the point and says they may tell the
+ * person (`"may": ["notify"]`).
+ */
+declare const NOTICES: _kuraa_writer_feature_kit.ContributionPoint<NoticeListener>;
+
+/**
  * What a feature's person part is given (0298, step 1): the base, what the person's formats read, and its points' contributions.
  * @since kuraa.host.person 1.0
  */
@@ -1836,10 +1945,19 @@ interface BaseContext {
      * Tell the person something while Kuraa is not in front (0391): said to the features listening to the hub's notices
      * (`NOTICES`, 0628: the System notifications component shows it as the system's notification, where it is on for the
      * device and the person has not turned the notice's kind off); a click opens its document (`path`, of the workspace
-     * a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where it is not shown.
+     * a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where it is not shown. Its kind
+     * is one its component's manifest declares (`"notices": { "kinds": [{ "id", "label" }] }`, 1113 §4; since host 6.11 any
+     * id of its feature's own, the person's to turn off): one it does not declare is refused, as an entry "may" leaves out is.
      * @may notify
      */
     notice(notice: Notice): void;
+    /**
+     * The device's notifications of this feature's (1113 §2): what its person should hear of and may come back to, kept
+     * in the device's list until its fact is over or they dismiss it, where `notice` is said once and forgotten.
+     * @may notify
+     * @since kuraa.host 6.11
+     */
+    notifications: FeatureNotifications;
     /**
      * Tell its page parts: a workspace part's, every page of its workspace (and with a path, `WorkspaceContext.tell`,
      * those with it open); a person part's, every page of the person's, on every host that manages them here
@@ -2283,91 +2401,6 @@ interface WorkspacePart {
  * declares a `settings` schema, its parts' settings are typed from it.
  */
 declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
-
-/** What keeps a workspace from syncing, as the hub sees it (0377's light, on the hub's own clock): a line, and since when where that is known. */
-interface SyncTrouble {
-    line: string;
-    since: number | null;
-}
-/** One of the hub's events (`kuraa.notices` 1.0). */
-type NoticeEvent = 
-/** A notice said: by a feature (`ctx.notice`, of the workspace its part is for, or of none), or by the device's app (an update ready, of none). */
-{
-    kind: 'said';
-    workspace: string | null;
-    notice: Notice;
-}
-/** A render or a run of this device's ended (`ok`: done; else failed), after `ms`; `format`, a render's ('PDF'). */
- | {
-    kind: 'done';
-    workspace: string;
-    what: 'render' | 'run';
-    path: string;
-    ok: boolean;
-    ms: number;
-    format?: string;
-}
-/**
- * The open workspaces' sync as the hub looked at it on its clock (every ten minutes, half-hourly while saving battery,
- * not while offline): each by its id and name, with what keeps it from syncing now (null: nothing). One not listed is
- * not open.
- */
- | {
-    kind: 'sync';
-    workspaces: {
-        id: string;
-        name: string;
-        trouble: SyncTrouble | null;
-    }[];
-};
-/**
- * A notification as the device's app shows it: platform-kit's `SystemNotification`, said again here, as host-kit takes
- * nothing of the platform's (0434).
- */
-interface ShownNotification {
-    title: string;
-    body?: string;
-    /** One of a kind at a time: another with the same tag takes its place. */
-    tag?: string;
-    /** What a click opens: a document of a workspace, else the workspace; `person`, whose (0479). */
-    open?: {
-        workspace: string;
-        path?: string;
-        person?: string;
-    };
-    person?: string;
-}
-/** What a listener may do with what it is told, and whose it is. */
-interface NoticeWays {
-    /** Whose the hub is, on a device several people are signed in on (0479): `SystemNotification.person`. */
-    person?: string;
-    /** Its feature's settings for the person (its page part's `ctx.you`), as their settings keep them now, read as asked; none where none are kept. */
-    settings(): Promise<FeatureSettings>;
-    /**
-     * The device's notifications (platform-kit's `notify`, the host's side: whether one was shown), where its app offers
-     * them; null where it has none (a browser's host).
-     * @may notify
-     */
-    notify: {
-        show(notification: ShownNotification): Promise<boolean>;
-        /** The one shown with this tag taken away, if it is still there (0651); `person`, as it was shown. Absent in an app from before. */
-        withdraw?(tag: string, person?: string): Promise<void>;
-    } | null;
-    /** Tell its feature's page parts open on a workspace (`PageContext.onMessage`): false where none is open. */
-    tellPages(workspace: string, message: Json): boolean;
-    log(message: string): void;
-}
-/** A listener to the hub's events, contributed from its feature's definition (`defineHost({ contributes })`). */
-interface NoticeListener {
-    /** Told of one, in the order they happen; a promise is waited on before the next of that hub's sync rounds. Throwing is logged. */
-    heard(event: NoticeEvent, ways: NoticeWays): void | Promise<void>;
-}
-/**
- * `kuraa.notices` 1.x, a contribution point: the hub's events (0628), read from the definitions of the features in use
- * on the device (a device's as switched there, 0417 §10) whose manifest names the point and says they may tell the
- * person (`"may": ["notify"]`).
- */
-declare const NOTICES: _kuraa_writer_feature_kit.ContributionPoint<NoticeListener>;
 
 /**
  * A folder compiled into one document to render (COMPILE_FOLDER,
@@ -2913,7 +2946,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.10";
+    readonly 'kuraa.host': "6.11";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";
@@ -2937,7 +2970,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.folder-text': "1.0";
     readonly 'kuraa.commit-line': "1.0";
     readonly 'kuraa.git-sites': "1.2";
-    readonly 'kuraa.notices': "1.0";
+    readonly 'kuraa.notices': "1.2";
 }>;
 /**
  * The older majors of host-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -2954,4 +2987,4 @@ declare const SERVED: Readonly<{
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
 export { COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, GIT_SITES, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVER_PACES, SERVER_REQUEST_KIND, SERVER_WHO, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route, serverRequest, serverRoute };
-export type { BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftBy, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GitSite, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonOffContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };
+export type { BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftBy, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureNotifications, FeatureRoom, FileAt, FileChange, FolderText, GitSite, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonOffContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

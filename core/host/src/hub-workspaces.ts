@@ -51,6 +51,8 @@ export interface WorkspaceTableOptions {
   registry(): string | null;
   /** Told as a workspace's host opens or closes (0629: WorkspacesHere). */
   told(change: { kind: 'opened' | 'closed'; workspace: string }): void;
+  /** Told as a workspace is taken off the table (drop): what is kept of it by its id elsewhere goes with it. */
+  dropped?(id: string): void;
   log(m: string): void;
 }
 
@@ -125,6 +127,7 @@ export class WorkspaceTable {
     await this.closeHost(id);
     this.forget(id);
     this.list = this.list.filter((e) => e.id !== id);
+    this.o.dropped?.(id);
     await this.save();
   }
 

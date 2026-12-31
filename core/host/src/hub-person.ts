@@ -45,6 +45,8 @@ export interface HubPersonPort {
   readonly keys: PersonKeys;
   /** The workspaces' hosts open now, by id. */
   readonly hosts: ReadonlyMap<string, KeptHost>;
+  /** Where your recovery key is, as just read: said in the device's list while it is on this device only. */
+  recoverySeen(state: 'here' | 'saved' | 'missing' | null): void;
   /** Your settings' keeper (0205), your settings key (0454) and your servers (0442), where the hub keeps them. */
   you(): YouKeeper | null;
   settingsKeys(): SettingsKeys | null;
@@ -167,6 +169,7 @@ export class HubPerson {
   readonly personScope: PersonScope = {
     pairings: new Pairings(),
     personChanged: () => this.personChanged(),
+    recoverySeen: (state) => this.p.recoverySeen(state),
     knownKeys: (id) => this.knownKeys(id),
     keysSeen: (id) => this.keysSeen(id),
     removedHere: () => this.removedHere(),
@@ -489,12 +492,17 @@ export class HubPerson {
    */
   async keysHere(): Promise<{ identity: boolean; recovery: 'here' | 'saved' | 'missing' | null; others: number; credentials: { name: string; account: string | null }[] }> {
     const p = await this.p.keys.readPerson();
-    if (!p) return { identity: false, recovery: null, others: 0, credentials: [] };
+    if (!p) {
+      this.p.recoverySeen(null);
+      return { identity: false, recovery: null, others: 0, credentials: [] };
+    }
     const mine = (await this.p.keys.signingKey()).publicKey.toString('hex');
     const out = await this.keysOutOf(p.id);
     const others = (await this.knownKeys(p.id)).filter((k) => k !== mine && !out.has(k)).length;
     const credentials = (await credentialsIn(dirname(this.p.personFile))).filter((c) => !c.fromStore).map((c) => ({ name: c.name, account: c.account }));
-    return { identity: true, recovery: await this.p.keys.recoveryState(), others, credentials };
+    const recovery = await this.p.keys.recoveryState();
+    this.p.recoverySeen(recovery);
+    return { identity: true, recovery, others, credentials };
   }
 
   /** What the meeting point found for a recovery key (0806, step 3), until the recovery that follows, or a while. */

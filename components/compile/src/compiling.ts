@@ -6,14 +6,17 @@
 // it is now (its open room's text, else its file).
 import { orderedFolder, parseOrder, type CompiledFolder, type WorkspaceContext, type Json } from '@kuraa-writer/host-kit';
 import { interchangeOf, proseWords } from '@kuraa-writer/feature-kit/workspace';
+import { detailsOfText } from '@kuraa-writer/details/contract';
 import { inTemplates, TEMPLATES_FOLDERS } from '@kuraa-writer/templates/contract';
 import { bookItems, joinBook, type BookItem, type BookPart, type CompileEntry } from './book.js';
-import { isBookDocument, isCoverImage, isTemplate, STYLE_ID } from './settings.js';
+import { isBookDocument, isCoverImage, isTemplate, statusesOf, STYLE_ID } from './settings.js';
 
 /** How a folder is compiled (0093, 0106), as the panel asks the core's render for it: its `compile`. */
 export interface CompileRequest {
   /** What is left out (workspace paths; a folder's, all in it). */
   exclude?: string[];
+  /** Only documents with one of these statuses (1132); none: whatever their status. */
+  statuses?: string[];
   /** Folders (paths) whose names are no heading, nor a level. */
   noHeading?: string[];
   /** Folders (paths; '' the top level) whose documents' titles are no headings: what is in them runs on, a separator between (0106). */
@@ -59,11 +62,14 @@ export interface BookContent {
   depth: number;
   /** A document's words, as it is now (0094). */
   words?: number;
+  /** A document's status, where it has one (1132). */
+  status?: string;
 }
 
 /** A compile asked for, checked: paths without slashes at their ends, text cut to length. */
 interface Options {
   exclude: string[];
+  statuses: string[];
   noHeading: string[];
   noTitles: string[];
   frontMatter: string[];
@@ -99,6 +105,7 @@ export function optionsOf(folder: string, request: Json): Options {
   const text = (v: unknown, most = 300) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, most) : null);
   return {
     exclude: paths(r.exclude),
+    statuses: statusesOf(r.statuses),
     noHeading: paths(r.noHeading),
     // The top level ('') is a folder too: its documents may have no titles.
     noTitles: Array.isArray(r.noTitles) ? r.noTitles.filter((x): x is string => typeof x === 'string').map(bare) : [],
@@ -131,15 +138,16 @@ const textOf = async (ctx: WorkspaceContext, path: string): Promise<string | nul
 /**
  * A folder ('' the top level) as its book sees it: its files, all through it, but those kept beside documents, each
  * saying whether it is a document a book is made of, with its title; its folders' orders; and the texts read for
- * them, each read once (0136: every titled document of the workspace was read to compile one folder, and the
+ * them, each read once, and their statuses (0136: every titled document of the workspace was read to compile one folder, and the
  * folder's own a second time for their words or their text). `paths` is every file of the workspace. A templates folder
  * in it (0211) is no part of its book, but a templates folder compiled for itself is a book of its templates.
  */
-async function workspace(ctx: WorkspaceContext, folder: string): Promise<{ paths: string[]; entries: CompileEntry[]; orders: Map<string, string[]>; texts: Map<string, string | null> }> {
+async function workspace(ctx: WorkspaceContext, folder: string): Promise<{ paths: string[]; entries: CompileEntry[]; orders: Map<string, string[]>; texts: Map<string, string | null>; statuses: Map<string, string> }> {
   const paths = await ctx.list();
   const entries: CompileEntry[] = [];
   const orders = new Map<string, string[]>();
   const texts = new Map<string, string | null>();
+  const statuses = new Map<string, string>();
   const at = folder.replace(/\/+$/, '');
   const prefix = at ? `${at}/` : '';
   const templates = (await ctx.service(TEMPLATES_FOLDERS)?.list()) ?? [];
@@ -160,20 +168,22 @@ async function workspace(ctx: WorkspaceContext, folder: string): Promise<{ paths
     }
     const text = await textOf(ctx, path);
     texts.set(path, text);
+    const status = text === null ? null : detailsOfText(type, text).status;
+    if (status) statuses.set(path, status);
     entries.push({ path, title: text === null ? null : titled.read(text), book: isBookDocument(type) });
   }
-  return { paths, entries, orders, texts };
+  return { paths, entries, orders, texts, statuses };
 }
 
 /** What a folder's book could have ('' the top level): all its folders and documents, nothing left out, in the file tree's order, each with its words. */
 export async function bookContents(ctx: WorkspaceContext, folder: string): Promise<BookContent[]> {
-  const { entries, orders, texts } = await workspace(ctx, folder);
+  const { entries, orders, texts, statuses } = await workspace(ctx, folder);
   const titles = new Map(entries.map((e) => [e.path, e.title ?? null]));
   const out: BookContent[] = [];
   for (const i of bookItems(folder, entries, orders, [], [], folderTexts(ctx))) {
     // A document's words (0094), as it is now.
     const words = i.kind === 'document' ? proseWords(ctx.typeOf(i.path), (texts.has(i.path) ? texts.get(i.path) : await textOf(ctx, i.path)) ?? '') ?? undefined : undefined;
-    out.push({ kind: i.kind, path: i.path, title: i.kind === 'folder' ? i.name : titles.get(i.path) || nameOf(i.path), depth: i.level, ...(words !== undefined ? { words } : {}) });
+    out.push({ kind: i.kind, path: i.path, title: i.kind === 'folder' ? i.name : titles.get(i.path) || nameOf(i.path), depth: i.level, ...(words !== undefined ? { words } : {}), ...(statuses.has(i.path) ? { status: statuses.get(i.path)! } : {}) });
   }
   return out;
 }
@@ -187,16 +197,18 @@ export async function bookContents(ctx: WorkspaceContext, folder: string): Promi
  */
 export async function compileFolder(ctx: WorkspaceContext, folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
   const o = optionsOf(folder, request);
-  const { paths, entries, orders, texts } = await workspace(ctx, folder);
+  const { paths, entries, orders, texts, statuses } = await workspace(ctx, folder);
+  // Only the documents of a status, where asked for (1132), front matter too.
+  const exclude = [...o.exclude, ...(o.statuses.length ? entries.flatMap((e) => (o.statuses.includes(statuses.get(e.path) ?? '') ? [] : [e.path])) : [])];
   // Its front matter first, in that order too, and not among the rest (1115): a folder with nothing else in it adds no heading.
   const frontMatter = new Set(o.frontMatter);
   const isFront = (i: BookItem) => i.kind === 'document' && frontMatter.has(i.path);
   const items = [
-    ...bookItems(folder, entries, orders, o.exclude, o.noHeading, folderTexts(ctx)).filter(isFront),
-    ...bookItems(folder, entries, orders, [...o.exclude, ...frontMatter], o.noHeading, folderTexts(ctx), o.parts),
+    ...bookItems(folder, entries, orders, exclude, o.noHeading, folderTexts(ctx)).filter(isFront),
+    ...bookItems(folder, entries, orders, [...exclude, ...frontMatter], o.noHeading, folderTexts(ctx), o.parts),
   ];
   const docs = items.flatMap((i) => (i.kind === 'document' ? [i.path] : []));
-  if (!docs.length) return `${folder ? `${folder}/` : 'The workspace'} has no documents to compile${o.exclude.length ? ' that are not left out' : ''}.`;
+  if (!docs.length) return `${folder ? `${folder}/` : 'The workspace'} has no documents to compile${exclude.length ? ' that are not left out' : ''}.`;
   const titles = new Map(entries.map((e) => [e.path, e.title ?? null]));
   // A Word template for a Word book, a cover for an EPUB (0106): files in the workspace, put beside the book.
   const files: { name: string; path: string }[] = [];

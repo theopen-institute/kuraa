@@ -6,7 +6,7 @@ import { themeProblem, type Theme } from '@kuraa-writer/theme-kit';
 import { FEATURE_ID, pointOwner } from '@kuraa-writer/host-kit';
 import { NOTICE_KIND_ID, onForYou, type PersonChoices, type SwitchedFeature } from '@kuraa-writer/feature-kit';
 import type { MergeResult } from '@kuraa-writer/kernel';
-import { asItWas, changeOf, type YouSettings as SentYou, type YouStep } from '@kuraa-writer/core-routes';
+import { asItWas, changeOf, hasItems, isYouStep, stepsOf, withSteps, type YouSettings as SentYou, type YouStep } from '@kuraa-writer/core-routes';
 import { HttpError } from './base/errors.js';
 import { stable } from './featureFiles.js';
 import { isHexKey, isSignature } from './peers/index.js';
@@ -14,7 +14,10 @@ import { isHexKey, isSignature } from './peers/index.js';
 /** The store's one file. */
 export const YOU_FILE = 'settings.json';
 
-/** Your settings, as the page uses them. Each absent where never set. */
+/**
+ * Your settings, as the page uses them. Each absent where never set. Of a list or a map, each item is kept as a setting of
+ * its own, the later change of it winning (1132).
+ */
 export interface YouSettings {
   name?: string;
   email?: string;
@@ -23,17 +26,17 @@ export interface YouSettings {
   editorsOff?: string[];
   /**
    * Exceptions to `editorsOff` (0662): by workspace (as `personFeaturesIn` names them), each format's documents
-   * opened as formatted text there (true) or in the Source view. One setting, the later change winning whole.
+   * opened as formatted text there (true) or in the Source view.
    */
   editingIn?: Record<string, Record<string, boolean>>;
   /**
    * The features for you (0417 §10: a person's, `"scope": "person"`) you switched on or off, by id: one not named is as
-   * its manifest's `onByDefault` says. One setting, the later change winning whole.
+   * its manifest's `onByDefault` says.
    */
   personFeatures?: Record<string, boolean>;
   /**
    * Exceptions to `personFeatures` (0657): by workspace (its own id where it syncs, else its id on the list of the hub
-   * that set it), each feature switched on or off there whatever the default. One setting, the later change winning whole.
+   * that set it), each feature switched on or off there whatever the default.
    */
   personFeaturesIn?: Record<string, Record<string, boolean>>;
   /**
@@ -57,7 +60,7 @@ export interface YouSettings {
   reportsDaily?: boolean;
   /**
    * Names for keys of yours no device names (0454: a browser's present key, 0174, as the app that approved it saw it:
-   * "Chrome on Windows, on field-server"), by key; shown among your devices. One setting, the later change winning whole.
+   * "Chrome on Windows, on field-server"), by key; shown among your devices.
    */
   keyNames?: Record<string, string>;
   /**
@@ -94,9 +97,8 @@ export interface YouSettings {
   features?: Record<string, Record<string, unknown>>;
   /**
    * Those set otherwise for a workspace (0669): by workspace (as `personFeaturesIn` names them), then by feature, what
-   * differs from your default there (a null in it: taken away there). Each feature's in each workspace kept whole, an
-   * entry of its own (`featureIn:<feature>:<workspace>`), the later change winning, as 0657's exceptions are. Given as
-   * null in a change, for a feature in a workspace: none set otherwise there.
+   * differs from your default there (a null in it: taken away there). Given as null in a change, for a feature in a
+   * workspace: none set otherwise there.
    */
   featuresIn?: Record<string, Record<string, Record<string, unknown>>>;
 }
@@ -116,12 +118,46 @@ function isObjectValue(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
-/** A feature's settings set otherwise in a workspace (0669): `featureIn:<feature>:<workspace, URI-encoded>`. */
+/**
+ * An item of a list or a map (1132): `item:<setting>:<where in it>`, each part URI-encoded, as a step says its place
+ * (`YouStep.path`); its value `{ is: … }`, or null where it was taken away. Two devices that each change an item apart so
+ * lose neither. Before, each list was kept whole, by the setting's own name (`wholeOf`): still read, each of its items as
+ * set when it was.
+ */
+const ITEM_PREFIX = 'item:';
+const itemName = (path: readonly string[]) => `${ITEM_PREFIX}${path.map(encodeURIComponent).join(':')}`;
+function itemPath(name: string): string[] | undefined {
+  if (!name.startsWith(ITEM_PREFIX)) return undefined;
+  try {
+    const path = name.slice(ITEM_PREFIX.length).split(':').map(decodeURIComponent);
+    return isYouStep({ path }) && isList(path[0]!) ? path : undefined;
+  } catch {
+    return undefined;
+  }
+}
+/** Whether a setting's items are kept so: every list and map but a component's settings, which 0379 has kept key by key. */
+const isList = (k: string): boolean => k !== 'features' && hasItems(k);
+/** The entry that kept a place's list whole before 1132: the setting's own, or that of a feature in a workspace (0669). */
+const wholeOf = ([k, ws, id]: readonly string[]): string => (k === 'featuresIn' ? featureInKey(id!, ws!) : k!);
+
+/** Your lists and maps as the file keeps them: each item the later of its own entry and the whole kept before. */
+function listsOf(e: Record<string, Kept>): SentYou {
+  const before: Record<string, unknown> = {};
+  for (const k of KEYS) if (isList(k) && e[k]) before[k] = CHECKS[k](e[k].value);
+  const steps = Object.entries(e).flatMap(([name, x]): YouStep[] => {
+    const path = itemPath(name);
+    if (!path || (e[wholeOf(path)]?.at ?? 0) > x.at) return [];
+    return [isObjectValue(x.value) && x.value.is !== undefined ? { path, now: x.value.is as NonNullable<YouStep['now']> } : { path }];
+  });
+  return withSteps({ ...before, featuresIn: featuresInOf(e) } as SentYou, steps);
+}
+
+/** A feature's settings set otherwise in a workspace, as kept whole before 1132 (0669): `featureIn:<feature>:<workspace, URI-encoded>`. */
 const FEATURE_IN_PREFIX = 'featureIn:';
 const featureInKey = (id: string, ws: string) => `${FEATURE_IN_PREFIX}${id}:${encodeURIComponent(ws)}`;
 const workspaceKeyOk = (ws: string) => ws.length > 0 && ws.length <= 200;
 
-/** Each feature's settings set otherwise in each workspace (0669), as the file keeps them: by workspace, then by feature. */
+/** Those kept whole, by workspace, then by feature. */
 function featuresInOf(e: Record<string, Kept>): Record<string, Record<string, Record<string, unknown>>> | undefined {
   const out: Record<string, Record<string, Record<string, unknown>>> = {};
   for (const [k, x] of Object.entries(e)) {
@@ -330,17 +366,20 @@ export const entriesText = (e: Record<string, Kept>): string => stable(e);
 /** Your settings from the file's text: each one kept and of its kind; the rest passed over. */
 export function readYou(textOf: string): YouSettings {
   const e = entries(textOf);
+  const lists = listsOf(e);
   const out: YouSettings = {};
   for (const k of KEYS) {
-    const v = e[k] ? CHECKS[k](e[k].value) : undefined;
+    const v = CHECKS[k](isList(k) ? lists[k] : e[k]?.value);
     if (v !== undefined) (out as Record<string, unknown>)[k] = v;
   }
   for (const [id, keys] of featureKeys(e)) {
     const v = featureObject(keys);
     if (v) (out.features ??= {})[id] = v;
   }
-  const featuresIn = featuresInOf(e);
-  if (featuresIn) out.featuresIn = featuresIn;
+  for (const [ws, m] of Object.entries(lists.featuresIn ?? {})) {
+    if (!workspaceKeyOk(ws)) continue;
+    for (const [id, v] of Object.entries(m)) if (FEATURE_ID.test(id) && v) ((out.featuresIn ??= {})[ws] ??= {})[id] = v;
+  }
   return out;
 }
 
@@ -351,10 +390,24 @@ export function readYou(textOf: string): YouSettings {
  */
 export function changeYou(textOf: string, change: Partial<Record<keyof YouSettings, unknown>>, at: number, o: { fill?: boolean } = {}): string {
   const e = entries(textOf);
+  const lists = listsOf(e);
+  /** Whether the file has anything of a list, or of a feature's settings in a workspace. */
+  const known = (path: string[]) => !!e[wholeOf(path)] || Object.keys(e).some((name) => name.startsWith(`${itemName(path)}:`));
+  // A list, given whole: each item that changed dated apart (1132), one taken away kept as null.
+  const setItems = (list: SentYou) => {
+    for (const { path, now } of stepsOf(lists, list)) {
+      const k = itemName(path);
+      e[k] = { value: now === undefined ? null : { is: now }, at: Math.max(at, (e[k]?.at ?? 0) + 1, (e[wholeOf(path)]?.at ?? 0) + 1) };
+    }
+  };
   for (const k of KEYS) {
     if (!(k in change)) continue;
     const v = CHECKS[k](change[k]);
     if (v === undefined) continue;
+    if (isList(k)) {
+      if (!o.fill || !known([k])) setItems({ [k]: v });
+      continue;
+    }
     if (o.fill && e[k]) continue;
     // Never dated before what it replaces: a computer whose clock is behind still makes the later change.
     e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
@@ -378,7 +431,7 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
       }
     }
   }
-  // Each feature's settings set otherwise in a workspace (0669), given whole, or null (none there): kept whole, dated.
+  // Each feature's settings set otherwise in a workspace (0669), given whole, or null (none there).
   if (isObjectValue(change.featuresIn)) {
     for (const [ws, m] of Object.entries(change.featuresIn)) {
       if (!workspaceKeyOk(ws) || !isObjectValue(m)) continue;
@@ -386,11 +439,8 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
         if (!FEATURE_ID.test(id)) continue;
         const v = given === null ? null : featureSettings(given);
         if (v === undefined) continue;
-        const k = featureInKey(id, ws);
-        if (o.fill && e[k]) continue;
-        const value = v && Object.keys(v).length ? v : null;
-        if (stable(value) === stable(e[k]?.value ?? null)) continue;
-        e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+        if (o.fill && known(['featuresIn', ws, id])) continue;
+        setItems({ featuresIn: { [ws]: { [id]: v } } } as SentYou);
       }
     }
   }
@@ -399,15 +449,18 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
 
 /**
  * The file with the steps of a change made at `at` (1093), each over what it holds now. `late`, made before now: not one
- * whose setting was set since then, unless its own place is still as it was: another of its list was changed since, and
- * both stand; or it is dated later by a device whose clock is ahead, and nobody changed it (1110).
+ * whose place was set since then, unless it is still as it was: set back, or dated later by a device whose clock is
+ * ahead, and nobody changed it (1110); or its list was kept whole (before 1132), and another of it changed.
  */
 export function stepYou(textOf: string, steps: readonly YouStep[], at: number, late = false): string {
   const e = entries(textOf);
   const now = readYou(textOf) as SentYou;
   const features = featureKeys(e);
-  const setAt = ([k, a, b]: string[]): number =>
-    (k === 'features' ? features.get(a!)?.get(b!)?.at : e[k === 'featuresIn' ? featureInKey(b!, a!) : k!]?.at) ?? 0;
+  const setAt = (path: string[]): number => {
+    const [k, a, b] = path as [string, string, string];
+    if (k === 'features') return features.get(a)?.get(b)?.at ?? 0;
+    return Math.max(e[wholeOf(path)]?.at ?? 0, isList(k) ? (e[itemName(path)]?.at ?? 0) : 0);
+  };
   const some = steps.filter((s) => !late || setAt(s.path) < at || asItWas(now, s));
   const change = changeOf(now, some);
   const large = [...Object.entries(change.features ?? {}), ...Object.values(change.featuresIn ?? {}).flatMap((m) => Object.entries(m))].find(([, v]) => v && !featureSettings(v));

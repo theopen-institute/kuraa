@@ -10,6 +10,8 @@
 //   exclude:                what in this folder is left out of any compile
 //     - notes.md
 //     - research
+//   statuses:               only documents with one of these, when this folder is compiled (1132)
+//     - Final draft
 //   front-matter:           documents in it between a book's title page and its contents (1115)
 //     - dedication.md
 //
@@ -82,6 +84,8 @@ export interface FolderCompile {
   format: CompileFormat | null;
   /** Names in the folder left out of any compile. */
   exclude: string[];
+  /** Only documents with one of these statuses, when this folder is compiled (1132); none: whatever their status. */
+  statuses: string[];
   /** Names of the documents in the folder that are front matter: between a book's title page and its contents (1115). */
   frontMatter: string[];
   /** Whether its documents' titles are headings (false: they run on, a separator between: 0106). */
@@ -111,7 +115,7 @@ export interface FolderCompile {
 
 /** A folder Compile says nothing of. */
 export const emptyCompile = (folder: string): FolderCompile => ({
-  folder, title: null, format: null, heading: true, target: null, exclude: [], frontMatter: [],
+  folder, title: null, format: null, heading: true, target: null, exclude: [], statuses: [], frontMatter: [],
   titles: true, subtitle: null, author: null, toc: false, lof: false, lot: false, numbering: null, chapterWords: false, chapterLine: false, figuresByChapter: false, parts: false, separator: null, style: null, referenceDoc: null, cover: null,
 });
 
@@ -126,6 +130,9 @@ export function compileFolder(path: string): string | null {
 }
 
 export const compileFileOf = (folder: string): string => inFolder(folder, COMPILE_FILE);
+
+/** Statuses as a file or a request gives them: words, each once. */
+export const statusesOf = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.flatMap((s) => (typeof s === 'string' && s.trim() ? [s.trim().slice(0, 200)] : [])))] : []);
 
 /** A folder's Compile settings as its file says; what it does not say well is passed over. */
 export function readCompile(folder: string, text: string): FolderCompile {
@@ -143,7 +150,7 @@ export function readCompile(folder: string, text: string): FolderCompile {
   const words = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : null);
   const path = (v: unknown, kind: (p: string) => boolean) => (typeof v === 'string' && kind(v.trim()) && !v.split('/').includes('..') ? v.trim().replace(/^\/+/, '') : null);
   return {
-    folder, title, format, heading: o.heading !== false, target, exclude: names(o.exclude), frontMatter: names(o['front-matter']),
+    folder, title, format, heading: o.heading !== false, target, exclude: names(o.exclude), statuses: statusesOf(o.statuses), frontMatter: names(o['front-matter']),
     titles: o.titles !== false,
     subtitle: words(o.subtitle),
     author: words(o.author),
@@ -185,12 +192,13 @@ function bodyOf(c: FolderCompile): Record<string, unknown> {
   if (!c.titles) body.titles = false;
   if (c.target) body['target-words'] = c.target;
   if (c.exclude.length) body.exclude = [...c.exclude].sort();
+  if (c.statuses.length) body.statuses = [...c.statuses].sort();
   if (c.frontMatter.length) body['front-matter'] = [...c.frontMatter].sort();
   return body;
 }
 
 /** The keys Compile writes; any other in the file is whoever wrote it's. */
-const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'lof', 'lot', 'numbering', 'chapter-words', 'chapter-line', 'figures-by-chapter', 'parts', 'separator', 'style', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude', 'front-matter'] as const;
+const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'lof', 'lot', 'numbering', 'chapter-words', 'chapter-line', 'figures-by-chapter', 'parts', 'separator', 'style', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude', 'statuses', 'front-matter'] as const;
 
 /**
  * A folder's Compile file; null (none) where it says nothing.

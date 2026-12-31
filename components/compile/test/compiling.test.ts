@@ -67,6 +67,14 @@ describe('a folder compiled through the contract (0126)', () => {
     expect(await compileFolder(ctx, 'novel', { exclude: ['novel'] }, 'html')).toMatch(/no documents to compile that are not left out/);
   });
 
+  it('takes only documents of the statuses asked for, a folder with none of them giving no heading (1132)', async () => {
+    const ctx = fakeContext({ ...files, 'novel/a.md': '---\ntitle: Arrival\nstatus: Final draft\n---\n\nWe came.\n', 'novel/coast/cliffs.md': '---\ntitle: Cliffs\nstatus: To do\n---\n\nHigh.\n' });
+    expect((await bookContents(ctx, 'novel')).map((c) => [c.title, c.status])).toEqual([['coast', undefined], ['Cliffs', 'To do'], ['Boats', undefined], ['Arrival', 'Final draft']]);
+    const book = await compileFolder(ctx, 'novel', { statuses: ['Final draft'] }, 'html');
+    expect(typeof book === 'string' ? book : book.text).toBe('---\ntitle: "novel"\n---\n\n# Arrival {#kuraa-document-1}\n\nWe came.\n');
+    expect(await compileFolder(ctx, 'novel', { statuses: ['Revised'] }, 'html')).toMatch(/no documents to compile that are not left out/);
+  });
+
   it('puts the documents that are front matter first, wherever they are, in the tree’s order, and a folder of nothing else gives no heading (1115)', async () => {
     const book = await compileFolder(fakeContext(files), 'novel', { frontMatter: ['novel/a.md', 'novel/coast/cliffs.md'] }, 'html');
     if (typeof book === 'string') throw new Error(book);

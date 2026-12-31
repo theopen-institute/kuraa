@@ -39,7 +39,7 @@ const rowsIn = (page: Page, folder: string) => async () =>
 test('a folder arranged by hand in the file tree; a document left out of Export and put back', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `book-${id}`;
-  for (const [name, title] of [['a.md', 'Arrival'], ['b.md', 'Boats'], ['c.md', 'Coast']] as const) expect((await doc(`${folder}/${name}`, title)).status).toBe(201);
+  for (const [name, title] of [['a.md', 'Arrival'], ['b.md', 'Boats\nstatus: Final draft'], ['c.md', 'Coast']] as const) expect((await doc(`${folder}/${name}`, title)).status).toBe(201);
   // Beside the book in the tree (book-<id>-loose sorts after book-<id>): both in view, a drag between them never scrolls.
   expect((await doc(`${folder}-loose/tide.md`, 'Tide')).status).toBe(201);
   const row = (path: string) => page.getByTestId(`file:${path}`);
@@ -88,6 +88,13 @@ test('a folder arranged by hand in the file tree; a document left out of Export 
   await expect(page.getByTestId(`compile-row:${folder}/tide.md`)).toHaveClass(/\bcompile-row-out\b/);
   await page.getByTestId(`compile-include:${folder}/tide.md`).check();
   await expect(page.getByTestId(`mark:left-out:${folder}/tide.md`)).toHaveCount(0);
+
+  // Only what is of a status (1132): the rest fades, and the folder keeps it.
+  await page.getByTestId('compile-status:Final draft').check();
+  await expect(outline.locator('.compile-row:not(.compile-row-out) .compile-name')).toHaveText(['Boats']);
+  await expect.poll(() => readIn(`${folder}/.kuraa-compile.yml`)).toContain('statuses:\n  - Final draft\n');
+  await page.getByTestId('compile-status:Final draft').uncheck();
+  await expect(outline.locator('.compile-row-out')).toHaveCount(0);
   // A dialog over the page (0816): closed, the file tree to hand again.
   await page.getByTestId('compile-close').click();
   await expect(page.getByTestId('compile-panel')).toHaveCount(0);

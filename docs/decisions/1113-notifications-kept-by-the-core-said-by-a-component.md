@@ -123,6 +123,13 @@ the two (`comments:field-notes:c_81f2`; of no workspace, `core::update`): a docu
   nobody takes a list key apart. The deletions held are remembered by the list across a start, not asked anew.
   Tellings of the system go one after another, so *over* never overtakes *said*.
 
+  **One way to the system (2026-12-31).** Everything said by the system comes from the list. A notice (`ctx.notice`,
+  and the app's *update ready*) is a passing notification raised for its sayer, told and not kept; a render or a run
+  of this device's that took half a minute is one of the core's, raised by the workspace's host
+  (`host-conditions.ts`, `doneSaid`), where the Notifications component decided it before from an event of its own
+  (`done`, in `kuraa.notices` still and told no more). The hosts' `notice` option and the hub's telling of notices
+  beside the list are gone: the listeners hear what is new in the list, and what is over.
+
   Dismissed on one device, so on all: each device withdraws its system notification of that key as the read state
   reaches it. **Kept in a file of its own in Yours** (0429), so it reaches a device through a server whichever of the
   person's devices are on; apart from the settings' file, whose history stays small (1088).

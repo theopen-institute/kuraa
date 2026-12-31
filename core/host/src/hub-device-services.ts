@@ -8,7 +8,7 @@ import type { FeatureNotifications } from '@kuraa-writer/host-kit';
 import { paced, type DeviceBudget, type Paced } from './budget.js';
 import { FIRST } from './devicePeople.js';
 import { Notices } from './notices.js';
-import { NotificationList } from './notificationList.js';
+import { NotificationList, saidOnce } from './notificationList.js';
 import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import { ReadCarrier, type ReadKeys } from './readCarried.js';
 import { personTag } from './person-word.js';
@@ -280,15 +280,18 @@ export class DeviceServices {
     tryIt();
   }
 
-  /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
+  /**
+   * A notice of no workspace's (0391: an update ready, said by the app): said once through the list (1113 §2), as the
+   * core's, so of a kind the core has.
+   */
   notice(n: unknown): void {
-    // The app's are the core's kinds (1113 §4): a feature says its own through its part (`ctx.notice`), checked there.
-    const kind = (n as { kind?: unknown } | null)?.kind;
-    if (typeof kind !== 'string' || !coreNoticeKind(kind)) {
-      this.p.log(`a notice of a kind that is not the core's was not said: ${JSON.stringify(kind ?? null)}`);
-      return;
+    const given = saidOnce(n);
+    try {
+      if (!given) throw new Error('It is no notice.');
+      this.core(null).raise(given);
+    } catch (e) {
+      this.p.log(`a notice was not said: ${(e as Error).message}`);
     }
-    void this.notices.tell({ kind: 'said', workspace: null, notice: n as Notice }).catch((e: Error) => this.p.log(`a notice could not be said: ${e.message}`));
   }
 
   /** Its person leaving the device (0402): their devices told not to wake it any more, a while at most. */
@@ -370,9 +373,15 @@ export class DeviceServices {
 
   /**
    * The number on the app's icon (1114 §7): the events not yet seen, of the kinds wanted; none while the device does
-   * not interrupt its person. Said to the device's app only as it changes.
+   * not interrupt its person. Said to the device's app only as it changes. The icon is one for the device: where
+   * several people are signed in (0479), it says the number of the one whose window is in front, and theirs again as
+   * another comes in front.
    */
   private badge(listed: readonly NotificationListed[]): void {
+    if (this.p.o.people?.inFront?.() === false) {
+      this.badged = null;
+      return;
+    }
     const count = this.p.interrupts() ? listed.filter((n) => n.nature === 'event' && n.unseen).length : 0;
     if (count === this.badged) return;
     this.badged = count;

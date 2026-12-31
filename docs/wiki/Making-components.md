@@ -717,7 +717,7 @@ A kind's id is its feature's id, or that, a dot and a word of its own; its `labe
 says it is off until the person turns it on. A notice of a kind the manifest does not declare is refused, as an entry
 `may` leaves out is. The core has three of its own, which no component takes: `done` (a long render or run), `sync`
 (sync trouble that lasts) and `update` (an update ready). A component whose manifest declares none may still say the four of before
-(`comments`, `done`, `sync`, `update`) until Kuraa 0.42. A listener to the hub's notices is told each notice said with
+(`comments`, `done`, `sync`, `update`) until Kuraa 0.42. A listener to the hub's notices is told what is new in the device's list (each notification raised, and each notice, which is one said once and not kept) with
 its kind as declared (`declared`, `kuraa.notices` 1.1), and when what one told of is over (`over`, 1.2: a condition
 no longer true, by the tag it was said with), to take away what the system shows of it. Sync trouble is a notice like
 any other, said once it has lasted an hour; the event of its own it had (`sync`) is told no more. The person's switches are the core's to keep and to draw (one of their

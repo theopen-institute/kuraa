@@ -968,7 +968,10 @@ type NoticeEvent =
     notice: Notice;
     declared?: NoticeKindDeclared;
 }
-/** A render or a run of this device's ended (`ok`: done; else failed), after `ms`; `format`, a render's ('PDF'). */
+/**
+ * A render or a run of this device's ended (`ok`: done; else failed), after `ms`; `format`, a render's ('PDF'). Told
+ * no more (1113): one that took long is a notice said, of the kind `done`.
+ */
  | {
     kind: 'done';
     workspace: string;

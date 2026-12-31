@@ -30,7 +30,7 @@ import { mayOf } from './workspaces-here.js';
 import { closePart, openPart, partLife, waitedFor, type PartLife } from './part-lifetime.js';
 
 /** What a person's parts are given by each of their hosts (0792 R1: its port). */
-type PartsHost = Pick<HostPorts, 'budget' | 'changes' | 'coreServices' | 'device' | 'downloads' | 'features' | 'keys' | 'log' | 'notice' | 'notifications' | 'onBudget' | 'onMemoryLow' | 'options' | 'registry' | 'shown'>;
+type PartsHost = Pick<HostPorts, 'budget' | 'changes' | 'coreServices' | 'device' | 'downloads' | 'features' | 'keys' | 'log' | 'notifications' | 'onBudget' | 'onMemoryLow' | 'options' | 'registry' | 'shown'>;
 
 /** A feature's settings for the person (0205, part 4), as their settings keep them: none where they keep none. */
 function settingsIn(yours: { features?: { [id: string]: unknown } } | null, id: string): FeatureSettings {
@@ -114,8 +114,6 @@ function basePort(host: PartsHost, parts: PersonParts, part: ServedPart): Compon
     budget: () => host.budget.budget(),
     onBudget: (fn) => host.onBudget(fn),
     onMemoryLow: (fn) => host.onMemoryLow(fn),
-    // Of no workspace: a click opens Kuraa where the host it is said through has it.
-    notice: ({ path: _path, ...n }) => host.notice(n),
     // Of no workspace either, so about no document of one.
     notifications: {
       raise: (feature, { about: _about, ...given }) => host.notifications.raise(feature, given, { person: true, me: host.features.person() }),

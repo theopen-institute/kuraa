@@ -26,7 +26,7 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DeviceDataShelf,
   type Contribution,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, NOTICE_KINDS, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
@@ -58,8 +58,6 @@ export interface FeaturePort {
   onBudget?(fn: (b: Budget) => void): () => void;
   /** Told when memory is short on the device (0401), until the host closes. */
   onMemoryLow?(fn: (level: MemoryLevel) => void): () => void;
-  /** The person told something while Kuraa is not in front (0391); none said where absent. */
-  notice?(n: Notice): void;
   /** The device's list of notifications (1113), as the host reaches it; none kept where absent. */
   notifications?: import('./host-ports.js').HostNotifications;
   /** One of a feature's downloads as its part has it (Downloads.given): the host's; the process's device's where absent. */
@@ -1304,7 +1302,6 @@ export class HostFeatures {
     budget: () => this.port.budget?.() ?? SPEND,
     onBudget: (fn) => this.port.onBudget?.(fn) ?? (() => undefined),
     onMemoryLow: (fn) => this.port.onMemoryLow?.(fn) ?? (() => undefined),
-    notice: (n) => this.port.notice?.(n),
     notifications: {
       raise: (feature, given) => this.port.notifications?.raise(feature, given, { me: this.me }),
       withdraw: (feature, key) => this.port.notifications?.withdraw(feature, key),

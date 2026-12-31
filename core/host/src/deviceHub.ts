@@ -357,8 +357,11 @@ export class DeviceHub {
    * where it was. Their hub, where it runs; null for the window's person, whose is `current`.
    */
   async front(folder: string): Promise<RunningHub | null> {
+    const was = this.inFront;
     this.inFront = folder;
     if (this.asleep.has(folder)) await this.wake(folder);
+    // The number on the app's icon is theirs from now on (1114 §7).
+    if (was !== folder) for (const h of this.all()) h.hub.frontChanged();
     return this.others.get(folder) ?? null;
   }
 
@@ -505,6 +508,7 @@ export class DeviceHub {
       named: () => this.tellChanged(),
       ...(this.o.oneWindow ? { pageOf: (f?: string) => this.pageOf(f) } : {}),
       ...(alongside ? { alongside: true } : {}),
+      inFront: () => (this.inFront ?? people.signedIn()) === folder,
       whose: (o) => this.whose(folder, o),
       forget: (f, o) => this.forget(f, o),
     };

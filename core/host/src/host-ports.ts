@@ -3,7 +3,7 @@
 // it. Host implements HostPorts (host.ts): what each member does is said there, where it is built.
 import type { WorkspaceParameters } from '@kuraa-writer/core-routes';
 import type { DocumentType, SentComment, ShownType, TypeRegistry } from '@kuraa-writer/kernel';
-import type { Budget, Notice, NotificationGiven, PersonChoices } from '@kuraa-writer/feature-kit';
+import type { Budget, NotificationGiven, PersonChoices } from '@kuraa-writer/feature-kit';
 import type { DraftBy } from '@kuraa-writer/host-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { WebAssemblyJobs } from '@kuraa-writer/run-kit';
@@ -326,7 +326,6 @@ export interface HostServices {
   linkChanged(what: 'peers' | 'backups'): void;
   readonly budget: DeviceBudget;
   readonly coreServices: Map<string, () => object | null>;
-  notice(n: Notice): void;
   readonly notifications: HostNotifications;
   onBudget(fn: (b: Budget) => void): () => void;
   onMemoryLow(fn: (level: MemoryLevel) => void): () => void;

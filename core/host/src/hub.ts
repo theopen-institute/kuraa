@@ -59,7 +59,7 @@ import { hubProfile, type HubProfile } from './hub-profile.js';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { Notices } from './notices.js';
 import type { NotificationList } from './notificationList.js';
-import { RECOVERY_KEY, recoveryCondition } from './host-conditions.js';
+import { RECOVERY_KEY, SERVER_NEWER, recoveryCondition, serverNewerCondition } from './host-conditions.js';
 import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
@@ -799,6 +799,13 @@ export class Hub implements HubServed, HubParts {
         log: (m) => this.log(m),
       });
       this.servers = new YourServers({
+        // A server you run that could be updated: a condition of the core's while it says so (1113 §5).
+        newerSaid: (server, newer) => {
+          if (!this.notifications) return;
+          const core = this.services.core(null);
+          if (newer) core.raise(serverNewerCondition(server, newer));
+          else core.withdraw(`${SERVER_NEWER}${server.key}`);
+        },
         store: () => (you.host ? you : null),
         person: () => personOf(this.peerOptions(), this.keys),
         keys: this.keys,

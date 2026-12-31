@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { NotificationGiven } from '@kuraa-writer/feature-kit';
-import { HostConditions } from '../src/host-conditions.js';
+import { HostConditions, recoveryCondition, serverNewerCondition } from '../src/host-conditions.js';
 import type { NotificationAnswer } from '../src/host-ports.js';
 import { SettingsStore, startHub } from './kuraa-host.js';
 
@@ -17,6 +17,15 @@ afterEach(async ({ task }) => {
   logged.length = 0;
   for (const close of closing.splice(0)) await close().catch(() => undefined);
   for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+describe('what the hub raises of no workspace (1113 §5)', () => {
+  it('says your recovery key here only and a server of yours that can be updated, each with a button the window does', () => {
+    expect(recoveryCondition()).toMatchObject({ key: 'recovery', kind: 'needs', nature: 'condition', actions: [{ id: 'save', label: 'Save it…' }] });
+    expect(serverNewerCondition({ key: 'abc', name: 'Study' }, '0.40.0')).toEqual({
+      key: 'server-newer/abc', kind: 'update', nature: 'condition', title: 'Study can be updated', body: 'Kuraa 0.40.0 is out. Update it from its view in Settings.', actions: [{ id: 'see', label: 'See it…' }],
+    });
+  });
 });
 
 describe('what a workspace’s host raises itself (1113 §5)', () => {

@@ -311,8 +311,11 @@ read state checked in the extension, and other providers than Apple's until ther
    it once; its Save it… is the window's to do, as it opens Settings (`windowAnswers` in App.vue: the buttons of the
    hub's own that open something of the window's). An update stays the window's: it is the app's, and what its
    buttons do is this window's. The host's routes the moved bars asked (deletions held, deleted elsewhere,
-   the history's check) are gone: their facts are in the list and their buttons answered there. Left: a newer
-   server.*
+   the history's check) are gone: their facts are in the list and their buttons answered there. A server you run
+   (its owner, or an admin) that says a newer release it could take (0951) is a condition of the core's too
+   (`core::server-newer/<its key>`, of the kind `update`), while it says so; See it… is the window's, its own view in
+   Settings › You, where Update… is. The hub's part of it is tried by no test with a server (the words and the
+   window's answer are).*
 5. The comments' notifications worked out from changes, in the host half until §7 gives background parts. *Built:
    someone else's comment on a document of yours, and their reply to a comment of yours, raised from what a merge
    brings (as the notice of 0391 was worked out), each an event of its own: its key the comment's id, its time the

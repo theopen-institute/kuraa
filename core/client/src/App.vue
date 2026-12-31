@@ -100,7 +100,7 @@ import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, withException, withoutExceptions } from './features.js';
 import { contributedTo, providersFor } from './pointsInUse.js';
-import { CORE_RECOVERY, backupEntry, copiesEntry, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
+import { CORE_RECOVERY, CORE_SERVER_NEWER, backupEntry, copiesEntry, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
@@ -1467,16 +1467,19 @@ const allNotifications = computed(() => [...ownNotifications.listed.value, ...no
  * Buttons of the hub's own notifications that the window does itself, by the notification's key and the button's id:
  * what opens something of the window's (Settings), which no host can.
  */
-const windowAnswers: Record<string, Record<string, () => void>> = {
-  [CORE_RECOVERY]: { save: () => void openSettingsAt({ section: 'you', open: 'save-recovery' }) },
-};
+function windowAnswers(key: string): Record<string, () => void> | undefined {
+  if (key === CORE_RECOVERY) return { save: () => void openSettingsAt({ section: 'you', open: 'save-recovery' }) };
+  // A server you run that could be updated (0951): its own view, where Update… is.
+  if (key.startsWith(CORE_SERVER_NEWER)) return { see: () => openYourServer(key.slice(CORE_SERVER_NEWER.length)) };
+  return undefined;
+}
 function openNotification(n: NotificationListed, from: 'mark' | 'list' = 'mark'): boolean {
   if (ownNotifications.own(n.key)) {
     ownNotifications.open(n.key);
     return true;
   }
   // One whose button is the window's: opened, it is its first button's.
-  const answer = Object.values(windowAnswers[n.key] ?? {})[0];
+  const answer = Object.values(windowAnswers(n.key) ?? {})[0];
   if (answer) {
     answer();
     return true;
@@ -1509,7 +1512,7 @@ const notificationsService: PageNotificationsService = {
       listOpen?.close('done');
       return ownNotifications.act(key, action);
     }
-    const answer = windowAnswers[key]?.[action];
+    const answer = windowAnswers(key)?.[action];
     if (answer) {
       listOpen?.close('done');
       return answer();

@@ -19,6 +19,8 @@ export const OWN_UPDATE = `${OWN}update`;
  * the window's to do (`windowAnswers`).
  */
 export const CORE_RECOVERY = 'core::recovery';
+/** A server you run that could be updated, as the hub raises it: its key in your list after this. */
+export const CORE_SERVER_NEWER = 'core::server-newer/';
 export const OWN_NOT_KEPT = `${OWN}notkept`;
 export const OWN_BACKUP = `${OWN}backup`;
 /** One for each thing said of the workspace's copies, by what it is dismissed by. */

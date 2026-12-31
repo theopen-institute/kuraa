@@ -181,7 +181,7 @@ to its owner and its admins, each in a card of its own:
   password, TLS from the start). Accounts can be turned on once Mail is set up. **Send a test mail** saves Mail and tries it. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
 - **How it stands**: the release it runs, since when, its free disk; a newer release where one is out (also said on the
-  server's row in Your servers as *update available*), with its **Release notes**, and **Update…** for its owner, which downloads it, checks it is
+  server's row in Your servers as *update available*, and among what waits for you at the window's lower right, with **See it…**), with its **Release notes**, and **Update…** for its owner, which downloads it, checks it is
   signed with the release key, and restarts the server to it where a service runs it (started by hand, it is ready for
   its next start, and the panel says so); **Restart…** for its owner, where a service runs it, at any time
   ([0951](../decisions/0951-a-newer-server-said-and-taken-from-the-app.md)); and, beneath how many workspaces it holds and

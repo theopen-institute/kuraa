@@ -127,6 +127,11 @@ export interface ServerStore {
 const shown = (s: YourServer): ServerShown => ({ key: s.key, name: s.name, newWorkspaces: s.newWorkspaces, role: s.role ?? null, recovered: !!s.recovered, account: !!s.account, keeps: !!s.keeps });
 
 export interface YourServersOptions {
+  /**
+   * A server you run (its owner, or an admin) said a newer release it could take (0951), or none (null: updated,
+   * none said, or it is no longer yours): by its key in your list and its name.
+   */
+  newerSaid?: (server: { key: string; name: string }, newer: string | null) => void;
   /** Your settings' store, while it is open here. */
   store: () => ServerStore | null;
   /** The key to seal with now (0660: SettingsKeys.sealKeyNow), null while this computer waits for it. Not given: the key this computer has, none made. */
@@ -355,6 +360,7 @@ export class YourServers {
         if (typeof a.release === 'string' && a.release) this.releases.set(s.at, a.release.slice(0, 40));
         if (typeof a.newer === 'string' && a.newer) this.newer.set(s.at, a.newer.slice(0, 40));
         else this.newer.delete(s.at);
+        this.o.newerSaid?.(s, a.you ? (this.newer.get(s.at) ?? null) : null);
         // Where it takes reports (0936), as it said just now: none where it takes none.
         const reports = typeof a.reports === 'string' ? reportsOrigin(a.reports) : null;
         if (reports) this.reportsAt.set(s.at, reports);
@@ -613,6 +619,8 @@ export class YourServers {
     const { askServer } = await talk();
     let left = !s.role;
     this.saidPeople.delete(s.at);
+    this.newer.delete(s.at);
+    this.o.newerSaid?.(s, null);
     if (s.role) {
       try {
         await askServer(s.at, { t: 'remove-admin', id: person.id }, { bootstrap: this.o.bootstrap(), ms: 10_000, name: s.name, as: await this.signer(person) });

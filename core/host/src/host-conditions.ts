@@ -14,6 +14,18 @@ export const HELD_KEY = 'held';
 export const HISTORY_KEY = 'history';
 /** Your recovery key on this device only (0949): raised by the hub, of no workspace; its button is the window's. */
 export const RECOVERY_KEY = 'recovery';
+/** A server you run could take a newer release (0951): by its key in your list; See it… is the window's. */
+export const SERVER_NEWER = 'server-newer/';
+export function serverNewerCondition(server: { key: string; name: string }, newer: string): NotificationGiven {
+  return {
+    key: `${SERVER_NEWER}${server.key}`,
+    kind: 'update',
+    nature: 'condition',
+    title: `${server.name} can be updated`,
+    body: `Kuraa ${newer} is out. Update it from its view in Settings.`,
+    actions: [{ id: 'see', label: 'See it…' }],
+  };
+}
 /** The core's kind for files deleted on another device. */
 export const DELETIONS_KIND = 'deletions';
 /** The key of one deletion told, by its id; and its id again. */

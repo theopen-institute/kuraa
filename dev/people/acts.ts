@@ -316,11 +316,16 @@ export const acts: Record<string, Act> = {
     if (!n) return nothing('no document to open');
     const row = all.nth(Math.floor(h.r() * n));
     const to = await pathOf(row);
+    const called = (await row.textContent())?.trim() ?? '';
     await row.scrollIntoViewIfNeeded({ timeout: PACE });
     await press(h, row);
-    await p.waitForFunction((w) => document.querySelector('[role="treeitem"][aria-current="page"]')?.getAttribute('data-path') === w, to, { timeout: PACE });
+    // By its path, or by its name where its file is renamed meanwhile (a new document's, after its title).
+    await p.waitForFunction(([w, name]) => {
+      const now = document.querySelector('[role="treeitem"][aria-current="page"]');
+      return now?.getAttribute('data-path') === w || (!!name && now?.textContent?.trim() === name);
+    }, [to, called] as const, { timeout: PACE });
     await editor(p).waitFor({ timeout: PACE });
-    return { path: to };
+    return { path: (await current(p)) ?? to };
   },
 
   /** A new paragraph, or several, at the document's end. */
@@ -422,6 +427,8 @@ export const acts: Record<string, Act> = {
     if (!n) return nothing('no paragraph yet');
     const at = ps.nth(Math.floor(h.r() * n));
     await press(h, at);
+    // A hand's pace: the caret seen where the click put it, before the passage is selected (the same one as last time, say).
+    await p.waitForTimeout(250);
     await at.selectText({ timeout: PACE });
     await p.waitForTimeout(300);
     await press(h, h.phone ? p.getByTestId('annotations-comment').first() : p.getByTestId('comment-new').first());

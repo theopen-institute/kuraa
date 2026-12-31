@@ -10,7 +10,7 @@
 // Invite while there is no server yet to make that section. With no
 // policy yet, everyone has the same say (0038), there are no people to list,
 // and the computers are listed instead.
-import { computed, ref } from 'vue';
+import { computed, inject, ref } from 'vue';
 import type { HostApi, HubApi, YourServer } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { time } from './labels.js';
@@ -19,7 +19,7 @@ import { useAction } from './actions.js';
 import { S } from './strings.js';
 import AddServerDialog from './AddServerDialog.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
-import { claimWords, joinedWords, useDismissed } from './claims.js';
+import { CLAIMS_SEEN, claimWords, joinedWords, useDismissed } from './claims.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FormerServers from './FormerServers.vue';
 import HandBackOwner from './HandBackOwner.vue';
@@ -89,7 +89,7 @@ async function claimed() {
  * The claims of ownership made here (0753), each shown until you dismiss it, here or over the page (claims.ts); all of
  * them stay in the list of the workspace's copies beneath (WorkspaceCopies).
  */
-const { isDismissed, dismiss } = useDismissed();
+const { isDismissed, dismiss } = inject(CLAIMS_SEEN, null) ?? useDismissed();
 const peopleHere = computed(() => (info.value?.enabled ? info.value.people : undefined));
 const you = computed(() => peopleHere.value?.people.find((p) => p.you)?.id ?? null);
 const claims = computed(() => peopleHere.value?.claims ?? []);

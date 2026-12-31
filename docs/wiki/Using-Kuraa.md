@@ -971,7 +971,9 @@ code they use that this workspace's codebook lacks is added, with the codes it i
 workspace they came from, and the move's note says how many. Those codes are there for now: Codes shows them *from
 Fieldwork*, say, with **Keep**, and as any code they can be merged into one of this codebook's or deleted. A code the
 codebook does not hold for some other reason (Coding was off where they landed, or the codebook could not be changed)
-is shown by its name where another workspace on this computer has it, *Distrust (from Fieldwork)*, and clicking it
+is added by itself, the same way, once you open a document here on a computer that also has the workspace holding it,
+where a coding of yours uses it ([1124](../decisions/1124-your-codes-found-elsewhere-brought.md)). One that only
+others' codings use is shown by its name, *Distrust (from Fieldwork)*, and clicking it
 offers **Add to this codebook**, or adding every code from there used here; Codes lists them too, under *Used here, not
 in this codebook*. One no codebook on the computer holds says *A code not in this codebook*, and **Name this code…**
 gives it a name, or makes it one with a code you choose, so that every coding of it comes back at once

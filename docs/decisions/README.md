@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 
 - [Writing in the editor](#writing-in-the-editor): 71 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
-- [Reading and research](#reading-and-research): 70 records
+- [Reading and research](#reading-and-research): 71 records
 - [The window](#the-window): 224 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
@@ -254,7 +254,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0785](0785-a-voice-its-account-cannot-use.md) | A voice its account cannot use | done |
 | [0790](0790-read-aloud-marks-painted-over-the-text.md) | Read aloud's marks painted over the text | done |
 | [0794](0794-a-shown-files-right-click-menu.md) | A shown file's right-click menu, and no bar over its selection | done |
-| [0798](0798-codes-that-come-with-a-move.md) | Codes that come with a move, and codes found elsewhere | done |
+| [0798](0798-codes-that-come-with-a-move.md) | Codes that come with a move, and codes found elsewhere | done; changed by [1124](1124-your-codes-found-elsewhere-brought.md) |
 | [0810](0810-the-player-a-phone-holds.md) | The player a phone holds | done |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | in progress; changed by [0881](0881-kokoros-model-a-choice-for-the-device.md) |
@@ -266,6 +266,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0999](0999-a-books-comments-in-word.md) | A book's comments in Word | done; changed by [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) |
 | [1082](1082-a-list-waits-five-seconds.md) | A list from outside waits five seconds | done |
 | [1120](1120-others-comments-go-with-their-document.md) | Others' comments go with their document, and come back with it | done |
+| [1124](1124-your-codes-found-elsewhere-brought.md) | Your codes found in another workspace, brought by themselves | done |
 
 ## The window
 

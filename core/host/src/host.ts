@@ -92,6 +92,8 @@ import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js'
 import { RUNS_SERVICE, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostNotifications, HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
 import { HostConditions } from './host-conditions.js';
+import { copiesSaid } from './copies-said.js';
+import { shownBackup } from './sites.js';
 import type { Backups, BackupStore } from './backups.js';
 import { BackupsKept } from './backups-kept.js';
 import { inState, makeStateFolders, stateDirIn } from './base/stateFolder.js';
@@ -982,6 +984,7 @@ export class Host implements HostPorts, HostServed {
     // What it raises itself (1113 §5): its buttons answered from now, and what the last check of its history left.
     await this.deletedElsewhere.load();
     this.stopConditions = this.conditions.listen();
+    this.lookAtCopies();
     void lastChecked(this.git)
       .then((checked) => this.closed || this.conditions.historyNow(checked?.problem ?? null))
       .catch(() => undefined);
@@ -2232,6 +2235,38 @@ export class Host implements HostPorts, HostServed {
   /** What the host raises itself, as the core (host-conditions.ts). */
   private readonly conditions = new HostConditions({ notifications: this.notifications, answerHeld: (answer) => this.answerHeldDeletions(answer), putBack: (id) => this.putBackDeletedElsewhere(id) });
   private stopConditions: () => void = () => undefined;
+  private lookingAtCopies: Promise<void> | null = null;
+  private copiesAgain = false;
+
+  /**
+   * What is said of this workspace's copies, and the backup a copy is still to be given (1074, 1077), worked out as its
+   * devices, people or backups change (and as it opens) and raised as the core's conditions. One look at a time: a
+   * change meanwhile is looked at once more after it.
+   */
+  linkChanged(what: 'peers' | 'backups'): void {
+    this.changes?.told(what);
+    this.lookAtCopies();
+  }
+
+  private lookAtCopies(): void {
+    if (this.closed) return;
+    if (this.lookingAtCopies) return void (this.copiesAgain = true);
+    this.lookingAtCopies = (async () => {
+      do {
+        this.copiesAgain = false;
+        try {
+          const status = this.peers ? await this.peers.status() : null;
+          const b = this.backups;
+          const wanted = b?.kept() ? await b.wanted() : null;
+          if (this.closed) return;
+          this.conditions.copiesNow(status ? copiesSaid(status) : []);
+          this.conditions.backupNow(wanted ? { ...wanted, url: shownBackup(wanted.url) } : null);
+        } catch (e) {
+          this.log(`could not look at this workspace's copies: ${(e as Error).message}`);
+        }
+      } while (this.copiesAgain && !this.closed);
+    })().finally(() => (this.lookingAtCopies = null));
+  }
 
   private notifying(run: () => void): void {
     try {

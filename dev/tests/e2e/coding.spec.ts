@@ -4,8 +4,13 @@
 // pointed at; the document never changed; # still typed as text where it is meant as text (Esc, a heading's
 // space); a tag's menu removing your coding and retrieving every passage with its code.
 import { expect, test, type Page } from '@playwright/test';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SettingsStore, startHub } from '../../../core/host/test/kuraa-host.js';
+import { createPerson } from '../../../core/host/src/peers/person.js';
+import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 import { E2E, KEYS } from './env.js';
 import { openComponents } from './settings.js';
 
@@ -417,4 +422,64 @@ test('a code the codebook does not hold: said so, and named from its tag, every 
   await page.getByTestId('settings-close').click();
   expect(errors).toEqual([]);
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+});
+
+test('a code of your coding held by another workspace of yours is added to this codebook by itself, said; someone else’s is only offered (1124)', async ({ page }) => {
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-codes-'));
+  const was = process.env.KURAA_PERSON;
+  process.env.KURAA_PERSON = join(base, 'person.json');
+  const app = join(base, 'app');
+  mkdirSync(app, { recursive: true });
+  const me = (await createPerson('Ada')).id;
+  const hub = await startHub({
+    defaultRoot: join(base, 'workspaces'),
+    registry: join(app, 'workspaces.json'),
+    settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+    staticDir: fileURLToPath(new URL('../../../apps/web/dist', import.meta.url)),
+    hosts: { features: standardFeatures, manifests: standardManifests, timings: { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 } },
+  });
+  try {
+    const call = async (path: string, body: unknown, method = 'POST') => {
+      const r = await fetch(hub.url + path, { method, headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      expect(r.ok, `${path}: ${r.status}`).toBe(true);
+      return (await r.json()) as { id: string };
+    };
+    const made = async (name: string) => {
+      const w = await hub.hub.create(name);
+      for (const f of ['annotations', 'coding']) await call(`/w/${w.id}/api/features/${f}`, { on: true, by: { name: 'Ada' } }, 'PATCH');
+      return w;
+    };
+    const khaani = await made('Khaani');
+    const discussion = (await call(`/w/${khaani.id}/api/features/coding/codebook`, { op: 'add', label: 'discussion' })).id;
+    const gossip = (await call(`/w/${khaani.id}/api/features/coding/codebook`, { op: 'add', label: 'gossip' })).id;
+    // Copied here by hand, not moved: the codings with it, their codes not.
+    const notes = await made('Field notes');
+    const coded = (person: string, code: string, exact: string) => writeFileSync(join(notes.path, `visit.md.annotations/@${person}.jsonld`), `${JSON.stringify({
+      '@context': 'http://www.w3.org/ns/anno.jsonld', type: 'AnnotationPage', items: [{
+        id: `urn:uuid:${crypto.randomUUID()}`, type: 'Annotation', motivation: 'classifying', created: '2026-12-31T10:00:00Z',
+        creator: { id: `urn:kuraa:person:${person}`, type: 'Person', name: person === me ? 'Ada' : 'Bo' },
+        body: { type: 'SpecificResource', source: code, purpose: 'classifying' },
+        target: { source: '../visit.md', selector: { type: 'TextQuoteSelector', exact } },
+      }],
+    }, null, 2)}\n`);
+    mkdirSync(join(notes.path, 'visit.md.annotations'));
+    writeFileSync(join(notes.path, 'visit.md'), '# Visit\n\nTalking fast, smiling.\n\nShe orders a coffee.\n');
+    coded(me, discussion, 'Talking');
+    coded('3'.repeat(64), gossip, 'coffee');
+
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada&w=${notes.id}`);
+    await page.getByTestId('file:visit.md').click();
+    const tags = page.getByTestId('feature-tag');
+    await expect(tags).toHaveText(['discussion', 'gossip (from Khaani)']);
+    await expect(page.getByTestId('notice')).toContainText('The code “discussion” was added to the codebook from Khaani.');
+    // In the workspace's own codebook, so on its every device; the other left out of it.
+    const book = () => readFileSync(join(notes.path, '.kuraa/codebook.jsonld'), 'utf8');
+    expect(book()).toContain(discussion);
+    expect(book()).toMatch(/broughtFrom":\s*"Khaani"/);
+    expect(book()).not.toContain(gossip);
+  } finally {
+    await hub.close();
+    if (was === undefined) delete process.env.KURAA_PERSON;
+    else process.env.KURAA_PERSON = was;
+  }
 });

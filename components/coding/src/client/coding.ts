@@ -84,6 +84,8 @@ export interface Missing {
   id: string;
   count: number;
   found: { label: string; color?: string; workspace: string } | null;
+  /** One of your own codings names it (1124). */
+  yours?: boolean;
 }
 const codebooks = new WeakMap<object, Codes>();
 
@@ -99,6 +101,10 @@ const own = (fallback: CodebookContext): CodebookContext => ownCtx ?? fallback;
 /** Each open editor's, by its view: for the commands. */
 const byView = new WeakMap<EditorView, Doc>();
 
+/** Codes brought into the codebook (0798), said: which, and from where, as the host says it. */
+const sayBrought = (ctx: CodebookContext, r: { brought: number; said?: string }) =>
+  ctx.notify(r.said ?? (r.brought === 1 ? 'One code was added to the codebook. Keep, merge or delete it in Codes.' : `${r.brought} codes were added to the codebook. Keep, merge or delete them in Codes.`));
+
 /** The codebook for a feature context (its workspace), loaded once and kept up to date. */
 export function codesOf(given: CodebookContext): Codes {
   const ctx = own(given);
@@ -106,6 +112,8 @@ export function codesOf(given: CodebookContext): Codes {
   if (c) return c;
   /** Codes not held that were seen since missing was last asked, and when it will be asked. */
   const asked = new Set<string>();
+  /** Those brought by themselves, or tried (1124): once each, so that where the codebook is not yours to change they are only offered. */
+  const tried = new Set<string>();
   let missingTimer: ReturnType<typeof setTimeout> | undefined;
   const codes: Codes = {
     book: { scheme: '', label: 'Codebook', codes: [] },
@@ -135,6 +143,19 @@ export function codesOf(given: CodebookContext): Codes {
       let got: Missing[];
       try {
         got = await ctx.route(MISSING);
+        // Your own codings' codes, found in another workspace of yours, are brought by themselves (1124), as in a move of
+        // yours: a device without that workspace could only say they are not in this codebook. Anyone else's are offered.
+        const ids = got.filter((m) => m.yours && m.found && !tried.has(m.id)).map((m) => m.id);
+        if (ids.length) {
+          for (const id of ids) tried.add(id);
+          const r = await ctx.route(BRING, { body: { ids } }).catch(() => null);
+          if (r?.brought) {
+            codes.book = r.book;
+            sayBrought(ctx, r);
+            for (const fn of [...codes.listeners]) fn();
+            got = await ctx.route(MISSING);
+          }
+        }
       } catch {
         return;
       }
@@ -193,7 +214,7 @@ export async function bringMissing(given: CodebookContext, codes: Codes, ids?: s
     const r = await ctx.route(BRING, { body: ids ? { ids } : {} });
     codes.book = r.book;
     for (const fn of [...codes.listeners]) fn();
-    if (r.brought) ctx.notify(r.brought === 1 ? 'One code was added to the codebook. Keep, merge or delete it in Codes.' : `${r.brought} codes were added to the codebook. Keep, merge or delete them in Codes.`);
+    if (r.brought) sayBrought(ctx, r);
   } catch (e) {
     ctx.notify(`The codes were not added: ${(e as Error).message}`, 'warn');
   }

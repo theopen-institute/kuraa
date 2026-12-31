@@ -84,12 +84,12 @@ test('many deleted on another device are in the Trash here, said in the list, an
   const trashed: string[] = [];
   // The device's list, standing in for a hub's: what the host raises in it, given to the page as a hub gives it, and
   // its buttons answered by the host.
-  let listed: { key: string; source: string; kind: string; nature: string; importance: string; title: string; body?: string; actions?: { id: string; label: string }[]; at: number; unseen?: true }[] = [];
+  let listed: { key: string; id: string; source: string; kind: string; nature: string; importance: string; title: string; body?: string; actions?: { id: string; label: string }[]; at: number; unseen?: true }[] = [];
   const answers: NotificationAnswer[] = [];
   const told = { now: () => undefined as void };
   const notifications: HostNotifications = {
     raise: (source, given) => {
-      listed = [...listed.filter((n) => n.key !== `${source}::${given.key}`), { key: `${source}::${given.key}`, source, kind: given.kind, nature: given.nature ?? 'event', importance: given.importance ?? 'normal', title: given.title, ...(given.body ? { body: given.body } : {}), ...(given.actions ? { actions: given.actions } : {}), at: given.at ?? Date.now(), unseen: true }];
+      listed = [...listed.filter((n) => n.key !== `${source}::${given.key}`), { key: `${source}::${given.key}`, id: given.key, source, kind: given.kind, nature: given.nature ?? 'event', importance: given.importance ?? 'normal', title: given.title, ...(given.body ? { body: given.body } : {}), ...(given.actions ? { actions: given.actions } : {}), at: given.at ?? Date.now(), unseen: true }];
       told.now();
     },
     withdraw: (source, key) => {

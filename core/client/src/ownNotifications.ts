@@ -18,13 +18,12 @@ export const OWN_UPDATE = `${OWN}update`;
  * Your recovery key on this device only, as the hub raises it (1113 §5: the core's, of no workspace). Its button is
  * the window's to do (`windowAnswers`).
  */
-export const CORE_RECOVERY = 'core::recovery';
+export const CORE_RECOVERY = 'recovery';
 /** A server you run that could be updated, as the hub raises it: its key in your list after this. */
-export const CORE_SERVER_NEWER = 'core::server-newer/';
+export const CORE_SERVER_NEWER = 'server-newer/';
+/** Whether one is the core's own of this key as given (`id`), or beginning so: told by its fields, its list key never taken apart. */
+export const coreOwn = (n: Pick<NotificationListed, 'source' | 'id'>, id: string): boolean => n.source === 'core' && (id.endsWith('/') ? n.id.startsWith(id) : n.id === id);
 export const OWN_NOT_KEPT = `${OWN}notkept`;
-export const OWN_BACKUP = `${OWN}backup`;
-/** One for each thing said of the workspace's copies, by what it is dismissed by. */
-export const ownCopies = (key: string): string => `${OWN}copies/${key}`;
 
 /** One of the window's own that waits. */
 export interface OwnEntry {
@@ -64,19 +63,6 @@ export function notKeptEntry(files: number, see: () => void, seen: () => void): 
   return { key: OWN_NOT_KEPT, kind: 'needs', urgent: true, title: S.notKept.title(files), actions: [{ id: 'see', label: S.notKept.see, run: see }], dismiss: seen };
 }
 
-/**
- * Something said of the open workspace's copies (1074): a claim of ownership made in it, or that it goes on as two.
- * `text`, the sentence; See People; dismissed in this browser, as People has it too.
- */
-export function copiesEntry(n: { key: string; text: string }, o: { dismissed: boolean; see: () => void; dismiss: () => void }): OwnEntry {
-  return { key: ownCopies(n.key), kind: 'copies', title: n.key.startsWith('two:') ? S.copies.signTwo : S.copies.signClaim, body: n.text, actions: [{ id: 'see', label: S.copies.see, run: o.see }], dismiss: o.dismiss, dismissed: o.dismissed };
-}
-
-/** A copy of a workspace that is backed up, itself with no backup (1077): Add a backup…; dismissed in this browser. */
-export function backupEntry(text: string, o: { dismissed: boolean; add: () => void; dismiss: () => void }): OwnEntry {
-  return { key: OWN_BACKUP, kind: 'backup', title: S.copies.signBackup, body: text, actions: [{ id: 'add', label: S.copies.addBackup, run: o.add }], dismiss: o.dismiss, dismissed: o.dismissed };
-}
-
 /** The window's own that wait: as listed, opened, dismissed. */
 export function useOwnNotifications(entries: () => readonly OwnEntry[]) {
   /** Since when each is true, as this window saw it. */
@@ -89,7 +75,8 @@ export function useOwnNotifications(entries: () => readonly OwnEntry[]) {
       const actions = (e.actions ?? []).map(({ id, label }) => ({ id, label }));
       return {
         key: e.key,
-        source: 'core',
+        id: e.key.slice(OWN.length),
+        source: 'page',
         kind: e.kind,
         nature: 'condition' as const,
         importance: e.urgent ? ('urgent' as const) : ('normal' as const),

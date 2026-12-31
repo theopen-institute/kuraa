@@ -5,6 +5,10 @@ changes: [0082, 0393]
 ---
 # 0798 · Codes that come with a move, and codes found elsewhere
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1124](1124-your-codes-found-elsewhere-brought.md).
+<!-- /made -->
+
 > The owner (2026-12-15), seeing a document moved from another workspace show "A code no longer in the codebook" five
 > times in its margin: *"What's a more ergonomic way of responding to this? Can we add the codes back to the codebook
 > automatically, perhaps even provisionally? This was the consequence of moving a folder from one workspace to

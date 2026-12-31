@@ -115,6 +115,12 @@ describe("the hub's notices (0628)", () => {
     // Turned on, the one off until then; the switches as System notifications kept them before, still read.
     yours = { noticeKinds: { 'acme.cloud.synced': true }, features: { notifications: { update: false } } } as YouSettings;
     expect([...(await n.wanted(['done', 'update', 'acme.cloud.synced']))]).toEqual(['done', 'acme.cloud.synced']);
+    // Asked at once, from the settings as last read; and a kind said since in the person's own settings goes by
+    // that, whatever the old switch says: turned on again, it is on.
+    expect([n.wants('update'), n.wants('done'), n.wants('needs')]).toEqual([false, true, true]);
+    yours = { noticeKinds: { update: true }, features: { notifications: { update: false, done: false } } } as YouSettings;
+    await n.refresh();
+    expect([n.wants('update'), n.wants('done')]).toEqual([true, false]);
   });
 
   it('tells no listener anything while the device does not interrupt its person (1114 §7)', async () => {

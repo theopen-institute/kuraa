@@ -22,7 +22,8 @@ import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
 import { seen, unseenOf } from './notKept.js';
-import { useDismissed, type CopiesNews } from './claims.js';
+import { BACKUP_WANTED_KEY, claimKey, COPIES_KEY } from '@kuraa-writer/core-routes';
+import { CLAIMS_SEEN, useDismissed } from './claims.js';
 import { useBackupWanted } from './backupWanted.js';
 import { useNavColumn } from './navColumn.js';
 import { ONE_PANE_QUERY, useNarrow } from './widths.js';
@@ -100,7 +101,7 @@ import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, withException, withoutExceptions } from './features.js';
 import { contributedTo, providersFor } from './pointsInUse.js';
-import { CORE_RECOVERY, CORE_SERVER_NEWER, backupEntry, copiesEntry, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
+import { CORE_RECOVERY, CORE_SERVER_NEWER, coreOwn, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
@@ -1252,13 +1253,21 @@ function closeNotKept(open?: string) {
   notKeptShown.value = null;
   if (open) void select(open);
 }
-// What is to be seen of the workspace's copies (1074), until dismissed here or in People. One gone on as two is dismissed
-// by the workspace it is said of; a claim by its own ID, the same wherever it is said.
-const { isDismissed: isCopiesDismissed, dismiss: dismissCopies } = useDismissed();
-const copiesKey = (n: CopiesNews) => (n.key.startsWith('two:') ? `${chosen.value ?? ''}|${n.key}` : n.key);
-const copiesNow = computed(() => link.value?.copies ?? []);
+// A claim of ownership dismissed (1074), as People asks it: the device's list's answer, where the workspace's host
+// raises it (dismissed on all your devices). Where no hub answers with a list (a host served alone), this browser's own.
+const claimsHere = useDismissed();
+const claimListed = (fork: string) => notifications.listed.value.find((n) => coreOwn(n, claimKey(fork)) && n.about?.workspace === chosen.value);
+provide(CLAIMS_SEEN, {
+  isDismissed: (fork) => (notifications.kept.value ? !!claimListed(fork)?.dismissed : claimsHere.isDismissed(fork)),
+  dismiss: (fork) => {
+    if (!notifications.kept.value) return claimsHere.dismiss(fork);
+    // Not in the list as the page last read it (the host has just said it): read again first.
+    const now = async () => claimListed(fork) ?? (await notifications.load().then(() => claimListed(fork)));
+    void now().then((n) => n && notifications.dismiss(n.key));
+  },
+});
 // A copy of a workspace that is backed up, itself with no backup yet (1077; backupWanted.ts).
-const { backupWanted, backupDismissed, addWantedBackup, dismissWantedBackup } = useBackupWanted({ link, loadLink });
+const { addWantedBackup } = useBackupWanted({ link, loadLink });
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
 const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value, own: () => props.shell.managesHost });
@@ -1457,16 +1466,18 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
 const ownNotifications = useOwnNotifications(() => {
   const update = updateWaiting.value;
   const notKept = notKeptToSay.value;
-  const backup = backupWanted.value;
   return [
     ...(update ? [updateEntry(update, () => (notice.value = update.notice))] : []),
     ...(notKept.length ? [notKeptEntry(notKept.length, () => (notKeptShown.value = notKept), () => seeNotKept(notKept))] : []),
-    // Of the open workspace's copies (1074), and its backup where it is a copy with none (1077): in the mark.
-    ...copiesNow.value.map((n) => copiesEntry(n, { dismissed: isCopiesDismissed(copiesKey(n)), see: () => openSettings('workspace'), dismiss: () => dismissCopies(copiesKey(n)) })),
-    ...(backup ? [backupEntry(backup.another ? S.copies.lacksBackup(backup.url) : S.copies.noBackup(backup.url), { dismissed: backupDismissed.value, add: () => void addWantedBackup(), dismiss: dismissWantedBackup })] : []),
   ];
 });
-const allNotifications = computed(() => [...ownNotifications.listed.value, ...notifications.listed.value]);
+// The window's own first, then what is of the workspace open in it, then the rest (of no workspace, of another): the
+// mark says first what is about where you are.
+const allNotifications = computed(() => {
+  const here = (n: NotificationListed) => !!chosen.value && n.about?.workspace === chosen.value;
+  const listed = notifications.listed.value;
+  return [...ownNotifications.listed.value, ...listed.filter(here), ...listed.filter((n) => !here(n))];
+});
 /**
  * One of the device's notifications opened (1114 §1, §2): the window's own as the window shows it; another seen, and
  * its document opened, in its workspace, where it is about one. About nothing that opens: false, and from the mark
@@ -1476,10 +1487,17 @@ const allNotifications = computed(() => [...ownNotifications.listed.value, ...no
  * Buttons of the hub's own notifications that the window does itself, by the notification's key and the button's id:
  * what opens something of the window's (Settings), which no host can.
  */
-function windowAnswers(key: string): Record<string, () => void> | undefined {
-  if (key === CORE_RECOVERY) return { save: () => void openSettingsAt({ section: 'you', open: 'save-recovery' }) };
+function windowAnswers(n: NotificationListed | undefined): Record<string, () => void> | undefined {
+  if (!n) return undefined;
+  if (coreOwn(n, CORE_RECOVERY)) return { save: () => void openSettingsAt({ section: 'you', open: 'save-recovery' }) };
   // A server you run that could be updated (0951): its own view, where Update… is.
-  if (key.startsWith(CORE_SERVER_NEWER)) return { see: () => openYourServer(key.slice(CORE_SERVER_NEWER.length)) };
+  if (coreOwn(n, CORE_SERVER_NEWER)) return { see: () => openYourServer(n.id.slice(CORE_SERVER_NEWER.length)) };
+  // What a workspace's host says of its copies (1074) and of the backup it is still to be given (1077): People, and
+  // the address asked for, in that workspace, gone to first where it is another.
+  const ws = n.about?.workspace;
+  const there = (run: () => void) => () => void (!ws || ws === chosen.value ? run() : void openInWorkspace(ws).then((opened) => opened && run()));
+  if (coreOwn(n, COPIES_KEY)) return { see: there(() => openSettings('workspace')) };
+  if (coreOwn(n, BACKUP_WANTED_KEY)) return { add: there(() => void addWantedBackup()) };
   return undefined;
 }
 function openNotification(n: NotificationListed, from: 'mark' | 'list' = 'mark'): boolean {
@@ -1488,7 +1506,7 @@ function openNotification(n: NotificationListed, from: 'mark' | 'list' = 'mark')
     return true;
   }
   // One whose button is the window's: opened, it is its first button's.
-  const answer = Object.values(windowAnswers(n.key) ?? {})[0];
+  const answer = Object.values(windowAnswers(n) ?? {})[0];
   if (answer) {
     answer();
     return true;
@@ -1526,12 +1544,12 @@ const notificationsService: PageNotificationsService = {
       listOpen?.close('done');
       return ownNotifications.act(key, action);
     }
-    const answer = windowAnswers(key)?.[action];
+    const n = notifications.listed.value.find((l) => l.key === key);
+    const answer = windowAnswers(n)?.[action];
     if (answer) {
       listOpen?.close('done');
       return answer();
     }
-    const n = notifications.listed.value.find((l) => l.key === key);
     if (n) await pressNotification(n, action);
   },
   open: (key) => {
@@ -1590,6 +1608,7 @@ useWhileLooking({
     notice.value = {
       kind: 'info',
       text: news.length > 1 ? S.app.notificationsNew(news.length) : elsewhere ? S.app.inWorkspace(elsewhere, n.title) : n.title,
+      ...(news.length === 1 && n.body ? { detail: n.body } : {}),
       ...(open ? { actions: [{ label: S.app.notificationOpen, run: open, testid: 'notification-open' }] } : {}),
       fades: true,
     };

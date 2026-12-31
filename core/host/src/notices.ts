@@ -121,14 +121,48 @@ export class Notices {
   async wanted(kinds: Iterable<string>, read: () => Promise<YouSettings | null> = () => this.o.you().catch(() => null)): Promise<Set<string>> {
     const out = new Set(kinds);
     if (![...out].some((id) => !noticeKindAlways(id))) return out;
-    const yours = await read();
-    // TRANSITION(1114, until 0.42): the switches as System notifications kept them, among its own settings for you.
-    const before = settingsOf(yours, 'notifications');
-    for (const id of [...out]) {
-      if (noticeKindAlways(id)) continue;
-      if (!noticeKindOn(yours?.noticeKinds ?? null, id, this.kinds.get(id)) || before[id] === false) out.delete(id);
-    }
+    const yours = (this.yours = await read());
+    for (const id of [...out]) if (!this.wantedBy(yours, id)) out.delete(id);
     return out;
+  }
+
+  /** The person's settings as last read (`refresh`, and each telling): undefined until the first reading. */
+  private yours: YouSettings | null | undefined;
+
+  /** Whether the person's settings have been read: before, every kind is as declared. */
+  get known(): boolean {
+    return this.yours !== undefined;
+  }
+
+  /** The person's settings read again: as the hub starts, and as they change. */
+  refresh(): Promise<void> {
+    const turn = ++this.readings;
+    const reading = (async () => {
+      const yours = await this.o.you().catch(() => null);
+      // The latest reading's alone: one begun earlier may end later.
+      if (turn === this.readings) this.yours = yours;
+    })();
+    this.reading = reading;
+    return reading;
+  }
+
+  /** The reading under way, or the last: awaited by who gives the list, so that a change just made is in it. */
+  reading: Promise<void> | null = null;
+  private readings = 0;
+
+  /** Whether the person wants a kind at all, as their settings were last read: what the list keeps and gives goes by this, with nothing to wait for. */
+  wants(kind: string): boolean {
+    return this.wantedBy(this.yours ?? null, kind);
+  }
+
+  private wantedBy(yours: YouSettings | null, id: string): boolean {
+    if (noticeKindAlways(id)) return true;
+    const said = yours?.noticeKinds?.[id];
+    if (typeof said === 'boolean') return said;
+    // TRANSITION(1114, until 0.42): the switch as System notifications kept it, among its own settings for you, where
+    // the person has said nothing of the kind since: off there, off still.
+    if (settingsOf(yours, 'notifications')[id] === false) return false;
+    return noticeKindOn(null, id, this.kinds.get(id));
   }
 
   /** The kind an event would be told as: a notice's own, a render's or a run's end. */
@@ -137,7 +171,16 @@ export class Notices {
   }
 
   /** Tell every listener in use of an event, one after another; what one throws is logged. */
-  async tell(said: NoticeEvent): Promise<void> {
+  tell(said: NoticeEvent): Promise<void> {
+    // One at a time, in the order asked: what is said and what is taken away again do not overtake each other.
+    const told = this.telling.then(() => this.tellNow(said));
+    this.telling = told.catch(() => undefined);
+    return told;
+  }
+
+  private telling: Promise<void> = Promise.resolve();
+
+  private async tellNow(said: NoticeEvent): Promise<void> {
     // Taking away what was shown interrupts nobody.
     if (said.kind !== 'over' && this.o.interrupts?.() === false) return;
     const now = this.all.filter((l) => this.o.on(l.id));

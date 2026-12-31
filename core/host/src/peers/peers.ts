@@ -63,6 +63,8 @@ const DATA_ANNOUNCE_MS = 20;
  * once where they hold it, or where none is connected.
  */
 const REACH_MS = 15_000;
+/** How long a host stopping waits for a server connected to it to have what was done last (1132): far less where all is well. */
+const HAND_OVER_MS = 5_000;
 
 export interface PeerOptions {
   /** What this device is called, as its person named it (0332): taken by the workspace as it starts, if it differs. */
@@ -1333,6 +1335,10 @@ export class Peers {
     this.sync.stop();
     this.stopRefs?.();
     this.data?.close();
+    // What was done last, to a server connected now, which is there when the others are not (1132).
+    const from = Date.now();
+    await this.node.handOver(HAND_OVER_MS).catch((e: Error) => this.host.log(`peers: not handed over to a server: ${e.message}`));
+    o.took?.('giving a server its last changes', Date.now() - from);
     // Let fetches under way finish, but not hold closing up for long.
     let timer: NodeJS.Timeout | undefined;
     const since = Date.now();

@@ -5,6 +5,10 @@ changes: [0131]
 ---
 # 0774 · Quitting leaves the DHT at once, and says what it waited for
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1132](1132-what-was-done-last-given-to-a-server-on-closing.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-14); built.**
 
 Quitting the desktop app took a few seconds more than it seemed to need. Its log said why only in part: every open

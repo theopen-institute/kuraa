@@ -849,6 +849,8 @@ export class PeerNode {
     for (const m of await this.identity.members()) this.dial(m.key);
     // How it merges, and the records, which the join's hello did not carry.
     await this.membersChanged();
+    // The key in the link it joined by, tried now as at a start (start): it may hear nothing new for a while.
+    void this.history.historyFromLink().catch((e: Error) => this.logUnlessClosing(e));
     for (const link of [...this.links.values()]) {
       if (link.accepted) this.sayLetIn(link);
       else {

@@ -388,11 +388,12 @@ export class NodeHistory {
   /**
    * The workspace's own history opened by the key in the link this device joined by (0757): its lockbox, which carriers
    * keep, opened with it and sealed for this device, so that a newcomer reads it whoever is online. Tried as space keys
-   * come and as the members change, until it opens.
+   * come and as the members change, until it opens. Not while it joins (1135): the link is kept as the join ends, and
+   * looked for before that it was taken for none, for as long as Kuraa ran.
    */
   async historyFromLink(): Promise<void> {
     const access = this.ctx.access;
-    if (this.historyLinkDone || this.ctx.closing() || !access.policy?.sealed) return;
+    if (this.historyLinkDone || this.ctx.closing() || this.ctx.options().joining || !access.policy?.sealed) return;
     const code = await this.ctx.identity.joinedLink().catch(() => null);
     let seed: string | undefined;
     try {

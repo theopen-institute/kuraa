@@ -196,10 +196,15 @@ export class NodeMembership {
    * goes on listening for LISTEN_OUT_MS, every device given nothing meanwhile (listensOut: nothing of its work
    * served, sent or fetched), so the records that put it right can come from the devices that read it as in. Out in truth,
    * the others turn it away, and it closes then as it did (`close`). In again: backIn.
+   *
+   * Its hub is told at once (1135): the others say so to its key once, and turn it away unheard after, so a join by a
+   * new link under that key would hear nothing and find no one. It joins as a new device from the start. Not one out
+   * only by its own person's word, which comes back under its key (0433).
    */
   listenOut(close: () => Promise<void>): void {
     if (this.listening || this.ctx.closing()) return;
     this.ctx.log(`peers: this device is out of the workspace (removed, or its person taken out); not syncing. It listens ${LISTEN_OUT_MS / 60_000} minutes more, in case the others read otherwise`);
+    if (!this.comingBack.has(this.ctx.myKey())) this.ctx.options().deviceKeyOut?.(this.ctx.ws().id);
     this.listening = setTimeout(() => {
       this.listening = null;
       void (async () => {

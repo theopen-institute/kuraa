@@ -5,7 +5,7 @@ area: people
 # 0730 · Join again from People
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0732](0732-this-device-added-before-signs-in-again.md) and [1133](1133-rejoin-beside-claiming-ownership.md).
+> Changed by [0732](0732-this-device-added-before-signs-in-again.md), [1133](1133-rejoin-beside-claiming-ownership.md) and [1135](1135-back-by-a-new-link-and-a-link-s-key-used-at-once.md).
 <!-- /made -->
 
 **Status: the owner's, 2026-12-13: a button beside the message, the copy joined replacing the removed one. Built.**

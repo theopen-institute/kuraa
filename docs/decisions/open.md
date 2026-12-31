@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-227 not decided and 372 left for later, in 318 records.
+227 not decided and 373 left for later, in 319 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 26
@@ -16,7 +16,7 @@ not listed. See the [index](README.md) for the records themselves.
 - [The window](#the-window): 96
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
-- [Sync, history and backups](#sync-history-and-backups): 91
+- [Sync, history and backups](#sync-history-and-backups): 92
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 55
@@ -1365,6 +1365,12 @@ not listed. See the [index](README.md) for the records themselves.
 - The keeper's taking of a store from another device (awaited, put aside, taken again, given up) played at random with stops between its steps.
 - A held change whose answer was lost, its place since set and cleared again on another device, is made once more (1 of 300, with the host's clock an hour ahead).
 - A place set twice on a page, the first taken by the host but its answer lost: the second says what was there before the first, so it is dropped where another device has changed that list since, or has its clock ahead…
+
+### [1125](1125-what-the-people-sim-found-mended.md) What the people sim found, mended: words kept as the leading device goes, and seven more
+
+*Later* ([Later](1125-what-the-people-sim-found-mended.md#later)):
+
+- A comment saved in the moment before its document's room is replaced, and not yet sent to the host, is not carried into the new one, as unsent words are.
 
 ## Identity, keys and permissions
 

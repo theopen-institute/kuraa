@@ -5,6 +5,10 @@ changes: [0238, 0921]
 ---
 # 1119 · People simulated: a few of them, using Kuraa through its page for days
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1125](1125-what-the-people-sim-found-mended.md).
+<!-- /made -->
+
 > Changes [0238](0238-tests-for-real-questions.md): a run that is no test, left going to find what no one thought to ask.
 > And [0921](0921-a-network-sim.md): its networks last, a computer moves between them, and people live on them.
 
@@ -60,8 +64,8 @@ browser takes about 0.9 GB).
 
 What it found that is Kuraa's:
 
-- Comments deleted for everyone as the app quits, after their document's session moved to another device (two times, five comments). *Not mended.*
-- A document there twice, where a rename arrives over words not yet written (eight documents). *Not mended.*
+- Comments deleted for everyone as the app quits, after their document's session moved to another device (two times, five comments). *Done in [1125](1125-what-the-people-sim-found-mended.md).*
+- A document there twice, where a rename arrives over words not yet written (eight documents). *Done in [1125](1125-what-the-people-sim-found-mended.md).*
 - A server's join that stood still for 86 seconds, one of two. *Not mended.*
 - Others' comments left behind by a deleted document. *Done in [1120](1120-others-comments-go-with-their-document.md).*
 - Smaller: a comment made just before a crash not committed until the next start; an error in the search's own cleaning;
@@ -71,9 +75,9 @@ What it found that is Kuraa's:
 And a quarter of an hour the morning after, its own mistakes mended, found these, all Kuraa's:
 
 - Words lost for good (two times): typed in a document whose session another device leads, that device just gone, and the
-  document then renamed, or deleted and put back, before the leader had them. *Not mended.*
+  document then renamed, or deleted and put back, before the leader had them. *Done in [1125](1125-what-the-people-sim-found-mended.md).*
 - On a touch screen, comments near each other on the page: a tap on one is its neighbour's (two times; 26 taps of the
-  night's 128). *Not mended.*
+  night's 128). *Done in [1125](1125-what-the-people-sim-found-mended.md).*
 - A comment made a moment before its document is deleted, left behind. *Done in [1120](1120-others-comments-go-with-their-document.md).*
 
 What it said that was its own mistake, mended since: a deleted document's comments counted as lost; a device used before

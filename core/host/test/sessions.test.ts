@@ -533,6 +533,11 @@ describe('one leader per session (0077)', () => {
     }, 20_000, 'one session');
     net.split([devices[0]!]);
     await until(() => session(devices[0]!) !== session(devices[1]!), 10_000, 'two sessions, after rejoinMs');
+    // Each in the room their device has now, as the app would be: a mark made in the one replaced goes with it.
+    await until(async () => {
+      for (const p of people) await p.follow();
+      return devices.every((d, i) => !!session(d) && people[i]!.c.messages.every((m) => m.type !== 'reseeded'));
+    }, 20_000, 'each in their own device’s session');
     const own = (d: Device) => join(d.dir, 'notes.md.marks', `@${d.host.host.features.person()}.json`);
     for (const p of people) {
       const doc = p.c.read();

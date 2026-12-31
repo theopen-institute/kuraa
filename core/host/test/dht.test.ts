@@ -11,7 +11,7 @@ describe('a DHT node another device names', () => {
     expect(await dhtNodeAt({ host: 'no-such-host.invalid', port: 5872 })).toBeNull();
   });
 
-  // 1130: a server says its node in every hello. Each time kept again, eight copies were a full table to HyperDHT, which
+  // 1126: a server says its node in every hello. Each time kept again, eight copies were a full table to HyperDHT, which
   // then asked too few others how this device's router treats it, and refused connections that needed an opening made.
   it('is kept once, however often it is named', async () => {
     const testnet = await createTestnet(3);

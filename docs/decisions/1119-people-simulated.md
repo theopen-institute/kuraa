@@ -66,11 +66,11 @@ What it found that is Kuraa's:
 
 - Comments deleted for everyone as the app quits, after their document's session moved to another device (two times, five comments). *Done in [1125](1125-what-the-people-sim-found-mended.md).*
 - A document there twice, where a rename arrives over words not yet written (eight documents). *Done in [1125](1125-what-the-people-sim-found-mended.md).*
-- A server's join that stood still for 86 seconds, one of two. *Not mended.*
+- A server's join that stood still for 86 seconds, one of two. *Done in [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md).*
 - Others' comments left behind by a deleted document. *Done in [1120](1120-others-comments-go-with-their-document.md).*
 - Smaller: a comment made just before a crash not committed until the next start; an error in the search's own cleaning;
-  `GET /api/peers` failing three times; an identity recovered over a hotspot finding no device, two times of three. *Not
-  looked into.*
+  `GET /api/peers` failing three times; an identity recovered over a hotspot finding no device, two times of three. *Done in [1125](1125-what-the-people-sim-found-mended.md)
+  and [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md).*
 
 And a quarter of an hour the morning after, its own mistakes mended, found these, all Kuraa's:
 

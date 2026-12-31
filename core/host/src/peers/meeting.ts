@@ -43,7 +43,7 @@ const PURPOSE = 'kuraa-meeting';
 const EXCHANGE_MS = 20_000;
 /**
  * How long a device looks for servers at the meeting point, and waits on their answers: longer than HyperDHT tries to open
- * a connection between a phone hotspot and a home (1130: some 35 s, by chance among its ports), which ends it itself.
+ * a connection between a phone hotspot and a home (1126: some 35 s, by chance among its ports), which ends it itself.
  */
 export const MEETING_LOOK_MS = 40_000;
 /** Asks a server answers from one address in a minute. */

@@ -113,7 +113,7 @@ describe('a DHT node another device names', () => {
       store.noteHints(server, hello('0.0.0.0:49737'));
       store.noteHints(server, hello('224.0.0.1:49737'));
       store.noteHints(server, hello('8.8.4.4:49737'));
-      // Said in every hello, and kept once (1130): dht-rpc keeps the same address again each time it is given.
+      // Said in every hello, and kept once (1126): dht-rpc keeps the same address again each time it is given.
       store.noteHints(server, hello('8.8.4.4:49737'));
       await new Promise((r) => setTimeout(r, 50));
       expect(added).toEqual([{ host: '8.8.4.4', port: 49737 }]);

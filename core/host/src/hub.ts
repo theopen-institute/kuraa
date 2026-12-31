@@ -210,7 +210,7 @@ export class Hub implements HubServed, HubParts {
   /** Your settings key, from one computer of yours to another (0454). */
   private settingsKeys: SettingsKeys | null = null;
   private readonly yoursSoon = new NotedSoon(() => this.yours?.note());
-  /** The meeting places (0828) as a workspace's people change (1130): someone let in is waited for from then on. */
+  /** The meeting places (0828) as a workspace's people change (1126): someone let in is waited for from then on. */
   private readonly placesSoon = new NotedSoon(() => {
     if (this.meeting) void this.meeting.refresh().catch((e: Error) => this.log(`meeting places: ${e.message}`));
     else this.o.server?.peopleChanged?.();

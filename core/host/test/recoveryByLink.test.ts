@@ -119,7 +119,7 @@ describe('a recovery pulled by a link (0828)', () => {
     expect(readFileSync(join(copied.body.workspace.path, 'notes.md'), 'utf8')).toBe(NOTES);
   }, 120_000);
 
-  // 1130: a device waited for someone let in after it from its next look only, up to a minute later (ten, at a server).
+  // 1126: a device waited for someone let in after it from its next look only, up to a minute later (ten, at a server).
   it('finds Bo’s device for someone let in after him, within moments of it', async () => {
     const carol = await createPerson('Carol', join(tmp('carol-person'), 'person.json'));
     const c = await startHost({ dir: repo(), timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: carol, unsealed: true }, log: log('carol') ?? (() => undefined) });

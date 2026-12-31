@@ -20,7 +20,7 @@ export interface HubMeetingPort {
 }
 
 /**
- * How often it looks at its places besides: told as a workspace's people change and as one begins to sync (1130; refresh),
+ * How often it looks at its places besides: told as a workspace's people change and as one begins to sync (1126; refresh),
  * so this is for what was not told, or could not be announced.
  */
 const LOOK_MS = 60_000;

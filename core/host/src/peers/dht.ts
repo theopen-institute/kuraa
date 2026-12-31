@@ -54,7 +54,7 @@ export async function dhtNodeAt(at: { host: string; port: number }): Promise<{ h
 }
 
 /**
- * A DHT node another device names, for this one's to start from too: added where it does not know it (1130). dht-rpc's
+ * A DHT node another device names, for this one's to start from too: added where it does not know it (1126). dht-rpc's
  * `addNode` keeps the same address again each time it is given, and a server says its own in every hello: some eight
  * times, and HyperDHT took a table of a few nodes for a full one, asked too few others how this device's router treats
  * it, and refused every connection that needed one opened through it, for as long as the copies stayed.
@@ -77,7 +77,7 @@ async function readNodes(file: string): Promise<{ host: string; port: number }[]
     const list = JSON.parse(await readFile(file, 'utf8')) as unknown;
     if (!Array.isArray(list)) return [];
     const nodes = list.filter((n): n is { host: string; port: number } => !!n && typeof n.host === 'string' && Number.isInteger(n.port) && n.port > 0 && n.port < 65536);
-    // Each once: a run before 1130 may have kept one many times (startFromToo).
+    // Each once: a run before 1126 may have kept one many times (startFromToo).
     return [...new Map(nodes.map((n) => [`${n.host}:${n.port}`, n])).values()].slice(0, 128);
     // eslint-disable-next-line kuraa/read-not-absent -- a cache, made again
   } catch {

@@ -84,7 +84,7 @@ describe('the meeting point (0806, step 2)', () => {
     expect([both.workspaces[0]!.src.from.key, ...both.workspaces[0]!.also.map((d) => d.key)].sort()).toEqual([one.key, two.key].sort());
   }, 60_000);
 
-  // 1130: someone let in was waited for from the next look only, up to a minute later (ten, at a server): the device they
+  // 1126: someone let in was waited for from the next look only, up to a minute later (ten, at a server): the device they
   // lost had announced their place and was gone, and a new one asked it alone.
   it('waits for someone new once told, and no longer for someone gone', async () => {
     const ada = identity();
@@ -109,7 +109,7 @@ describe('the meeting point (0806, step 2)', () => {
     expect(await askMeetingPoint(ada.id, ada.recovery, { bootstrap: device, ms: 5_000 })).toEqual([]);
   }, 60_000);
 
-  // 1130: on a network that stops UDP none could be announced, and all were taken for announced, for ten minutes.
+  // 1126: on a network that stops UDP none could be announced, and all were taken for announced, for ten minutes.
   it('announces at its next look what it could not', async () => {
     const ada = identity();
     const failing = vi.spyOn(HyperDHT.prototype, 'announce').mockImplementation(() => ({ finished: () => Promise.reject(new Error('Too few nodes responded')) }) as never);

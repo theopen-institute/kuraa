@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0828, 0921]
 ---
-# 1130 · A DHT node kept once, and a meeting place announced as someone comes
+# 1126 · A DHT node kept once, and a meeting place announced as someone comes
 
 **Status: found by the people sim (1119), 2026-12-31; built.**
 

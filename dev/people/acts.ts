@@ -656,6 +656,8 @@ export const acts: Record<string, Act> = {
     const n = await offered.count();
     await press(h, p.getByTestId('welcome-start'));
     await p.getByTestId('welcome-signed-in').waitFor({ state: 'detached', timeout: 60_000 });
+    // The first of them copied before it is put down, as anyone would wait to see: one switched off sooner has none.
+    if (n) await p.getByTestId('no-workspace').waitFor({ state: 'detached', timeout: 90_000 });
     return { said: `signed in, ${n} workspaces to copy` };
   },
   /** Their recovery key copied, and said to be kept elsewhere. */

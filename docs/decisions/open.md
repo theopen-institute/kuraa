@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 not listed. See the [index](README.md) for the records themselves.
 
 219 not decided and 367 left for later, in 312 records.
+225 not decided and 373 left for later, in 319 records.
 
 - [Writing in the editor](#writing-in-the-editor): 22
 - [Formats and files](#formats-and-files): 24
@@ -18,6 +19,8 @@ not listed. See the [index](README.md) for the records themselves.
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 94
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
+- [Sync, history and backups](#sync-history-and-backups): 96
+- [Identity, keys and permissions](#identity-keys-and-permissions): 98
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
@@ -1320,6 +1323,12 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Two sessions of a document meeting though people in both go on typing: neither gives way until one pauses (0077), so they go by commits meanwhile, and a conflict can be kept that a shared session would not have had.
 
+### [1132](1132-what-was-done-last-given-to-a-server-on-closing.md) What was done last is given to a server before Kuraa closes
+
+*Not decided* ([Not decided](1132-what-was-done-last-given-to-a-server-on-closing.md#not-decided)):
+
+- A computer shut or put to sleep with no word to Kuraa gives nothing: what was not committed yet waits for it.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -1710,6 +1719,12 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1084-changes-not-kept-said-wherever-you-are.md#later)):
 
 - Kuraa Notes says nothing of them.
+
+### [1135](1135-back-by-a-new-link-and-a-link-s-key-used-at-once.md) Back by a new link at once, and an encrypted workspace opened by its link's key without a restart
+
+*Not decided* ([Not decided](1135-back-by-a-new-link-and-a-link-s-key-used-at-once.md#not-decided)):
+
+- The join still waits its two minutes before it says so: the sender's device may be opening the workspace still, and answers once it has.
 
 ## Hosts, hubs and servers
 

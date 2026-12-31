@@ -311,7 +311,7 @@ export class NodeTransport {
       // Offered once it is up, never waited for: on a network that blocks the DHT (a school's, say) it takes
       // minutes to give up, and the workspace (and the app's window) would wait as long to open.
       void useRelay(this.o.bootstrap?.map(bootstrapNode), dhtOptions).then(async (r) => {
-        if (this.ctx.closing()) await r.release();
+        if (this.ctx.closing()) await r.release(this.ctx.quitting());
         else this.net.offer(r);
       }, (e: Error) => this.ctx.log(`peers: no relay offered: ${e.message}`));
     }

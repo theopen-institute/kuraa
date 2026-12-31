@@ -466,6 +466,19 @@ export class SpaceKeyring {
     if (Object.keys(have).length) link.send({ type: 'space-keys', have });
   }
 
+  /** What each device last said it holds of each space (a hash of each): what `heldBy` goes by. */
+  private readonly heard = new WeakMap<PeerLink, Map<string, string>>();
+
+  /** Whether a device has said it holds all that this one does of the spaces they share (1132). */
+  async heldBy(link: PeerLink): Promise<boolean> {
+    const said = this.heard.get(link);
+    for (const [space, all] of await this.sharedWith(link.key, await this.readers())) {
+      const mine = await this.view(space, all);
+      if (mine.length && said?.get(space) !== spaceDigest(mine)) return false;
+    }
+    return true;
+  }
+
   /** Say it to every device let in: after this one's records changed. */
   sayAll(): void {
     for (const link of this.ctx.links()) void this.say(link).catch((e: Error) => this.ctx.log(`peers: could not say space keys: ${e.message}`));
@@ -510,8 +523,11 @@ export class SpaceKeyring {
       if (m.have && !this.ctx.listeningOut()) {
         const differ: Record<string, string> = {};
         const send: SpaceKeyRecord[] = [];
+        const heard = this.heard.get(link) ?? new Map<string, string>();
+        this.heard.set(link, heard);
         for (const [space, digest] of Object.entries(m.have).slice(0, 10_000)) {
           if (!/^[0-9a-f]{32}$/.test(space)) continue;
+          heard.set(space, digest);
           const all = reads(person, space) && reads(me, space);
           // Not sealed: among readers alone. Sealed: what carriers keep, where this device reads the space or carries.
           if (!all && !(sealed && this.ctx.sealedSpace(space) && (reads(me, space) || this.ctx.carries()))) continue;

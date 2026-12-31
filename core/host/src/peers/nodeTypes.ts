@@ -137,6 +137,8 @@ export interface NodeOptions extends DeviceFor {
    * repository has no device key yet. None: a key of the workspace's own, made as it is first asked for.
    */
   deviceKeyFrom?: string;
+  /** Told as this device reads itself as out of the workspace for good (1135): for its hub to join it again as a new device. */
+  deviceKeyOut?: (workspace: string) => void;
   /**
    * `key@host:port`: addresses this computer named itself for a device (a server device's copy from the server it is
    * on, 0170: copyFromDevice): dialled even where they are this computer's own (0977).
@@ -153,7 +155,7 @@ export interface NodeOptions extends DeviceFor {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'sealedRefs' | 'packLogs' | 'currentContent' | 'pastVersionsFacts' | 'pastVersions' | 'awaitingHistory'> & DeviceFor;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'sealedRefs' | 'packLogs' | 'currentContent' | 'pastVersionsFacts' | 'pastVersions' | 'awaitingHistory' | 'deviceKeyOut'> & DeviceFor;
 
 export interface NodeEvents {
   /** A device's hello was accepted: it can be fetched from, and talked to. */

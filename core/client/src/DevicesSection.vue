@@ -117,9 +117,9 @@ async function acceptProposals(p: { spaces: number; places: number }) {
 
 /**
  * Whether this copy is joined again by a new invite link (0730): removed, with no other way back (signing in again,
- * 0433) nor any at all (0138: founded again alone).
+ * 0433). Beside claiming its ownership, where that may be done too (0138, 1133).
  */
-const rejoins = (i: Info) => !!props.hub && !!props.hubWorkspace && !i.mayComeBack && !i.mayFoundAlone && i.removed;
+const rejoins = (i: Info) => !!props.hub && !!props.hubWorkspace && !i.mayComeBack && i.removed;
 
 /** Where there is no policy yet, this computer is renamed from the list of computers (else from your own view). */
 async function rename(current: string) {
@@ -160,12 +160,12 @@ const noContact = (i: Info) =>
     </template>
     <p v-else-if="info.joinRefused" class="menu-facts warn" role="status" data-testid="join-refused">{{ info.joinRefused === 'used' ? S.devices.joinUsed : S.devices.joinRefused }}</p>
     <p v-else-if="info.removed" class="menu-facts warn" role="status" data-testid="device-removed">{{ S.devices.removed }}</p>
+    <!-- Out (0730): joined again here by the new link they are sent, not from Add a workspace…. -->
+    <div v-if="rejoins(info)" class="menu-actions"><button type="button" class="primary" data-testid="rejoin" @click="emit('rejoin')">{{ S.devices.rejoin }}</button></div>
     <template v-if="info.removed && info.mayFoundAlone">
       <p class="menu-facts" data-testid="found-alone-about">{{ S.devices.foundAloneAbout }}</p>
       <div class="menu-actions"><button type="button" :disabled="busy" data-testid="found-alone" @click="claiming = true">{{ S.claim.open }}</button></div>
     </template>
-    <!-- Out (0730): joined again here by the new link they are sent, not from Add a workspace…. -->
-    <div v-if="rejoins(info)" class="menu-actions"><button type="button" class="primary" data-testid="rejoin" @click="emit('rejoin')">{{ S.devices.rejoin }}</button></div>
     <p v-if="info.tooLarge" class="menu-facts warn" role="status" data-testid="policy-too-large">{{ S.devices.tooLarge }}</p>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <!-- Written too often by itself lately, held back (0745): for anyone, as any device may. -->

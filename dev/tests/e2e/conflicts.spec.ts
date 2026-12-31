@@ -80,7 +80,7 @@ test('a conflict block shows both versions, and choosing settles it for everyone
   }
 });
 
-test('a conflict come over the passage being typed in: typing goes on in one’s own version, and nothing goes to what both started from (1127)', async ({ browser }) => {
+for (const at of ['as one types on', 'just after a space'] as const) test(`a conflict come over the passage being typed in, ${at}: typing goes on in one’s own version, and nothing goes to what both started from (1127)`, async ({ browser }) => {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-conflicts-'));
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir });
   git('init', '-q', '-b', 'main');
@@ -102,14 +102,18 @@ test('a conflict come over the passage being typed in: typing goes on in one’s
     const editor = page.getByTestId('editor');
     await editor.getByText('The council m').click();
     await page.keyboard.press(KEYS.lineEnd);
-    const typing = page.keyboard.type('easured the tide by hand all that winter, and nobody wrote it down', { delay: 40 });
-    await page.waitForTimeout(700);
+    // Just after a space, which no version's text ends with: it is not lost.
+    const [first, rest] = at === 'just after a space' ? ['easured the tide by ', 'hand all that winter, and nobody wrote it down'] : ['', 'easured the tide by hand all that winter, and nobody wrote it down'];
+    await page.keyboard.type(first, { delay: 40 });
+    const typing = first ? null : page.keyboard.type(rest, { delay: 40 });
+    await page.waitForTimeout(first ? 0 : 700);
     // Bo's commit, come as another device's does: the file as committed, while Ada types on.
     writeFileSync(join(dir, 'notes.md'), text('The council mentions a list of boats.'));
     git('commit', '-q', '-am', 'Bo went on');
     await typing;
     const conflict = editor.getByTestId('conflict');
     await expect(conflict).toHaveCount(1);
+    if (first) await page.keyboard.type(rest, { delay: 40 });
     await expect(conflict.getByTestId('conflict-version')).toHaveCount(2);
     await expect(conflict.getByTestId('conflict-version').nth(0)).toContainText('The council measured the tide by hand all that winter, and nobody wrote it down');
     await expect(conflict.getByTestId('conflict-version').nth(1)).toContainText('The council mentions a list of boats.');

@@ -5,7 +5,7 @@
 // it reaches everyone, and nothing has to be chosen straight away: the rest of
 // the document is edited as usual, and so are the versions themselves.
 import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
-import { Fragment, type Node as PMNode } from 'prosemirror-model';
+import { Fragment, type Node as PMNode, type ResolvedPos } from 'prosemirror-model';
 import { Plugin, TextSelection, type Command } from 'prosemirror-state';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import { isConflictAttrs, isOriginalAttrs, isVersionAttrs } from '../merge.js';
@@ -73,6 +73,13 @@ function alike(a: string, b: string): number {
   return n;
 }
 
+/** The depth of the conflict block a place is in; 0 for none. */
+function conflictAround($at: ResolvedPos): number {
+  let depth = $at.depth;
+  while (depth > 0 && !($at.node(depth).type.name === DIV && isConflictAttrs(String($at.node(depth).attrs.attrs)))) depth--;
+  return depth;
+}
+
 /**
  * A conflict come over the passage being typed in (1127): the passage is in it now as a version, and the cursor, its
  * paragraph gone, was left at the end of the block, in what both started from: what was typed next went there, and
@@ -85,8 +92,7 @@ export function cursorInOwnVersion(ctx: Pick<EditorContext, 'isRemote'>): Plugin
       const [was, now] = [old.selection.$head, state.selection.$head];
       const before = was.parent.isTextblock ? was.parent.textBetween(0, was.parentOffset, null, '\ufffc') : '';
       if (!before || now.parent.textBetween(0, now.parentOffset, null, '\ufffc') === before) return null;
-      let depth = now.depth;
-      while (depth > 0 && !(now.node(depth).type.name === DIV && isConflictAttrs(String(now.node(depth).attrs.attrs)))) depth--;
+      const depth = conflictAround(now);
       if (!depth) return null;
       let best: { at: number; n: number } | null = null;
       now.node(depth).descendants((node, pos) => {
@@ -97,7 +103,14 @@ export function cursorInOwnVersion(ctx: Pick<EditorContext, 'isRemote'>): Plugin
         return false;
       });
       const to = best as { at: number; n: number } | null;
-      return to ? state.tr.setSelection(TextSelection.create(state.doc, to.at)) : null;
+      if (!to) return null;
+      const tr = state.tr.setSelection(TextSelection.create(state.doc, to.at));
+      // What was typed last may be in no version: a letter typed as the merge was on its way went with the paragraph, and
+      // a version's text ends with its last word, not the space after it. Put back, where the version ends short of it;
+      // not in a conflict there already, where someone else took it out.
+      const last = before.slice(to.n);
+      const $to = state.doc.resolve(to.at);
+      return last && !last.includes('\ufffc') && !conflictAround(was) && $to.parentOffset === $to.parent.content.size ? tr.insertText(last) : tr;
     },
   });
 }

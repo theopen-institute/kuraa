@@ -21,7 +21,7 @@ export const people: Person[] = [
   {
     // Writes most, at a desk, on a good line.
     name: 'Ana', engine: 'chromium', size: 'desk', home: 'ana-home', away: 'cafe',
-    habits: { write: 8, addTo: 4, newDocument: 3, openDocument: 5, cut: 2, embolden: 1, comment: 1, answer: 2, rename: 1, bin: 0.7, search: 1, history: 0.7, people: 0.5, reload: 0.3 },
+    habits: { write: 8, addTo: 4, newDocument: 5, openDocument: 5, cut: 2, embolden: 1, comment: 1, answer: 2, rename: 1, bin: 0.7, search: 1, history: 0.7, people: 0.5, reload: 0.3 },
     mishaps: { lid: 0.3, travel: 0.2, offline: 0.3, quit: 0.3, crash: 0.15 },
   },
   {

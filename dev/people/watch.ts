@@ -23,6 +23,7 @@ interface Line {
   seen?: number;
   /** Who took it out, and when. */
   by?: string;
+  late?: boolean;
   /** Said already. */
   told?: boolean;
 }
@@ -175,8 +176,10 @@ export class Watch {
         const inFile = new Set(marksIn(readFileSync(file, 'utf8')));
         const onPage = new Set(g.marks);
         const missing = [...inFile].filter((m) => !onPage.has(m));
+        // Written by one device of those in the document together, the others' copies following: in no one's, not in this one's.
         const extra = [...onPage].filter((m) => !inFile.has(m));
-        if (this.lasted(`${who} page`, wellFor > 30_000 && missing.length + extra.length > 0, 30_000)) got.push({ kind: 'page-differs', who, what: `${g.path} on its page and on its disk have differed for 30 seconds: ${missing.length} sentences missing from the page, ${extra.length} not in the file`, more: { missing, extra, workspace: g.workspace } });
+        const nowhere = extra.length ? extra.filter((m) => !this.holds(kept.filter((k) => k.name === g.workspace), m)) : [];
+        if (this.lasted(`${who} page`, wellFor > 60_000 && missing.length + nowhere.length > 0, 120_000)) got.push({ kind: 'page-differs', who, what: `${g.path} has for two minutes differed: ${missing.length} sentences of its device's file missing from the page, ${nowhere.length} on the page and in no one's file`, more: { missing, nowhere, workspace: g.workspace } });
       }
     }
     return got;
@@ -190,7 +193,10 @@ export class Watch {
     return lines.slice(from).filter((l) => /\b(uncaught|unhandled|TypeError|RangeError|ReferenceError|assert|corrupt|damaged|fatal|panic|ENOENT|EEXIST|out of memory)\b/i.test(l)).map((l) => ({ kind: 'host-said', who, what: l.slice(0, 400) }));
   }
 
-  /** What was typed is in the files of the device it was typed on, before long. */
+  /**
+   * What was typed is in someone's files before long. Not always first in those of the device it was typed on: of
+   * those in a document together one writes it, and the others' copies follow.
+   */
   kept(kept: Kept[], on: (who: string) => boolean): Found[] {
     const waiting = [...this.lines.values()].filter((l) => l.state === 'written' && !l.seen);
     if (!waiting.length) return [];
@@ -198,16 +204,18 @@ export class Watch {
     for (const who of new Set(waiting.map((l) => l.who))) {
       if (!on(who)) continue;
       const in_ = new Map<string, string>();
-      for (const k of kept.filter((x) => x.who === who)) for (const text of filesOf(k.path).values()) for (const m of marksIn(text)) in_.set(m, k.name);
+      const theirs = new Set(kept.filter((x) => x.who === who).map((x) => x.name));
+      for (const k of kept.filter((x) => theirs.has(x.name))) for (const text of filesOf(k.path).values()) for (const m of marksIn(text)) in_.set(m, k.name);
       for (const l of waiting.filter((x) => x.who === who)) {
         const w = in_.get(l.mark);
         if (w) Object.assign(l, { workspace: w, seen: Date.now() });
-        else if (Date.now() - l.at > 60_000 && !l.told) {
-          l.told = true;
+        else if (Date.now() - l.at > 120_000 && !l.late) {
+          // Said once; the evening still reckons it, as it may come yet.
+          l.late = true;
           const crash = this.crashes.get(who) ?? 0;
           // Typed in the seconds before its device was gone: said apart, as how much a crash costs.
           const near = crash >= l.at - 1_000 && crash - l.at < 10_000;
-          got.push({ kind: near ? 'lost-in-a-crash' : 'never-written', who, what: `a sentence typed ${near ? `${Math.round((crash - l.at) / 100) / 10} s before its device crashed` : 'and shown on the page'} is in no file of its device a minute later (${l.path ?? 'no document'})`, more: { mark: l.mark } });
+          got.push({ kind: near ? 'lost-in-a-crash' : 'never-written', who, what: `a sentence typed ${near ? `${Math.round((crash - l.at) / 100) / 10} s before its device crashed` : 'and shown on the page'} is in no one's files two minutes later (${l.path ?? 'no document'})`, more: { mark: l.mark } });
         }
       }
     }

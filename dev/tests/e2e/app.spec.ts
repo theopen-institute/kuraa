@@ -2,6 +2,13 @@
 // the menu, saving a named version, and reading a past version as rendered or source.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startHub } from '../../../core/host/test/kuraa-host.js';
+import { createPerson } from '../../../core/host/src/peers/person.js';
+import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 import { E2E, KEYS, NOTES } from './env.js';
 import { openYourSettings } from './sidebar.js';
 
@@ -404,24 +411,29 @@ test('a device lost or stolen, its recovery key still on this device: used witho
   ]);
 });
 
-test('a recovery key on this device only waits in the window: pressed, its Save it… opens; saved, it goes (0949)', async ({ page }) => {
-  let identity = { name: 'Ada Lovelace', id: 'a'.repeat(64), key: 'b'.repeat(64), recovery: 'here' };
-  const person = () => ({ person: { signing: 'f'.repeat(64), identity, keys: [{ key: 'f'.repeat(64), thisComputer: true }] } });
-  await page.route(/\/api\/person(\/|$|\?)/, async (route) => {
-    const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/person/, '');
-    if (path === '/recovery') return route.fulfill({ json: { line: 'kuraa-recovery:here' } });
-    if (path === '/recovery/saved') identity = { ...identity, recovery: 'saved' };
-    return route.fulfill({ json: person() });
+test('a recovery key on this device only waits in the window, said by the hub: its Save it… opens; saved, it goes (0949; 1113 §5)', async ({ page }) => {
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-recovery-'));
+  const personFile = join(base, 'kuraa', 'person.json');
+  await createPerson('Ada Lovelace', personFile);
+  const h = await startHub({
+    root: join(base, 'workspaces'), personFile, staticDir: fileURLToPath(new URL('../../../apps/web/dist', import.meta.url)),
+    hosts: { features: standardFeatures, manifests: standardManifests, timings: { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 } },
   });
-  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
-  const sign = page.getByTestId('window-waiting');
-  await expect(sign).toHaveText('Save recovery key');
-  await sign.click();
-  await expect(page.getByTestId('person-recovery')).toBeVisible();
-  await page.getByTestId('recovery-saved').click();
-  await expect(page.getByTestId('person-recovery')).toHaveCount(0);
-  await page.getByTestId('settings-close').click();
-  await expect(sign).toHaveCount(0);
+  try {
+    await h.hub.create('Notes');
+    await page.goto(`${h.url}/?token=${h.token}&name=Ada%20Lovelace`);
+    const sign = page.getByTestId('window-waiting');
+    await expect(sign).toHaveText('Save recovery key');
+    await sign.click();
+    await page.getByTestId('notification-list').getByTestId('notification-act-save').click();
+    await expect(page.getByTestId('person-recovery')).toBeVisible();
+    await page.getByTestId('recovery-saved').click();
+    await expect(page.getByTestId('person-recovery')).toHaveCount(0);
+    await page.getByTestId('settings-close').click();
+    await expect(sign).toHaveCount(0);
+  } finally {
+    await h.close();
+  }
 });
 
 test('a device lost or stolen that never held your identity: removed, with no recovery (0473, W2)', async ({ page }) => {

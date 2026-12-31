@@ -479,6 +479,10 @@ export const peopleStrings = {
     open: 'Open',
     ask: 'To join a copy that isn’t on this device, ask someone in it for an invite link.',
     see: 'See People',
+    /** In the window's mark (1114 §1), in a word: the workspace goes on as two copies; someone claimed its ownership; this copy has no backup. */
+    signTwo: 'Separate copies',
+    signClaim: 'Ownership claimed',
+    signBackup: 'No backup',
     /** A copy of a workspace that is backed up, itself with no backup (1077): `url`, the other's. */
     noBackup: (url: string) => `This copy has no backup. The workspace it came from is backed up at ${url}.`,
     /** One of several: it has another already. */

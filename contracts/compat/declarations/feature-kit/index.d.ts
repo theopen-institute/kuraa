@@ -232,14 +232,53 @@ declare const RESTING_MS: number;
  */
 declare function roundDue(budget: Budget, lastMs: number, now?: number): boolean;
 
-/** The kinds, each the person's to turn off. */
+/**
+ * A kind of notice as its component declares it (1113 §4: its manifest's `notices.kinds`), the person's to turn off:
+ * its id, the feature's own or that, a dot and words of its own (`comments`, `acme.cloud.synced`); what its switch is
+ * called; and `off`, where it is off until the person turns it on.
+ */
+interface NoticeKindDeclared {
+    id: string;
+    label: string;
+    off?: boolean;
+}
+/** A kind's id: words of lower-case letters, digits and dashes, with dots between; 80 characters at most. */
+declare const NOTICE_KIND_ID: RegExp;
+/**
+ * The core's own kinds (1113 §4), which no component declares: a render or run you asked for, done or failed, after
+ * long enough to leave (`done`); sync trouble that lasts (`sync`); an update ready to install (`update`).
+ */
+declare const CORE_NOTICE_KINDS: readonly NoticeKindDeclared[];
+/**
+ * Whether a kind is never the person's to turn off (1113 §1: some must be seen whatever is on): what needs you, which
+ * asks something only they can answer or says work of theirs is at risk.
+ */
+declare const noticeKindAlways: (kind: string) => boolean;
+/** A component's kinds, as their switches are shown together under its name (1113 §4; 1114 §7): the core's under the app's. */
+interface NoticeKindGroup {
+    /** Its component's id; null: the core's. */
+    component: string | null;
+    name: string;
+    kinds: NoticeKindDeclared[];
+}
+/** Whether a kind is one of the core's own. */
+declare const coreNoticeKind: (kind: string) => boolean;
+/**
+ * Whether a kind is a feature's to declare and to say: the feature's id, or that, a dot and words of its own. Never one
+ * of the core's.
+ */
+declare function noticeKindOf(feature: string, kind: string): boolean;
+/**
+ * The kinds of before 1113, the core's three and the comments': what a feature whose manifest declares none may say
+ * (`kuraa.host` before 6.11).
+ */
 declare const NOTICE_KINDS: readonly ["comments", "done", "sync", "update"];
 /**
- * A notice's kind: a comment or reply on a document of yours, or replying to yours (`comments`); a render or run you
- * asked for, done or failed, after long enough to leave (`done`); sync trouble that lasts (`sync`); an update ready to
- * install (`update`).
+ * A notice's kind, by its id: one of the core's (`CORE_NOTICE_KINDS`), or one the manifest of the feature that says it
+ * declares (`notices.kinds`): a comment or reply on a document of yours, or replying to yours, is the comments'
+ * (`comments`).
  */
-type NoticeKind = (typeof NOTICE_KINDS)[number];
+type NoticeKind = string;
 /** What a notice says. */
 interface Notice {
     kind: NoticeKind;
@@ -252,12 +291,117 @@ interface Notice {
     /** One of a kind at a time: another with the same tag takes its place. */
     tag?: string;
 }
-/** Whether the person's settings of the component that shows them leave a kind on: each is, unless turned off. */
+/**
+ * Whether the person's settings of the component that shows them leave a kind on: each is, unless turned off; one its
+ * declaration has off (`declared.off`), only once turned on.
+ */
 declare function noticeKindOn(settings: {
     readonly [key: string]: unknown;
-} | null | undefined, kind: NoticeKind): boolean;
-/** A notice as given, or null: a kind the contract names and a title; the rest only where it is words. */
+} | null | undefined, kind: NoticeKind, declared?: Pick<NoticeKindDeclared, 'off'>): boolean;
+/** A notice as given, or null: a kind's id (whose it is, the host checks) and a title; the rest only where it is words. */
 declare function noticeOf(said: unknown): Notice | null;
+
+/** An event happened once; a condition is true until it is withdrawn. */
+declare const NOTIFICATION_NATURES: readonly ["event", "condition"];
+type NotificationNature = (typeof NOTIFICATION_NATURES)[number];
+/**
+ * How much it asks of the person: `passing`, said once and not kept; `normal`, kept in the list; `urgent`, what asks
+ * something only they can answer, or work of theirs at risk (1114 §3: the one bar over the page).
+ */
+declare const NOTIFICATION_IMPORTANCE: readonly ["passing", "normal", "urgent"];
+type NotificationImportance = (typeof NOTIFICATION_IMPORTANCE)[number];
+/** A key within its source: letters, digits and `. _ : @ / -`, 200 characters at most ("c_81f2", "sync", "reply/c_81f2"). */
+declare const NOTIFICATION_KEY: RegExp;
+/** A button of a notification's, answered by the component that raised it. */
+interface NotificationAction {
+    id: string;
+    label: string;
+}
+/**
+ * What a notification is about, which a click opens: a document of the workspace, and a place in it. A place the
+ * window opens at is one as a search match says it (`{ line, at, query, caseSensitive }`: its line from 1, where it
+ * starts there, the words): found again in the document as it is when opened, so edits meanwhile do not move it.
+ */
+interface NotificationAbout {
+    path?: string;
+    anchor?: Anchor;
+}
+/** A notification as a component gives it (`raise`). */
+interface NotificationGiven {
+    /**
+     * Stable, from the fact, within the component and the workspace it is raised in: raised again with the same key, it
+     * takes the earlier one's place.
+     */
+    key: string;
+    /** Its kind, one the component's manifest declares (`notices.kinds`), or the core's for the core's own. */
+    kind: string;
+    /** `event` where unsaid. */
+    nature?: NotificationNature;
+    /**
+     * When its fact happened (an event), or since when it is true (a condition), in milliseconds: as the data says it
+     * (a comment's time, a commit's), so that every device working the notification out gives it the same, and never
+     * the moment it was worked out. The key and this time together are the fact: what the person saw or dismissed is
+     * that fact, and the same key with a later time is news again. An event that is kept must say it; one older than
+     * thirty days is not kept. A condition that cannot say it is true since this device first raised it, until it is
+     * withdrawn: so one dismissed here stays dismissed across restarts, but on another device only where that device
+     * raised it before the dismissal.
+     */
+    at?: number;
+    /** `normal` where unsaid. */
+    importance?: NotificationImportance;
+    /** The persons it is for, by identity ID, where it is not this device's person's alone (1113 §8). */
+    for?: string[];
+    about?: NotificationAbout;
+    /** The person whose act it was, by identity ID: for grouping, and so that none is said of your own. */
+    by?: string;
+    /** What happened, in a line of plain words: "Ana replied to your comment". */
+    title: string;
+    /** A line or two more. */
+    body?: string;
+    actions?: NotificationAction[];
+}
+/** A notification as the list keeps it (not `Notification`, the browser's own): whose it is and since when, beside what was given. */
+interface NotificationKept extends Omit<NotificationGiven, 'nature' | 'importance' | 'about'> {
+    /**
+     * Its key in the device's list (`notificationKey`): its source, the workspace it was raised in and the key given
+     * ("comments:field-notes:c_81f2"; of no workspace, "core::update"), so that the same key in two workspaces is two.
+     */
+    key: string;
+    /** The component that raised it, by its feature's id; `core` for the core's own. */
+    source: string;
+    nature: NotificationNature;
+    importance: NotificationImportance;
+    /** What it is about: the workspace it was raised in, by its id, and what was given. */
+    about?: NotificationAbout & {
+        workspace?: string;
+    };
+    /** When its fact happened; a condition's, since when it is true (as given, else when this device first raised it). */
+    at: number;
+}
+/**
+ * A notification as the device's list gives it to who shows it (1114): with what its person has made of it. `unseen`:
+ * an event they have not seen (the list not opened since, the thing itself not looked at): what is new. `dismissed`:
+ * a condition they dismissed while it was true: out of the mark and the bar, in the list while it is true. An event
+ * dismissed is not listed.
+ */
+interface NotificationListed extends NotificationKept {
+    unseen?: true;
+    dismissed?: true;
+}
+/** The most actions a notification has, and the most persons it names. */
+declare const NOTIFICATION_ACTIONS_MOST = 4;
+declare const NOTIFICATION_FOR_MOST = 200;
+/**
+ * A notification as given, or null where it is none: a key, a kind's id and a title; a nature and an importance the
+ * contract has, where said (one misspelt is no event by default); for an event that is kept, when it happened. The
+ * rest only where it is what the contract says, its words cut to their length (a title 200 characters, a body 1000).
+ */
+declare function notificationGivenOf(given: unknown): NotificationGiven | null;
+/**
+ * A notification's key in the device's list: its source, the workspace it was raised in (as the device names it; none:
+ * empty) and the key given, with colons between. A source's id and a workspace's have no colon, so it reads one way.
+ */
+declare const notificationKey: (source: string, workspace: string | null, key: string) => string;
 
 /** A validator that speaks Standard Schema (zod 4, valibot, arktype). */
 interface StandardSchemaV1<Input = unknown, Output = Input> {
@@ -891,6 +1035,8 @@ interface FeatureStatus {
     settingsTopic?: string;
     /** Whether it is on where nothing says (its manifest's `onByDefault`): for a person's or a device's, the page's default. */
     onByDefault?: boolean;
+    /** The kinds of notice it says (1113 §4): its manifest's `notices.kinds`, each the person's to turn off; absent where it declares none. */
+    noticeKinds?: readonly NoticeKindDeclared[];
     /** Its settings for the workspace. */
     settings: FeatureSettings;
     /** Whether this person may change the workspace's choice and settings (who may change .kuraa/features.json). */
@@ -962,5 +1108,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, FEATURE_ID_PATTERN, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SETTINGS_TOPICS, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, addDays, addMonths, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, dayString, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, firstDayOfWeek, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, monthGrid, monthStart, namedAs, noticeKindOn, noticeOf, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedHere, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText, weekOf, weekStart };
-export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, SettingsTopic, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, CORE_NOTICE_KINDS, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, FEATURE_ID_PATTERN, HOST_SLOT_POINTS, NOTICE_KINDS, NOTICE_KIND_ID, NOTIFICATION_ACTIONS_MOST, NOTIFICATION_FOR_MOST, NOTIFICATION_IMPORTANCE, NOTIFICATION_KEY, NOTIFICATION_NATURES, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SETTINGS_TOPICS, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, addDays, addMonths, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, coreNoticeKind, dayString, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, firstDayOfWeek, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, monthGrid, monthStart, namedAs, noticeKindAlways, noticeKindOf, noticeKindOn, noticeOf, notificationGivenOf, notificationKey, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedHere, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText, weekOf, weekStart };
+export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InputOptional, Json, Method, Notice, NoticeKind, NoticeKindDeclared, NoticeKindGroup, NotificationAbout, NotificationAction, NotificationGiven, NotificationImportance, NotificationKept, NotificationListed, NotificationNature, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, SettingsTopic, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };

@@ -5,7 +5,6 @@ import type { EditorFormat } from '@kuraa-writer/prosemirror-kit';
 import type { Page } from '@kuraa-writer/page-kit';
 import type { SyncState } from '@kuraa-writer/page-kit';
 import type { ConnectionStatus, Peer } from '@kuraa-writer/session/client';
-import type { DeletedElsewhere } from '@kuraa-writer/core-routes';
 import type { NotKeptFile, RoomInfo } from './api.js';
 import type { CopiesNews } from './claims.js';
 import type { Settings } from './settings.js';
@@ -80,22 +79,13 @@ export interface WorkspaceLink {
   trouble: string[];
   /** How its syncing stands, as its light shows it (0662), read from `state`: none where there is nothing to sync with. */
   health?: SyncHealth | null;
-  /** Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). */
-  heldDeletions?: string[];
-  /** Many files deleted on another device, put away on this one (0822), not yet seen. */
-  deletedElsewhere?: DeletedElsewhere[];
   /** Files with changes of yours that were not kept lately (1084): said over the page until seen. */
   notKept?: NotKeptFile[];
-  /** What this device's last check of its history found damaged and could not mend (0826); null where nothing. */
-  historyProblem?: string | null;
   /** Claims of ownership made in it, and that it goes on as two copies (1074): said over the page until dismissed. */
   copies?: CopiesNews[];
   /** A copy of a workspace that is backed up, itself with no backup (1077): of which kind, and where the other's is. */
   backupWanted?: { kind: string; url: string; another?: true } | null;
 }
-
-/** Many files deleted on another device, put away on this one (0822). */
-export type { DeletedElsewhere };
 
 /**
  * How a document's room stands, as the core keeps it (rooms.ts, 0423 §4) and the shell shows it: the connection, who is

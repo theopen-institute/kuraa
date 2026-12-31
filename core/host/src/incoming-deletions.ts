@@ -7,7 +7,7 @@ import { copyFile, link, lstat, mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomBytes } from './base/crypto.js';
 import { manyGone } from './outside-files.js';
-import { absent } from './base/files.js';
+import { absent, readIfThere, writeAtomic } from './base/files.js';
 
 /** Many files deleted on other devices, put away here, told to the person once (0822). */
 export interface DeletedElsewhere {
@@ -36,6 +36,8 @@ export interface IncomingDeletionsOptions {
   away(folder: string): Promise<{ trash: true } | { kept: string } | { gone: true }>;
   /** The workspace's name, for the folder put away. */
   name(): string;
+  /** Many put away at once: told (0822), as it is. */
+  told?(notice: DeletedElsewhere): void;
   log(message: string): void;
 }
 
@@ -97,7 +99,10 @@ export class IncomingDeletions {
         if ('gone' in went) return;
         this.o.log(`${kept.length} files ${why} put ${'trash' in went ? 'in the Trash' : `away in ${went.kept}`}`);
         if (manyGone(kept.length, files)) {
-          this.told = [...this.told.slice(-9), { id: randomBytes(8).toString('hex'), at: new Date().toISOString(), count: kept.length, paths: kept, from, ...(space ? { space } : {}), by, where: went }];
+          const notice: DeletedElsewhere = { id: randomBytes(8).toString('hex'), at: new Date().toISOString(), count: kept.length, paths: kept, from, ...(space ? { space } : {}), by, where: went };
+          this.told = [...this.told.slice(-9), notice];
+          await this.write();
+          this.o.told?.(notice);
         }
       },
       drop: () => rm(hold, { recursive: true, force: true }),
@@ -109,8 +114,49 @@ export class IncomingDeletions {
     return [...this.told];
   }
 
-  /** One seen. */
+  /** One seen, or put back. */
   dismiss(id: string): void {
     this.told = this.told.filter((t) => t.id !== id);
+    void this.write();
+  }
+
+  /** Those told, kept beside what is linked aside: so that one told before the host last closed can still be put back (1113 §5). */
+  private file(): string {
+    return join(this.o.dir(), TOLD_FILE);
+  }
+
+  /** Those told before the host last closed, read as it opens. */
+  async load(): Promise<void> {
+    try {
+      const text = await readIfThere(this.file());
+      const was = text === null ? [] : (JSON.parse(text) as unknown);
+      if (Array.isArray(was)) this.told = (was as DeletedElsewhere[]).filter((t) => typeof t?.id === 'string' && Array.isArray(t.paths) && typeof t.from === 'string').slice(-10);
+    } catch (e) {
+      // Not to be read, or not as written: none told of from before, and the files are where they were put away.
+      this.o.log(`could not read which files deleted on another device were told of: ${(e as Error).message}`);
+    }
+  }
+
+  /** The last write, each after the one before. */
+  private writing: Promise<void> = Promise.resolve();
+
+  private write(): Promise<void> {
+    this.writing = this.writing.then(async () => {
+      try {
+        await mkdir(this.o.dir(), { recursive: true });
+        await writeAtomic(this.file(), JSON.stringify(this.told));
+      } catch (e) {
+        this.o.log(`could not keep which files deleted on another device were told of: ${(e as Error).message}`);
+      }
+    });
+    return this.writing;
+  }
+
+  /** Once those told are written as they are now (as the host closes). */
+  written(): Promise<void> {
+    return this.writing;
   }
 }
+
+/** The file those told are kept in, in the folder files are linked aside in. */
+const TOLD_FILE = 'told.json';

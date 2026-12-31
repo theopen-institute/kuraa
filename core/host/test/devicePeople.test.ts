@@ -414,6 +414,8 @@ describe('one hub on a device', () => {
 
       // What it costs: the recovery key here only, no other device known, Zotero's key kept here alone.
       expect(await (await api('/hub/api/people/keys')).json()).toEqual({ identity: true, recovery: 'here', others: 0, credentials: [{ name: 'features.device-remarkable/pairing', account: 'ada@remarkable' }] });
+      // Said in the device's list while it is so, of no workspace, with Save it… (1113 §5; 0949).
+      expect(first.hub.notifications!.listed().filter((n) => n.key === 'core::recovery').map((n) => [n.kind, n.nature, n.title, n.actions])).toEqual([['needs', 'condition', 'Save recovery key', [{ id: 'save', label: 'Save it…' }]]]);
       const recovery = ((await (await api('/hub/api/people/recovery')).json()) as { line: string }).line;
       expect(recovery).toBe(await recoveryLine(people.personFileOf(adaF)));
       const before = (await signingKey(signingFile(people.personFileOf(adaF)))).publicKey.toString('hex');

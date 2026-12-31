@@ -13,6 +13,7 @@ import { HubYourSettings } from './hubYourSettings.js';
 export type { SetBy, YourWorkspace, YoursNow } from './hubYourSettings.js';
 import { HubDevice } from './hubDevice.js';
 export type { DiskTaken, WorkspaceDiskUse, DiskUse, LeftHistory, PastVersions, UpdateLooks } from './hubDevice.js';
+import { HubNotifications } from './hubNotifications.js';
 import { HubPeople } from './hubPeople.js';
 export type { PersonHere, KeysHere, PeopleHere, PersonPage, OnlyHere } from './hubPeople.js';
 export { personPageAddress } from './hubPeople.js';
@@ -32,6 +33,8 @@ export class HubApi extends HostApi {
   readonly servers = new HubServers(this.ask);
   /** The people signed in on this device (0402, 0479). */
   readonly peopleHere = new HubPeople(this.ask);
+  /** This device's notifications (1113, 1114): the list, and what its person makes of each. */
+  readonly notifications = new HubNotifications(this.ask);
   /** This device: its name, what it saves, its features (0332, 0389, 0417). */
   readonly thisDevice = new HubDevice(this.ask);
   /** Your settings, where the hub keeps them (0205). */

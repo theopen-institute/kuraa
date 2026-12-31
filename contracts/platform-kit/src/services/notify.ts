@@ -1,4 +1,5 @@
-// `platform.notify` (0391; 1.1 clear, 0402; 1.2 a person's, 0479; 1.3 withdraw, 0651): the system's notifications.
+// `platform.notify` (0391; 1.1 clear, 0402; 1.2 a person's, 0479; 1.3 withdraw, 0651; 1.4 badge, 1114): the system's
+// notifications.
 // A file for each point since 0792 R7; the kit's entry gives them all.
 
 /**
@@ -51,4 +52,9 @@ export interface NotifyService {
    * (0479), as it was shown. An app from before does nothing. @since platform.notify 1.3
    */
   withdraw?(tag: string, person?: string): Promise<void>;
+  /**
+   * The number on the app's icon (1114 §7): how many things are new; 0, none shown. Shown only where the person
+   * allows it, as the system has it. An app from before does nothing. @since platform.notify 1.4
+   */
+  badge?(count: number): Promise<void>;
 }

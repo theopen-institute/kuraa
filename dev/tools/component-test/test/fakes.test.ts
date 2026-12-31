@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { BYTES, contribute, defineRoute, offer, RouteError, servicePoint } from '@kuraa-writer/feature-kit';
 import { defineHost, route } from '@kuraa-writer/host-kit';
-import { definePage, KURAA_CODE, SHELL_MENUS_2, type DocumentVersion, type PageContext } from '@kuraa-writer/page-kit';
+import { definePage, KURAA_CODE, KURAA_PAGE_NOTIFICATIONS, SHELL_MENUS_2, type DocumentVersion, type NotificationListed, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { TextSelection } from 'prosemirror-state';
-import { contributionsOf, fakeBlocks, fakeCode, fakeDocumentTabFrame, fakeEditorDocument, fakeFormats, fakeHostContext, fakeNavigation, fakeOpenDocument, fakePageContext, fakePersonContext, fakePlatform, fakeRooms, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME, FAKE_REMOTE } from '../src/fakes.js';
+import { contributionsOf, fakeBlocks, fakeCode, fakeDocumentTabFrame, fakeEditorDocument, fakeFormats, fakeHostContext, fakeNavigation, fakeOpenDocument, fakePageContext, fakePageNotifications, fakePersonContext, fakePlatform, fakeRooms, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME, FAKE_REMOTE } from '../src/fakes.js';
 
 describe('a host part’s fake context', () => {
   it('keeps the workspace’s files, and captures each commit, notice and message', async () => {
@@ -255,6 +255,34 @@ describe('a page part’s fake context', () => {
     expect(seen).toEqual([['behind']]);
     // Not given: not here, as any service its manifest does not name.
     expect(() => fakePageContext().service('kuraa.sync-state')).toThrow(/manifest/);
+  });
+
+  it('gives the device’s notifications (kuraa.page.notifications): seen and dismissed as the hub does, those listening told, what was made of them recorded', async () => {
+    const listed = (key: string, nature: 'event' | 'condition', more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'comments', kind: 'comments', nature, importance: 'normal', title: key, at: 1000, ...more });
+    const fake = fakePageNotifications([listed('c', 'condition'), listed('e', 'event', { unseen: true, about: { path: 'a.md' } }), listed('f', 'event')], { e: 'Field notes' });
+    // Given to a part by its point's name, as any service its manifest names.
+    expect(fakePageContext({ services: { 'kuraa.page.notifications': fake } }).service(KURAA_PAGE_NOTIFICATIONS).now()).toHaveLength(3);
+    const told: string[][] = [];
+    const stop = fake.onChange((list) => void told.push(list.map((n) => `${n.key}${n.unseen ? '*' : ''}${n.dismissed ? '-' : ''}`)));
+    await fake.seen(['e']);
+    await fake.dismiss('c');
+    await fake.dismiss('f');
+    await fake.act('c', 'go');
+    expect(fake.open('e')).toBe(true);
+    expect(fake.open('c')).toBe(false);
+    expect(fake.workspaceOf('e')).toBe('Field notes');
+    expect(fake.workspaceOf('c')).toBeNull();
+    stop();
+    fake.set([]);
+    expect(told).toEqual([['c', 'e', 'f'], ['c-', 'e', 'f'], ['c-', 'e']]);
+    expect(fake.done).toEqual([
+      { call: 'seen', key: 'e' },
+      { call: 'dismiss', key: 'c' },
+      { call: 'dismiss', key: 'f' },
+      { call: 'act', key: 'c', action: 'go' },
+      { call: 'open', key: 'e' },
+      { call: 'open', key: 'c' },
+    ]);
   });
 
   it('gives documents’ rooms (kuraa.rooms), opened only where it may, replaced and gone as the test says', async () => {

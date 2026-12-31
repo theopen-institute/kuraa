@@ -1,17 +1,52 @@
 // Sync trouble (0391, step 1: the `sync` notice): what keeps a workspace from syncing, as its page's light warns of it
 // (0377, the client's syncTrouble.ts), seen by the hub on its own, so it can be told while no page is open: given to the
-// notices' listeners each time the hub looks (0628: whoever listens decides when it has lasted long enough to tell).
+// device's list as a condition once it has lasted an hour, and taken away as soon as it syncs again (1114 §3).
 // Only what the light shows red (0662): syncing that fails, not syncing delayed, which sees to itself or is seen when the
 // light is looked at. That is an online copy that fails while the network is there, this device removed from the
 // workspace, Kuraas apart where nothing carries this device's work (0995), a server whose disk is full. Being offline is not trouble
 // here: the person knows, and nothing is lost meanwhile; nor is an online copy's error while offline, which is only that.
 // Said in the page's words (0995 step 8: core-routes' table, the light's), a server's to whoever runs it as theirs.
 import { syncTroubleWords as W } from '@kuraa-writer/core-routes';
-import type { SyncTrouble } from '@kuraa-writer/host-kit';
+import type { NotificationGiven } from '@kuraa-writer/feature-kit';
 import type { PeersStatus } from './peers/index.js';
 
-/** What keeps it from syncing, and since when where that is known; null where nothing does. */
-export type Trouble = SyncTrouble;
+/** What keeps it from syncing (a line), and since when where that is known. */
+export interface Trouble {
+  line: string;
+  since: number | null;
+}
+
+/** How long sync trouble lasts before it is raised (1114: the core's `sync`). */
+export const LASTING_MS = 3600_000;
+/** The key of a workspace's sync trouble in the device's list, and its kind. */
+export const SYNC_KEY = 'sync';
+export const SYNC_KIND = 'sync';
+
+/** A workspace's sync trouble that has lasted, as a condition: true until it syncs again. */
+export function syncCondition(name: string, trouble: Trouble): NotificationGiven {
+  return { key: SYNC_KEY, kind: SYNC_KIND, nature: 'condition', title: `${name || 'A workspace'} is not syncing`, body: trouble.line };
+}
+
+/** Since when each open workspace's trouble has been seen: lasting once that is an hour, begun anew once it is over. */
+export class SyncLasting {
+  private readonly since = new Map<string, number>();
+
+  /** A workspace as it stands now: whether its trouble has lasted. */
+  look(workspace: string, trouble: Trouble | null, now = Date.now()): boolean {
+    if (!trouble) {
+      this.since.delete(workspace);
+      return false;
+    }
+    const since = Math.min(this.since.get(workspace) ?? now, trouble.since ?? now);
+    this.since.set(workspace, since);
+    return now - since >= LASTING_MS;
+  }
+
+  /** Every workspace but these forgotten: no longer open. */
+  keepOnly(workspaces: ReadonlySet<string>): void {
+    for (const id of [...this.since.keys()]) if (!workspaces.has(id)) this.since.delete(id);
+  }
+}
 
 /** A sync's error as a line: its first, and not too long. */
 const firstLine = (error: string) => {

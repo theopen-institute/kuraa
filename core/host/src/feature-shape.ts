@@ -3,7 +3,7 @@
 // people by its component's manifest (0417 §4). Out of features.ts (0613 2F).
 import { z } from 'zod';
 import { COMPANION_SUFFIX, CREDENTIAL_NAME, DOWNLOAD_ID, FEATURE_ID, HOST_PATTERN, extendingProblem, type HostFeature } from '@kuraa-writer/host-kit';
-import { isStandardSchema, requiresLoop, type FeatureCategory, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
+import { isStandardSchema, noticeKindOf, requiresLoop, type FeatureCategory, type FeatureScope, type NoticeKindDeclared, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
 import { CORE_POINTS, manifestSchema, scopeOf, serves, type Manifest, type OptionsSchema } from './manifest-schema.js';
 
 /** A function, as the contract has one: what it is said in `error` if not. */
@@ -86,11 +86,12 @@ export const FeatureShape = z.looseObject({
  * A feature as the host has it: named for people, by its manifest (0417 §4), or by its id where none says; switched on
  * where its manifest's `scope` says (0417 §10), for a workspace where none says.
  */
-export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean; scope: FeatureScope; category?: FeatureCategory; listedWith?: string; settingsTopic?: string; options?: OptionsSchema };
+export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean; scope: FeatureScope; category?: FeatureCategory; listedWith?: string; settingsTopic?: string; options?: OptionsSchema; noticeKinds?: readonly NoticeKindDeclared[] };
 
 /**
  * The features a host has, from what it is given (0417 §4): each host half, named for people by its component's manifest
- * (`label`, `description`, `onByDefault`, `category`, `listedWith`, `settingsTopic`, the manifest's where it says them), and each feature a manifest brings with a
+ * (`label`, `description`, `onByDefault`, `category`, `listedWith`, `settingsTopic`, the manifest's where it says them; the
+ * kinds of notice it declares, `noticeKinds`, 1113 §4: each the feature's whose id it is, or begins with), and each feature a manifest brings with a
  * page half alone, known by its manifest. A host half given without a manifest (a test's) is named by its id, off by
  * default.
  */
@@ -100,7 +101,13 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
     const parsed = manifestSchema.safeParse(m);
     if (parsed.success) for (const id of parsed.data.brings?.features ?? []) named.set(id, parsed.data);
   }
-  const said = (m: Manifest | undefined, half?: HostFeature) => ({
+  /** The kinds of notice a manifest declares for one of its features: a kind is the feature's with the longest id it begins with. */
+  const kindsOf = (id: string, m: Manifest | undefined): NoticeKindDeclared[] => {
+    const features = m?.brings?.features ?? [];
+    const owner = (kind: string) => features.filter((f) => noticeKindOf(f, kind)).sort((a, b) => b.length - a.length)[0];
+    return (m?.notices?.kinds ?? []).filter((k) => owner(k.id) === id).map((k) => ({ id: k.id, label: k.label, ...(k.off ? { off: true } : {}) }));
+  };
+  const said = (id: string, m: Manifest | undefined, half?: HostFeature) => ({
     ...(m?.label !== undefined ? { label: m.label } : {}),
     ...(m?.description !== undefined ? { description: m.description } : {}),
     ...(m?.onByDefault !== undefined ? { onByDefault: m.onByDefault } : {}),
@@ -109,17 +116,18 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
     ...(m?.settingsTopic !== undefined ? { settingsTopic: m.settingsTopic } : {}),
     // Its options (1001 §4, 1000 M1): a device's set by its owner, a server's by whoever runs it.
     ...(m?.options !== undefined ? { options: m.options } : {}),
+    ...(kindsOf(id, m).length ? { noticeKinds: kindsOf(id, m) } : {}),
     // Where it says none, a person's (0592), unless what it keeps is the workspace's; a host half with no manifest, a test's, a workspace's.
     scope: scopeOf(m?.scope, half, m !== undefined),
   });
-  const halves = new Map(features.map((f): [string, KnownFeature] => [f.id, { ...f, label: f.id, ...said(named.get(f.id), f) }]));
+  const halves = new Map(features.map((f): [string, KnownFeature] => [f.id, { ...f, label: f.id, ...said(f.id, named.get(f.id), f) }]));
   // In the manifests' order (the order components are listed), each a host half or, with none, its manifest's alone;
   // then any host half given without a manifest.
   const out: KnownFeature[] = [];
   for (const [id, m] of named) {
     const half = halves.get(id);
     if (half) out.push(half);
-    else if (m.host === undefined) out.push({ id, label: m.label ?? id, ...said(m) });
+    else if (m.host === undefined) out.push({ id, label: m.label ?? id, ...said(id, m) });
   }
   return [...out, ...[...halves.values()].filter((f) => !named.has(f.id))];
 }

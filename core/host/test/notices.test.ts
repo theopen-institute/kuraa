@@ -6,7 +6,7 @@ import { contribute, defineHost, NOTICES, type NoticeEvent, type NoticeWays } fr
 import { makePlatform, NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { Notices } from '../src/notices.js';
 import { syncTroubleWords } from '@kuraa-writer/core-routes';
-import { troubleOf } from '../src/syncNotices.js';
+import { LASTING_MS, SyncLasting, syncCondition, troubleOf } from '../src/syncNotices.js';
 import type { PeersStatus } from '../src/peers/peers.js';
 import type { YouSettings } from '../src/you.js';
 import { manifestOf } from './manifest-of.js';
@@ -45,8 +45,8 @@ describe("the hub's notices (0628)", () => {
     const ways = shows.heard[0]!.ways;
     expect(ways.person).toBe('ana');
     expect(ways.notify).toBe(notify);
-    // Read only as asked, once for an event.
-    expect(reads).toBe(0);
+    // Read once for an event: for whether its kind is wanted, and for what a listener asks.
+    expect(reads).toBe(1);
     expect(await ways.settings()).toEqual({ comments: false });
     expect(await ways.settings()).toEqual({ comments: false });
     expect(reads).toBe(1);
@@ -72,12 +72,66 @@ describe("the hub's notices (0628)", () => {
       log: (m) => logs.push(m),
     });
     expect(n.listening).toBe(false);
-    await n.tell({ kind: 'sync', workspaces: [] });
+    await n.tell({ kind: 'over', workspace: 'w1', tag: 'core:w1:sync' });
     expect([quiet, unnamed, unallowed].map((l) => l.heard.length)).toEqual([0, 0, 0]);
     expect(logs).toEqual([
       'the feature unnamed listens to kuraa.notices, which its manifest does not name: passed over',
       'the feature unallowed listens to kuraa.notices without its manifest saying it may tell the person ("may": ["notify"]): passed over',
     ]);
+  });
+
+  it('says a notice with its kind as declared, the core’s or a manifest’s (1113 §4)', async () => {
+    const a = listening('a');
+    const cloud = { ...manifestOf('acme.cloud', { may: ['notify'] }), notices: { kinds: [{ id: 'acme.cloud.synced', label: 'A sync finished', off: true }] } };
+    const n = new Notices({ features: [a.feature], manifests: [listens('a'), cloud], on: () => true, platform: NO_PLATFORM, you: async () => ({ noticeKinds: { 'acme.cloud.synced': true } }), tellPages: () => false, log: () => undefined });
+    await n.tell({ kind: 'said', workspace: 'w1', notice: { kind: 'acme.cloud.synced', title: 'Synced' } });
+    await n.tell({ kind: 'said', workspace: null, notice: { kind: 'update', title: 'Kuraa 9 is ready' } });
+    await n.tell({ kind: 'said', workspace: 'w1', notice: { kind: 'unknown.kind', title: 'x' } });
+    expect(a.heard.map((h) => (h.event.kind === 'said' ? h.event.declared : null))).toEqual([
+      { id: 'acme.cloud.synced', label: 'A sync finished', off: true },
+      { id: 'update', label: 'An update ready' },
+      undefined,
+    ]);
+  });
+
+  it('says the kinds a person may turn off, by component, and tells none of a kind they turned off (1114 §7)', async () => {
+    const a = listening('a');
+    const cloud = { ...manifestOf('acme.cloud', { label: 'Cloud' }), notices: { kinds: [{ id: 'acme.cloud.synced', label: 'A sync finished', off: true }, { id: 'acme.cloud', label: 'Cloud trouble' }] } };
+    const unused = { ...manifestOf('acme.other', { label: 'Other' }), notices: { kinds: [{ id: 'acme.other', label: 'Other things' }] } };
+    let yours: YouSettings | null = { noticeKinds: { done: false, needs: false } };
+    const n = new Notices({ features: [a.feature], manifests: [listens('a'), cloud, unused], on: (id) => id !== 'acme.other', platform: NO_PLATFORM, you: async () => yours, tellPages: () => false, log: () => undefined });
+    // The core's first, without what needs the person; then each component's with a feature in use, by its name.
+    expect(n.groups()).toEqual([
+      { component: null, name: 'Kuraa', kinds: [{ id: 'done', label: 'Long renders and runs done' }, { id: 'sync', label: 'Sync trouble that lasts' }, { id: 'update', label: 'An update ready' }, { id: 'deletions', label: 'Files deleted on another device' }] },
+      { component: 'acme.cloud', name: 'Cloud', kinds: [{ id: 'acme.cloud.synced', label: 'A sync finished', off: true }, { id: 'acme.cloud', label: 'Cloud trouble' }] },
+    ]);
+    // Turned off, or off until turned on: not wanted. What needs the person, always.
+    expect([...(await n.wanted(['done', 'update', 'needs', 'acme.cloud.synced', 'acme.cloud', 'unknown.kind']))]).toEqual(['update', 'needs', 'acme.cloud', 'unknown.kind']);
+    // None told of a kind not wanted: a notice said, a render done; one wanted is.
+    await n.tell({ kind: 'said', workspace: 'w1', notice: { kind: 'acme.cloud.synced', title: 'Synced' } });
+    await n.tell({ kind: 'done', workspace: 'w1', what: 'render', path: 'a.md', ok: true, ms: 60_000 });
+    await n.tell({ kind: 'said', workspace: 'w1', notice: { kind: 'acme.cloud', title: 'Trouble' } });
+    expect(a.heard.map((h) => (h.event.kind === 'said' ? h.event.notice.kind : h.event.kind))).toEqual(['acme.cloud']);
+    // Turned on, the one off until then; the switches as System notifications kept them before, still read.
+    yours = { noticeKinds: { 'acme.cloud.synced': true }, features: { notifications: { update: false } } } as YouSettings;
+    expect([...(await n.wanted(['done', 'update', 'acme.cloud.synced']))]).toEqual(['done', 'acme.cloud.synced']);
+  });
+
+  it('tells no listener anything while the device does not interrupt its person (1114 §7)', async () => {
+    const a = listening('a');
+    let interrupts = false;
+    const n = new Notices({ features: [a.feature], manifests: [listens('a')], on: () => true, interrupts: () => interrupts, platform: NO_PLATFORM, you: async () => null, tellPages: () => false, log: () => undefined });
+    const event: NoticeEvent = { kind: 'said', workspace: null, notice: { kind: 'update', title: 'Kuraa 9 is ready' } };
+    expect(n.listening).toBe(false);
+    await n.tell(event);
+    expect(a.heard).toEqual([]);
+    // What is over is taken away all the same: that interrupts nobody.
+    await n.tell({ kind: 'over', workspace: 'w1', tag: 'core:w1:sync' });
+    expect(a.heard.map((h) => h.event.kind)).toEqual(['over']);
+    interrupts = true;
+    expect(n.listening).toBe(true);
+    await n.tell(event);
+    expect(a.heard).toHaveLength(2);
   });
 
   it('gives null for notify where the device has no app, none of the settings where none are kept, and logs what a listener throws', async () => {
@@ -93,6 +147,25 @@ describe("the hub's notices (0628)", () => {
 });
 
 describe('sync trouble (0391)', () => {
+  it('has lasted once it has been seen for an hour, or is known to have begun an hour before; anew once it is over (1114 §3)', () => {
+    const w = new SyncLasting();
+    const t = { line: 'x', since: null };
+    expect(w.look('w1', t, 0)).toBe(false);
+    expect(w.look('w1', t, LASTING_MS - 1)).toBe(false);
+    expect(w.look('w1', t, LASTING_MS)).toBe(true);
+    expect(w.look('w1', t, LASTING_MS * 2)).toBe(true);
+    // Over, and begun again: an hour from then.
+    expect(w.look('w1', null, LASTING_MS * 3)).toBe(false);
+    expect(w.look('w1', t, LASTING_MS * 3 + 1)).toBe(false);
+    // Known to have begun long before it was first seen: at once.
+    expect(w.look('w2', { line: 'y', since: 0 }, LASTING_MS * 4)).toBe(true);
+    // No longer open: seen as new when it is again.
+    w.keepOnly(new Set(['w1']));
+    expect(w.look('w2', t, LASTING_MS * 4 + 1)).toBe(false);
+    expect(syncCondition('Notes', t)).toEqual({ key: 'sync', kind: 'sync', nature: 'condition', title: 'Notes is not syncing', body: 'x' });
+    expect(syncCondition('', t).title).toBe('A workspace is not syncing');
+  });
+
   type Device = Partial<PeersStatus['devices'][number]>;
   const status = (o: Omit<Partial<PeersStatus>, 'devices'> & { devices?: Device[] }) =>
     ({ removed: false, noContactSince: null, network: { kind: 'open', tcp: null, lan: false }, ...o, devices: (o.devices ?? []).map((d: Device) => ({ name: 'Server', server: false, online: false, ...d })) }) as unknown as PeersStatus;

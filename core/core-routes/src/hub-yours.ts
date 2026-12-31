@@ -28,6 +28,11 @@ export type YouSettings = {
    * key bindings write them ('Mod-Shift-b'), or '' for none. Absent, or empty: every key as at first.
    */
   shortcuts?: Record<string, string>;
+  /**
+   * The kinds of notification you turned off or on (1113 §4; 1114 §7), by kind: one not named is as declared (on,
+   * unless its declaration has it off until turned on). A kind off is none at all, on every device of yours.
+   */
+  noticeKinds?: Record<string, boolean>;
   /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
   nameInFiles?: boolean;
   /** Where reports are sent (0936): a server's address; absent or empty, none. */

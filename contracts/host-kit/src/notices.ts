@@ -4,26 +4,52 @@
 // when sync trouble has lasted, the words), and shows it through the device's app (`notify`) or tells its own page
 // parts (`tellPages`) where the host has no app. A hub tells nothing on a server: whose a notice is there is its
 // people's, each told on their own devices.
-import { contributionPoint, type FeatureSettings, type Json, type Notice } from '@kuraa-writer/feature-kit';
+import { contributionPoint, type FeatureSettings, type Json, type Notice, type NoticeKindDeclared, type NotificationGiven } from '@kuraa-writer/feature-kit';
 
-/** What keeps a workspace from syncing, as the hub sees it (0377's light, on the hub's own clock): a line, and since when where that is known. */
-export interface SyncTrouble {
-  line: string;
-  since: number | null;
+/**
+ * The device's notifications as a feature's part raises them (1113 §2; `BaseContext.notifications`): kept in the
+ * device's list for its person, of the workspace a workspace part is for, of none a person part's. Where the device
+ * keeps no list (a server), nothing is kept.
+ */
+export interface FeatureNotifications {
+  /**
+   * Raise one. It stays in the list under its key until it is withdrawn, or (an event) the person dismisses it or it
+   * is thirty days old. Raised again with the same key it takes the earlier one's place, and the same again changes
+   * nothing: a part may raise what it works out each time it looks. A condition (`nature`) is true until withdrawn,
+   * and over as the part closes; a passing one (`importance`) is told once and not kept. Its kind is one its manifest
+   * declares (`notices.kinds`): one it does not declare is refused. What is no notification (a key, a kind, a title)
+   * is logged and not kept.
+   */
+  raise(notification: NotificationGiven): void;
+  /** Take away the one raised with this key, its fact over: nothing where there is none. */
+  withdraw(key: string): void;
+  /**
+   * Told as the person presses a button of one this part raised (its `actions`): the key it was raised with and the
+   * button's id. What it throws is said to the person in place of the button's doing anything. A notification stays
+   * until the part withdraws it (or, an event, the person dismisses it): pressing a button takes nothing away. Until
+   * the part closes; returns how to stop.
+   */
+  onAction(fn: (key: string, action: string) => void | Promise<void>): () => void;
 }
 
-/** One of the hub's events (`kuraa.notices` 1.0). */
+/** One of the hub's events (`kuraa.notices` 1.x). */
 export type NoticeEvent =
-  /** A notice said: by a feature (`ctx.notice`, of the workspace its part is for, or of none), or by the device's app (an update ready, of none). */
-  | { kind: 'said'; workspace: string | null; notice: Notice }
+  /**
+   * A notice said: by a feature (`ctx.notice`, of the workspace its part is for, or of none), or by the device's app (an
+   * update ready, of none). `declared` (since 1.1): its kind as the core or its feature's manifest declares it (1113 §4),
+   * for its label and whether it is off until the person turns it on (`noticeKindOn`'s third); absent where no manifest
+   * this hub has declares it.
+   */
+  | { kind: 'said'; workspace: string | null; notice: Notice; declared?: NoticeKindDeclared }
   /** A render or a run of this device's ended (`ok`: done; else failed), after `ms`; `format`, a render's ('PDF'). */
   | { kind: 'done'; workspace: string; what: 'render' | 'run'; path: string; ok: boolean; ms: number; format?: string }
   /**
-   * The open workspaces' sync as the hub looked at it on its clock (every ten minutes, half-hourly while saving battery,
-   * not while offline): each by its id and name, with what keeps it from syncing now (null: nothing). One not listed is
-   * not open.
+   * Since 1.2: what a notice told of is over (a condition in the device's list no longer true, 1114 §3: a workspace
+   * syncs again), by the tag it was said with, so that what the system shows of it is taken away. Sync trouble itself
+   * is a notice like any other now, said once it has lasted (before 1.2, an event of its own, `sync`, each time the
+   * hub looked: told no more).
    */
-  | { kind: 'sync'; workspaces: { id: string; name: string; trouble: SyncTrouble | null }[] };
+  | { kind: 'over'; workspace: string | null; tag: string };
 
 /**
  * A notification as the device's app shows it: platform-kit's `SystemNotification`, said again here, as host-kit takes

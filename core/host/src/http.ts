@@ -48,8 +48,6 @@ import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
 import { openFileRoutes } from './open-files.js';
 import { FormatServices } from './format-services.js';
-import type { IncomingDeletions } from './incoming-deletions.js';
-import type { HistoryChecked } from './history-check.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile, type ComponentClient } from './component-packages.js';
 import { COMPONENT_FILE, DOWNLOAD_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
@@ -85,14 +83,6 @@ export interface HostServed {
   setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null>;
   notKept(path: string): Promise<{ commit: string; merge: string | null }[]>;
   syncNow(): Promise<Synced>;
-  /** Files deleted outside the app, many at once, held for the person (0821), and their answer. */
-  heldDeletions(): string[];
-  answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]>;
-  /** Many files deleted on other devices, put away here, told to the person once (0822). */
-  readonly deletedElsewhere: Pick<IncomingDeletions, 'notices' | 'dismiss'>;
-  putBackDeletedElsewhere(id: string): Promise<string[]>;
-  /** This device's history as last checked (0826). */
-  historyChecked(): Promise<HistoryChecked | null>;
   peersForInvites(): Promise<Peers>;
 }
 
@@ -245,28 +235,6 @@ const workspaceRoutes: Route[] = [
     }
     await host.serial((turn) => host.commitAll(turn, message));
     return { commit: await host.git.head() };
-  }),
-
-  // Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821).
-  served(WORKSPACE.held, async ({ host }) => ({ held: host.heldDeletions() })),
-  served(WORKSPACE.answerHeld, async ({ host, body: read }) => {
-    const { answer } = await read(body({ answer: z.enum(['delete', 'restore']) }));
-    return { done: await host.answerHeldDeletions(answer) };
-  }),
-
-  // Many files deleted on other devices, put away here (0822): told once, then seen.
-  served(WORKSPACE.deletedElsewhere, async ({ host }) => ({ notices: host.deletedElsewhere.notices() })),
-  // Put back for everyone, by whoever could have deleted them (0824).
-  // This device's history as last checked, and what could not be mended (0826).
-  served(WORKSPACE.historyCheck, async ({ host }) => ({ checked: await host.historyChecked() })),
-  served(WORKSPACE.putBack, async ({ host, body: read }) => {
-    const { id } = await read(body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
-    return { back: await host.putBackDeletedElsewhere(id) };
-  }),
-  served(WORKSPACE.seen, async ({ host, body: read }) => {
-    const { id } = await read(body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
-    host.deletedElsewhere.dismiss(id);
-    return { ok: true };
   }),
 
   served(WORKSPACE.sync, async ({ host }) => {

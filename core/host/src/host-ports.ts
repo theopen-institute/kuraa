@@ -258,7 +258,7 @@ export interface HostGit {
   integrate(turn: Turn, ref: string): Promise<MergeOutcome>;
   bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome>;
   bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome>;
-  carrySpaces(turn: Turn, from: string, to: string, isFolder: boolean): Promise<void>;
+  carrySpaces(turn: Turn, moves: readonly (readonly [string, string])[]): Promise<void>;
   refreshName(): Promise<string | null>;
 }
 

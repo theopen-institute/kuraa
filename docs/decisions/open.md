@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-220 not decided and 362 left for later, in 316 records.
+221 not decided and 362 left for later, in 317 records.
 
 - [Writing in the editor](#writing-in-the-editor): 19
 - [Formats and files](#formats-and-files): 24
@@ -16,7 +16,7 @@ not listed. See the [index](README.md) for the records themselves.
 - [The window](#the-window): 84
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
 - [Running code](#running-code): 5
-- [Sync, history and backups](#sync-history-and-backups): 97
+- [Sync, history and backups](#sync-history-and-backups): 98
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 55
@@ -1335,6 +1335,12 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](1138-what-was-not-sent-is-what-was-typed-here.md#not-decided)):
 
 - What a page of an earlier version kept is read as it is: a document clicked in then may have others' words carried into it once more, the first time it is opened after the update.
+
+### [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) A document in a space is renamed as any other is
+
+*Not decided* ([Not decided](1139-a-document-in-a-space-is-renamed-as-any-other-is.md#not-decided)):
+
+- Comments lost so before this stay in the space's history, and are not put back by themselves.
 
 ## Identity, keys and permissions
 

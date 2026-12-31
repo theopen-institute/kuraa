@@ -32,7 +32,7 @@ export interface RoomClosingPort {
   readUnsaved(key: string, type: DocumentType): Promise<Unsaved | null>;
   setAsideInSpace(turn: Turn, path: string, space: string, bytes: Buffer, by: string): Promise<string>;
   addedBy(rev: string, path: string): Promise<string | null>;
-  takenByCommit(path: string): Promise<string | null | undefined>;
+  takenByCommit(path: string, space: string | null): Promise<string | null | undefined>;
   featureView(rec: RoomRecord): FeatureView | null;
   parsedOf(rec: RoomRecord, doc: ParsedDocument['doc']): ParsedDocument;
   /** This person's own files beside a room another device leads, written and committed (saving.ts). */
@@ -46,7 +46,7 @@ const WENT_KEPT = 200;
 
 /** Rooms closed for good. */
 export class RoomClosing {
-  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'git' | 'spaces' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'filesChanged' | 'features' | 'commitIntoSpace' | 'commitPaths' | 'serial' | 'textAt' | 'branchName' | 'dropRoom' | 'typeFor'>, private readonly port: RoomClosingPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'git' | 'spaces' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'filesChanged' | 'features' | 'commitIntoSpace' | 'commitPaths' | 'serial' | 'textAt' | 'branchName' | 'dropRoom' | 'typeFor' | 'refFor'>, private readonly port: RoomClosingPort) {}
 
   /** Where the files of rooms closed for good went, by the room's key: for a page on its way to one as it closed (1125). */
   private readonly went = new Map<string, string | null>();
@@ -208,7 +208,7 @@ export class RoomClosing {
    */
   async folderGone(turn: Turn, rec: RoomRecord): Promise<void> {
     const now = () => rec.type.serialize(this.port.current(rec), rec.previous);
-    const taken = await this.port.takenByCommit(rec.path);
+    const taken = await this.port.takenByCommit(rec.path, rec.openedIn);
     let to = taken ?? (await this.movedOutside(rec));
     let text = now();
     const people = [...rec.contributors.values()];
@@ -264,7 +264,7 @@ export class RoomClosing {
     if (text === was || text === now) return true;
     let next = text;
     if (now !== was) {
-      const [last] = await this.host.git.log({ from: ['HEAD'], paths: [to], max: 1 });
+      const [last] = await this.host.git.log({ from: [this.host.refFor(to)], paths: [to], max: 1 });
       const names = [...rec.contributors.values()].map((u) => oneLine(u.name)).filter(Boolean);
       const sides: [MergeSide, MergeSide] = [{ by: names.join(', ') || 'Not yet committed' }, { by: (last && oneLine(last.author.name)) || 'A commit', ...(last ? { commit: last.oid } : {}) }];
       next = (rec.type.merge ? rec.type.merge(was, text, now, sides) : mergeLines(was, text, now, sides)).text;
@@ -296,9 +296,9 @@ export class RoomClosing {
   private commitThere(rec: RoomRecord, to: string, people: PresenceUser[], own: string[]): void {
     void this.host.serial(async (turn) => {
       const read = (p: string) => readNoFollow(this.host.resolvePath(p)).then((b) => b.toString('utf8'), () => null);
-      const [before, after] = [await this.host.textAt('HEAD', to), await read(to)];
+      const [before, after] = [await this.host.textAt(this.host.refFor(to), to), await read(to)];
       if (after === null) return;
-      const beside = this.host.features.describe(await Promise.all(own.map(async (path) => ({ path, before: await this.host.textAt('HEAD', path), after: await read(path) }))));
+      const beside = this.host.features.describe(await Promise.all(own.map(async (path) => ({ path, before: await this.host.textAt(this.host.refFor(to), path), after: await read(path) }))));
       await this.host.commitPaths(turn, [to, ...own], describeEdit(rec.type, to, before, after, people.map((u) => u.name), beside), people, [AUTOSAVE_TRAILER]);
     }).catch((e: Error) => this.host.log(`could not commit what was written in ${rec.path} at ${to}: ${e.message}`));
   }
@@ -336,7 +336,7 @@ export class RoomClosing {
         // while the file's going is not committed there): never written where plain git commits it for everyone. Where
         // that space cannot be written now, left in the room cache (the catch below) and tried again at the next start.
         const space = e.space || kept.space || this.host.spaces?.spaceOf(e.path) || null;
-        const went = here && !e.draft ? await this.port.takenByCommit(e.path) : null;
+        const went = here && !e.draft ? await this.port.takenByCommit(e.path, space) : null;
         if (went && (this.host.spaces?.spaceOf(went) ?? null) === space && present(this.host.resolvePath(went, { link: 'self' })) && (await this.keptAlong(kept, went))) {
           await this.port.discardUnsaved(e.key);
           continue;

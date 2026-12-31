@@ -410,20 +410,33 @@ export class SpaceMoves {
   /**
    * A rename or move of files in spaces (0069): each stays in its space, at its
    * new path (taken away at the old one), as a commit there. Before the
-   * workspace's own commit of the move, which then leaves them be.
+   * workspace's own commit of the move, which then leaves them be. `moves`: each
+   * file or folder that goes, a document with what is kept beside it: one commit
+   * in a space, as only with their document may others' own files be moved (1139;
+   * gate.ts, ownMoves).
    */
-  async carrySpaces(_turn: Turn, from: string, to: string, isFolder: boolean): Promise<void> {
-    const moved = this.host.spaces?.entries().filter(([p]) => (isFolder ? p.startsWith(`${from}/`) : p === from)) ?? [];
-    if (!moved.length) return;
+  async carrySpaces(_turn: Turn, moves: readonly (readonly [string, string])[]): Promise<void> {
+    const entries = this.host.spaces?.entries() ?? [];
+    const bySpace = new Map<string, { gone: string[]; put: string[]; said: Map<string, string> }>();
+    for (const [from, to] of moves) {
+      for (const [p, id] of entries) {
+        if (p !== from && !p.startsWith(`${from}/`)) continue;
+        const { gone, put, said } = bySpace.get(id) ?? { gone: [], put: [], said: new Map<string, string>() };
+        gone.push(p);
+        put.push(`${to}${p.slice(from.length)}`);
+        // The first is what the commit is called by: the document, where it is in this space.
+        said.set(movedTrailer(from, to), p === from ? `Rename ${from} to ${to}` : `Move ${from}/ to ${to}/`);
+        bySpace.set(id, { gone, put, said });
+      }
+    }
+    if (!bySpace.size) return;
     const branch = await this.host.branchName();
     if (!branch) throw new Error('No branch is checked out');
-    const bySpace = new Map<string, { path: string; content?: null }[]>();
-    for (const [p, id] of moved) {
-      const next = isFolder ? `${to}/${p.slice(from.length + 1)}` : to;
-      bySpace.set(id, [...(bySpace.get(id) ?? []), { path: p, content: null }, { path: next }]);
+    const trailers = await this.port.trailersHere();
+    for (const [id, { gone, put, said }] of bySpace) {
+      const changes = [...gone.filter((p) => !put.includes(p)).map((path) => ({ path, content: null })), ...put.map((path) => ({ path }))];
+      await this.host.spaces.commit(id, branch, changes, withTrailers([...said.values()][0]!, [], [...trailers, ...said.keys()]), (raw) => this.port.signRaw(raw));
     }
-    const message = withTrailers(isFolder ? `Move ${from}/ to ${to}/` : `Rename ${from} to ${to}`, [], [...(await this.port.trailersHere()), movedTrailer(from, to)]);
-    for (const [id, changes] of bySpace) await this.host.spaces.commit(id, branch, changes, message, (raw) => this.port.signRaw(raw));
     this.host.refsChanged();
   }
 

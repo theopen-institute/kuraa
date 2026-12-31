@@ -381,7 +381,7 @@ export class Host implements HostPorts, HostServed {
     onBranch: () => this.following.onBranch,
     setAsideInSpace: (turn, path, space, bytes, by) => this.spaceMoves.setAsideInSpace(turn, path, space, bytes, by),
     addedBy: (rev, path) => this.spaceMoves.addedBy(rev, path),
-    takenByCommit: (path) => this.integrator.takenByCommit(path),
+    takenByCommit: (path, space) => this.integrator.takenByCommit(path, space),
   });
   private relay!: Relay;
   runner!: Runner;
@@ -466,7 +466,7 @@ export class Host implements HostPorts, HostServed {
     followedTo: (turn, rec, to) => this.desk.closing.followedTo(turn, rec, to),
     leadUnheld: (rec) => this.desk.sessions.leadUnheld(rec),
     holdsUnwritten: (rec) => this.desk.saving.holdsUnwritten(rec),
-    takenByCommit: (path) => this.integrator.takenByCommit(path),
+    takenByCommit: (path, space) => this.integrator.takenByCommit(path, space),
     commitSoon: (path) => this.outsideFiles.soon(path),
   });
   /** Files changed by the app (file-edits.ts): given the host, and these of its own. */
@@ -1589,9 +1589,9 @@ export class Host implements HostPorts, HostServed {
     return this.spaceMoves.moveToSpace(path, target);
   }
 
-  /** A rename or move of files in spaces (0069): each stays in its space, at its new path. */
-  carrySpaces(turn: Turn, from: string, to: string, isFolder: boolean): Promise<void> {
-    return this.spaceMoves.carrySpaces(turn, from, to, isFolder);
+  /** A rename or move of files in spaces (0069), with what goes with them: each stays in its space, at its new path. */
+  carrySpaces(turn: Turn, moves: readonly (readonly [string, string])[]): Promise<void> {
+    return this.spaceMoves.carrySpaces(turn, moves);
   }
 
   /** Merge commits as every device does (see merging.ts), reading files with this host's document types (integrate.ts). */

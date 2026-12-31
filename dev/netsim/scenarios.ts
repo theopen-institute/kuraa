@@ -10,6 +10,8 @@ export interface Pair {
   joiner: Machine;
   /** The workspace's server, joined before the link is made, so the link names it (0850); with a public address. */
   server?: Machine;
+  /** Where the joiner is a new device again, after its first is lost (`then: 'recovers'`). */
+  again?: Machine;
 }
 
 /** The server's address on the sim's internet. */
@@ -26,6 +28,12 @@ export interface Scenario {
   joinAfterS?: number;
   /** The workspace's size: files of random bytes (git cannot compress them) making it about this many MB. */
   workspaceMB?: number;
+  /**
+   * What is done once the joiner is in, timed in the join's place and held to `expect`: `another-workspace`, the owner
+   * makes a second workspace and its server is asked to join that; `recovers`, the joiner's device is lost, and on a new
+   * one (`again`) their identity is looked for with their recovery key and a new link of the owner's (0828).
+   */
+  then?: 'another-workspace' | 'recovers';
   /** What the design promises: a join within `withinS`, or none (and why not), the person told what `says` matches. */
   expect: { joins: true; withinS: number } | { joins: false; why: string; says?: RegExp };
 }
@@ -181,6 +189,47 @@ export const scenarios: Scenario[] = [
     workspaceMB: 30,
     // 30 MB at 2 Mbit/s is two minutes on the wire.
     expect: { joins: true, withinS: 300 },
+  },
+  {
+    name: 'second-workspace-server',
+    about: 'The owner behind a carrier\'s NAT, someone on a phone hotspot in their workspace: a second one is made, and the server joins it',
+    build(net) {
+      const carrier = net.router('r-carrier', 'home', `11.0.1.${++routers}`, '100.64.1');
+      return {
+        owner: net.behind('owner', home(net, 'r-a', 'home', carrier)),
+        joiner: net.behind('joiner', home(net, 'r-b', 'random'), { delayMs: 60, jitterMs: 20, lossPct: 1 }),
+        server: net.publicMachine('server', [SERVER]),
+      };
+    },
+    then: 'another-workspace',
+    expect: { joins: true, withinS: 20 },
+  },
+  {
+    name: 'recover-on-hotspot',
+    about: 'Someone in the workspace loses their device, and finds their identity from a phone hotspot with their recovery key and a link',
+    build(net) {
+      return {
+        owner: net.behind('owner', home(net, 'r-a', 'home')),
+        joiner: net.behind('joiner', home(net, 'r-b', 'home')),
+        again: net.behind('again', home(net, 'r-c', 'random')),
+      };
+    },
+    then: 'recovers',
+    expect: { joins: true, withinS: 45 },
+  },
+  {
+    name: 'recover-on-hotspot-server',
+    about: 'As recover-on-hotspot, the workspace with a server, which someone who is none of its own people is found by too',
+    build(net) {
+      return {
+        owner: net.behind('owner', home(net, 'r-a', 'home')),
+        joiner: net.behind('joiner', home(net, 'r-b', 'home')),
+        server: net.publicMachine('server', [SERVER]),
+        again: net.behind('again', home(net, 'r-c', 'random')),
+      };
+    },
+    then: 'recovers',
+    expect: { joins: true, withinS: 45 },
   },
 ];
 

@@ -41,8 +41,11 @@ export const MEETING_PROTOCOL = 'kuraa-meet/1';
 const PURPOSE = 'kuraa-meeting';
 /** How long one exchange may take once connected. */
 const EXCHANGE_MS = 20_000;
-/** How long a device looks for servers at the meeting point, and waits on their answers. */
-export const MEETING_LOOK_MS = 30_000;
+/**
+ * How long a device looks for servers at the meeting point, and waits on their answers: longer than HyperDHT tries to open
+ * a connection between a phone hotspot and a home (1130: some 35 s, by chance among its ports), which ends it itself.
+ */
+export const MEETING_LOOK_MS = 40_000;
 /** Asks a server answers from one address in a minute. */
 const PER_MINUTE = 10;
 /** How often a server announces its people's topics again: well inside the DHT's twenty minutes. */
@@ -145,7 +148,7 @@ export interface MeetingListenOptions {
 
 /** A server at the meeting point: its people's topics announced, and the holders of their backup keys answered. */
 export interface MeetingPoint {
-  /** Its people's topics announced again, as they are now (a person paired, or a log that names a new backup key). */
+  /** Its people's topics as they are now (a person paired or let in, a log that names a new backup key): those new announced, those no longer its taken back. */
   refresh(): Promise<void>;
   close(): Promise<void>;
 }
@@ -197,22 +200,34 @@ export async function listenAtMeeting(o: MeetingListenOptions): Promise<MeetingP
   await server.listen(o.keyPair);
 
   // Its people's topics, and its workspaces' meeting places, announced under its key pair; one no longer its taken back.
+  // As they change, only those not announced yet (or that could not be); every few minutes, each again.
   let announced = new Set<string>();
+  let failing = false;
   let closed = false;
   let refreshing: Promise<void> = Promise.resolve();
-  const announce = async () => {
+  const announce = async (again: boolean) => {
     const topics = [
       ...(await o.backups().catch(() => [])).filter(isHexKey).map(meetingTopic),
       ...(await (o.places?.() ?? Promise.resolve([])).catch(() => [] as { workspace: string; backup: string }[])).filter((p) => isHexKey(p.backup)).map((p) => meetingPlaceOf(p.workspace, p.backup)),
     ];
     const now = new Set(topics.map((t) => t.toString('hex')));
-    await Promise.all([...now].map((t) => dht.announce(Buffer.from(t, 'hex'), o.keyPair).finished().catch((e: Error) => o.log?.(`meeting point: not announced (${e.message})`))));
-    await Promise.all([...announced].filter((t) => !now.has(t)).map((t) => dht.unannounce(Buffer.from(t, 'hex'), o.keyPair).catch(() => undefined)));
-    announced = now;
+    const before = announced;
+    announced = new Set([...now].filter((t) => before.has(t)));
+    const failed: string[] = [];
+    await Promise.all([...now].filter((t) => again || !before.has(t)).map((t) => dht.announce(Buffer.from(t, 'hex'), o.keyPair).finished()
+      .then(() => void announced.add(t), (e: Error) => {
+        announced.delete(t);
+        failed.push(e.message);
+      })));
+    // Tried again at each look, on a network that stops UDP too: said as it begins.
+    if (failed.length && !failing) o.log?.(`meeting point: ${failed.length} not announced (${failed[0]})`);
+    failing = failed.length > 0;
+    await Promise.all([...before].filter((t) => !now.has(t)).map((t) => dht.unannounce(Buffer.from(t, 'hex'), o.keyPair).catch(() => undefined)));
   };
-  const refresh = () => (refreshing = refreshing.then(() => (closed ? undefined : announce())));
+  const inTurn = (again: boolean) => (refreshing = refreshing.then(() => (closed ? undefined : announce(again))));
+  const refresh = () => inTurn(false);
   await refresh();
-  const timer = setInterval(() => void refresh(), ANNOUNCE_MS);
+  const timer = setInterval(() => void inTurn(true), ANNOUNCE_MS);
   timer.unref?.();
   return {
     refresh,
@@ -365,7 +380,7 @@ export async function askMeetingAt(at: string, id: string, recovery: { secretKey
   const xwingPair = backupXwingOf(recovery);
   const dht = await useDht(o.bootstrap?.map(bootstrapNode));
   try {
-    const sealed = await askOne(dht, Buffer.from(at, 'hex'), backupPair.publicKey.toString('hex'), backupPair.secretKey, o.ms ?? EXCHANGE_MS);
+    const sealed = await askOne(dht, Buffer.from(at, 'hex'), backupPair.publicKey.toString('hex'), backupPair.secretKey, o.ms ?? MEETING_LOOK_MS);
     return sealed ? opened(sealed, id, backupPair.publicKey.toString('hex'), xwingPair) : null;
   } finally {
     backupPair.secretKey.fill(0);
@@ -385,7 +400,7 @@ function opened(sealed: string, id: string, backup: string, xwingPair: { publicK
   }
 }
 
-/** One server asked, as the backup key's holder: its sealed answer, or null (none, refused, not reached). */
+/** One server asked, as the backup key's holder: its sealed answer, or null (none, refused, not reached within `ms`). */
 function askOne(dht: HyperDHT, at: Buffer, backup: string, secret: Buffer, ms: number): Promise<string | null> {
   return new Promise((done) => {
     const socket = dht.connect(Buffer.from(at));
@@ -397,7 +412,7 @@ function askOne(dht: HyperDHT, at: Buffer, backup: string, secret: Buffer, ms: n
       socket.destroy();
       done(sealed);
     };
-    const timer = setTimeout(() => end(null), Math.min(ms, EXCHANGE_MS));
+    let timer = setTimeout(() => end(null), ms);
     timer.unref?.();
     socket.on('error', () => end(null));
     const ch = channelOn(socket, (m) => {
@@ -406,6 +421,10 @@ function askOne(dht: HyperDHT, at: Buffer, backup: string, secret: Buffer, ms: n
     }, () => end(null));
     void socket.opened.then((open) => {
       if (!open || !socket.handshakeHash) return end(null);
+      if (settled) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => end(null), Math.min(ms, EXCHANGE_MS));
+      timer.unref?.();
       // The secret used now, while it is in hand: asked over this connection alone.
       ch.send({ t: 'ask', backup, proof: xeddsaSign(secret, askMessage(socket.handshakeHash, backup)).toString('hex') } satisfies Ask);
     }, () => end(null));

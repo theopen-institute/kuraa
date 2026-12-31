@@ -369,6 +369,8 @@ export interface ServerRole {
   prepare(dir: string): Promise<void>;
   /** A request to its API (under /hub/api/, the access code checked): true where it answered; joining is the hub's. */
   api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean>;
+  /** The people of a workspace of its may have changed (1130), or one began to sync: whom it waits for at their meeting places. */
+  peopleChanged?(): void;
   /** The hub closing: what it does while it runs stopped. */
   stop(): void;
   /**

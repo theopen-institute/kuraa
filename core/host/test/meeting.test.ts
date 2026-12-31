@@ -5,7 +5,7 @@ import crypto from 'hypercore-crypto';
 import HyperDHT from 'hyperdht';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import Protomux from 'protomux';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { backupKeyOf, backupOf } from '../src/peers/backupKey.js';
 import { backupXwingOf } from '../src/peers/backupXwing.js';
 import { incept, resolve } from '../src/peers/kel.js';
@@ -82,6 +82,42 @@ describe('the meeting point (0806, step 2)', () => {
     const both = together(found.map((f) => ({ ...f, met: { ...f.met, workspaces: [workspace(1, f.met.server.key)] } })))!;
     expect(both.workspaces).toHaveLength(1);
     expect([both.workspaces[0]!.src.from.key, ...both.workspaces[0]!.also.map((d) => d.key)].sort()).toEqual([one.key, two.key].sort());
+  }, 60_000);
+
+  // 1130: someone let in was waited for from the next look only, up to a minute later (ten, at a server): the device they
+  // lost had announced their place and was gone, and a new one asked it alone.
+  it('waits for someone new once told, and no longer for someone gone', async () => {
+    const ada = identity();
+    const bo = identity();
+    let people = [ada];
+    const signing = crypto.keyPair();
+    const key = signing.publicKey.toString('hex');
+    const point = await listenAtMeeting({
+      bootstrap: servers,
+      keyPair: meetKeyPair(signing.secretKey),
+      backups: async () => people.map((p) => p.backup),
+      answer: async (b) => {
+        const who = people.find((p) => p.backup === b);
+        return who ? { met: { person: who.id, name: 'x', events: who.events, workspaces: [workspace(1, key)], you: null, server: { key, name: 'S' } }, sealTo: who.xwing } : null;
+      },
+    });
+    points.push(point);
+    expect(await askMeetingPoint(bo.id, bo.recovery, { bootstrap: device, ms: 5_000 })).toEqual([]);
+    people = [bo];
+    await point.refresh();
+    expect((await askMeetingPoint(bo.id, bo.recovery, { bootstrap: device, ms: 20_000 })).map((f) => f.met.server.key)).toEqual([key]);
+    expect(await askMeetingPoint(ada.id, ada.recovery, { bootstrap: device, ms: 5_000 })).toEqual([]);
+  }, 60_000);
+
+  // 1130: on a network that stops UDP none could be announced, and all were taken for announced, for ten minutes.
+  it('announces at its next look what it could not', async () => {
+    const ada = identity();
+    const failing = vi.spyOn(HyperDHT.prototype, 'announce').mockImplementation(() => ({ finished: () => Promise.reject(new Error('Too few nodes responded')) }) as never);
+    const s = await server(ada).finally(() => failing.mockRestore());
+    const point = points.at(-1)!;
+    expect(await askMeetingPoint(ada.id, ada.recovery, { bootstrap: device, ms: 5_000 })).toEqual([]);
+    await point.refresh();
+    expect((await askMeetingPoint(ada.id, ada.recovery, { bootstrap: device, ms: 20_000 })).map((f) => f.met.server.key)).toEqual([s.key]);
   }, 60_000);
 
   it('believes no server whose log is not the recovery key’s identity, or does not name its backup key now', async () => {

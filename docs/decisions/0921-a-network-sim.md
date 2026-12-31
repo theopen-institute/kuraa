@@ -6,7 +6,7 @@ changes: [0238, 0836]
 # 0921 · A network sim: devices on networks of their own, joining
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0996](0996-a-joins-wait-and-its-report.md) and [1119](1119-people-simulated.md).
+> Changed by [0996](0996-a-joins-wait-and-its-report.md), [1119](1119-people-simulated.md) and [1130](1130-a-dht-node-kept-once-and-places-announced-at-once.md).
 <!-- /made -->
 
 > Changes [0238](0238-tests-for-real-questions.md): a kind of test of its own, heavier than the integration project,

@@ -106,12 +106,14 @@ describe('a DHT node another device names', () => {
     const server = 'cd'.repeat(32);
     try {
       const added: { host: string; port: number }[] = [];
-      const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => ({ addNode: (n: { host: string; port: number }) => void added.push(n) }), isServerDevice: (k) => k === server, dialThisComputer: () => false });
+      const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => ({ toArray: () => added, addNode: (n: { host: string; port: number }) => void added.push(n) }), isServerDevice: (k) => k === server, dialThisComputer: () => false });
       const hello = (dht: string) => ({ type: 'hello', dht }) as unknown as Parameters<HintsStore['noteHints']>[1];
       store.noteHints(KEY, hello('127.0.0.1:49737'));
       store.noteHints(KEY, hello('8.8.8.8:49737'));
       store.noteHints(server, hello('0.0.0.0:49737'));
       store.noteHints(server, hello('224.0.0.1:49737'));
+      store.noteHints(server, hello('8.8.4.4:49737'));
+      // Said in every hello, and kept once (1130): dht-rpc keeps the same address again each time it is given.
       store.noteHints(server, hello('8.8.4.4:49737'));
       await new Promise((r) => setTimeout(r, 50));
       expect(added).toEqual([{ host: '8.8.4.4', port: 49737 }]);
@@ -127,7 +129,7 @@ describe('a DHT node another device names', () => {
     try {
       const startFrom = async (dialThisComputer: boolean) => {
         const added: { host: string; port: number }[] = [];
-        const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => ({ addNode: (n: { host: string; port: number }) => void added.push(n) }), isServerDevice: (k) => k === server, dialThisComputer: () => dialThisComputer });
+        const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => ({ toArray: () => added, addNode: (n: { host: string; port: number }) => void added.push(n) }), isServerDevice: (k) => k === server, dialThisComputer: () => dialThisComputer });
         store.noteHints(server, ({ type: 'hello', dht: '127.0.0.1:49737' }) as unknown as Parameters<HintsStore['noteHints']>[1]);
         await new Promise((r) => setTimeout(r, 50));
         return added;

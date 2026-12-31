@@ -210,6 +210,11 @@ export class Hub implements HubServed, HubParts {
   /** Your settings key, from one computer of yours to another (0454). */
   private settingsKeys: SettingsKeys | null = null;
   private readonly yoursSoon = new NotedSoon(() => this.yours?.note());
+  /** The meeting places (0828) as a workspace's people change (1130): someone let in is waited for from then on. */
+  private readonly placesSoon = new NotedSoon(() => {
+    if (this.meeting) void this.meeting.refresh().catch((e: Error) => this.log(`meeting places: ${e.message}`));
+    else this.o.server?.peopleChanged?.();
+  });
   /** The server keeping your identity kept among your servers and handed your workspaces (0697), hourly. */
   private accountTimer: ReturnType<typeof setInterval> | undefined;
   /**
@@ -1051,7 +1056,10 @@ export class Hub implements HubServed, HubParts {
       // a workspace here, or your store, says whose the computer that sealed it was, and that may come after the store's
       // last change; waited for a minute then, where it was never asked again (CI of 28 December).
       void this.settingsKeys?.sync();
-    }, listedChanged: () => this.yoursSoon.changed() };
+    }, listedChanged: () => {
+      this.yoursSoon.changed();
+      this.placesSoon.changed();
+    } };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
@@ -2007,6 +2015,7 @@ export class Hub implements HubServed, HubParts {
     this.o.server?.stop();
     this.forks.close();
     this.yoursSoon.close();
+    this.placesSoon.close();
     clearInterval(this.accountTimer);
     await this.reports.stop();
     this.giving.accountServer.stop();

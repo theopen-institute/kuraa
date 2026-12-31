@@ -326,6 +326,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       await settingsKept.forget(workspace);
       void meeting?.refresh().catch(() => undefined);
     },
+    // Someone let in, or a workspace joined (1130): waited for at its meeting place from then on.
+    peopleChanged: () => void meeting?.refresh().catch(() => undefined),
   });
   // Updating itself to each release (--auto-update, 0284): said in its hellos from the first, so a device about to
   // update to a release that changes the protocol does not hold it back for this server, which follows (0293).

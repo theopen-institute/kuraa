@@ -1039,7 +1039,7 @@ export class Host implements HostPorts, HostServed {
     await this.serial(async (turn) => {
       for (const rec of this.desk.records.values()) {
         try {
-          // Typed here, and not held by the device that leads it (gone a moment ago): no one else's to write (1124).
+          // Typed here, and not held by the device that leads it (gone a moment ago): no one else's to write (1125).
           await this.desk.sessions.leadUnheld(rec);
           await this.flushNow(turn, rec);
           await this.commitNow(turn, rec);

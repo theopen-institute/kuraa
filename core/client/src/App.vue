@@ -1135,12 +1135,19 @@ const roomsService: RoomsService = {
 const { tabPlace, keepPlace, keepDocumentPlace, placeOf, folderScrolled, carryInto, holdLayout, panesOf } = useTabPlaces({
   keepPlaces: () => docs.keepPlaces(),
   own: ownWindow,
+  followed: () => (followedTo = shownNow()),
 });
 // At a phone's width (0294): the drawer goes once the active pane shows something else, but not for another workspace
 // chosen in it, which stays open to go on in. What its panes show as it opens (as kept for it, tabs of files gone
 // closed, a blank page where nothing is open) is not something opened from the drawer: until you next touch or type
 // once its files are listed (the drawer opened sooner closed under the finger as a kept tab of a file gone went).
 let workspaceOpening = false;
+/** What the active pane shows since a rename its tabs followed, until it next shows something else. */
+let followedTo: string | null = null;
+function shownNow(): string {
+  const t = tabOf(layout.value.active);
+  return `${layout.value.active}|${t ? JSON.stringify(L.targetOf(t)) : ''}`;
+}
 const touched = () => {
   if (workspace.value) workspaceOpening = false;
 };
@@ -1148,12 +1155,12 @@ for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(
 onBeforeUnmount(() => {
   for (const kind of ['pointerdown', 'keydown'] as const) window.removeEventListener(kind, touched, true);
 });
-watch(() => {
-  const t = tabOf(layout.value.active);
-  return { of: panesOf.value, shown: `${layout.value.active}|${t ? JSON.stringify(L.targetOf(t)) : ''}` };
-}, (now, was) => {
+watch(() => ({ of: panesOf.value, shown: shownNow() }), (now, was) => {
+  // Nor the document shown under another name, renamed by anyone (1125): the drawer, opened to go elsewhere, stays.
+  const followed = now.shown === followedTo;
+  followedTo = null;
   if (now.of !== was.of) workspaceOpening = true;
-  if (workspaceOpening || now.shown === was.shown) return;
+  if (workspaceOpening || followed || now.shown === was.shown) return;
   // Nor is the blank page, whenever it comes: by itself, once the host has said you may make a file.
   const p = path.value;
   if (p && drafts.value.has(p) && !askedDrafts.value.has(p)) return;

@@ -30,9 +30,9 @@ export interface OutsidePort {
   /** Where a room's file went in the file browser, where that can be told (room-closing.ts, 0800). */
   movedOutside(rec: RoomRecord): Promise<string | null>;
   closeGone(rec: RoomRecord, to: string | null): void;
-  /** A room another device leads, its file renamed by a commit (room-closing.ts, 1124). */
+  /** A room another device leads, its file renamed by a commit (room-closing.ts, 1125). */
   followedTo(turn: Turn, rec: RoomRecord, to: string): Promise<void>;
-  /** A room another device leads led here, where what it reads is not held there (room-sessions.ts, 1124). */
+  /** A room another device leads led here, where what it reads is not held there (room-sessions.ts, 1125). */
   leadUnheld(rec: RoomRecord): Promise<boolean>;
   /** Whether a room this device leads holds edits its files do not: its text, or what features keep beside it (saving.ts). */
   holdsUnwritten(rec: RoomRecord): Promise<boolean>;
@@ -191,8 +191,8 @@ export class OutsideChanges {
   /**
    * A room's file gone, its folder still there: deleted outside the app (the file browser, another program), or renamed
    * or deleted by a commit (another device's, a push, git outside the app). Edits are never lost with it (1000 A3):
-   * - in a room another device leads, what was typed here and that one does not hold makes it led here (1124);
-   * - renamed by a commit, edits not yet written go with it, merged with what the file says there (folderGone, 1124);
+   * - in a room another device leads, what was typed here and that one does not hold makes it led here (1125);
+   * - renamed by a commit, edits not yet written go with it, merged with what the file says there (folderGone, 1125);
    * - else edits not yet written (told by what the room holds, not by `dirty`: edits that came to nothing are none) are
    *   written, and the file with them, its people told so (flushNow);
    * - edits written and in no commit are kept beside where the file was, the room closed and its people sent there;

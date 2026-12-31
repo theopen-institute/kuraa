@@ -36,7 +36,7 @@ export interface RoomClosingPort {
   parsedOf(rec: RoomRecord, doc: ParsedDocument['doc']): ParsedDocument;
   /** This person's own files beside a room another device leads, written and committed (saving.ts). */
   writeOwn(turn: Turn, rec: RoomRecord): Promise<void>;
-  /** A room another device leads led here, where what it reads is not held there (room-sessions.ts, 1124). */
+  /** A room another device leads led here, where what it reads is not held there (room-sessions.ts, 1125). */
   leadUnheld(rec: RoomRecord): Promise<boolean>;
 }
 
@@ -54,7 +54,7 @@ export class RoomClosing {
     const rec = this.port.rooms().at(branch, path);
     const key = rec?.key ?? recordKey(branch, path);
     if (rec) {
-      // Led by another device: what was typed here and that one does not hold is written here (1124); and this person's
+      // Led by another device: what was typed here and that one does not hold is written here (1125); and this person's
       // own beside it, which only their device writes (0082).
       if (!(await this.port.leadUnheld(rec)) && !leads(rec)) await this.port.writeOwn(turn, rec);
       // Written and committed until the file holds all the room does (0136): a commit is several git commands
@@ -214,7 +214,7 @@ export class RoomClosing {
   }
 
   /**
-   * What a room holds (`text`, a change of `was`) written to where its file went, `to` (1124): over the file as it was,
+   * What a room holds (`text`, a change of `was`) written to where its file went, `to` (1125): over the file as it was,
    * else merged with what it says there (as commits are, 0222: what met is kept, to choose from). False where that is not for this
    * room to write: no text there, or read by others than the room was opened for.
    */

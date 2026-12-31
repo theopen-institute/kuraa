@@ -36,7 +36,7 @@ const OPTIONS = {
   tokenize: split,
   processTerm: (t: string) => t || null,
   // What was taken away is cleaned out of the index in one go, not in steps with waits between (as it does by itself): a
-  // document added in a wait changes the tree under it, which throws, and it never cleans again (1124). When: as by itself.
+  // document added in a wait changes the tree under it, which throws, and it never cleans again (1125). When: as by itself.
   autoVacuum: { batchSize: Infinity, minDirtCount: 20, minDirtFactor: 0.1 },
   searchOptions: {
     tokenize: (s: string) => [s],

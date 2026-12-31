@@ -1251,7 +1251,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     for (const id of all) expect(sorted(nc.get(id)!), id).toEqual(sorted(pc.get(id)!));
   });
 
-  it('writes what arrives one by one with every commit after its parents and its files, whatever order it comes in (1124)', async () => {
+  it('writes what arrives one by one with every commit after its parents and its files, whatever order it comes in (1125)', async () => {
     const dir = history();
     for (let i = 0; i < 12; i++) git(dir, 'commit', '-q', '--allow-empty', '-m', `more ${i}`);
     const n = new LibgitRepository(lg!, dir);

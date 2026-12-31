@@ -234,7 +234,7 @@ export class RoomSessions {
 
   /**
    * A room another device leads, about to close here (its file renamed or deleted, the app stopping), holding what that
-   * device does not (1124: typed here as it went): led here now, so that it is written as any room led here is. Waited
+   * device does not (1125: typed here as it went): led here now, so that it is written as any room led here is. Waited
    * for by nothing: what a commit still to come changed is merged in git. In the workspace's turn. Whether it is.
    */
   async leadUnheld(rec: RoomRecord): Promise<boolean> {

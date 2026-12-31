@@ -371,7 +371,7 @@ export interface RoomsAcross extends PeerRooms {
   handedOver(name: string): void;
   /** A named version made by the device leading a room: its commit, or null. */
   askVersion(name: string, message: string): Promise<string | null>;
-  /** Whether all a room here reads is another device's to write: the one leading its session says it holds it (1124). */
+  /** Whether all a room here reads is another device's to write: the one leading its session says it holds it (1125). */
   heldByLeader(name: string): Promise<boolean>;
   /** A room's file is for other readers now than those of the space it `was` in (null: the workspace's own) (1000 A17). */
   readersChanged(name: string, was: string | null): void;
@@ -1314,7 +1314,7 @@ export class Rooms implements RoomsAcross {
   }
 
   /**
-   * Whether all a room here reads is another device's to write (1124): the one leading its session, asked, says it
+   * Whether all a room here reads is another device's to write (1125): the one leading its session, asked, says it
    * holds it; or this person may not change the file. Not where the holder is gone, or does not answer: what was typed
    * here a moment before may be nowhere else. Another device in the session holding it is no answer: it may be asking the same.
    */

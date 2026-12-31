@@ -179,7 +179,7 @@ describe('the index of words (0154)', () => {
     expect(back.search([{ terms: ['kelp'] }])).toEqual(w.search([{ terms: ['kelp'] }]));
   });
 
-  it('cleans out what was taken away while more is added, with nothing thrown, and is found right after (1124)', async () => {
+  it('cleans out what was taken away while more is added, with nothing thrown, and is found right after (1125)', async () => {
     const thrown: unknown[] = [];
     const heard = (e: unknown) => void thrown.push(e);
     process.on('unhandledRejection', heard);

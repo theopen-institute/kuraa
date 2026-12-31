@@ -173,7 +173,7 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
     await host.requireWritable();
     if (isFolder) await host.dropRoomsUnder(turn, from, to);
     else await host.dropRoom(turn, from, to);
-    // Looked for now, in the turn: a comment made a moment before is written as its room closes (1124).
+    // Looked for now, in the turn: a comment made a moment before is written as its room closes (1125).
     const companions = companionsNow();
     noClash(companions);
     // Asked before the spaces' files are carried to where they go.

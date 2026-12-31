@@ -457,7 +457,7 @@ describe('one leader per session (0077)', () => {
   });
 
   // What was written on a device that does not lead the session, and that the one that leads never had (its network just
-  // gone): in no file but this device's room, which a rename or a deletion here closes (1124).
+  // gone): in no file but this device's room, which a rename or a deletion here closes (1125).
   const ask = async (d: Device, path: string, init: RequestInit = {}) => {
     const r = await fetch(d.host.url + path, { ...init, headers: { authorization: `Bearer ${d.host.token}`, 'content-type': 'application/json' } });
     expect(r.status, await r.clone().text()).toBeLessThan(300);
@@ -483,7 +483,7 @@ describe('one leader per session (0077)', () => {
     return { net, leader, other, two };
   }
   for (const how of ['cut', 'silent'] as const) {
-    it(`a document renamed on a device that does not lead it keeps what was typed there, the one that leads ${how === 'cut' ? 'cut off' : 'gone with no word'} (1124)`, async () => {
+    it(`a document renamed on a device that does not lead it keeps what was typed there, the one that leads ${how === 'cut' ? 'cut off' : 'gone with no word'} (1125)`, async () => {
       const { other } = await apart(how);
       await ask(other, '/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'notes.md', to: 'renamed.md' }) });
       expect(count(named(other, 'renamed.md'), 'Only here: ')).toBe(1);
@@ -492,14 +492,14 @@ describe('one leader per session (0077)', () => {
     }, 60_000);
   }
 
-  it('a document deleted on a device that does not lead it, and put back, keeps what was typed there, the one that leads cut off (1124)', async () => {
+  it('a document deleted on a device that does not lead it, and put back, keeps what was typed there, the one that leads cut off (1125)', async () => {
     const { other } = await apart('cut');
     const { undo } = await ask(other, '/api/files?path=notes.md', { method: 'DELETE' });
     await ask(other, '/api/files/restore', { method: 'POST', body: JSON.stringify({ undo }) });
     expect(count(file(other), 'Only here: ')).toBe(1);
   }, 60_000);
 
-  it('a rename that comes while the document is being typed in takes what was typed with it, and leaves no second document (1124)', async () => {
+  it('a rename that comes while the document is being typed in takes what was typed with it, and leaves no second document (1125)', async () => {
     const { net, devices } = await workspace(2);
     const [leader, other] = byKey(devices[0]!, devices[1]!);
     const one = await person(leader, ADA);
@@ -524,7 +524,7 @@ describe('one leader per session (0077)', () => {
     }
   }, 90_000);
 
-  it('what someone marked stays theirs as their document moves to another device’s session and the app stops (1124)', async () => {
+  it('what someone marked stays theirs as their document moves to another device’s session and the app stops (1125)', async () => {
     const { net, devices } = await workspace(2, {}, undefined, MARKS);
     const people = await Promise.all(devices.map((d) => person(d, d === devices[0] ? ADA : BO)));
     await until(async () => {

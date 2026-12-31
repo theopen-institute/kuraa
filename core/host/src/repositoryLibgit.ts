@@ -166,7 +166,7 @@ function onePacking(run: () => Promise<void>): Promise<void> {
 }
 
 /**
- * Objects in the order they are written one by one (unpack, 1124): files and folders, then commits, each after its
+ * Objects in the order they are written one by one (unpack, 1125): files and folders, then commits, each after its
  * parents. Whatever reads the history meanwhile finds a commit here only with all it stands on.
  */
 export function heldFirst(objects: ReadonlyMap<string, { type: string; data: Buffer }>): string[] {

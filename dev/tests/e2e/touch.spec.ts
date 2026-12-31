@@ -1038,7 +1038,30 @@ test('tabs where one pane is seen at a time (0343, 0406): none with one, as on a
   await expect(page.locator('.pane-group:not(.active)').getByTestId('editor')).toContainText('The Dogwood text.');
 });
 
-test('three comments on one paragraph each open where they are tapped (1124): their marks are as far apart as they are tall', async ({ page }) => {
+test('the sidebar opened over a document stays as someone renames that document elsewhere (1125)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const [path, to, other] = [`stays-${id}.md`, `stayed-${id}.md`, `stay-other-${id}.md`];
+  for (const p of [path, other]) expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content: `---\ntitle: ${p}\n---\n\nThe tide was out, says ${p}.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`file:${path}`).tap();
+  await expect(page.getByTestId('editor')).toContainText(`says ${path}`);
+  await page.getByTestId('show-navigation').tap();
+  // (The grip at the edge is there only while the sidebar is not.)
+  const grip = page.getByTestId('nav-grip');
+  await expect(grip).toBeHidden();
+  expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: path, to }) })).status).toBe(200);
+  // Followed in the list, and the list still there to choose from.
+  await expect(page.getByTestId(`file:${to}`)).toBeVisible();
+  await page.waitForTimeout(600);
+  await expect(grip).toBeHidden();
+  // Another chosen from it: it goes, as ever.
+  await page.getByTestId(`file:${other}`).tap();
+  await expect(page.getByTestId('editor')).toContainText(`says ${other}`);
+  await expect(grip).toBeVisible();
+});
+
+test('three comments on one paragraph each open where they are tapped (1125): their marks are as far apart as they are tall', async ({ page }) => {
   const by = { name: 'Toucher', email: 't@example.org', color: '#3366aa' };
   expect((await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on: true, by }) })).status).toBe(200);
   try {
@@ -1055,8 +1078,9 @@ test('three comments on one paragraph each open where they are tapped (1124): th
     for (const [i, word] of words.entries()) {
       await editor.locator('p', { hasText: 'The end.' }).tap();
       await editor.locator('p', { hasText: word }).evaluate((p, w) => {
-        const node = p.firstChild!.nodeType === 3 ? [...p.childNodes].flatMap((n) => (n.nodeType === 3 ? [n] : [...n.childNodes])) : [...p.querySelectorAll('*')].flatMap((n) => [...n.childNodes]).filter((n) => n.nodeType === 3);
-        const text = node.find((n) => n.textContent!.includes(w))!;
+        const texts = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+        let text = texts.nextNode()!;
+        while (!text.textContent!.includes(w)) text = texts.nextNode()!;
         const from = text.textContent!.indexOf(w);
         document.getSelection()!.setBaseAndExtent(text, from, text, from + w.length);
       }, word);

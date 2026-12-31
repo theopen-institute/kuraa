@@ -1292,7 +1292,7 @@ function drawFeatures() {
   const right = box.clientWidth + box.scrollLeft - 2;
   const least = coarse.value ? TOUCH_MARK : MARK_WIDTH;
   const wide = Math.max(least, right - left - 12);
-  // As far apart as they are tall there, too (1124): nearer, a tap on one was its neighbour's.
+  // As far apart as they are tall there, too (1125): nearer, a tap on one was its neighbour's.
   margin.value = marginLayout(items, coarse.value ? TOUCH_MARK : undefined).map((m) => ({ ...m, left: Math.max(0, Math.min(left, right - (m.kind === 'tag' ? wide : least))), room: wide }));
   // (A document you may not change, too: what is yours to say about it, features offer where they have your state.) Only while
   // the editor has the focus: typing elsewhere (a feature's panel), the selection stays, but what to do with it is done.

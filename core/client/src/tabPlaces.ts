@@ -31,6 +31,8 @@ export interface TabPlacesContext {
   keepPlaces: () => void;
   /** This window was opened for one thing (1016): its panes, and where you were in them, are its own, not the workspace's. */
   own?: { id: string; workspace?: string; shows: L.TabTarget } | null;
+  /** Told once the tabs have followed a file or folder renamed or moved: what they show is as it was, under another name. */
+  followed?: () => void;
 }
 
 /** Gives the window's shared state the tabs following a rename and the panes kept (followRename, keepLayout). */
@@ -106,6 +108,7 @@ export function useTabPlaces(ctx: TabPlacesContext) {
       tabPlaces.delete(key);
       keepPlace(placeKey(m.tab, m.to), place);
     }
+    ctx.followed?.();
   }
   /**
    * A document's place to put back as its tab shows it: the focus with it only in the active pane, which is the one

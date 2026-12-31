@@ -89,7 +89,7 @@ import { openBlock, sealBlock, type EpochKey } from '../signer.js';
 import { splitSignature, sshSigner } from '../signing.js';
 import { checkReached } from './objectCheck.js';
 import { letGoListFor, type LetGoItem, type WholeCopies } from './letGo.js';
-import { frame, NO_ANSWER, Reader, type PackSource, outgoing } from './packs.js';
+import { endSent, frame, NO_ANSWER, Reader, type PackSource, outgoing } from './packs.js';
 import type { PeerLink } from './link.js';
 import { CARRY_MOST } from './sealedPacks.js';
 import type { CopyProgress } from './copyProgress.js';
@@ -1066,10 +1066,7 @@ export class SealedRefs {
         await send(stream, frame({ sizes: bodies.map((b) => b?.length ?? null), ...(from ? { from } : {}) }));
         for (const [i, b] of bodies.entries()) if (b) await send(stream, i === 0 && from ? b.subarray(from) : b);
       }
-      await new Promise<void>((done) => {
-        stream.once('finish', done).once('close', done);
-        stream.end();
-      });
+      await endSent(stream);
     } catch (e) {
       if (stream.destroyed || stream.writableEnded) return;
       stream.end(frame({ error: (e as Error).message.slice(0, 500) }));

@@ -91,7 +91,8 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
     const plan = (dir: string) => (existsSync(join(dir, 'plan.md')) ? readFileSync(join(dir, 'plan.md'), 'utf8') : '');
     await until(() => plan(dirB).includes('Friday'), 30_000, 'the plan on Bo’s device by pack logs');
     expect(Object.keys(ownLogs(dirA)).length).toBeGreaterThan(0);
-    expect([...chainsOf(dirA), ...chainsOf(dirB)]).toEqual([]);
+    // (On Bo's device his own may be begun: what joins him to the workspace is not told to keep to logs.)
+    expect(chainsOf(dirA)).toEqual([]);
     await a.close();
     await b.close();
     // Started again as they are now: each begins its chain of the space and of the workspace's history.

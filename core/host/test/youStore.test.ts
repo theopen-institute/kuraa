@@ -359,8 +359,7 @@ describe('your settings’ workspace (0205)', () => {
     await until(async () => (await desktopAgain.read())?.name === 'Ada', 60_000, 'the desktop to take the laptop’s settings');
     expect((await desktopAgain.host!.host.peers!.node.identity.workspace())?.id).toBe(src.workspace.id);
     await until(async () => (await desktopAgain.read())?.editorsOff?.[0] === 'text', 20_000, 'what the desktop had filled in');
-    await until(() => !existsSync(`${desktopDir}.taking.json`), 20_000, 'nothing awaited any longer');
-    expect(desktopAgain.arriving).toBe(false);
+    await until(() => !existsSync(`${desktopDir}.taking.json`) && !desktopAgain.arriving, 20_000, 'nothing awaited any longer');
     // One a page changed as yours were awaited, sent once they are here: later than what the store put aside had (1093).
     expect((await desktopAgain.change([{ path: ['nameInFiles'], was: true, now: false }], { at: waiting })).nameInFiles).toBe(false);
   });

@@ -137,10 +137,12 @@ describe.skipIf(!READY)('R packages', () => {
     const dir = repo();
     const h = await host(dir);
     await call(h, '/api/packages/install', { engine: 'r', refs: ['hellno'] });
+    const cached = cacheEntries();
     const removed = await call(h, '/api/packages/remove', { engine: 'r', names: ['hellno'] });
     expect(removed.body).toMatchObject({ ok: true });
     expect(JSON.parse(readFileSync(join(dir, '.kuraa/r-packages.json'), 'utf8')).requested).toEqual([]);
-    expect(cacheEntries()).toHaveLength(1); // other workspaces may use it
+    // Taken out of the workspace's library, not of any cache: installed again, it is there at once.
+    expect(cacheEntries()).toEqual(cached);
     expect(await run(h, 'print(requireNamespace("hellno", quietly = TRUE))')).toBe('[1] FALSE\n');
 
     const bad = await call(h, '/api/packages/install', { engine: 'r', refs: ['https://evil.example/pkg.tar.gz'] });
@@ -148,7 +150,7 @@ describe.skipIf(!READY)('R packages', () => {
     expect(String(bad.body.message)).toContain('Can’t install');
 
     const off = await host(repo(), false);
-    expect((await call(off, '/api/packages/install', { engine: 'r', refs: ['hellno'] })).body.message).toContain('turned off');
+    expect((await call(off, '/api/packages/install', { engine: 'r', refs: ['hellno'] })).body.message).toContain('is off');
     expect(existsSync(join(dir, '.kuraa/r-packages.json'))).toBe(true);
   }, 300_000);
 });

@@ -84,6 +84,14 @@ async function atWorkspace(h: Hands, p: Page): Promise<void> {
   await p.getByTestId('devices').waitFor({ timeout: PACE });
 }
 
+/** On a phone, the drawer over the text put away, by the page beside it: what is under it takes no finger. */
+async function drawerShut(h: Hands, p: Page): Promise<void> {
+  if (!h.phone || !(await p.getByTestId('workspace-name').isVisible().catch(() => false))) return;
+  const { width, height } = p.viewportSize()!;
+  await p.touchscreen.tap(width - 12, height * 0.6);
+  await p.waitForTimeout(500);
+}
+
 async function menuOf(h: Hands, p: Page, row: Locator): Promise<Locator> {
   await row.scrollIntoViewIfNeeded({ timeout: PACE });
   if (h.phone) {
@@ -102,6 +110,7 @@ async function menuOf(h: Hands, p: Page, row: Locator): Promise<Locator> {
 /** A document open to write in: the one open, or one opened. */
 async function inDocument(h: Hands, p: Page): Promise<boolean> {
   await outOfSettings(h, p, 0);
+  await drawerShut(h, p);
   if ((await current(p)) && (await editor(p).isVisible())) return true;
   return !(await acts.openDocument!(h, {})).nothing;
 }
@@ -470,8 +479,9 @@ export const acts: Record<string, Act> = {
     await press(h, p.getByTestId('document-menu-button'));
     await press(h, item());
     const list = p.getByTestId('history').locator('li');
-    await list.first().waitFor({ timeout: PACE });
-    const n = await list.count();
+    // One typed a moment ago has no version yet, and the panel is empty.
+    const some = await list.first().waitFor({ timeout: 5_000 }).then(() => true, () => false);
+    const n = some ? await list.count() : 0;
     await pause(h, p, 500, 2_000);
     if (h.phone) await p.keyboard.press('Escape');
     else {

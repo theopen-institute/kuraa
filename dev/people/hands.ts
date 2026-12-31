@@ -46,7 +46,10 @@ async function openPage(): Promise<Page> {
       (window as unknown as { kuraa: unknown }).kuraa = { config: () => ({ hostUrl: url, token, name: '', email: '', managesHost: true }), openFolder: nothing, leave: nothing, home: nothing, join: async () => null };
     }, { url, token: appToken });
   }
-  page.on('pageerror', (e) => errors.push(e.stack?.split('\n').slice(0, 4).join(' | ') || e.message));
+  page.on('pageerror', (e) => {
+    // WebKit's word for a request a reload cut short, which the page caught (as the browser specs' pageErrors.ts).
+    if (!/due to access control checks/.test(e.message)) errors.push(e.stack?.split('\n').slice(0, 4).join(' | ') || e.message);
+  });
   page.on('console', (m) => {
     // A request that failed is said by the browser itself, offline as much as not: the page's own errors alone.
     if (m.type() === 'error' && !/Failed to load resource|WebSocket connection|ERR_|access control checks/i.test(m.text())) errors.push(`console: ${m.text().slice(0, 400)}`);
@@ -93,7 +96,7 @@ async function glance() {
         workspace: document.querySelector('[data-testid="workspace-name"]')?.textContent?.trim() ?? null,
         path: document.querySelector('[role="treeitem"][aria-current="page"]')?.getAttribute('data-path') ?? null,
         // An alert, or a banner over the page: what the app thinks its person must know.
-        alerts: [...document.querySelectorAll('[role="alert"], .banner')].filter((e) => !!(e as HTMLElement).offsetParent || getComputedStyle(e).position === 'fixed').map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean),
+        alerts: [...document.querySelectorAll('[role="alert"], .banner')].filter((e) => !e.closest('[data-testid="notice"]')).filter((e) => !!(e as HTMLElement).offsetParent || getComputedStyle(e).position === 'fixed').map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean),
         text: editor?.textContent ?? null,
       };
     }),

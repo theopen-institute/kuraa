@@ -85,6 +85,11 @@ function filesOf(root: string): Map<string, string> {
   if (existsSync(root)) walk(root);
   return files;
 }
+/** What people wrote in a file: a document's text; of a comment's file, what was said, not the passage it quotes. */
+function written(path: string, text: string): string {
+  if (!path.endsWith('.jsonld')) return text;
+  return [...text.matchAll(/"value":\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).join('\n');
+}
 const short = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 8);
 /** What was said, without what changes each time it is: two of one kind are one finding, counted. */
 const gist = (s: string) => s.replace(/[0-9a-f]{8,}/gi, '#').replace(/untitled-[^\s/]+/g, 'untitled').replace(/ref \S+/g, 'ref').replace(/“[^”]*”/g, '“”').replace(/[\w./ -]+\.(md|jsonld)\b/g, 'file').replace(/\d+/g, '0').slice(0, 220);
@@ -99,6 +104,8 @@ export class Watch {
   private readonly crashes = new Map<string, number>();
   /** Since when something has been so on someone's page, by what it is. */
   private readonly since = new Map<string, number>();
+  private readonly pairs = new Set<string>();
+  private looks = 0;
   private readonly read = new Map<object, number>();
 
   constructor(private readonly out: string) {
@@ -205,7 +212,7 @@ export class Watch {
       if (!on(who)) continue;
       const in_ = new Map<string, string>();
       const theirs = new Set(kept.filter((x) => x.who === who).map((x) => x.name));
-      for (const k of kept.filter((x) => theirs.has(x.name))) for (const text of filesOf(k.path).values()) for (const m of marksIn(text)) in_.set(m, k.name);
+      for (const k of kept.filter((x) => theirs.has(x.name))) for (const [path, text] of filesOf(k.path)) for (const m of marksIn(written(path, text))) in_.set(m, k.name);
       for (const l of waiting.filter((x) => x.who === who)) {
         const w = in_.get(l.mark);
         if (w) Object.assign(l, { workspace: w, seen: Date.now() });
@@ -217,6 +224,24 @@ export class Watch {
           const near = crash >= l.at - 1_000 && crash - l.at < 10_000;
           got.push({ kind: near ? 'lost-in-a-crash' : 'never-written', who, what: `a sentence typed ${near ? `${Math.round((crash - l.at) / 100) / 10} s before its device crashed` : 'and shown on the page'} is in no one's files two minutes later (${l.path ?? 'no document'})`, more: { mark: l.mark } });
         }
+      }
+    }
+    return got;
+  }
+
+  /** Documents there twice: two files of one document's id, or with much the same sentences (three and more), for a minute and a half. */
+  twice(kept: Kept[]): Found[] {
+    if (this.looks++ % 6) return [];
+    const got: Found[] = [];
+    for (const k of kept) {
+      const docs = [...filesOf(k.path)].filter(([p]) => p.endsWith('.md')).map(([path, text]) => ({ path, id: /^kuraa-document-id: *"?(\w+)/m.exec(text)?.[1], marks: new Set(marksIn(text)) }));
+      for (const [i, a] of docs.entries()) for (const b of docs.slice(i + 1)) {
+        const shared = [...a.marks].filter((m) => b.marks.has(m)).length;
+        const pair = `${k.name}|${[a.path, b.path].sort().join('|')}`;
+        const so = (!!a.id && a.id === b.id) || shared >= 3;
+        if (this.pairs.has(pair) || !this.lasted(`${k.who} twice ${pair}`, so, 90_000)) continue;
+        this.pairs.add(pair);
+        got.push({ kind: 'document-twice', who: k.who, what: `${a.path} and ${b.path} in ${k.name} are one document: ${a.id && a.id === b.id ? `the same id (${a.id}), ` : ''}${shared} sentences in both`, more: { workspace: k.name, paths: [a.path, b.path] } });
       }
     }
     return got;
@@ -243,7 +268,7 @@ export class Watch {
       const copies = kept.filter((k) => k.name === name).map((k) => ({ who: k.who, files: filesOf(k.path) }));
       for (const c of copies) {
         const where = new Map<string, string[]>();
-        for (const [path, text] of c.files) for (const m of marksIn(text)) where.set(m, [...(where.get(m) ?? []), path]);
+        for (const [path, text] of c.files) for (const m of marksIn(written(path, text))) where.set(m, [...(where.get(m) ?? []), path]);
         const all = [...c.files.values()].join('\n');
         for (const l of this.lines.values()) {
           if (l.workspace !== name || l.told) continue;
@@ -255,6 +280,8 @@ export class Watch {
             got.push({ kind: garbled ? 'sentence-garbled' : 'sentence-lost', who: l.who, what: `${garbled ? 'another’s words are among the letters of' : 'nobody took out, and it is gone from'} ${c.who}'s copy of ${name}: a sentence ${l.who} wrote (${l.path ?? '?'})`, more: { mark: l.mark, written: new Date(l.at).toISOString() } });
           } else if (at.length > 1) {
             l.told = true;
+            // Of a whole document there twice, said already as that.
+            if ([...this.pairs].some((p) => p.startsWith(`${name}|`) && at.every((x) => p.split('|').includes(x)))) continue;
             got.push({ kind: 'sentence-doubled', who: l.who, what: `${at.length} times in ${c.who}'s copy of ${name}: a sentence ${l.who} wrote once (${[...new Set(at)].join(', ')})`, more: { mark: l.mark } });
           }
         }

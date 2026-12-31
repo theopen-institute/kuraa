@@ -6,7 +6,7 @@
 //
 //   node --import tsx dev/people/world.ts [--hours 8] [--day 20] [--seed N] [--only episodes]
 //     --only episodes   no days between: each episode once (or those named, a,b), then the end
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { join } from 'node:path';
@@ -159,7 +159,20 @@ async function found(kind: string, who: string, what: string, more: Record<strin
   const f = watch.finding(kind, who, what, day, more);
   if (!f) return;
   log(who, `FOUND #${f.n} ${kind}: ${what}`);
+  if (Array.isArray(more.paths)) pastOf(String(more.workspace), more.paths as string[], `${f.n}-past.txt`);
   watch.evidence(f, await evidence(String(f.n)), bodies.map((b) => ({ who: b.p.name, at: b.at, plugged: b.plugged, asleep: b.asleep, running: b.running, host: b.host?.lines.slice(-25) ?? [] })));
+}
+
+/** What git has of some files, in each device's copy: who made, renamed and took away what, and when. */
+function pastOf(workspace: string, paths: string[], as: string): void {
+  const text = kept.filter((k) => k.name === workspace).map((k) => {
+    try {
+      return `== ${k.who}\n${execFileSync('git', ['-c', 'safe.directory=*', '-C', k.path, 'log', '--all', '-m', '--date=iso-strict', '--format=%h %cd %cn | %s | parents %p', '--name-status', '--', ...paths], { encoding: 'utf8', maxBuffer: 32 << 20 })}`;
+    } catch (e) {
+      return `== ${k.who}: ${(e as Error).message}`;
+    }
+  });
+  writeFileSync(join(OUT, 'evidence', as), text.join('\n'));
 }
 
 /** One act by one person, noted. */
@@ -406,12 +419,13 @@ async function befall(b: Body, what: Mishap, ms: number): Promise<void> {
     net.move(b.machine, networks[b.at]!, b.p.line);
   } else {
     const host = b.host!;
+    // Not running from here on: what its page cannot do meanwhile is no fault of the page's.
+    b.host = null;
     if (what === 'crash') {
       watch.crashed(b.p.name);
       host.signal('SIGKILL');
       await host.exited(5_000);
     } else await host.stop(20_000);
-    b.host = null;
     while (b.busy) await sleep(200);
     await sleep(ms);
     await startHost(b);
@@ -448,6 +462,7 @@ async function look(): Promise<void> {
     if (g) for (const f of watch.glanced(b.p.name, g, kept, b.well ? Date.now() - b.wellSince : 0)) await found(f.kind, b.p.name, f.what, f.more);
     for (const f of watch.hostSaid(b.p.name, b.host?.lines ?? [], b.host)) await found(f.kind, b.p.name, f.what);
   }
+  for (const f of watch.twice(kept)) await found(f.kind, f.who, f.what, f.more);
   for (const f of watch.kept(kept, (who) => body(who).running && !body(who).asleep)) await found(f.kind, f.who, f.what, f.more);
 }
 let looking = true;

@@ -691,6 +691,41 @@ export class NodeHistory {
     }
   }
 
+  /**
+   * This device stopping (1132): what it did last given to a server connected now, before its links close. A server is
+   * there when the others are not, so what it lacks waits until this device is on again. Each is told where all is here,
+   * and the first to say it holds that ends the wait; none connected, there is none. At most `ms`.
+   */
+  async handOver(ms: number): Promise<void> {
+    const until = Date.now() + ms;
+    const servers = () => [...this.ctx.links().values()].filter((l) => l.accepted && !l.closed && !this.ctx.isOut(l.key) && this.ctx.access.isServerDevice(l.key));
+    if (this.ctx.listeningOut() || !servers().length) return;
+    // Its last commits on its chains (0868), where any of it is sealed.
+    await this.sealedPacks.spacesMoved();
+    const refsSeq = refsSeqNow();
+    const [heads, data, sealed] = await Promise.all([this.ctx.heads(), this.ctx.dataRefs(), this.allSealed()]);
+    const own = `/${this.ctx.myKey()}`;
+    const mine = (refs: Record<string, string>) => Object.entries(refs).filter(([name]) => name.endsWith(own));
+    // Its branches as they were: one moved since has taken this device's in, whether or not it merged them.
+    const before = new Map(servers().map((l) => [l, l.heads] as const));
+    await this.broadcastRefs(heads, data, refsSeq);
+    const holds = async (l: PeerLink): Promise<boolean> => {
+      if (mine(this.sealedFor(l.key, sealed) ?? {}).some(([name, oid]) => l.sealed?.[name] !== oid)) return false;
+      if (!this.ctx.access.withholdsBranches(l.key)) {
+        const was = before.get(l);
+        if (Object.entries(heads).some(([name, oid]) => l.heads?.[name] !== oid && (!was || l.heads?.[name] === was[name]))) return false;
+        if (mine(data).some(([name, oid]) => l.data?.[name] !== oid)) return false;
+      }
+      return this.spaceKeys.heldBy(l);
+    };
+    while (Date.now() < until) {
+      const on = servers();
+      if (!on.length) return;
+      for (const l of on) if (await holds(l)) return;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  }
+
   /** Another device's sealed refs heard (0868): fetched where they are not as they are here, then each taken as checked. */
   sealedHeard(link: PeerLink): void {
     if (!link.sealed) return;

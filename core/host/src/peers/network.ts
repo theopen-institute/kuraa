@@ -40,19 +40,19 @@ const pick = (keys: string[]): Buffer | null => (keys.length ? Buffer.from(keys[
 export class NetworkView {
   /** The relay this device offers the other members (relay.ts): the process's, shared by its workspaces. */
   private relay: Relay | null = null;
-  private releaseRelay: (() => Promise<void>) | null = null;
+  private releaseRelay: ((quitting: boolean) => Promise<void>) | null = null;
 
   constructor(private readonly ctx: NetworkContext) {}
 
   /** The relay offered, once it is up (nodeTransport.ts, start). */
-  offer(r: { relay: Relay; release(): Promise<void> }): void {
+  offer(r: { relay: Relay; release(quitting: boolean): Promise<void> }): void {
     this.relay = r.relay;
     this.releaseRelay = r.release;
   }
 
   /** The node is closing: the relay let go of, if this one held it. */
-  async release(): Promise<void> {
-    await this.releaseRelay?.();
+  async release(quitting: boolean): Promise<void> {
+    await this.releaseRelay?.(quitting);
   }
 
   /** This computer's DHT node, where members can start from it: a server's, on its public address and fixed DHT port. */

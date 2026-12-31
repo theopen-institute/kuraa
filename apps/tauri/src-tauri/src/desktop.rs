@@ -353,12 +353,17 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
     let label_of = label.to_string();
     // One of its own (1016), for one document: a window's size, not the screen's.
     let one = crate::own_windows::is_window(label);
+    // Opened again where it was (1137), and not in front of the window it is of.
+    let place = crate::own_windows::place(label);
     // Opened filling the screen (zoomed, not a full-screen space): at 1280 wide, with the folder column open, a
     // set's table only just failed to fit and came up as its narrow list (0546). 1280×820 is the size it is
     // restored to, by Window › Zoom.
+    let size = place.map(|p| (p.w, p.h)).unwrap_or((if one { 960.0 } else { 1280.0 }, 820.0));
+    let mut window = window.title("Kuraa").inner_size(size.0, size.1);
+    if let Some(p) = place {
+        window = window.position(p.x, p.y).focused(false);
+    }
     let window = window
-        .title("Kuraa")
-        .inner_size(if one { 960.0 } else { 1280.0 }, 820.0)
         .maximized(!one)
         .min_inner_size(if one { 420.0 } else { 640.0 }, 480.0)
         .visible(visible)
@@ -664,6 +669,8 @@ pub fn run() {
             bridge::choose_folder,
             bridge::open_in_browser,
             bridge::open_window,
+            bridge::windows_before,
+            bridge::window_shows,
             bridge::update_ready,
             bridge::update_held,
             bridge::update_anyway,
@@ -756,6 +763,7 @@ pub fn run() {
             if shell.quitting.load(Ordering::SeqCst) {
                 return shell.quit_now();
             }
+            crate::own_windows::leaving(app);
             // The other windows (Check for Updates…) go; the main one stays, saying so, until the app has quit.
             for (label, w) in app.webview_windows() {
                 if people::is_window(&label) {

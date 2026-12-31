@@ -171,6 +171,9 @@ function settleCache(storage: RoomStorage, cacheKey: string, room: string): void
   }
 }
 
+/** What is kept as `ACKED`, as its bytes (an ArrayBuffer, as the cache takes one); null for none. */
+const bytesKept = (kept: unknown): Uint8Array | null => (kept instanceof ArrayBuffer ? new Uint8Array(kept) : kept instanceof Uint8Array ? kept : null);
+
 /**
  * What a cached room of an older generation holds that the host never had (0136): edits made
  * offline, the page then closed or loaded again after the host had let go of that room. Null
@@ -182,9 +185,7 @@ async function leftIn<D>(database: string, read: (ydoc: Y.Doc) => D): Promise<{ 
   try {
     cache = new IndexeddbPersistence(database, old);
     await cache.whenSynced;
-    const acked = (await cache.get(ACKED)) as unknown;
-    // Kept as its bytes (an ArrayBuffer, as the cache takes one).
-    const bytes = acked instanceof ArrayBuffer ? new Uint8Array(acked) : acked instanceof Uint8Array ? acked : null;
+    const bytes = bytesKept(await cache.get(ACKED));
     return bytes ? unsentSince(bytes, old, read) : null;
   } catch {
     return null;
@@ -239,20 +240,18 @@ export function connectRoom(options: RoomOptions): RoomConnection {
 
   let unsynced = 0;
   const waiting = new Set<(arrived: boolean) => void>();
-  // While edits made here are on their way, the room as the host last had them all is kept with the
+  // While edits made here are on their way, the room as the host has it without them is kept with the
   // cache (0136): they are known for what they are when the page is next opened, whatever became of the room.
-  // One kept by an earlier page stays as it is: edits that page made are still not the host's.
-  let held = false;
-  cache?.once('synced', () => void cache?.get(ACKED).then((was) => (held ||= was !== undefined), () => undefined));
-  const acked = trackAcknowledged(ydoc, () => unsynced, (state) => {
-    if (held) return;
-    held = true;
-    void cache?.set(ACKED, state.slice().buffer as ArrayBuffer).catch(() => undefined);
-  });
+  // One kept by an earlier page is gone on from: edits that page made are still not the host's.
+  const acked = trackAcknowledged(ydoc, () => unsynced, cache ? {
+    keep: (state) => void cache?.set(ACKED, state.slice().buffer as ArrayBuffer).catch(() => undefined),
+    earlier: cache.whenSynced.then(() => cache!.get(ACKED)).then(bytesKept),
+    cache: () => cache,
+  } : {});
   let settle: ReturnType<typeof setTimeout> | undefined;
   const arrived = () => {
     clearTimeout(settle);
-    held = false;
+    acked.arrived();
     void cache?.del(ACKED).catch(() => undefined);
   };
 

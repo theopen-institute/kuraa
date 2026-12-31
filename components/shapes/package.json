@@ -27,6 +27,7 @@
     "uses": {
       "editor.plugins": "1.1",
       "editor.underTitle": "1.0",
+      "shell.menus": "2.0",
       "shell.settings": "1.0",
       "shell.tabs": "2.0",
       "kuraa.workspace-index": "1.0",

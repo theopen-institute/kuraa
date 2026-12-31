@@ -5,7 +5,7 @@ area: render
 # 0268 · Pages published from a server, for anyone with the link
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0966](0966-names-from-other-devices-taken-one-way.md).
+> Changed by [0966](0966-names-from-other-devices-taken-one-way.md) and [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).
 <!-- /made -->
 
 **Status: step 1 built** (*Built: step 1*, at the end); the rest proposed. Adds to the policy ([0066](0066-permissions-without-a-centre.md),
@@ -237,6 +237,6 @@ Each step is a merge of its own.
 - **R Markdown.** A server runs no code. Later: rendered with the chunks' outputs the members' devices already
   share (0058), running nothing.
 - **Review before a comment is shown** (`reviewed`): a member's `moderating` annotation approving it.
-- **Search engines**, a publication's own address (`/p/my-essay`), a link that ends on a date, a book compiled
-  from a folder (0093) published as one.
+- **Search engines**, a publication's own address (`/p/my-essay`), a book compiled from a folder (0093)
+  published as one. (A link that ends on a date: [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md)'s Later.)
 - **Copying a visitor's comment into the workspace** for good, as a member's, so it outlives the server.

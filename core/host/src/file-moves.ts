@@ -223,12 +223,6 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
   const isFolder = (await lstat(abs)).isDirectory();
   // Not this person's to change (1000 R1): refused as they ask, before it is taken into the hold.
   await mayChangeAll(host, path, isFolder);
-  // What is kept beside a file goes with it: the deleter's own in its commit, others' in one after it (1120).
-  const { going, staying } = await othersGoing(host, path, isFolder);
-  const companions = isFolder ? [] : await host.features.ownFilesOf(path);
-  // Its own files (0109: `report.md.files/`) are the document's: they go with it, all of them.
-  const own = isFolder ? null : filesFolderOf(path);
-  const ownFiles = own && lexists(host.resolvePath(own, { link: 'self' })) ? own : null;
   // Where it stood in its folder's order (0093), to be put back there by an undo (0397).
   const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
   const name = path.slice(folder ? folder.length + 1 : 0);
@@ -244,6 +238,13 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
       // A folder's open rooms go with it.
       if (isFolder) await host.dropRoomsUnder(turn, path);
       else await host.dropRoom(turn, path);
+      // What is kept beside a file goes with it: the deleter's own in its commit, others' in one after it (1120).
+      // Looked for now, in the turn: a comment made a moment before is written by the one before it.
+      const { going, staying } = await othersGoing(host, path, isFolder);
+      const companions = isFolder ? [] : await host.features.ownFilesOf(path);
+      // Its own files (0109: `report.md.files/`) are the document's: they go with it, all of them.
+      const own = isFolder ? null : filesFolderOf(path);
+      const ownFiles = own && lexists(host.resolvePath(own, { link: 'self' })) ? own : null;
       // Which space each file of one taken is in (0613 H1): an undo puts it back there, never onto the workspace's own branch.
       const inSpaces = async (paths: string[]) => {
         if (host.spaces?.ids().length) holding.inSpaces((await host.spaces.spacesOf(paths, await host.branchName())).inSpaces);

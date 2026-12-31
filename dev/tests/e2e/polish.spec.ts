@@ -136,6 +136,22 @@ test('a file shows at once from disk while its room connects, typed in at once (
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('Read before the room is ready. Early. Typed.');
 });
 
+// A browser drops what it has asked as its network changes, this computer's own host's too: the document stayed unopened,
+// with "Could not open", until the page was loaded again (the people sim's Ana, back from a crash as her network went).
+test('a document whose opening the browser dropped as its network changed opens by itself (1125)', async ({ page }) => {
+  const path = `dropped-${Date.now().toString(36)}.md`;
+  await create(path, 'The tide was out.\n');
+  let dropped = 0;
+  await page.route((u) => u.pathname.endsWith('/api/rooms') && u.searchParams.get('path') === path, (r) => (dropped++ < 3 ? r.abort('internetdisconnected') : r.continue()));
+  await openApp(page);
+  await page.getByTestId(`file:${path}`).click();
+  await expect.poll(() => dropped).toBeGreaterThan(3);
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await expect(page.getByTestId('editor')).toContainText('The tide was out.');
+  await expect(page.getByText('Could not open')).toHaveCount(0);
+  await expect(page.getByTestId('status')).toContainText('Connected');
+});
+
 test('switched between its text and its source, a document stays where the person was (1019)', async ({ page }) => {
   const path = `runs/place-${Date.now().toString(36)}.md`;
   await create(path, `# Place\n\n${Array.from({ length: 120 }, (_, i) => `Paragraph number ${i + 1} of many.`).join('\n\n')}\n`);

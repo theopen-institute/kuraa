@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0077, 1119]
 ---
-# 1125 · What the people sim found, mended: words kept as the leading device goes, and eleven more
+# 1125 · What the people sim found, mended: words kept as the leading device goes, and twelve more
 
 > After the first night of [1119](1119-people-simulated.md), the owner: *"fix all remaining bugs observed"*.
 
@@ -46,6 +46,10 @@ changes: [0077, 1119]
 12. **A letter typed just as a merge with a conflict comes in stays.** The room's text was read, the commit it met looked
     up, and the merge made of the text as it had been: what was typed in between was taken out. It is now read again
     after the looking up. Found in the second run made to check these.
+13. **A document whose opening did not reach the host is asked for again, by itself.** A browser drops what it has asked
+    as its network changes, this computer's own host's too: the page said *Could not open* and stayed so until loaded
+    again. Asked again at growing waits, to four seconds; beside Files it says the host is not reached, as before.
+    Found in the second run too.
 
 ## Not explained
 

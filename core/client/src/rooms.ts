@@ -23,6 +23,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } from '@kuraa-writer/session/client';
 import { prosemirrorBinding, roomContent, typedHere } from '@kuraa-writer/session-prosemirror/client';
 import { onCameBack } from './cameBack.js';
+import { ApiError } from './hostApi.js';
 import { carryOver } from './carry.js';
 import { lastText } from './lastAnswers.js';
 import { useShellState } from './shellState.js';
@@ -246,7 +247,20 @@ export function useRooms(ctx: RoomsContext) {
     const by = draft ? { name: user().name, date: isoDay(new Date()) } : null;
     const ready = (async () => {
       if (!type) throw new Error(S.editor.cannotEmbed(path));
-      const info = await api.room(path, by);
+      // Asked again while the host is not reached (1125): a browser drops what it asked as its network changes, this
+      // computer's own host's too, and the document stayed unopened until the page was loaded again. That the host is
+      // not there is said beside Files meanwhile.
+      const asked = async () => {
+        for (let wait = 250; ; wait = Math.min(wait * 2, 4000)) {
+          try {
+            return await api.room(path, by);
+          } catch (e) {
+            if (closed || !(e instanceof ApiError) || e.status !== 0) throw e;
+            await new Promise((go) => setTimeout(go, wait));
+          }
+        }
+      };
+      const info = await asked();
       if (closed) return;
       update({ room: info, lastFlushAt: info.lastFlushAt, lastCommitAt: info.lastCommitAt, lastCommit: info.lastCommit });
       const c = connectRoom({

@@ -1366,7 +1366,7 @@ not listed. See the [index](README.md) for the records themselves.
 - A held change whose answer was lost, its place since set and cleared again on another device, is made once more (1 of 300, with the host's clock an hour ahead).
 - A place set twice on a page, the first taken by the host but its answer lost: the second says what was there before the first, so it is dropped where another device has changed that list since, or has its clock ahead…
 
-### [1125](1125-what-the-people-sim-found-mended.md) What the people sim found, mended: words kept as the leading device goes, and eleven more
+### [1125](1125-what-the-people-sim-found-mended.md) What the people sim found, mended: words kept as the leading device goes, and twelve more
 
 *Later* ([Later](1125-what-the-people-sim-found-mended.md#later)):
 

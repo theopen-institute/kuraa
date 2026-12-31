@@ -22,6 +22,8 @@ const PHONE = /touch\.spec\.ts/;
 
 export default defineConfig({
   testDir: 'dev/tests/e2e',
+  // Its own folder there: emptied as a run begins, and the sims' results (netsim, people), one perhaps running, are beside it.
+  outputDir: 'test-results/e2e',
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,

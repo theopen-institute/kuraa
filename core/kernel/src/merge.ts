@@ -272,6 +272,11 @@ export interface MergeSide {
   by: string;
   /** The commit it came from, if any. */
   commit?: string;
+  /**
+   * When it last changed the file, in seconds, since what both started from: told to a type that asks
+   * (`DocumentType.mergeByTime`), where it is known. @since kuraa.format 4.17
+   */
+  changed?: number;
 }
 
 export interface MergeResult {

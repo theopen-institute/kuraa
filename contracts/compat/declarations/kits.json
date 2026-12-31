@@ -146,7 +146,7 @@
   },
   "format-kit": {
     "points": {
-      "kuraa.format": "4.16",
+      "kuraa.format": "4.17",
       "kuraa.block": "1.2"
     },
     "served": {}

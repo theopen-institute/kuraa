@@ -1,13 +1,15 @@
 // The new on the disk before it is pointed at (0832, step 3): a history brought back into its folder, or moved out of it
 // (1000 A16), is never left out of it by a stop on the way, and edits kept for a file whose room is not open are never
 // let go of with the file.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bringRepositoryIn, moveRepositoryOut, repositoryState } from '../src/repositoryHome.js';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { connectHeadless } from '@kuraa-writer/session-prosemirror/testing';
 import { startHost, type RunningHost } from './kuraa-host.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -117,7 +119,7 @@ describe('a history moved out of its folder (1000 A16)', () => {
 });
 
 describe('edits kept for a file whose room is not open (0832)', () => {
-  it('are written beside it when it is renamed, never let go of with it', async () => {
+  it('go with it when it is renamed, taken up as it is next opened, and make no second document (1136)', async () => {
     const dir = temp('ws');
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'config', 'user.name', 'Ada');
@@ -142,6 +144,12 @@ describe('edits kept for a file whose room is not open (0832)', () => {
     const res = await fetch(`${h.url}/api/files`, { method: 'PATCH', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ from: 'notes.md', to: 'days.md' }) });
     expect(res.status).toBe(200);
     expect(readFileSync(join(dir, 'days.md'), 'utf8')).toBe(notes);
-    expect(readFileSync(join(dir, 'days.unsaved.md'), 'utf8')).toBe(pending);
+    expect(existsSync(join(dir, 'days.unsaved.md'))).toBe(false);
+    const { room } = (await (await fetch(`${h.url}/api/rooms?path=days.md`, { headers: { authorization: `Bearer ${h.token}` } })).json()) as { room: string };
+    const c = connectHeadless({ url: `${h.url.replace(/^http/, 'ws')}/collab`, room, token: h.token, user: { name: 'Ada', email: 'ada@example.org', color: '#d33' }, schema: pandocMarkdown.schema });
+    await c.ready;
+    await vi.waitFor(() => expect(c.read().textContent).toContain('Light rain by noon.'), 15_000);
+    c.destroy();
+    await vi.waitFor(() => expect(readFileSync(join(dir, 'days.md'), 'utf8')).toBe(pending), 15_000);
   });
 });

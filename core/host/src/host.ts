@@ -853,7 +853,7 @@ export class Host implements HostPorts, HostServed {
       },
       load: (room) => this.desk.life.loadRoom(room),
       loaded: (room) => this.desk.life.onRoomLoaded(room),
-      changed: (room, user) => this.onClientChange(room, user),
+      changed: (room, user, here) => this.onClientChange(room, user, here),
       // Each edit a page here sends to a file this person may not change (1000 R1): refused, not taken, as the gate would
       // refuse its commit (the page shows such a file read only: FileAccess.canWrite, asked the same).
       mayChange: (room) => this.mayChangeRoom(room),
@@ -877,7 +877,8 @@ export class Host implements HostPorts, HostServed {
     // disk before the journal closes, after it.
     this.relay.onUpdate((room, update, source) => {
       const rec = this.desk.records.named(room);
-      if (!rec || !leads(rec)) return;
+      // The lead handed on as this host stops: what others type since is theirs, and with the device that leads now.
+      if (!rec || !leads(rec) || (rec.handedOn && source.from === 'peer')) return;
       const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit, ...(rec.draft ? { draft: true } : {}), space: rec.openedIn };
       this.desk.roomCache.journal.took(head, update, () => this.relay.diff(room, new Uint8Array()), source.from !== 'host');
     });
@@ -1044,7 +1045,10 @@ export class Host implements HostPorts, HostServed {
           this.log(`could not save ${rec.path} while stopping (kept for next time): ${(e as Error).message}`);
         }
         clearTimers(rec);
-        if (rec.session) this.peerRooms?.left(roomKey(rec), rec.baseCommit, this.desk.sessions.roomVector(rec.room));
+        if (rec.session && this.peerRooms?.left(roomKey(rec), rec.baseCommit, this.desk.sessions.roomVector(rec.room))) rec.handOn();
+        // What others typed as it was written is with them: kept here too, it would be put in again, half a word at its
+        // end, when the document is next opened.
+        if (rec.othersToWrite) await this.desk.roomCache.removeUnsaved(rec.key).catch(() => undefined);
         if (leads(rec)) await this.desk.saving.saveUnsaved(rec).catch(() => undefined);
       }
     });
@@ -1179,8 +1183,8 @@ export class Host implements HostPorts, HostServed {
     return this.peers.mayChangeHere(rec.path, { space: rec.openedIn });
   }
 
-  private onClientChange(room: string, user: PresenceUser | null): void {
-    this.desk.life.onClientChange(room, user);
+  private onClientChange(room: string, user: PresenceUser | null, here: boolean): void {
+    this.desk.life.onClientChange(room, user, here);
   }
 
   /**

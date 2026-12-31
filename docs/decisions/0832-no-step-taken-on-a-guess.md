@@ -6,7 +6,7 @@ changes: [0099, 0783, 0809]
 # 0832 · No step taken on a guess
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+> Changed by [1106](1106-small-open-items-the-easy-ones.md) and [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-15), after an audit of the code itself for data integrity (not of the

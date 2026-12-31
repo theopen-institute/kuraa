@@ -364,8 +364,8 @@ export interface RoomsAcross extends PeerRooms {
   join(key: string): Promise<{ session: string; state: Uint8Array; base: string | null } | null>;
   /** A room's document opened here, its session started, joined or moved to. */
   opened(name: string): void;
-  /** A room's session left, its last commit `base` where this device led it; `at`, the room's state vector as it left. */
-  left(key: string, base: string | null, at?: Uint8Array | null): void;
+  /** A room's session left, its last commit `base` where this device led it; `at`, the room's state vector as it left. Whether its lead was handed on to another device. */
+  left(key: string, base: string | null, at?: Uint8Array | null): boolean;
   /** A room's text committed here, or a commit brought into it. */
   committed(name: string): void;
   /** The lead of a session taken over here, or handed on by this device, which stays in it. */
@@ -1150,12 +1150,13 @@ export class Rooms implements RoomsAcross {
   /**
    * This device left a room's session (its last commit `base`, if it led it; `at`, its room's state vector as it
    * left): if it held the lead, it hands it to the first in order of those with it (0246); it says it sees no one;
-   * and the others are told.
+   * and the others are told. Whether it handed the lead on.
    */
-  left(key: string, base: string | null, at: Uint8Array | null = null): void {
+  left(key: string, base: string | null, at: Uint8Array | null = null): boolean {
     const l = this.local.get(key);
+    let handed = false;
     if (l?.session) {
-      if (l.holding) this.handOn(key, l, base, at);
+      if (l.holding) handed = this.handOn(key, l, base, at);
       if (l.said) {
         l.seq = Math.max(l.seq + 1, Date.now());
         for (const link of this.peersInSession(key, l.session)) this.send(link, { type: 'room', op: 'view', key, session: l.session, device: this.node.myKey, seq: l.seq, sees: [], holds: false });
@@ -1164,21 +1165,23 @@ export class Rooms implements RoomsAcross {
     this.forget(key);
     // Only to this workspace's devices (0071): a fork's are not told what is open here.
     for (const link of this.linksFor(pathOf(key))) this.send(link, { type: 'room', op: 'close', key, base, ...(base && at ? { at } : {}) });
+    return handed;
   }
 
-  /** The lead handed by this device to the first in order of the others with it, on `base` (0246): said through the session. */
-  private handOn(key: string, l: Local, base: string | null, at: Uint8Array | null): void {
+  /** The lead handed by this device to the first in order of the others with it, on `base` (0246): said through the session. Whether there was one. */
+  private handOn(key: string, l: Local, base: string | null, at: Uint8Array | null): boolean {
     const path = pathOf(key);
-    if (!l.session || path === null) return;
+    if (!l.session || path === null) return false;
     const to = first(l.session, l.with.filter((d) => d !== this.node.myKey && this.may(d, path)), this.later(l));
     l.holding = false;
-    if (!to) return;
+    if (!to) return false;
     l.handedTo = to;
     const id = randomBytes(8).toString('hex');
     this.firstSeen(`lead:${id}`);
     this.log(`${path}: handing the lead of its session on to ${to.slice(0, 8)}`);
     const sig = sign(leadText(l.session, id, this.node.myKey, to, base, at), this.node.key, 'device');
     for (const link of this.peersInSession(key, l.session)) this.send(link, { type: 'room', op: 'lead', key, session: l.session, id, from: this.node.myKey, to, base, ...(base && at ? { at } : {}), sig });
+    return true;
   }
 
   /** The room's text was committed here, or a commit brought into it: the others are told (and pass it on through the session). */

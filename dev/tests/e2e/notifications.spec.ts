@@ -75,6 +75,25 @@ test('something new is in the window’s mark; pressed, the list opens and it is
   await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('tide');
 });
 
+test('many about one document: the newest two, the rest under their count, still unfolded as one of them is dismissed (1114)', async ({ page }) => {
+  const about = { path: 'notes/Field notes.md' };
+  const list = { now: [1, 2, 3, 4, 5].map((i): Listed => ({ key: `comments::m${i}`, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: `Comment ${i}`, about, at: NOW - 10_000 + i * 1000, unseen: true })) };
+  await answer(page, list);
+  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
+  await page.getByTestId('window-waiting').click();
+  await expect(row(page, 'comments::m5')).toBeVisible();
+  await expect(row(page, 'comments::m4')).toBeVisible();
+  await expect(row(page, 'comments::m3')).toBeHidden();
+  const more = page.getByTestId('notification-more');
+  await expect(more.locator('summary')).toHaveText('3 more');
+  await more.locator('summary').click();
+  await expect(row(page, 'comments::m1')).toBeVisible();
+  await row(page, 'comments::m1').getByTestId('notification-dismiss').click();
+  await expect(row(page, 'comments::m1')).toHaveCount(0);
+  await expect(more.locator('summary')).toHaveText('2 more');
+  await expect(row(page, 'comments::m2')).toBeVisible();
+});
+
 test('the list: what needs you with its own buttons, what is new, what was seen; dismissed, a condition stays and leaves the mark, an event goes (1114)', async ({ page }) => {
   const event = (key: string, title: string, more: Partial<Listed> = {}): Listed => ({ key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title, at: NOW - 5000, ...more });
   const list = { now: [UNPUBLISHED, event('comments::c2', 'Ben commented', { unseen: true, about: { path: 'notes/Field notes.md' } }), event('comments::c3', 'Seen before'), event('comments::c4', 'Long ago', { at: NOW - 20 * 24 * 60 * 60 * 1000 })] };

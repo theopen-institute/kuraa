@@ -10,6 +10,16 @@ import { S } from './strings.js';
 /** Events seen before stay in sight this long; older ones are folded under Earlier. */
 export const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** A document's events are all shown up to this many; more, and the newest `SHOWN_OF_MANY` with the rest folded under their count. */
+export const MANY = 3;
+export const SHOWN_OF_MANY = 2;
+
+/** A group's events in two: those shown, and those folded under their count (none where it has few). */
+export function folded(g: Group): { shown: NotificationListed[]; rest: NotificationListed[] } {
+  if (g.path === null || g.entries.length <= MANY) return { shown: g.entries, rest: [] };
+  return { shown: g.entries.slice(0, SHOWN_OF_MANY), rest: g.entries.slice(SHOWN_OF_MANY) };
+}
+
 /** Events about one document (in one workspace), the newest first; `path` null for one about no document, alone. */
 export interface Group {
   path: string | null;
@@ -147,6 +157,8 @@ export function mountList(el: HTMLElement, frame: NotificationsFrame, service: P
   /** New since the list was opened: seen at once, and shown as new while it is open. */
   const fresh = new Set<string>();
   let busy = false;
+  /** The groups whose rest was unfolded: still so as the list is drawn again (one of them dismissed). */
+  const unfolded = new Set<string>();
 
   const row = (n: NotificationListed, quiet: boolean): HTMLElement => {
     const r = make('div', quiet ? 'notifications-row notifications-quiet' : 'notifications-row');
@@ -190,10 +202,19 @@ export function mountList(el: HTMLElement, frame: NotificationsFrame, service: P
     r.append(buttons);
     return r;
   };
-  const groups = (gs: readonly Group[], quiet: boolean): HTMLElement[] => gs.flatMap((g) => [
-    ...(g.path === null ? [] : [make('div', 'notifications-about muted', nameOf(g.path))]),
-    ...g.entries.map((n) => row(n, quiet)),
-  ]);
+  const groups = (gs: readonly Group[], quiet: boolean): HTMLElement[] => gs.flatMap((g) => {
+    const { shown, rest } = folded(g);
+    const out = [...(g.path === null ? [] : [make('div', 'notifications-about muted', nameOf(g.path))]), ...shown.map((n) => row(n, quiet))];
+    if (!rest.length) return out;
+    // Many about one document (a merge that brought a dozen comments): the newest, the rest under their count.
+    const id = `${quiet ? 'seen' : 'new'}\n${g.entries[0]!.about?.workspace ?? ''}\n${g.path}`;
+    const d = make('details', 'notifications-more');
+    d.dataset.testid = 'notification-more';
+    d.open = unfolded.has(id);
+    d.addEventListener('toggle', () => void (d.open ? unfolded.add(id) : unfolded.delete(id)));
+    d.append(make('summary', 'muted', S.more(rest.length)), ...rest.map((n) => row(n, quiet)));
+    return [...out, d];
+  });
   const heading = (text: string) => make('h2', 'notifications-heading', text);
 
   function draw(list: readonly NotificationListed[]) {

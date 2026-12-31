@@ -13,6 +13,8 @@ export const S = {
   /** On a file, beside its name (1114 §5): something new is about it. */
   freshHere: 'Something new',
   earlier: 'Earlier',
+  /** Under a document with many: the rest of what is about it, folded. */
+  more: (n: number) => `${n} more`,
   nothing: 'Nothing new',
   dismiss: 'Dismiss',
   // What the host half says (0628), of a render or a run that ended, and of sync trouble that lasted.

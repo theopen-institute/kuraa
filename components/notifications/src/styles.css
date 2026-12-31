@@ -18,4 +18,4 @@
 .notifications-dismiss { border-color: transparent; background: none; color: var(--muted); }
 /* What was seen before, and the older ones: a line over each, apart from what is above. */
 .notifications-apart { margin-top: var(--sp-4); border-top: 1px solid var(--border); border-top-left-radius: 0; border-top-right-radius: 0; }
-.notifications-earlier > summary { padding: var(--sp-6) var(--sp-8); font-size: var(--fs-12); cursor: pointer; }
+.notifications-earlier > summary, .notifications-more > summary { padding: var(--sp-6) var(--sp-8); font-size: var(--fs-12); cursor: pointer; }

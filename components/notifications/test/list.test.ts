@@ -2,7 +2,7 @@
 // the older ones. Drawn, it is the browser spec's (notifications.spec.ts).
 import { describe, expect, it } from 'vitest';
 import type { NotificationListed } from '@kuraa-writer/page-kit';
-import { freshPaths, grouped, nameOf, partsOf, RECENT_MS, swipedAway, whenOf } from '../src/list.js';
+import { folded, freshPaths, grouped, nameOf, partsOf, RECENT_MS, swipedAway, whenOf } from '../src/list.js';
 
 const NOW = Date.UTC(2026, 11, 30, 12);
 const DAY = 24 * 60 * 60 * 1000;
@@ -63,6 +63,17 @@ describe('the list of notifications, in its parts (1114 §2)', () => {
       event('other', 50, { about: { path: 'notes/a.md', workspace: 'w2' } }),
     ]);
     expect(keys(gs)).toEqual([['notes/a.md', 'a2', 'a1'], ['b.md', 'b1'], [null, 'alone'], ['notes/a.md', 'other']]);
+  });
+
+  it('shows all of a document’s few, and of its many the newest two with the rest folded; what is about no document is alone', () => {
+    const a = { path: 'a.md' };
+    const [three] = grouped([1, 2, 3].map((i) => event(`k${i}`, i, { about: a })));
+    expect(folded(three!).rest).toEqual([]);
+    const [five] = grouped([1, 2, 3, 4, 5].map((i) => event(`k${i}`, i, { about: a })));
+    const f = folded(five!);
+    expect(f.shown.map((n) => n.key)).toEqual(['k5', 'k4']);
+    expect(f.rest.map((n) => n.key)).toEqual(['k3', 'k2', 'k1']);
+    expect(folded(grouped([event('alone', 1)])[0]!).rest).toEqual([]);
   });
 
   it('names a document by its file, and says a time today and a day before', () => {

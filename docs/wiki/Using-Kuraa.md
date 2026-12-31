@@ -985,7 +985,7 @@ it…** in the list, which opens it in Settings › You ([0947](../decisions/094
 needs you; with **+2** after it where two more wait or are new, and **2 new** where nothing waits and two things
 happened that you have not seen. Pressed, it opens the list: under **Needs you**, what waits, each with its own
 buttons and **Dismiss** (dismissed, it leaves the mark and stays in the list while it is true; on a touch screen, swiping its row sideways dismisses it too); under **New**, what
-happened since you last opened the list, under the name of the document each is about, which pressing it opens; then
+happened since you last opened the list, under the name of the document each is about, which pressing it opens (of more than three about one document, the newest two, the rest under **3 more**); then
 what you had seen before, and under **Earlier** what is more than a week old, for thirty days. Opening the list is
 seeing it: what was new is no longer counted in the mark. One list for all your workspaces: what is of another says
 its name, and pressing it goes there. In a window as narrow as a phone the list is a sheet from the window's foot.

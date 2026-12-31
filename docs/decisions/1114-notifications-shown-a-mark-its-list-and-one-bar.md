@@ -132,8 +132,10 @@ this device* is on.
    (1113's step 4). The bar's "and 1 more" opens the list; so does Notifications among the commands, by a shortcut
    where one is given (none at first). With the component off the mark opens the first that waits, as before.
    A row swiped sideways with a finger is dismissed (a third of its width, or 120 px), as its Dismiss does.
-   Left: events of one document said in one line ("Mateo and Ana commented · 3"), which needs words from the
-   component that raised them. A row opens its document at its place where one was given (`about.anchor`, as a
+   Many about one document (more than three: a merge that brought a dozen comments) are its newest two, the rest
+   folded under their count (**3 more**), unfolded by a press and still so as one of them is dismissed. Not one
+   line made of them (§2's *Mateo and Ana commented · 3*): that needs words from the component that raised them,
+   for each language, and the count alone keeps the list short without. A row opens its document at its place where one was given (`about.anchor`, as a
    search match says one: 1113's step 3), the words there selected: a comment's passage.*
 4. In front, not in front, looking at it. *Built: in the window in front, something new since it last looked is a
    note in the corner (0351) with Open (its document; where several are new at once, how many, and Open is the

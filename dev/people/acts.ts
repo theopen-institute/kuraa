@@ -232,13 +232,14 @@ export const acts: Record<string, Act> = {
     await dialog.getByTestId('add-workspace-invitation').fill(String(link));
     await press(h, dialog.getByTestId('add-workspace-submit'));
     const failed = dialog.getByRole('alert');
-    await Promise.race([dialog.waitFor({ state: 'detached', timeout: 120_000 }), failed.waitFor({ timeout: 120_000 })]);
+    // Longer than the app itself tries (two minutes), so that what it says then is heard.
+    await Promise.race([dialog.waitFor({ state: 'detached', timeout: 150_000 }), failed.waitFor({ timeout: 150_000 })]);
     if (await failed.isVisible().catch(() => false)) throw new Error(`Joining failed, saying: ${(await failed.textContent())?.trim()}`);
     return { said: 'joined' };
   },
 
-  /** A link for a person or a server, made in Settings › Workspace › People. */
-  async invite(h, { server, reads }) {
+  /** A link for a person (`onlyRead`: one who changes nothing) or a server, made in Settings › Workspace › People. */
+  async invite(h, { server, onlyRead }) {
     const p = await h.page();
     await sidebar(h, p);
     await press(h, p.getByTestId('sidebar-settings'));
@@ -253,7 +254,7 @@ export const acts: Record<string, Act> = {
     } else {
       await press(h, p.getByTestId('invite-button'));
       const dialog = p.getByTestId('invite');
-      if (reads) await press(h, dialog.getByTestId('invite-only-read'));
+      if (onlyRead) await press(h, dialog.getByTestId('invite-only-read'));
       await press(h, dialog.getByTestId('invite-create'));
       made = await dialog.getByTestId('invite-code').inputValue({ timeout: 30_000 });
       await press(h, dialog.getByRole('button', { name: 'Done' }));

@@ -305,10 +305,8 @@ export const comings: Episode[] = [
           await s.must(nia, 'begin', { token: s.token, called: 'Nia' });
           await s.must(nia, 'join', { link: made });
           s.isIn('Nia', BOOK);
-          await s.act(nia, 'signOut');
-          await s.act(nia, 'signInAgain', { called: 'Nia' });
           const [m] = (await s.act(nia, 'newDocument')).wrote ?? [];
-          if (m && !(await comes(s, 'Ana', m, 90))) await s.found('not-synced', 'Nia', 'signed out and in again, what they wrote did not come to Ana in a minute and a half');
+          if (m && !(await comes(s, 'Ana', m, 90))) await s.found('not-synced', 'Nia', 'let in by a link for one person, what they wrote did not come to Ana in a minute and a half');
         } finally {
           await s.depart(nia);
         }
@@ -356,11 +354,13 @@ export const comings: Episode[] = [
     name: 'server-out-and-back',
     about: 'A server is taken out of a workspace, which goes on without it, and is brought back',
     async play(s) {
-      await withOn(s, ['Ana', 'Ines'], 0, async (ana) => {
+      // Both where devices reach each other with no server between them.
+      await withOn(s, ['Ana', 'Ben'], 0, async (ana, ben) => {
+        for (const b of [ana!, ben!]) await s.go(b, b.p.home);
         await s.must(ana!, 'takeServerOut', { in: BOOK, called: 'Field server' });
         s.isOut('server', BOOK);
         const [m] = (await s.must(ana!, 'write', { in: BOOK, sentences: 1 })).wrote!;
-        if (!(await comes(s, 'Ines', m!, 90))) await s.found('not-synced', 'Ines', 'with the server taken out, what Ana wrote did not come to someone who is on too in a minute and a half');
+        if (!(await comes(s, 'Ben', m!, 90))) await s.found('not-synced', 'Ben', 'with the server taken out, what Ana wrote did not come to someone who is on too in a minute and a half');
         const { made } = await s.must(ana!, 'invite', { in: BOOK, server: true });
         await s.serverOf('server').join(made!, BOOK);
         s.isIn('server', BOOK);

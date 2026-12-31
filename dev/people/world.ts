@@ -465,14 +465,7 @@ const stage: Stage = {
     log(b.p.name, `${what} (${s.ok ? 'done' : 'refused'})`, { said: s.said });
     return s;
   },
-  go: async (b, place) => {
-    if (b.at === place) return;
-    b.at = place;
-    net.move(b.machine, networks[place]!, b.p.line);
-    b.wellSince = Date.now();
-    log(b.p.name, 'goes', { said: `to ${place}` });
-    await sleep(10_000);
-  },
+  go,
   found: (kind, who, what, more) => found(kind, who, what, more),
   say: (what, said) => log('episode', what, { said }),
   server: serverOf('server'),
@@ -604,7 +597,7 @@ async function share(w: Shared): Promise<void> {
     for (const name of w.with) {
       await seat([w.by, name]);
       const reads = !!w.reads?.includes(name);
-      const link = (await must(by, 'invite', { in: w.name, reads })).made!;
+      const link = (await must(by, 'invite', { in: w.name, onlyRead: reads })).made!;
       await must(body(name), 'join', { link });
       isIn(name, w.name);
       if (reads) watch.mayOnlyRead(name, w.name);
@@ -796,6 +789,16 @@ function report(): void {
   watch.report({ seed: SEED, day, until: new Date(END).toISOString(), bodies: bodies.map((x) => `${x.p.name} (${x.p.engine}, ${x.p.size}) on ${x.at}`) });
 }
 
+/** Their device taken to another network. */
+async function go(b: Body, place: string): Promise<void> {
+  if (b.at === place) return;
+  b.at = place;
+  net.move(b.machine, networks[place]!, b.p.line);
+  b.wellSince = Date.now();
+  log(b.p.name, 'goes', { said: `to ${place}` });
+  await sleep(10_000);
+}
+
 /**
  * Everyone called in, as many at a time as can be on, twice round: the first brings what they wrote while apart, the
  * second takes home what the others brought. Those of a workspace on no server with who made it, as nothing else carries it.
@@ -817,6 +820,8 @@ async function rollCall(): Promise<void> {
   for (const round of [...rounds, ...rounds, ...alone]) {
     if (!round.length) continue;
     await seat(round.map((b) => b.p.name), 0, true);
+    // Where a café lets only a server through, whoever sits there may lack one that came back under a new key meanwhile.
+    for (const b of round.filter((x) => x.at === 'cafe')) await go(b, b.p.home === 'cafe' ? b.p.away : b.p.home);
     // Time for what a server has to come, whether or not they already agree with each other.
     await sleep(25_000);
     for (let i = 0; i < 30 && watch.differs(present()).length; i++) await sleep(4_000);

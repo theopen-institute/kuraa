@@ -98,8 +98,8 @@ async function glance() {
         status: document.querySelector('[data-testid="status"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
         workspace: document.querySelector('[data-testid="workspace-name"]')?.textContent?.trim() ?? null,
         path: document.querySelector('[role="treeitem"][aria-current="page"]')?.getAttribute('data-path') ?? null,
-        // An alert, or a banner over the page: what the app thinks its person must know. Not what is said for a screen reader alone, a pixel wide.
-        alerts: [...document.querySelectorAll('[role="alert"], .banner')].filter((e) => !e.closest('[data-testid="notice"]') && e.getBoundingClientRect().width > 2).filter((e) => !!(e as HTMLElement).offsetParent || getComputedStyle(e).position === 'fixed').map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean),
+        // An alert, or a banner over the page: what the app thinks its person must know. Not one that only informs, nor what is said for a screen reader alone, a pixel wide.
+        alerts: [...document.querySelectorAll('[role="alert"], .banner:not(.info)')].filter((e) => !e.closest('[data-testid="notice"]') && e.getBoundingClientRect().width > 2).filter((e) => !!(e as HTMLElement).offsetParent || getComputedStyle(e).position === 'fixed').map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean),
         text: editor?.textContent ?? null,
       };
     }),

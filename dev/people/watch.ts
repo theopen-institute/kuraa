@@ -357,12 +357,16 @@ export class Watch {
     return got;
   }
 
-  /** Where the devices of a workspace do not have the same files: of a folder only some read, theirs alone, and no one else's have any of it. */
+  /**
+   * Where the devices of a workspace do not have the same files: of a folder only some read, theirs alone, and no one
+   * else's have any of it, but for who read it once: they keep what they had (0072), and what came after is looked for
+   * in all they have (notFor).
+   */
   differs(kept: Kept[]): string[] {
     const got: string[] = [];
     for (const name of new Set(kept.map((k) => k.name))) {
       const all = kept.filter((k) => k.name === name).map((k) => ({ who: k.who, person: k.person, files: filesOf(k.path) }));
-      const folders = this.folders(name).map((f) => ({ folder: f.folder!, readers: f.past.at(-1)!.who }));
+      const folders = this.folders(name).map((f) => ({ folder: f.folder!, readers: f.past.at(-1)!.who, once: new Set(f.past.flatMap((x) => [...x.who])) }));
       const inside = (path: string) => folders.find((f) => path.startsWith(`${f.folder}/`));
       // The empty file that keeps a folder says nothing to anyone.
       const theirs = (path: string) => !path.endsWith('.gitkeep');
@@ -374,7 +378,7 @@ export class Watch {
           const b = other.files.get(path);
           if (a !== b) got.push(`${name}/${path}: ${a === undefined ? `not on ${first!.who}'s` : b === undefined ? `not on ${other.who}'s` : `${first!.who}'s ${short(a)}, ${other.who}'s ${short(b)}`}`);
         }
-        if (part) for (const c of all.filter((x) => !part.readers.has(x.person))) for (const path of c.files.keys()) if (inside(path) === part && theirs(path)) got.push(`${name}/${path}: on ${c.who}'s, who may not read it`);
+        if (part) for (const c of all.filter((x) => !part.once.has(x.person))) for (const path of c.files.keys()) if (inside(path) === part && theirs(path)) got.push(`${name}/${path}: on ${c.who}'s, who may not read it`);
       }
     }
     return got;

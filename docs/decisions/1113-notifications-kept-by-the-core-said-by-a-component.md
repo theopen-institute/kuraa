@@ -278,7 +278,10 @@ read state checked in the extension, and other providers than Apple's until ther
    next write; the core's own handle (`coreNotifications`: its kinds, its buttons answered); what is new told to the
    notices' listeners as a notice is, so the system says it where Kuraa is not in front; `about.anchor` JSON, as
    the kit's; `group` taken out until the list draws groups (step 3); a nature or an importance misspelt refused.
-   Not opened yet: a notification's place in its document (`about.anchor`), which comes with the comments' (step 5).
+   A notification's place in its document (`about.anchor`) is opened where it is given as a search match says one
+   (its line and the words there, found again in the document as it is then: offsets would be moved by any edit
+   before them meanwhile, as the first trial showed, the document's id having been written into its header); the
+   comments' give their passage so, a reply's the comment's it answers.
    Left to the steps they belong with: today's bars moved into it (step 4); the note in the corner for what is new or
    passing, with the other ways to tell (step 3).*
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under

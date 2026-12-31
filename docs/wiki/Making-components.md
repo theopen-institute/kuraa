@@ -753,8 +753,10 @@ ctx.notifications.withdraw('full');
   notification or says a notice (`ctx.notice`, for what is said once and not kept), not both. What a part raises
   together about one document is said once, the newest's words (five comments a merge brings are five entries in
   the list and one line from the system): so raise what you have worked out in one go, the oldest first.
-- **What it is about**: `about.path`, a document of the workspace, and `about.anchor`, a place in it as the
-  document's type anchors one (JSON, as the kit's `Anchor`).
+- **What it is about**: `about.path`, a document of the workspace, and `about.anchor`, a place in it. The
+  list's row opens the document there where the place is given as a search match says one, `{ line, at, query,
+  caseSensitive }` (the line from 1, where the words start in it, the words): they are found again in the document as
+  it is then, so what was typed before them meanwhile does not matter.
 - **Its buttons** (`actions: [{ id, label }]`, four at most) are drawn by the page and answered by the part:
   `ctx.notifications.onAction((key, action) => …)` is told the key it raised and the button's id. Pressing a button
   takes nothing away: the part withdraws the notification as its fact ends. What the listener throws is said to the

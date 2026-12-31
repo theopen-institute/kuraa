@@ -8,6 +8,8 @@ import { added, keyOf, notificationFor, watchComments } from '../src/notices.js'
 
 const ANA = '0'.repeat(63) + '2';
 const comment = (id: string, created: string, by: string, value: string): Item => ({ id, type: 'Annotation', motivation: 'commenting', created, creator: { name: by }, body: { type: 'TextualBody', value }, target: '../a.md' });
+/** A comment on a passage of the document: its words quoted. */
+const on = (item: Item, exact: string): Item => ({ ...item, target: { source: '../a.md', selector: { type: 'TextQuoteSelector', exact } } });
 const reply = (id: string, created: string, by: string, value: string, to: string): Item => ({ id, type: 'Annotation', motivation: 'replying', created, creator: { name: by }, body: { type: 'TextualBody', value }, target: to });
 
 describe('comments’ notifications (1113)', () => {
@@ -43,13 +45,13 @@ describe('comments’ notifications (1113)', () => {
     });
     const file = (doc: string, person: string) => host.companionOf(doc, { person, suffix: SUFFIX, extension: EXTENSION });
     // A comment of yours on a.md: a document of yours. Ana had one there before; nothing on b.md.
-    host.files.set(file('a.md', FAKE_ME), writePage([comment('urn:uuid:m1', '2026-12-29T09:00:00Z', 'Ada', 'Why?')], FAKE_ME)!);
+    host.files.set(file('a.md', FAKE_ME), writePage([on(comment('urn:uuid:m1', '2026-12-29T09:00:00Z', 'Ada', 'Why?'), 'The')], FAKE_ME)!);
     pages[file('a.md', ANA)] = writePage([comment('urn:uuid:old', '2026-12-28T09:00:00Z', 'Ana', 'Earlier.')], ANA)!;
     const stop = watchComments(host);
     // The merge: a later comment and a reply to yours on a.md; a comment on b.md, never worked on here, so not yours.
     host.files.set(file('a.md', ANA), writePage([
       comment('urn:uuid:old', '2026-12-28T09:00:00Z', 'Ana', 'Earlier.'),
-      comment('urn:uuid:c2', '2026-12-30T11:00:00Z', 'Ana', 'And here?'),
+      on(comment('urn:uuid:c2', '2026-12-30T11:00:00Z', 'Ana', 'And here?'), 'tide'),
       reply('urn:uuid:r1', '2026-12-30T10:00:00Z', 'Ana', 'Because.', 'urn:uuid:m1'),
     ], ANA)!);
     host.files.set(file('b.md', ANA), writePage([comment('urn:uuid:c3', '2026-12-30T12:00:00Z', 'Ana', 'Not for you.')], ANA)!);
@@ -58,6 +60,8 @@ describe('comments’ notifications (1113)', () => {
       ['c/r1', 'Ana replied to your comment on a', Date.parse('2026-12-30T10:00:00Z')],
       ['c/c2', 'Ana commented on a', Date.parse('2026-12-30T11:00:00Z')],
     ]);
+    // Each with its place in the document, for the row to open it at: a comment's passage, a reply's the comment's.
+    expect(host.raised.map((n) => n.about)).toEqual([{ path: 'a.md', anchor: { line: 1, at: 0, query: 'The', caseSensitive: true } }, { path: 'a.md', anchor: { line: 1, at: 4, query: 'tide', caseSensitive: true } }]);
     // The first sync of a workspace brings everything: none of it is news.
     await host.emit('merge', { from: null, to: 'y', paths: [file('b.md', ANA)] });
     expect(host.raised).toHaveLength(2);

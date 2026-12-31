@@ -991,7 +991,7 @@ seeing it: what was new is no longer counted in the mark. One list for all your 
 its name, and pressing it goes there. In a window as narrow as a phone the list is a sheet from the window's foot.
 With nothing in the mark, **Notifications** among the commands opens it, by a shortcut if you give it one. Someone
 else's comment on a document of yours, and their reply to a comment of yours, are there as they reach this device,
-each once, under its document. While Kuraa is in front, something new is a note in the corner with **Open**; while
+each once, under its document; pressed, the document opens at the passage commented on, selected. While Kuraa is in front, something new is a note in the corner with **Open**; while
 it is not, the system says it, the newest for a document. What is new about the document you have open in front of
 you is not said at all, and counts as seen. A document something new is about has a dot beside its name in the file
 list until then. In the app on a Mac or an iPhone, Kuraa's icon carries the number of things new, until you have seen them. (With the

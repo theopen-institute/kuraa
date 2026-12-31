@@ -14,7 +14,7 @@ interface Listed {
   importance: 'normal' | 'urgent';
   title: string;
   body?: string;
-  about?: { path?: string };
+  about?: { path?: string; anchor?: unknown };
   actions?: { id: string; label: string }[];
   at: number;
   unseen?: true;
@@ -53,7 +53,7 @@ test('something new is in the window’s mark; pressed, the list opens and it is
   const path = `runs/notified-${Date.now().toString(36)}.md`;
   const made = await fetch(`${E2E.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content: NOTES }) });
   expect(made.status).toBe(201);
-  const list = { now: [{ key: 'comments::c1', source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: 'Ana replied to your comment', about: { path }, at: NOW - 1000, unseen: true }] as Listed[] };
+  const list = { now: [{ key: 'comments::c1', source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: 'Ana replied to your comment', about: { path, anchor: { line: 7, at: 4, query: 'tide', caseSensitive: true } }, at: NOW - 1000, unseen: true }] as Listed[] };
   const { seen } = await answer(page, list);
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
   const mark = page.getByTestId('window-waiting');
@@ -71,6 +71,8 @@ test('something new is in the window’s mark; pressed, the list opens and it is
   await row(page, 'comments::c1').getByRole('button', { name: /Ana replied/ }).click();
   await expect(page.getByTestId('editor')).toContainText('The tide was already on the turn');
   await expect(shown).toHaveCount(0);
+  // At its place there, where what raised it gave one: the passage shown, selected.
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('tide');
 });
 
 test('the list: what needs you with its own buttons, what is new, what was seen; dismissed, a condition stays and leaves the mark, an event goes (1114)', async ({ page }) => {

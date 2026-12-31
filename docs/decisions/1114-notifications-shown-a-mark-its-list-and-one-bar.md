@@ -133,8 +133,8 @@ this device* is on.
    where one is given (none at first). With the component off the mark opens the first that waits, as before.
    A row swiped sideways with a finger is dismissed (a third of its width, or 120 px), as its Dismiss does.
    Left: events of one document said in one line ("Mateo and Ana commented · 3"), which needs words from the
-   component that raised them; a row opening its place in the document
-   (`about.anchor`), with the comments' (1113's step 5).*
+   component that raised them. A row opens its document at its place where one was given (`about.anchor`, as a
+   search match says one: 1113's step 3), the words there selected: a comment's passage.*
 4. In front, not in front, looking at it. *Built: in the window in front, something new since it last looked is a
    note in the corner (0351) with Open (its document; where several are new at once, how many, and Open is the
    list), fading as a note does; what is new about the document open in front of you is seen at once, with no note,

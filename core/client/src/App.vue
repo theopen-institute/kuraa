@@ -1487,7 +1487,12 @@ function openNotification(n: NotificationListed, from: 'mark' | 'list' = 'mark')
   void notifications.seen([n.key]);
   const ws = n.about?.workspace;
   const p = n.about?.path;
-  if (ws && ws !== chosen.value) void openInWorkspace(ws, p);
+  // Its place in the document, where what raised it gave one (`about.anchor`) as a search match says one: its line and
+  // the words there, found in the document as it is now.
+  const a = n.about?.anchor as Partial<MatchTarget> | null | undefined;
+  const at: MatchTarget | null = a && typeof a === 'object' && typeof a.line === 'number' && typeof a.at === 'number' && typeof a.query === 'string' && a.query ? { line: a.line, at: a.at, query: a.query, caseSensitive: a.caseSensitive !== false } : null;
+  if (ws && ws !== chosen.value) void openInWorkspace(ws, p).then((opened) => void (opened && p && at && openMatch(p, at)));
+  else if (p && at) void openMatch(p, at);
   else if (p) void openAtText(p);
   else {
     if (from === 'mark') notify(n.body ? `${n.title}. ${n.body}` : n.title);

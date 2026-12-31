@@ -26,7 +26,11 @@ export interface NotificationAction {
   label: string;
 }
 
-/** What a notification is about, which a click opens: a document of the workspace, and a place in it (as the document's type anchors one). */
+/**
+ * What a notification is about, which a click opens: a document of the workspace, and a place in it. A place the
+ * window opens at is one as a search match says it (`{ line, at, query, caseSensitive }`: its line from 1, where it
+ * starts there, the words): found again in the document as it is when opened, so edits meanwhile do not move it.
+ */
 export interface NotificationAbout {
   path?: string;
   anchor?: Anchor;

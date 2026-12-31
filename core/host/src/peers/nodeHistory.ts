@@ -695,12 +695,13 @@ export class NodeHistory {
   /**
    * This device stopping (1132): what it did last given to a server connected now, before its links close. A server is
    * there when the others are not, so what it lacks waits until this device is on again. Each is told where all is here,
-   * and the first to say it holds that ends the wait; none connected, there is none. At most `ms`.
+   * and the first to say it holds that ends the wait; none connected, there is none. At most `ms`. `anyone`: as this
+   * device goes out of the workspace (1140), given to any device connected, as it gives nothing after.
    */
-  async handOver(ms: number): Promise<void> {
+  async handOver(ms: number, anyone = false): Promise<void> {
     const until = Date.now() + ms;
-    const servers = () => [...this.ctx.links().values()].filter((l) => l.accepted && !l.closed && !this.ctx.isOut(l.key) && this.ctx.access.isServerDevice(l.key));
-    if (this.ctx.listeningOut() || !servers().length) return;
+    const takers = () => [...this.ctx.links().values()].filter((l) => l.accepted && !l.closed && !this.ctx.isOut(l.key) && (anyone || this.ctx.access.isServerDevice(l.key)));
+    if (this.ctx.listeningOut() || !takers().length) return;
     // Its last commits on its chains (0868), where any of it is sealed.
     await this.sealedPacks.spacesMoved();
     const refsSeq = refsSeqNow();
@@ -708,7 +709,7 @@ export class NodeHistory {
     const own = `/${this.ctx.myKey()}`;
     const mine = (refs: Record<string, string>) => Object.entries(refs).filter(([name]) => name.endsWith(own));
     // Its branches as they were: one moved since has taken this device's in, whether or not it merged them.
-    const before = new Map(servers().map((l) => [l, l.heads] as const));
+    const before = new Map(takers().map((l) => [l, l.heads] as const));
     await this.broadcastRefs(heads, data, refsSeq);
     const holds = async (l: PeerLink): Promise<boolean> => {
       if (mine(this.sealedFor(l.key, sealed) ?? {}).some(([name, oid]) => l.sealed?.[name] !== oid)) return false;
@@ -720,7 +721,7 @@ export class NodeHistory {
       return this.spaceKeys.heldBy(l);
     };
     while (Date.now() < until) {
-      const on = servers();
+      const on = takers();
       if (!on.length) return;
       for (const l of on) if (await holds(l)) return;
       await new Promise((r) => setTimeout(r, 25));

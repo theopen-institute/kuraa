@@ -77,6 +77,8 @@ export const comings: Episode[] = [
       const [b] = newcomers(s);
       if (!b) return s.say('everyone has come');
       await withOn(s, ['Farid', b.p.name], 0, async (farid) => {
+        await reachable(s, farid!);
+        await reachable(s, b);
         await lets(s, farid!, b, FERRY);
         await settles(s, farid!, b, FERRY);
       });

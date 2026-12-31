@@ -89,6 +89,9 @@ async function atWorkspace(h: Hands, p: Page): Promise<void> {
   await p.getByTestId('devices').waitFor({ timeout: PACE });
 }
 
+/** Scrolled to; once more where the list was drawn again just then. */
+const inView = (at: Locator) => at.scrollIntoViewIfNeeded({ timeout: PACE }).catch(() => at.scrollIntoViewIfNeeded({ timeout: PACE }));
+
 /** On a phone, the drawer over the text put away, by the page beside it: what is under it takes no finger. */
 async function drawerShut(h: Hands, p: Page): Promise<void> {
   if (!h.phone || !(await p.getByTestId('workspace-name').isVisible().catch(() => false))) return;
@@ -98,7 +101,7 @@ async function drawerShut(h: Hands, p: Page): Promise<void> {
 }
 
 async function menuOf(h: Hands, p: Page, row: Locator): Promise<Locator> {
-  await row.scrollIntoViewIfNeeded({ timeout: PACE });
+  await inView(row);
   if (h.phone) {
     // A finger held: as touch.spec.ts's press, Playwright having no long press of its own.
     const box = (await row.boundingBox())!;
@@ -317,7 +320,7 @@ export const acts: Record<string, Act> = {
     const row = all.nth(Math.floor(h.r() * n));
     const to = await pathOf(row);
     const called = (await row.textContent())?.trim() ?? '';
-    await row.scrollIntoViewIfNeeded({ timeout: PACE });
+    await inView(row);
     await press(h, row);
     // By its path, or by its name where its file is renamed meanwhile (a new document's, after its title).
     await p.waitForFunction(([w, name]) => {
@@ -361,7 +364,7 @@ export const acts: Record<string, Act> = {
     if (!n) return nothing('no paragraph yet');
     const at = ps.nth(Math.floor(h.r() * n));
     // Drawn again under the hand, as what others wrote comes: reached for once more, as anyone would.
-    await at.scrollIntoViewIfNeeded({ timeout: PACE }).catch(() => at.scrollIntoViewIfNeeded({ timeout: PACE }));
+    await inView(at);
     await press(h, at);
     await p.keyboard.press('End');
     await p.waitForTimeout(150);
@@ -389,7 +392,7 @@ export const acts: Record<string, Act> = {
     const n = await ps.count();
     if (n < 3) return nothing('too little written to cut from');
     const at = ps.nth(Math.floor(h.r() * n));
-    await at.scrollIntoViewIfNeeded({ timeout: PACE });
+    await inView(at);
     await press(h, at);
     await at.selectText({ timeout: PACE });
     await p.waitForTimeout(200);

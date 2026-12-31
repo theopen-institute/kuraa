@@ -58,28 +58,46 @@ export class FileUndo {
   private done: FileStep[] = [];
   private undone: FileStep[] = [];
   private busy = false;
-  /** What is being done, its step to come. */
-  private doing = new Set<Promise<unknown>>();
+  /** What is being done, its step to come, each with its place among all that was asked for. */
+  private doing = new Map<Promise<unknown>, number>();
+  /** How many things were asked for, and each step's place among them. */
+  private asked = 0;
+  private readonly places = new WeakMap<FileStep, number>();
 
   /** `most`: how many steps are kept to undo, the oldest let go of beyond. */
   constructor(private readonly most = 50) {}
 
   /** A file action done: undone first, and nothing undone before it is redone after it. */
   push(step: FileStep): void {
-    this.done.push(step);
+    this.put(step, ++this.asked);
+  }
+
+  /** After what was asked for before it, and before what was asked for after it, whichever was answered first. */
+  private put(step: FileStep, place: number): void {
+    this.places.set(step, place);
+    let i = this.done.length;
+    while (i > 0 && this.placeOf(this.done[i - 1]) > place) i--;
+    this.done.splice(i, 0, step);
     if (this.done.length > this.most) this.done.shift();
     this.undone = [];
   }
 
+  private placeOf(step: FileStep | undefined): number {
+    return (step && this.places.get(step)) ?? 0;
+  }
+
   /**
-   * Something being done, which gives its step once it is (1118: a move, shown at once, the host still writing it): an
-   * undo asked for meanwhile is of it, not of what was done before it.
+   * Something being done, which gives its step (`push`) once it is (1118: a move, shown at once, the host still writing
+   * it): an undo asked for meanwhile is of it, not of what was done before it. Of two done at once, the one asked for
+   * last is undone first, though the host answered it first.
    */
-  during<T>(work: Promise<T>): Promise<T> {
-    const over = () => void this.doing.delete(work);
-    this.doing.add(work);
-    work.then(over, over);
-    return work;
+  during<T>(work: (push: (step: FileStep) => void) => Promise<T>): Promise<T> {
+    const place = ++this.asked;
+    const doing = work((step) => this.put(step, place));
+    const over = () => void this.doing.delete(doing);
+    this.doing.set(doing, place);
+    doing.then(over, over);
+    return doing;
   }
 
   /** Everything let go of (another workspace opened). */
@@ -111,8 +129,9 @@ export class FileUndo {
     if (!redo && this.doing.size) {
       const { done } = this;
       const last = done.at(-1);
-      await Promise.allSettled(this.doing);
-      if (this.done !== done || done.at(-1) === last) {
+      const awaited = Math.max(...this.doing.values()) > this.placeOf(last);
+      await Promise.allSettled(this.doing.keys());
+      if (this.done !== done || (awaited && done.at(-1) === last)) {
         this.busy = false;
         return null;
       }

@@ -306,6 +306,8 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   // Undo and redo of what is done here (0397): each action, once done, a step whose undoing does its opposite. ⌘Z where
   // no text is typed (App.vue's keys), and a delete's note, undo the last.
   const undoing = new FileUndo();
+  /** Where something being done gives its step (FileUndo's during). */
+  type Push = (step: FileStep) => void;
   // Another workspace, another stack: this one's steps would act on the wrong host.
   watch(o.api, () => undoing.clear());
   // Another workspace chosen: a menu or a dialog of the one left (its New file…, Rename…, Move to…) closed, and a menu
@@ -978,7 +980,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    * Put a file or folder in a folder ('' the top) at a place (0093): moved
    * there if it is elsewhere, and the folder's order made `names`. Whether it was.
    */
-  async function place(from: string, folder: string, names: string[]): Promise<boolean> {
+  async function place(from: string, folder: string, names: string[], push: Push): Promise<boolean> {
     from = from.replace(/\/+$/, '');
     folder = folder.replace(/\/+$/, '');
     const moving = folderOf(from) !== folder;
@@ -1001,13 +1003,13 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       await api.setOrder(folder, names);
       if (!here.isOpen()) return false;
       changed(was, follow);
-      undoing.push(moving ? renameStep(said, from, to, [], before) : orderStep(said, folder, before));
+      push(moving ? renameStep(said, from, to, [], before) : orderStep(said, folder, before));
       return true;
     } catch (e) {
       if (!here.isOpen()) return false;
       if (moved) {
         changed(was, follow);
-        undoing.push(renameStep(said, from, to, [], before));
+        push(renameStep(said, from, to, [], before));
       }
       tell.error(e);
       return false;
@@ -1083,12 +1085,12 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    * before any is moved where two have one name, or a name is taken there; those already there stay, unless the folder is
    * given an order they are in too (`names`, 1118: dropped between its rows). Undone together. Whether all of it was done.
    */
-  const moveAll = (from: readonly string[], folder: string, names?: readonly string[]) => undoing.during(moveEach(from, folder, names));
-  async function moveEach(from: readonly string[], folder: string, names?: readonly string[]): Promise<boolean> {
+  const moveAll = (from: readonly string[], folder: string, names?: readonly string[]) => undoing.during((push) => moveEach(from, folder, names, push));
+  async function moveEach(from: readonly string[], folder: string, names: readonly string[] | undefined, push: Push): Promise<boolean> {
     folder = folder.replace(/\/+$/, '');
-    if (from.length === 1) return names ? place(from[0]!, folder, [...names]) : move(from[0]!, folder);
+    if (from.length === 1) return names ? place(from[0]!, folder, [...names], push) : move(from[0]!, folder, push);
     const going = from.filter((f) => canMove(f, folder));
-    if (!going.length) return names && from.length ? place(from[0]!, folder, [...names]) : false;
+    if (!going.length) return names && from.length ? place(from[0]!, folder, [...names], push) : false;
     const to = (f: string) => `${folder ? `${folder}/` : ''}${nameOf(f)}`;
     const taken = (p: string) => paths.value.some((q) => q.toLowerCase() === p.toLowerCase() || q.toLowerCase().startsWith(`${p.toLowerCase()}/`));
     const given = new Set<string>();
@@ -1127,7 +1129,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     if (!here.isOpen()) return false;
     if (left.length) tell.notice(S.tree.referencesLeft([...new Set(left)]));
     changed(was, follow);
-    if (done.length) undoing.push(withOrders(done.length === 1 ? done[0]! : together(S.fileUndo.moveSeveral, done), before));
+    if (done.length) push(withOrders(done.length === 1 ? done[0]! : together(S.fileUndo.moveSeveral, done), before));
     return all;
   }
 
@@ -1158,7 +1160,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   }
 
   /** Move a file or folder into a folder ('' for the top): a rename, saved as everything is. */
-  async function move(from: string, folder: string): Promise<boolean> {
+  async function move(from: string, folder: string, push: Push): Promise<boolean> {
     from = from.replace(/\/+$/, '');
     folder = folder.replace(/\/+$/, '');
     if (!canMove(from, folder)) return false;
@@ -1170,7 +1172,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     const said = renameSaid(from, to);
     const before = ordersOf([folderOf(from), folder]);
     if (!(await act(() => o.api().renameFile(from, to), follow))) return false;
-    undoing.push(renameStep(said, from, to, [], before));
+    push(renameStep(said, from, to, [], before));
     return true;
   }
 

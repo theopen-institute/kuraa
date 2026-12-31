@@ -59,7 +59,8 @@ changes: [0096, 0142, 0149, 0150, 0179, 0210, 0216, 0220, 0413, 0999]
 - Labels and keywords of a document changed without being opened were missing from Document details' lists until the
   next start: they are read again after each commit.
 - A tag half typed was wiped when others' values arrived.
-- An undo asked for while a move was still being written undid what was done before it: it undoes that move.
+- An undo asked for while a move was still being written undid what was done before it: it undoes that move. Of two moves one
+  right after the other, the later is undone first, whichever the host answers first.
 - A file moved to where one of its name is was shown there until refused, and could leave its row drawn twice. It is not
   shown there now.
 - A folder dropped on a set, which takes none, went to the end of the top level, whose order was then kept. It stays.

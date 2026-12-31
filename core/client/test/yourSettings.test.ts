@@ -24,6 +24,7 @@ const ROWS = {
   nameInFiles: { none: true, some: false, at: 'kuraa:name-in-files', kept: 'off' },
   workspaceOrder: { none: [], some: ['b', 'a'], at: 'kuraa:workspace-order', kept: '["b","a"]' },
   workspaceHidden: { none: [], some: ['b'], at: 'kuraa:workspace-hidden', kept: '["b"]' },
+  noticeKinds: { none: {}, some: { comments: false }, at: 'kuraa:notice-kinds', kept: '{"comments":false}' },
   shortcuts: { none: {}, some: { 'core:help': 'F1' }, at: 'kuraa:shortcuts', kept: '{"core:help":"F1"}' },
 };
 type Key = keyof typeof ROWS;

@@ -70,7 +70,7 @@ const CONTRACTS = new Set(
  * its version is kept in; else in the kits whose `POINTS` describe it (any of them will do). Null for a point of a
  * component from elsewhere, whose package its id does not say.
  */
-function declaredIn(point: string): string[] | null {
+export function declaredIn(point: string): string[] | null {
   const owner = `@kuraa-writer/${pointOwner(point)}`;
   if (point.includes('.') && CONTRACTS.has(owner)) return [owner];
   return KIT_OF[point] ?? null;

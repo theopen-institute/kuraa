@@ -114,6 +114,13 @@ test('at a phone’s width, navigation’s button carries a dot while something 
   await expect(page.getByTestId('show-navigation')).toBeVisible();
   await expect(page.getByTestId('navigation-waiting')).toBeVisible();
   await expect(page.getByTestId('show-navigation')).toHaveAccessibleName('Show navigation: something waits for you');
+  // Navigation open, its button aside with the page: the mark is at the drawer's foot, and opens the list.
+  await expect(page.getByTestId('window-waiting')).toHaveCount(0);
+  await page.getByTestId('show-navigation').click();
+  await expect(page.getByTestId('window-waiting')).toHaveText('2 pages not published');
+  await page.getByTestId('window-waiting').click();
+  await expect(page.getByTestId('notification-list')).toHaveClass(/window-sheet/);
+  await expect(row(page, UNPUBLISHED.key)).toBeVisible();
   // Nothing waiting: no dot.
   list.now = [];
   await page.reload();

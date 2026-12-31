@@ -1777,6 +1777,19 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       <!-- A phone's width (0294): the page dimmed beside the drawer; pressed, the drawer goes. Here while the drawer is
            closed too, unseen, to come and go with the page (1037). -->
       <div v-if="navDrawer" class="nav-scrim" aria-hidden="true" data-testid="nav-scrim" @click="setNavHidden(true)" />
+      <!-- The mark (1114 §1) while the drawer is open: at its foot's left, as the button that brought it is aside with
+           the page. Pressed, the list. -->
+      <button
+        v-if="navDrawer && !navHidden && !navAway && layoutMount && rowWaiting"
+        type="button"
+        class="window-row-sign nav-drawer-sign"
+        :title="rowWaiting.title"
+        data-testid="window-waiting"
+        @click="pressMark"
+      >
+        <WaitingMark :kind="rowWaiting.kind" />
+        {{ rowWaiting.label }}
+      </button>
       <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away (nor a drawer, 0294). -->
       <WidthDivider v-if="layoutMount && !navHidden && !navDrawer && !navAway" class="nav-divider" :column="navWidth" side="left" :label="S.app.navigationWidth" :away="setNavHidden" data-testid="nav-divider" />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->

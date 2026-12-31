@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; step 2; step 3, the list, but for its grouped words; steps 4 and 5; step 6; step 7, the number on the icon, written and untried on a device.**
+**Status: decided by the owner (2026-12-30). Steps 1 and 2 built; step 3, the list, but for its grouped words; steps 4 and 5; step 6; step 7, the number on the icon, written and untried on a device.**
 
 ## What there is
 
@@ -101,8 +101,9 @@ this device* is on.
 1. The mark from the core's list (1113's step 2): in the row, at the lower right, and the dot on navigation's button.
    *Built: the mark says the first that waits (an update, your recovery key, then the list's conditions) and how many
    more, or how many are new; pressed, with no list yet (step 3), it opens the first: its document, in its workspace,
-   or what it says said again, and it is seen. The dot on navigation's button. Left: the mark in navigation's own row
-   once it is open at a phone's width, where nothing but the dot says it now.*
+   or what it says said again, and it is seen. The dot on navigation's button. At a phone's width, with
+   navigation open (its button aside with the page), the mark is at the drawer's foot, left of the button that puts
+   it away; drawn by the shell over the drawer, so navigation's component need not know of it.*
 2. The one bar, and today's bars moved as the table says. *Built: the bar, for the list's urgent conditions: the
    first, with its own buttons, answered by the component that raised it, and Dismiss; "and 1 more" in words, until
    there is a list for it to open (step 3); what is in the bar is not said in the mark too; one of another workspace
@@ -133,8 +134,7 @@ this device* is on.
    A row swiped sideways with a finger is dismissed (a third of its width, or 120 px), as its Dismiss does.
    Left: events of one document said in one line ("Mateo and Ana commented · 3"), which needs words from the
    component that raised them; a row opening its place in the document
-   (`about.anchor`), with the comments' (1113's step 5); the mark in navigation's own row at a phone's width, where
-   the list opens from the commands and the bar.*
+   (`about.anchor`), with the comments' (1113's step 5).*
 4. In front, not in front, looking at it. *Built: in the window in front, something new since it last looked is a
    note in the corner (0351) with Open (its document; where several are new at once, how many, and Open is the
    list), fading as a note does; what is new about the document open in front of you is seen at once, with no note,

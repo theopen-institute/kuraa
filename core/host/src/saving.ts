@@ -449,7 +449,7 @@ export class Saving {
 
   /** Keep a room's edits not yet written, for the next time the host starts (only while they cannot be written). */
   async saveUnsaved(rec: RoomRecord): Promise<void> {
-    if (!rec.dirty) return;
+    if (!rec.dirty || rec.othersToWrite) return;
     const held = await this.unwritten(rec);
     if (!held) return;
     const { pending, companions } = held;

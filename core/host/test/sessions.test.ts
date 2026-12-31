@@ -587,6 +587,34 @@ describe('one leader per session (0077)', () => {
     expect(readFileSync(file_, 'utf8')).toContain('mine');
   }, 90_000);
 
+  // The people sim's second document: a laptop closed while someone else typed kept their half sentence as its own unsaved
+  // edit, and put it in again as it next started.
+  it('a device that stops while others type keeps nothing of theirs (1136)', async () => {
+    const { devices } = await workspace(2, { dropMs: 300 });
+    const [leader, other] = byKey(devices[0]!, devices[1]!);
+    const one = await person(leader, ADA);
+    const two = await person(other, BO);
+    one.type('The tide', 'Ada: ');
+    await settled(devices, [one, two]);
+    let going = true;
+    const typing = (async () => {
+      for (let i = 0; going; i++) {
+        two.type('It rained', `w${i} `);
+        await sleep(10);
+      }
+    })();
+    await until(() => (roomText(leader) ?? '').includes('w5 '), 10_000, 'their typing on the device that leads');
+    await leader.host.close();
+    hosts.splice(hosts.indexOf(leader.host), 1);
+    going = false;
+    await typing;
+    const kept = (d: Device) => (d.host.host as unknown as { desk: { roomCache: { keptEntries(): Promise<unknown[]> } } }).desk.roomCache.keptEntries();
+    expect(await kept(leader)).toEqual([]);
+    // All of it with the one that typed it, once.
+    await until(() => clean(other) && file(other) === roomText(other), 20_000, 'written by the device left');
+    for (let i = 0; i < 6; i++) expect(count(file(other), `w${i} `)).toBe(1);
+  }, 60_000);
+
   it('the leader leaves while others type: the next goes on with the same document, building on its last commit', async () => {
     const { devices } = await workspace(3, { dropMs: 300 });
     const sorted = [...devices].sort((a, b) => (a.key < b.key ? -1 : 1));

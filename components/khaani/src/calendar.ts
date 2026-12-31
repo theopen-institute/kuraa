@@ -41,6 +41,19 @@ export function byDay<D extends { title: string; dated?: string | null }>(docs: 
   return { days, undated };
 }
 
+/**
+ * Field memos by day (1134): each on the days of the observations it was written from, once a day, by title. Those from
+ * no dated observation are on none.
+ */
+export function memosByDay<D extends { title: string; path: string; from: readonly string[]; dated?: string | null }>(memos: readonly D[], observation: (path: string) => D | null | undefined): Map<string, D[]> {
+  const days = new Map<string, D[]>();
+  for (const memo of [...memos].sort((a, b) => a.title.localeCompare(b.title))) {
+    const on = new Set(memo.from.map((path) => observation(path)).flatMap((o) => (o ? placeOf(o)?.day ?? [] : [])));
+    for (const day of on) days.set(day, [...(days.get(day) ?? []), memo]);
+  }
+  return days;
+}
+
 /** The days a view shows, first to last: a month's (its own days alone) or a week's. */
 export function span(view: CalendarView, day: string, firstDay: number): { from: string; to: string } {
   if (view === 'week') {

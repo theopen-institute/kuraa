@@ -47,7 +47,7 @@ import type { FormatMenuItem, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import type { EditorContext, FormatBarItem, FormatCommands } from '@kuraa-writer/prosemirror-kit';
 import { makeDocument, placeCursor, typedInto, type PreviewTyped } from './previewTyped.js';
 import { placeholderPlugin } from './placeholder.js';
-import { loadCodemirrorSoon, setFormatLanguages } from './codemirrorLater.js';
+import { codemirror, loadCodemirrorSoon, setFormatLanguages } from './codemirrorLater.js';
 import { S } from './strings.js';
 import ErrorBanner from '@kuraa-writer/feature-ui/ErrorBanner.vue';
 import UnderTitle from './UnderTitle.vue';
@@ -209,6 +209,9 @@ function carryAfterClose(live: Room, type: typeof frame.type, typed: PreviewType
     }
   }).catch((e: unknown) => console.error('[kuraa] what was typed as a document opened could not be kept', e)).finally(() => live.close());
 }
+/** The editor is in the page: its pane's parts (its top band) can be asked for. */
+const mounted = ref(false);
+onMounted(() => (mounted.value = true));
 /** Opening has taken long enough, with nothing to show, to say so. */
 const slow = ref(false);
 /** How long opening may take, showing nothing, before "Opening…" is said. */
@@ -711,7 +714,9 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // The device's spell checker, for the format's own menus (a table's), where it has one: asked each time it is wanted.
     const spelling = ctx.platform('spelling') ? { suggest: (word: string) => ctx.platform('spelling')?.suggest(word) ?? null, learn: (word: string) => ctx.platform('spelling')?.learn(word) } : undefined;
     // Images pasted or dropped are added through the window's dialog (0108); questions asked as the window asks them.
-    const ectx = editorContext(type, questions, { history, isRemote: pm.isRemote, presence: pm.presence, language: () => shownLanguage, path, files, services: references ? { [CITING_SERVICE]: references } : {}, notify, spelling, textMenu: (at, own) => void openTextMenu(at, own), chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p), typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }) }, formatContributions);
+    // What a block of code can be here (1134): the languages highlighted are CodeMirror's, once it has come.
+    const codeKinds = () => ({ drawn: ctx.service(KURAA_BLOCKS)?.languages?.() ?? [], highlighted: codemirror()?.highlightedNames() ?? [], runs: (language: string) => !!runner?.canRun(language) });
+    const ectx = editorContext(type, questions, { history, isRemote: pm.isRemote, presence: pm.presence, language: () => shownLanguage, path, files, services: references ? { [CITING_SERVICE]: references } : {}, notify, spelling, textMenu: (at, own) => void openTextMenu(at, own), chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p), typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }), codeKinds }, formatContributions);
     commands = fe?.commands?.(ectx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.
     let barItems: FormatBarItem[] = [];
@@ -1244,13 +1249,13 @@ function runMark(m: MarginItem, e: MouseEvent) {
 /** What features offer with the selection now (0082), for the bar at the foot on a touch screen (0343). */
 const selectionActions = shallowRef<FeatureMenuItem[]>([]);
 /** What features offer with the selection in `v` (none with none selected), each feature's guarded. */
-function selectionActionsIn(v: EditorView): FeatureMenuItem[] {
-  if (v.state.selection.empty) return [];
+const selectionActionsIn = (v: EditorView): FeatureMenuItem[] => (v.state.selection.empty ? [] : offeredIn(v, 'selectionActions'));
+function offeredIn(v: EditorView, by: 'selectionActions' | 'placeActions'): FeatureMenuItem[] {
   return featureEditors.flatMap((f) => {
     try {
-      return menuItems(f.id, f.editor.selectionActions?.(v) ?? []);
+      return menuItems(f.id, f.editor[by]?.(v) ?? []);
     } catch (e) {
-      console.error(`[kuraa] the feature ${f.id} could not say what to do with the selection`, e);
+      console.error(`[kuraa] the feature ${f.id} could not say what to do with the text (${by})`, e);
       return [];
     }
   });
@@ -1343,6 +1348,7 @@ const previewFootBar = computed(() => {
 // the editor (its `.format-bar-place`), so what features float over the text's top (Find, the Outline) is under it. On a
 // touch screen the bar is at the foot (above). A part of a page of several has none yet.
 const barPlace = computed(() => {
+  void mounted.value;
   void view.value;
   void previewBar.value;
   return props.embedded ? null : frame.top();
@@ -1361,6 +1367,16 @@ const barNow = computed(() => {
 const topBarShown = computed(() => {
   const b = barNow.value;
   return !!formatBarOn.value && !coarse.value && !!barPlace.value && !!b && b.items.length > 0 && !b.view.isDestroyed && !readOnly.value && !showSource.value;
+});
+
+/**
+ * The bar's room kept while the document opens (1134): its buttons are its format's to give, and come after its text, which
+ * would move down as they did. Not where the format has said it gives none.
+ */
+const barComing = computed(() => {
+  const p = previewBar.value;
+  return !!formatBarOn.value && !coarse.value && !!barPlace.value && !topBarShown.value && loading.value && !error.value && !readOnly.value && !showSource.value && !frame.type.lines
+    && !(p && formatEditor.value && p.items.length === 0);
 });
 
 // What a feature shows beside the cursor (0316: the links component's bubble, where the link the cursor is in goes,
@@ -1440,7 +1456,7 @@ const menuWords = (): TextMenuWords => ({ cut: S.menu.cut, copy: S.menu.copy, co
 /**
  * The text's right-click menu (0791), at a point of the page, for the selection as it now is: the spelling of the word
  * there (the device's spell checker, where the page can ask it), Cut, Copy and Paste, what features offer with the
- * selection, then the format's own (`own`: a table's rows and columns, which asks for it through its editor context).
+ * selection, and at the place itself (1134: Split here), then the format's own (`own`: a table's rows and columns, which asks for it through its editor context).
  */
 async function openTextMenu(at: { x: number; y: number }, own: FormatMenuItem[] = []): Promise<void> {
   const v = view.value;
@@ -1454,11 +1470,11 @@ async function openTextMenu(at: { x: number; y: number }, own: FormatMenuItem[] 
   if (v.isDestroyed || view.value !== v) return;
   const keysOf: Record<'cut' | 'copy' | 'paste', string> = { cut: 'Mod-x', copy: 'Mod-c', paste: 'Mod-v' };
   const refused = (edit: 'cut' | 'copy' | 'paste') => props.ctx.notify(S.menu.byKeys(props.ctx.keyLabel(keysOf[edit])), 'info');
-  const actions = selectionActionsIn(v).map((a): WindowMenuItem => ({ label: a.label, run: a.run, ...(a.keys ? { keys: a.keys } : {}), ...(a.disabled ? { disabled: true } : {}), ...(a.title ? { title: a.title } : {}), ...(a.testid ? { testid: a.testid } : {}) }));
+  const drawn = (items: FeatureMenuItem[]) => items.map((a): WindowMenuItem => ({ label: a.label, run: a.run, ...(a.keys ? { keys: a.keys } : {}), ...(a.disabled ? { disabled: true } : {}), ...(a.title ? { title: a.title } : {}), ...(a.testid ? { testid: a.testid } : {}) }));
   const format = own.map((i): WindowMenuItem => ({ label: i.label, run: () => i.run?.(), ...(i.run ? {} : { disabled: true }), ...(i.danger ? { danger: true } : {}), ...(i.divided ? { divided: true } : {}), ...(i.testid ? { testid: i.testid } : {}) }));
   // A word the system corrected first, as the system's own menu has it; then its spelling.
   const back = hit ? changeBackItems(v, hit.pos, words) : [];
-  await props.ctx.window.menu(at, grouped([[...back, ...spelled], clipboardItems(v, words, refused), actions, format]));
+  await props.ctx.window.menu(at, grouped([[...back, ...spelled], clipboardItems(v, words, refused), drawn(selectionActionsIn(v)), drawn(offeredIn(v, 'placeActions')), format]));
 }
 /**
  * A right-click in the text (0791), on a computer: the text's menu, for the selection as the system leaves it (a word
@@ -1654,7 +1670,7 @@ watch([() => showSource.value, view], ([showSource, v], [, had], onCleanup) => {
   <div :class="['editor-pane', { 'editor-embedded': embedded }]">
     <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
     <div v-if="loading && !error && !previewShown && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
-    <div v-if="previewShown" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-margin-kept': marginKept, 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview" @scroll.passive="previewScroll" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
+    <div v-if="previewShown" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-margin-kept': marginKept, 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown || barComing }]" aria-busy="true" data-testid="editor-preview" @scroll.passive="previewScroll" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
       <div ref="previewBand" class="editor-over-title-at" />
       <ReadOnlyDoc ref="previewDoc" :text="preview!" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :contributions="formatContributions" :questions="questions" :editable="previewEditable" :typing="previewTyping" :rows="titleRows()" @drawn="previewDrawn" @changed="previewTick++" />
     </div>
@@ -1664,7 +1680,7 @@ watch([() => showSource.value, view], ([showSource, v], [, had], onCleanup) => {
     </Teleport>
     <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
     <div v-show="view && !showSource" ref="overs" class="editor-overs" />
-    <div v-show="!showSource && !previewShown" ref="scroller" :class="['editor-scroll', { 'editor-margin-tags': marginTags, 'editor-margin-marks': margin.length > 0, 'editor-margin-kept': marginKept, 'editor-under-bar': topBarShown }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown" @contextmenu="onTextMenu">
+    <div v-show="!showSource && !previewShown" ref="scroller" :class="['editor-scroll', { 'editor-margin-tags': marginTags, 'editor-margin-marks': margin.length > 0, 'editor-margin-kept': marginKept, 'editor-under-bar': topBarShown || barComing }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown" @contextmenu="onTextMenu">
       <div ref="liveBand" class="editor-over-title-at" />
       <div ref="mount" :class="frame.type.lines ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
       <div v-if="dropCaret" class="editor-drop-caret" :style="{ top: `${dropCaret.top}px`, left: `${dropCaret.left}px`, height: `${dropCaret.height}px` }" data-testid="drop-caret" />
@@ -1711,6 +1727,9 @@ watch([() => showSource.value, view], ([showSource, v], [, had], onCleanup) => {
     <div v-if="showSource && view" ref="sourceMount" class="editor-source" />
     <Teleport v-if="topBarShown && barNow && barPlace" :to="barPlace">
       <FormatBar :view="barNow.view" :items="barNow.items" :undo="barNow.undo" :redo="barNow.redo" :tick="tick + previewTick" :key-label="ctx.keyLabel" :fades="barFades" place="top" />
+    </Teleport>
+    <Teleport v-else-if="barComing && barPlace" :to="barPlace">
+      <div class="editor-format-bar editor-format-bar-top" aria-hidden="true" data-testid="format-bar-coming" />
     </Teleport>
     <Teleport v-if="!view && previewFootBar" :to="paneFoot ?? 'body'" :disabled="!embedded">
       <FormatBar :view="previewFootBar.view" :items="previewFootBar.items" :undo="nothingToDo" :redo="nothingToDo" :tick="previewTick" :key-label="ctx.keyLabel" />

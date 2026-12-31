@@ -2,7 +2,7 @@
 // binder, details, compile settings, research and notes; what the plan writes.
 import { describe, expect, it } from 'vitest';
 import { headingsUp, plainTitle, planWord } from '../src/word.js';
-import { anchorNotes, itemFiles, planScrivener, projectFile, readNotes, readProject, readProjectNotes } from '../src/scrivener.js';
+import { anchorNotes, itemFiles, linkInline, markInline, planScrivener, projectFile, readNotes, readProject, readProjectNotes } from '../src/scrivener.js';
 import { documentText, isoDate, writePlan, type PlannedFolder } from '../src/plan.js';
 import { readPage, resolvedIn, textOf } from '@kuraa-writer/annotations/contract';
 import { scrivenerWants } from '../src/choose.js';
@@ -181,6 +181,26 @@ describe('a Scrivener project', () => {
     const split = anchorNotes('At [the ](scrivcmt://F-1)[**harbour**](scrivcmt://F-1) and [by ](scrivcmt://C-1)*[sea](scrivcmt://C-1)*.', notes);
     expect(split.text).toBe('At the **harbour**[^s1] and by *sea*.\n\n[^s1]: A source.\n\n    And more.');
     expect(split.comments[0]).toMatchObject({ quote: { exact: 'by sea', prefix: 'At the harbour and ', suffix: '.' } });
+  });
+
+  it('makes its inline annotations comments on the word before them, its inline footnotes footnotes, and keeps none of its marks (1134)', () => {
+    // As Scrivener writes them, in the RTF's own text.
+    const rtf = String.raw`{\rtf1 boneless and skinless\f1 \{\\Scrv_annot \\color=\{\\R=1.0\\G=0.0\\B=0.0\} \\text= keep the skin\\end_Scrv_annot\}. North\{\\Scrv_fn=}{\f0 A source\\end_Scrv_fn\} \{\\Scrv_ps=as is\\end_Scrv_ps\}\'e9}`;
+    const marked = new TextDecoder('latin1').decode(markInline(new TextEncoder().encode(rtf)));
+    expect(marked).toBe(String.raw`{\rtf1 boneless and skinless\f1 {\uc1\u-8191?} keep the skin{\uc1\u-8190?}. North{\uc1\u-8192?}}{\f0 A source{\uc1\u-8190?} as is\'e9}`);
+    const read = (md: string, linked = new Map<string, { footnote: boolean; body: string; author: null; date: null }>()) => {
+      const { markdown, notes } = linkInline(md.replace(/<(FN|AN|END)>/g, (_, m: string) => ({ FN: '\uE000', AN: '\uE001', END: '\uE002' })[m]!), linked);
+      return anchorNotes(markdown, notes);
+    };
+    const r = read('Take **skinless** <AN> keep the skin<END> ones.\n\n<AN>All of it?<END>\n\nNorth<FN>A source.\n\nMore.<END>, [then](scrivcmt://C-1)<FN> <END> on.', new Map([['C-1', { footnote: false, body: 'When?', author: null, date: null }]]));
+    expect(r.text).toBe('Take **skinless** ones.\n\nNorth[^s1], then on.\n\n[^s1]: A source.\n\n    More.');
+    expect(r.comments).toEqual([
+      { body: 'When?', author: null, date: null, quote: { exact: 'then', prefix: 'North, ', suffix: ' on.' } },
+      { body: 'keep the skin', author: null, date: null, quote: { exact: 'skinless', prefix: 'Take ', suffix: ' ones.' } },
+      { body: 'All of it?', author: null, date: null, quote: null },
+    ]);
+    // One never closed: its words stay, and no mark.
+    expect(read('A <AN>note cut short').text).toBe('A note cut short');
   });
 
   it('becomes folders and documents in the binder’s order, a document with documents under it a folder with its text first, with the Draft’s compile settings, research files and notes', async () => {

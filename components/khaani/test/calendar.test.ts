@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byDay, journalOf, placeOf, span, step } from '../src/calendar.js';
+import { byDay, journalOf, memosByDay, placeOf, span, step } from '../src/calendar.js';
 
 describe('a Khaani project’s observations on a calendar (0604)', () => {
   it('places each on its day observed, a time of day where it says one; the rest undated', () => {
@@ -14,6 +14,13 @@ describe('a Khaani project’s observations on a calendar (0604)', () => {
     ]);
     expect(days.get('2026-12-10')!.map((x) => x.doc.title)).toEqual(['All day', 'Dawn', 'Noon']);
     expect(undated.map((d) => d.title)).toEqual(['Somewhere']);
+  });
+
+  it('has each field memo on the days of the observations it was written from, once a day (1134)', () => {
+    const doc = (path: string, dated: string | null, from: string[] = []) => ({ path, title: path, dated, from });
+    const observations = new Map([doc('gate', '2026-12-10 14:30'), doc('tea', '2026-12-10'), doc('ferry', '2026-12-12'), doc('undated', null)].map((d) => [d.path, d]));
+    const days = memosByDay([doc('two days', null, ['tea', 'gate', 'ferry']), doc('one', '2026-12-20', ['gate']), doc('none', '2026-12-21', ['undated', 'gone'])], (p) => observations.get(p));
+    expect([...days].map(([day, memos]) => [day, memos.map((m) => m.title)])).toEqual([['2026-12-10', ['one', 'two days']], ['2026-12-12', ['two days']]]);
   });
 
   it('steps a month or a week at a time', () => {

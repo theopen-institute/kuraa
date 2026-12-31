@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { contribute, defineHost, NOTICES, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, NOTICES, type NoticeEvent, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import { SettingsStore, startHub, type RunningHub } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
@@ -179,9 +179,10 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     const app = join(base, 'app');
     mkdirSync(app, { recursive: true });
     let part: WorkspaceContext | null = null;
+    const heard: NoticeEvent[] = [];
     const sites = defineHost({
       id: 'sites',
-      contributes: [contribute(NOTICES, { heard: () => undefined })],
+      contributes: [contribute(NOTICES, { heard: (e) => void heard.push(e) })],
       workspace: (ctx) => {
         part = ctx;
         ctx.notifications.raise({ key: 'unpublished', kind: 'sites', nature: 'condition', title: '2 pages not published' });
@@ -257,6 +258,27 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     await expect.poll(kept).toEqual([`sites:${ws}:unpublished`]);
     await expect.poll(() => badges).toEqual([0, 1, 2, 0, 2, 0, 1, 0]);
     await kinds({ sites: true, 'sites.published': true });
+    expect(await given()).toEqual([`sites:${ws}:unpublished`]);
+    // A notice (0391), from a component and from the device's app (an update ready): said once through the list,
+    // so told as everything new in it is, and not kept.
+    const before = heard.length;
+    part!.notice({ kind: 'sites.published', title: 'Said once', path: 'a.md' });
+    await expect.poll(() => heard.length).toBe(before + 1);
+    h.hub.notice({ kind: 'update', title: 'Kuraa 9 is ready', tag: 'update' });
+    h.hub.notice({ kind: 'sites', title: 'Not the core’s to say' });
+    await expect.poll(() => heard.slice(before).map((e) => (e.kind === 'said' ? [e.notice.title, e.notice.path ?? null, e.workspace] : e.kind))).toEqual([['Said once', 'a.md', ws], ['Kuraa 9 is ready', null, null]]);
+    expect(logged.some((m) => m.includes('a notice was not said'))).toBe(true);
+    // Two with no tag, said together, are two: both heard, each under a tag of its own, so that neither takes the
+    // other's place. With one tag, whatever its words, the newer takes the older's; another tag is another.
+    const saidSince = (from: number) => heard.slice(from).flatMap((e) => (e.kind === 'said' ? [e.notice] : []));
+    const untagged = heard.length;
+    part!.notice({ kind: 'sites.published', title: 'One' });
+    part!.notice({ kind: 'sites.published', title: 'Two' });
+    await expect.poll(() => saidSince(untagged).map((n) => n.title)).toEqual(['One', 'Two']);
+    expect(new Set(saidSince(untagged).map((n) => n.tag)).size).toBe(2);
+    const tagged = heard.length;
+    for (const [title, tag] of [['Three', 'My site'], ['Four', 'My site'], ['Five', 'Другой сайт']] as const) part!.notice({ kind: 'sites.published', title, tag });
+    await expect.poll(() => saidSince(tagged).map((n) => n.title)).toEqual(['Four', 'Five']);
     expect(await given()).toEqual([`sites:${ws}:unpublished`]);
   });
 });

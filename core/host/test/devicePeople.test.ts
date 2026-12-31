@@ -846,6 +846,7 @@ describe('signing someone else in from a page (0479, step 5)', () => {
     let clock = 0;
     const memory = new DeviceMemory(() => clock);
     let port = 0;
+    const badges: [string, number][] = [];
     const device = new DeviceHub({
       people,
       data,
@@ -853,7 +854,10 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       // Not woken by time in this test: only by a window coming forward.
       wakeMs: 60_000,
       start: async (p) => {
-        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port: p.alongside ? 0 : port, token: p.alongside ? `tok-${p.folder}` : 'tok', hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people } : {}) });
+        // The device's app, as far as the number on its icon goes: one icon, set by whoever's hub.
+        const notify = { show: async () => false, allow: async () => false, badge: async (n: number) => void badges.push([p.folder, n]) };
+        const platform = { get: (n: string) => (n === 'notify' ? notify : null), has: (n: string) => n === 'notify', offered: () => ['notify'] } as unknown as Platform;
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port: p.alongside ? 0 : port, token: p.alongside ? `tok-${p.folder}` : 'tok', platform, hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people } : {}) });
         if (!p.alongside) port = Number(new URL(h.url).port);
         return h;
       },
@@ -866,8 +870,12 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       const { folder: someone } = await device.signInNew();
       expect(people.isSomeone(someone)).toBe(false);
 
-      // Grace's window in front: hers kept while memory is short, the others' closed.
+      // The number on the app's icon is one for the device (1114 §7): Ada's, whose window it is, and nobody else's.
+      await vi.waitFor(() => expect(badges).toEqual([[adaF, 0]]));
+
+      // Grace's window in front: hers kept while memory is short, the others' closed. The icon's number is hers now.
       expect(await device.front(grace)).toBe(device.alongside.get(grace));
+      await vi.waitFor(() => expect(badges).toEqual([[adaF, 0], [grace, 0]]));
       memory.short('critical');
       await vi.waitFor(() => expect(device.alongside.has(someone)).toBe(false), { timeout: 10_000 });
       expect([...device.alongside.keys()]).toEqual([grace]);
@@ -877,8 +885,10 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       expect(back).not.toBeNull();
       expect(device.alongside.get(someone)).toBe(back);
 
-      // Ada's in front and memory short again: everyone beside her closed.
+      // Ada's in front and memory short again: everyone beside her closed. The icon's number is hers again.
       await device.front(adaF);
+      await vi.waitFor(() => expect(badges.at(-1)).toEqual([adaF, 0]));
+      expect(badges.filter(([who]) => who === adaF)).toHaveLength(2);
       clock += 60_000;
       memory.short('critical');
       await vi.waitFor(() => expect(device.alongside.size).toBe(0), { timeout: 10_000 });

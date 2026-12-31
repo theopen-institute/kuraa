@@ -494,7 +494,17 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
               void keep();
             }
           },
-          // Moves, renames and notebooks made in a folder linked whole (0465, step 2), let happen as makeFolder is.
+          async restore(ids) {
+            try {
+              return { restored: (await (await folder()).moveInto(ids, '', clientLibraryWriter(await client()), 'trash')).moved };
+            } catch (e) {
+              throw words(e, 'when taking it out of the trash');
+            } finally {
+              void keep();
+            }
+          },
+          // Moves and renames, in the Devices view (1134) or in a folder linked whole (0465, step 2), and notebooks made in
+          // one, let happen as makeFolder is.
           async move(ids, parent) {
             try {
               return await (await folder()).moveInto(ids, parent, clientLibraryWriter(await client()));

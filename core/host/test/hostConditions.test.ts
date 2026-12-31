@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { NotificationGiven } from '@kuraa-writer/feature-kit';
-import { HostConditions, recoveryCondition, serverNewerCondition } from '../src/host-conditions.js';
+import { doneSaid, HostConditions, LONG_DONE_MS, recoveryCondition, serverNewerCondition } from '../src/host-conditions.js';
 import { NotificationList } from '../src/notificationList.js';
 import type { NotificationAnswer } from '../src/host-ports.js';
 import { SettingsStore, startHub } from './kuraa-host.js';
@@ -30,6 +30,15 @@ describe('what the hub raises of no workspace (1113 §5)', () => {
 });
 
 describe('what a workspace’s host raises itself (1113 §5)', () => {
+  it('says a render or a run that took long once, a click opening its document; one over soon, not', () => {
+    const done = (o: object) => doneSaid({ what: 'render', path: 'Drafts/Book.md', ok: true, ms: LONG_DONE_MS, ...o });
+    expect(done({ ms: LONG_DONE_MS - 1 })).toBeNull();
+    expect(done({ format: 'PDF', ms: 42_400 })).toEqual({ key: 'done/render', kind: 'done', importance: 'passing', title: 'Book (PDF) is ready', body: 'Book, after 42 s', about: { path: 'Drafts/Book.md' } });
+    expect(done({ format: 'PDF', ok: false })!.title).toBe('Rendering Book (PDF) failed');
+    expect(done({ what: 'run' })!.title).toBe('The run in Book is done');
+    expect(done({ what: 'run', ok: false })!.title).toBe('The run in Book failed');
+  });
+
   it('deletions held and dismissed are not asked again as the device starts again; more gone meanwhile in one run, they are', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-held-'));
     temps.push(dir);

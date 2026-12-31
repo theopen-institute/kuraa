@@ -145,18 +145,9 @@ export class World {
   }
 }
 
-/** The setting a place is dated with (you.ts): a list or a map whole, each of a component's settings its own. */
-export const datedWith = (place: string): string => {
-  const p = JSON.parse(place) as string[];
-  return p[0] === 'features' ? place : p[0] === 'featuresIn' ? JSON.stringify(p.slice(0, 3)) : p[0]!;
-};
+export interface Lost { place: string; want: Write[]; shows: unknown }
 
-export interface Lost { place: string; want: Write[]; shows: unknown; kind: 'beside another in its list' | 'alone' }
-
-/**
- * What was lost: a place whose value is none that was last set there (one no later change there knew of). `beside`: another
- * change to the same list was made apart from it, which the file cannot tell from one to the same place (1093, Later).
- */
+/** What was lost: a place whose value is none that was last set there (one no later change there knew of). */
 export function lostIn(w: World, shows: YouSettings): Lost[] {
   const out: Lost[] = [];
   for (const place of new Set(w.writes.map((x) => x.place))) {
@@ -167,9 +158,7 @@ export function lostIn(w: World, shows: YouSettings): Lost[] {
     if (last.some((x) => as(x.value) === as(value))) continue;
     // Set on a device signed out, and heard of by no other: not counted here.
     if (last.some((x) => x.by.out && !w.devices.some((d) => !d.out && d.knew.has(x.n)))) continue;
-    const others = w.writes.filter((y) => y.place !== place && datedWith(y.place) === datedWith(place));
-    const apart = last.some((x) => others.some((y) => !y.knew.has(x.n) && !x.knew.has(y.n)));
-    out.push({ place, want: last, shows: value, kind: apart ? 'beside another in its list' : 'alone' });
+    out.push({ place, want: last, shows: value });
   }
   return out;
 }

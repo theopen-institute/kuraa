@@ -188,6 +188,9 @@
   padding: 1px var(--sp-4); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .khaani-entry:hover { background: color-mix(in srgb, var(--khaani-hue) 20%, var(--panel)); }
+/* A field memo, quieter than the observations (1134): no ground of its own, its edge dotted. */
+.khaani-entry.khaani-entry-memo { background: none; border-left-style: dotted; color: var(--muted); }
+.khaani-entry.khaani-entry-memo:hover { background: var(--selected); color: var(--text); }
 .khaani-entry-time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: var(--sp-4); }
 .khaani-entry-place { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .khaani-entry-more { font-size: var(--fs-12); }

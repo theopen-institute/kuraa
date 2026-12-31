@@ -11,8 +11,8 @@ import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type Format
 import { documentOfFiles } from '@kuraa-writer/kernel/references';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
-import type { Budget, FeatureSettings, Notice, PersonChoices, PointsServed } from '@kuraa-writer/feature-kit';
-import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type DraftBy, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
+import type { Budget, FeatureSettings, PersonChoices, PointsServed } from '@kuraa-writer/feature-kit';
+import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type DraftBy, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/host-kit';
 import { HostFeatures } from './features.js';
 import { keptAs } from './feature-disk.js';
 import { blobId } from './git.js';
@@ -91,7 +91,7 @@ import { thisDevice, type Device } from './device.js';
 import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js';
 import { RUNS_SERVICE, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostNotifications, HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
-import { HostConditions } from './host-conditions.js';
+import { doneSaid, HostConditions } from './host-conditions.js';
 import { copiesSaid } from './copies-said.js';
 import { shownBackup } from './sites.js';
 import type { Backups, BackupStore } from './backups.js';
@@ -135,9 +135,6 @@ export interface CloseStep {
   workspace?: string;
   name?: string;
 }
-
-/** One of the hub's notices' events (0628: host-kit's `NoticeEvent`) of this workspace's: the hub adds which workspace. */
-export type HostNoticeEvent = { kind: 'said'; notice: Notice } | Omit<Extract<NoticeEvent, { kind: 'done' }>, 'workspace'>;
 
 /** How a host is started. The options its split-off modules read are in PortOptions (host-ports.ts). */
 export interface HostOptions extends PortOptions {
@@ -192,11 +189,6 @@ export interface HostOptions extends PortOptions {
    * hub its own, 0479): the workspace's node follows it. Default: one of its own, kept, as unset.
    */
   pastVersions?: PastVersionsSetting;
-  /**
-   * What the person may want to hear of while Kuraa is not in front (0391): told to the hub's notices (0628), of this
-   * workspace, whose listeners decide what becomes a notification. Default: none told.
-   */
-  notice?: (event: HostNoticeEvent) => void;
   /** The device's list of notifications (1113), what this workspace's parts raise kept in it. Default: none kept. */
   notifications?: HostNotifications;
   identity?: { name: string; email: string };
@@ -861,7 +853,7 @@ export class Host implements HostPorts, HostServed {
       },
       load: (room) => this.desk.life.loadRoom(room),
       loaded: (room) => this.desk.life.onRoomLoaded(room),
-      changed: (room, user) => this.onClientChange(room, user),
+      changed: (room, user, here) => this.onClientChange(room, user, here),
       // Each edit a page here sends to a file this person may not change (1000 R1): refused, not taken, as the gate would
       // refuse its commit (the page shows such a file read only: FileAccess.canWrite, asked the same).
       mayChange: (room) => this.mayChangeRoom(room),
@@ -885,7 +877,8 @@ export class Host implements HostPorts, HostServed {
     // disk before the journal closes, after it.
     this.relay.onUpdate((room, update, source) => {
       const rec = this.desk.records.named(room);
-      if (!rec || !leads(rec)) return;
+      // The lead handed on as this host stops: what others type since is theirs, and with the device that leads now.
+      if (!rec || !leads(rec) || (rec.handedOn && source.from === 'peer')) return;
       const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit, ...(rec.draft ? { draft: true } : {}), space: rec.openedIn };
       this.desk.roomCache.journal.took(head, update, () => this.relay.diff(room, new Uint8Array()), source.from !== 'host');
     });
@@ -1052,7 +1045,10 @@ export class Host implements HostPorts, HostServed {
           this.log(`could not save ${rec.path} while stopping (kept for next time): ${(e as Error).message}`);
         }
         clearTimers(rec);
-        if (rec.session) this.peerRooms?.left(roomKey(rec), rec.baseCommit, this.desk.sessions.roomVector(rec.room));
+        if (rec.session && this.peerRooms?.left(roomKey(rec), rec.baseCommit, this.desk.sessions.roomVector(rec.room))) rec.handOn();
+        // What others typed as it was written is with them: kept here too, it would be put in again, half a word at its
+        // end, when the document is next opened.
+        if (rec.othersToWrite) await this.desk.roomCache.removeUnsaved(rec.key).catch(() => undefined);
         if (leads(rec)) await this.desk.saving.saveUnsaved(rec).catch(() => undefined);
       }
     });
@@ -1187,8 +1183,8 @@ export class Host implements HostPorts, HostServed {
     return this.peers.mayChangeHere(rec.path, { space: rec.openedIn });
   }
 
-  private onClientChange(room: string, user: PresenceUser | null): void {
-    this.desk.life.onClientChange(room, user);
+  private onClientChange(room: string, user: PresenceUser | null, here: boolean): void {
+    this.desk.life.onClientChange(room, user, here);
   }
 
   /**
@@ -2212,17 +2208,14 @@ export class Host implements HostPorts, HostServed {
 
   /** What features (features.ts) are given of the host: as little as they need. */
   /**
-   * A render or a run of this device's done or failed (0391: `done`), told to the hub's notices (0628), whose listeners
-   * decide whether it took long enough to tell.
+   * A render or a run of this device's done or failed (0391: `done`): said once through the device's list (1113 §2),
+   * where it took long enough to have gone to something else.
    */
   private noticeDone(what: 'render' | 'run', path: string, ok: boolean, ms: number, format = ''): void {
-    this.noticeEvent({ kind: 'done', what, path, ok, ms, ...(format ? { format } : {}) });
+    const said = doneSaid({ what, path, ok, ms, format });
+    if (said) this.notifications.raise('core', said);
   }
 
-  /** Tell the person something of this workspace while Kuraa is not in front (0391): said to the hub's notices (0628). */
-  notice(n: Notice): void {
-    this.noticeEvent({ kind: 'said', notice: n });
-  }
 
   /** The device's list of notifications (1113), where this host is given one: what its parts raise, as this workspace's. */
   readonly notifications: HostNotifications = {
@@ -2276,14 +2269,6 @@ export class Host implements HostPorts, HostServed {
     }
   }
 
-  private noticeEvent(event: HostNoticeEvent): void {
-    try {
-      this.options.notice?.(event);
-    } catch (e) {
-      this.log(`a notice could not be said: ${(e as Error).message}`);
-    }
-  }
-
   /**
    * Memory short on the device (0401): what this workspace can make again let go of. Rooms nobody is in are closed
    * (their edits saved first, or kept if they cannot be), libgit2 lets go of what it keeps of the repository, and each
@@ -2322,7 +2307,6 @@ export class Host implements HostPorts, HostServed {
       budget: () => this.budget.budget(),
       onBudget: (fn) => this.onBudget(fn),
       onMemoryLow: (fn) => this.onMemoryLow(fn),
-      notice: (n) => this.notice(n),
       notifications: this.notifications,
       personRoutes: (id) => this.personRoutes?.(id),
       personService: (name, from) => this.personService?.(name, from),

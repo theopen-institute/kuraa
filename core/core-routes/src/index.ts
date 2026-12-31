@@ -28,4 +28,4 @@ export * from './strings.js';
 export * from './tools.js';
 export * from './workspace.js';
 export * from './writing.js';
-export { asItWas, changeOf, isYouStep, stepsOf, valueAt, withSteps, type YouStep } from './you-steps.js';
+export { asItWas, changeOf, hasItems, isYouStep, stepsOf, valueAt, withSteps, type YouStep } from './you-steps.js';

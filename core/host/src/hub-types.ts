@@ -582,6 +582,11 @@ export interface PeopleOnHub {
   /** This hub is one beside the window's person's (0479): signing out closes it alone, and nothing takes its place. */
   alongside?: boolean;
   /**
+   * Whether this hub's person is the one whose window is in front: the number on the app's icon, which is one for
+   * the device, is theirs (1114 §7). Absent: they are (one person's device).
+   */
+  inFront?(): boolean;
+  /**
    * Whose a link, a search result or a notification is (0479), by whose it says it is (`person`, as the system was told:
    * `personTag`), else by a workspace (its id or name) the hub of someone else signed in here lists: `mine` where it is
    * this hub's person's; someone else signed in, by folder and name; null where no one signed in here is.

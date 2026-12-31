@@ -108,6 +108,21 @@ export function recoveryCondition(): NotificationGiven {
   };
 }
 
+/** How long a render or a run must take for its end to be said: long enough to have gone to something else. */
+export const LONG_DONE_MS = 30_000;
+
+/**
+ * A render or a run of this device's that ended (0391), said once where it took long: a passing notification of the
+ * core's (`done`), a click opening its document. Null where it was over soon.
+ */
+export function doneSaid(e: { what: 'render' | 'run'; path: string; ok: boolean; ms: number; format?: string }): NotificationGiven | null {
+  if (!(e.ms >= LONG_DONE_MS)) return null;
+  const name = e.path.slice(e.path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '') || e.path;
+  const of = e.format ? `${name} (${e.format})` : name;
+  const title = e.what === 'render' ? (e.ok ? `${of} is ready` : `Rendering ${of} failed`) : e.ok ? `The run in ${name} is done` : `The run in ${name} failed`;
+  return { key: `done/${e.what}`, kind: 'done', importance: 'passing', title, body: `${name}, after ${Math.round(e.ms / 1000)} s`, about: { path: e.path } };
+}
+
 /** Many files deleted on another device, put away here (0822): who deleted them, how many, where they went. */
 export function deletedElsewhereEvent(d: DeletedElsewhere): NotificationGiven {
   const at = Date.parse(d.at);

@@ -14,7 +14,7 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, COMPILE_FOLDER, contribute, defineHost, route, type WorkspaceContext, type Json, type PartRoute, type Person } from '@kuraa-writer/host-kit';
 import { bookContents, compileFolder as compileFolderBook } from './compiling.js';
 import { CONTENTS, FILES, FOLDERS, FRONT, HEADING, INCLUDE, SETTINGS, TARGET, TITLES } from './routes.js';
-import { afterDelete, afterRename, COMPILE_FILE, compileFileOf, compileFolder, emptyCompile as empty, isBookDocument, isCoverImage, isTemplate, readCompile, STYLE_ID, styleIdOf, styleName, withFrontMatter, withIncluded, writeCompile, type FolderCompile } from './settings.js';
+import { afterDelete, afterRename, COMPILE_FILE, compileFileOf, compileFolder, emptyCompile as empty, isBookDocument, isCoverImage, isTemplate, readCompile, statusesOf, STYLE_ID, styleIdOf, styleName, withFrontMatter, withIncluded, writeCompile, type FolderCompile } from './settings.js';
 
 export { COMPILE_FILE, emptyCompile, readCompile, writeCompile, type FolderCompile } from './settings.js';
 export type { BookContent, CompileRequest } from './compiling.js';
@@ -113,6 +113,7 @@ export const compileFeature = defineHost({
         if ('chapterLine' in body) now.chapterLine = body.chapterLine === true;
         if ('figuresByChapter' in body) now.figuresByChapter = body.figuresByChapter === true;
         if ('parts' in body) now.parts = body.parts === true;
+        if ('statuses' in body) now.statuses = statusesOf(body.statuses);
         if ('separator' in body) now.separator = text(body.separator, 100);
         if ('style' in body) {
           const id = body.style?.trim() || null;

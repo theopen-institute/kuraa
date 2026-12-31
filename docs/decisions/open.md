@@ -8,13 +8,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-225 not decided and 373 left for later, in 319 records.
+222 not decided and 367 left for later, in 315 records.
 
-- [Writing in the editor](#writing-in-the-editor): 23
-- [Formats and files](#formats-and-files): 25
-- [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 90
-- [Rendering, export and publishing](#rendering-export-and-publishing): 13
+- [Writing in the editor](#writing-in-the-editor): 22
+- [Formats and files](#formats-and-files): 24
+- [Reading and research](#reading-and-research): 86
+- [The window](#the-window): 86
+- [Rendering, export and publishing](#rendering-export-and-publishing): 12
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 96
 - [Identity, keys and permissions](#identity-keys-and-permissions): 98
@@ -29,7 +29,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0094-word-counts-and-document-details.md#not-yet)):
 
-- The corkboard and the outliner (folders' documents as cards or rows, with their synopses, statuses and words, reordered as the tree is); collections and saved searches by status or keyword; Compile choosing by status…
+- The corkboard and the outliner (folders' documents as cards or rows, with their synopses, statuses and words, reordered as the tree is); collections and saved searches by status or keyword; details set for several…
 
 ### [0120](0120-composition-mode.md) Composition mode
 
@@ -70,12 +70,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not done](0501-numbered-figures-tables-and-equations.md#not-done)):
 
 - Quarto's prefixes for other kinds (`lst-` listings, `sol-`, `rem-`), and its options (`crossref:` titles, `fig-prefix`).
-
-### [0510](0510-a-blocks-kind-cued.md) A block's kind cued
-
-*Not decided* ([Not decided](0510-a-blocks-kind-cued.md#not-decided)):
-
-- Choices as the fence is typed: after ```` ``` ````, the kinds this document knows offered, each filling in its fence.
 
 ### [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) A causal diagram drawn as other drawing apps draw
 
@@ -137,7 +131,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0116-importing.md#not-yet)):
 
-- Scrivener's inline annotations and inline footnotes (kept in the text itself, as coloured or marked text), which come as their words.
 - Collections (saved searches and lists), custom metadata, and document targets.
 
 ### [0194](0194-importing-from-notion.md) Importing from Notion
@@ -334,12 +327,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - What any type adds next (resolving a comment, mentions, suggestions; agreement between coders, 0082's step 5).
 
-### [0390](0390-folders-and-trash-on-a-tablet.md) Folders made and things moved to the trash on a tablet, from Kuraa
-
-*Later* ([Later, if wanted](0390-folders-and-trash-on-a-tablet.md#later-if-wanted)):
-
-- Renaming and moving between folders (the library has both, just as cheap); taking something out of the trash from Kuraa.
-
 ### [0392](0392-typing-on-a-notebooks-page.md) Typing on a notebook's page in the Devices view
 
 *Not decided* ([Not decided](0392-typing-on-a-notebooks-page.md#not-decided)):
@@ -403,12 +390,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Whether the field the date came from should be taken away once copied (it is left; it is the import's).
 - Whether other kinds want a date of their own (a reading response's when read).
-
-### [0604](0604-observations-by-day-and-a-field-memo-copied.md) Observations by day, and a field memo begun as a copy
-
-*Not decided* ([Not decided](0604-observations-by-day-and-a-field-memo-copied.md#not-decided)):
-
-- Whether the calendar shows field memos too, on the day of the observation they were written from.
 
 ### [0606](0606-khaani-dashboard-pared-back.md) Khaani's dashboard pared back, a page of its own for each line
 
@@ -599,12 +580,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Whether the strip should take other things that are the window's rather than a view's (the panels' buttons in the header, say).
 
-### [0192](0192-one-page-tabs-and-beside.md) One page, tabs by ⌘, two side by side, and each command where it belongs
-
-*Later* ([Not yet](0192-one-page-tabs-and-beside.md#not-yet)):
-
-- Split at the cursor offered at a place in the Text view (its keys work there), and on a right-click in the text: a menu of our own there would hide the system's spelling suggestions (native spell check).
-
 ### [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) Settings: the host's, the workspace's and yours, overridden on a device
 
 *Not decided* ([Left open](0201-settings-the-hosts-the-workspaces-and-yours.md#left-open)):
@@ -702,12 +677,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - The other things that wait for you, in the sign's place.
 - The window's buttons drawn by the page on Windows and Linux, if they are wanted there too.
-
-### [0526](0526-your-shortcuts.md) Your shortcuts
-
-*Later* ([Not done](0526-your-shortcuts.md#not-done)):
-
-- Importing or exporting a keymap, or presets (another editor's keys).
 
 ### [0527](0527-open-in-another-app.md) Open in another app
 
@@ -828,7 +797,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md#later)):
 
-- The words before the app is drawn are English, and in the system's light or dark, not the person's language, theme or own choice of light or dark: those are read by the page's code.
+- Those words are English, not in the person's language.
 - A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the type kept with the tab would let the asking start with the page.
 
 ### [1009](1009-components-settings-by-topic.md) Components' settings by topic, in the Settings sidebar
@@ -857,7 +826,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](1093-a-change-to-your-settings-as-its-steps.md#later)):
 
-- Two devices that each change your shortcuts (or another setting dated whole) while apart still keep only the later one's when their settings meet: the file dates the list, not each entry.
 - What the audit found that costs time and loses nothing: a look at every loose object each time housekeeping is asked for, and many packs gathered at once in a single call.
 
 ### [1111](1111-ten-more-open-questions-answered-again.md) Ten more open questions, on files, templates and reading
@@ -891,7 +859,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1121-nothing-moves-as-it-opens.md#later)):
 
 - What a component draws in its own card in Settings (a site's links, tablets) says nothing of waiting: it may still grow as it is answered.
-- On a computer, the formatting bar comes with the live editor and moves the text 44px down from where the preview had it.
 - Edit › Select All chosen from the menu with the mouse, in a title, is still the browser's.
 
 ## Rendering, export and publishing
@@ -929,7 +896,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided here](0471-export-styles.md#not-decided-here)):
 
-- Whether an export with no style keeps pandoc's look or takes a Kuraa look of its own (IBM Plex): it keeps pandoc's until the owner says otherwise; the starting styles (step 3) offer Kuraa's.
 - Kuraa's bundled faces in a PDF: they are WOFF2 split by script, which Typst cannot read; a PDF takes them once they are fetched as OpenType, as Typst's own fonts are (0135).
 - R Markdown, rendered by R's own script (0041): styles reach it later.
 - LaTeX PDFs, made where code runs: with R Markdown.
@@ -1334,10 +1300,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 ### [1110](1110-your-settings-on-random-histories.md) Your settings on random histories, and what does not hold
 
-*Not decided* ([Not decided](1110-your-settings-on-random-histories.md#not-decided)):
-
-- Each item of a list dated apart, as each of a component's settings is since 0379 (1): shortcuts, switches, formats, names of keys, what is set otherwise in a workspace.
-
 *Later* ([Later](1110-your-settings-on-random-histories.md#later)):
 
 - The keeper's taking of a store from another device (awaited, put aside, taken again, given up) played at random with stops between its steps.
@@ -1363,6 +1325,12 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](1132-what-was-done-last-given-to-a-server-on-closing.md#not-decided)):
 
 - A computer shut or put to sleep with no word to Kuraa gives nothing: what was not committed yet waits for it.
+
+### [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) A device that stops keeps only what was edited on it, and edits kept go with a file renamed
+
+*Not decided* ([Not decided](1136-a-device-that-stops-keeps-only-its-own-edits.md#not-decided)):
+
+- A device cut off without stopping (its power gone, the app killed) while it leads still keeps what others typed since the file was last written, and merges it in as the document is next opened there.
 
 ## Identity, keys and permissions
 

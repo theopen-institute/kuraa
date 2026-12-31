@@ -22,7 +22,7 @@
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.13",
       "kuraa.page.window": "1.1",
-      "kuraa.prosemirror": "1.9",
+      "kuraa.prosemirror": "1.11",
       "shell.citing": "1.0",
       "shell.document-surface": "1.1",
       "shell.menus": "2.0",
@@ -38,7 +38,7 @@
       "platform.spelling": "1.0"
     },
     "provides": {
-      "editor.plugins": "1.5",
+      "editor.plugins": "1.6",
       "editor.overTitle": "1.1",
       "editor.underTitle": "1.0",
       "editor.embed": "1.2"

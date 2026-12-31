@@ -340,13 +340,14 @@ export class KuraaFolder {
    * The whole library, to browse: every folder and document not in the trash (nor in a folder that is), by name and
    * folder, never its content; and the top folder's id, where there is one.
    */
-  async library(): Promise<{ entries: LibraryEntry[]; own: string | null }> {
+  async library(): Promise<{ entries: LibraryEntry[]; own: string | null; trashed: LibraryEntry[] }> {
     const items = await this.list(true);
-    const entries = items.filter(alive(items)).map((e): LibraryEntry => {
+    const listed = (e: Item): LibraryEntry => {
       const ms = Number(e.modified);
       return { id: e.id, name: e.name, parent: e.parent, folder: e.folder, modified: e.modified && Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null, version: e.hash };
-    });
-    return { entries, own: this.top(items, (await this.remembered()).top)?.id ?? null };
+    };
+    const entries = items.filter(alive(items)).map(listed);
+    return { entries, trashed: items.filter((e) => e.parent === 'trash').map(listed), own: this.top(items, (await this.remembered()).top)?.id ?? null };
   }
 
   /**
@@ -508,9 +509,9 @@ export class KuraaFolder {
    * Folders and documents anywhere in the library moved into the folder `parent` ('' at the top) as the person moves
    * them in a folder linked whole (0465, step 2), in one write; as `trash` moves them: what is in a folder asked for goes
    * with it, those gone or in the trash let be, one changed meanwhile moved as it is now. Never a folder into itself or
-   * one in it. How many were moved.
+   * one in it. How many were moved. `from` the trash (1134): what was put in it taken out, and nothing else moved.
    */
-  async moveInto(ids: string[], parent: string, writer: LibraryWriter): Promise<{ moved: number }> {
+  async moveInto(ids: string[], parent: string, writer: LibraryWriter, from: 'library' | 'trash' = 'library'): Promise<{ moved: number }> {
     const asked = new Set(ids);
     let moved = 0;
     for (let attempt = 1; ; attempt++) {
@@ -530,7 +531,8 @@ export class KuraaFolder {
         for (let at = byId.get(e.parent), n = 0; at && n < 64; at = byId.get(at.parent), n++) if (asked.has(at.id)) return true;
         return false;
       };
-      const moving = [...asked].map((id) => byId.get(id)).filter((e): e is Item => !!e && live(e) && !within(e) && e.parent !== parent);
+      const goes = (e: Item) => (from === 'trash' ? e.parent === 'trash' : live(e) && !within(e) && e.parent !== parent);
+      const moving = [...asked].map((id) => byId.get(id)).filter((e): e is Item => !!e && goes(e));
       if (!moving.length) return { moved };
       try {
         const r = await writer.move(moving.map((e) => ({ id: e.id, hash: e.hash })), to);

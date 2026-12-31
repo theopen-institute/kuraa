@@ -5,7 +5,7 @@ import { EditorUi, WorkspaceFiles, ServiceToken, Format } from '../format-kit/in
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.10";
+    readonly 'kuraa.prosemirror': "1.11";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -60,6 +60,17 @@ interface EditorContext {
      */
     typing?(): {
         smartPunctuation: boolean;
+    };
+    /**
+     * What a block of code can be here, by the name of its language, in lower case (1134: offered as a fence is typed):
+     * those drawn as pictures (`mermaid`), those highlighted, and whether code in one runs here. Asked each time: what is
+     * in use may change.
+     * @since kuraa.prosemirror 1.11
+     */
+    codeKinds?(): {
+        drawn: readonly string[];
+        highlighted: readonly string[];
+        runs(language: string): boolean;
     };
     /**
      * A service by name (0428 §1), as a feature's part asks one: one the format's manifest names in `uses`, where

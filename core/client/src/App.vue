@@ -1582,6 +1582,7 @@ useWhileLooking({
     notice.value = {
       kind: 'info',
       text: news.length > 1 ? S.app.notificationsNew(news.length) : elsewhere ? S.app.inWorkspace(elsewhere, n.title) : n.title,
+      ...(news.length === 1 && n.body ? { detail: n.body } : {}),
       ...(open ? { actions: [{ label: S.app.notificationOpen, run: open, testid: 'notification-open' }] } : {}),
       fades: true,
     };

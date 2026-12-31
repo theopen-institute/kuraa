@@ -53,7 +53,7 @@ function escaped(event: KeyboardEvent) {
       @update:open="closed"
       @escape-key-down="escaped"
     >
-      <ToastDescription class="notice-text">{{ notice.text }}</ToastDescription>
+      <ToastDescription class="notice-text">{{ notice.text }}<span v-if="notice.detail" class="notice-detail muted" data-testid="notice-detail">{{ notice.detail }}</span></ToastDescription>
       <ToastClose class="notice-dismiss" :aria-label="S.common.dismiss">×</ToastClose>
       <!-- On a line of their own, below the words: the last (the one to do) at the right. -->
       <span v-if="notice.actions?.length" class="notice-actions">

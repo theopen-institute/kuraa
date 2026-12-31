@@ -48,6 +48,8 @@ export interface AppProps {
 export interface Notice {
   kind: 'info' | 'warn';
   text: string;
+  /** More of it, quieter, beneath (a notification's own words: what the comment says). */
+  detail?: string;
   /** What can be done about it, as buttons in the note (an outside edit to open or compare). */
   actions?: { label: string; run: () => void; testid?: string }[];
   /** Fades though it has actions (0397: Undo after a delete), as information does; a while longer, to reach them. */

@@ -119,6 +119,8 @@ export interface PeerOptions {
   dialThisComputer?: boolean;
   /** Where the device's one key is kept (NodeOptions.deviceKeyFrom, 1040): its hub's. */
   deviceKeyFrom?: string;
+  /** Told as this device reads itself as out of the workspace (NodeOptions.deviceKeyOut, 1135): its hub's. */
+  deviceKeyOut?: (workspace: string) => void;
   /** A server's web side (0170: `https://<domain>`), where its pages published are (0268): said to the members. */
   webOrigin?: string;
   /** false: never serve the public DHT. */
@@ -551,6 +553,7 @@ export class Peers {
       branch: async () => (await this.host.branchName()) ?? 'HEAD',
       log: (m: string) => this.host.log(m),
       merges: this.host.mergeSignature,
+      ...(this.opts.deviceKeyOut ? { deviceKeyOut: this.opts.deviceKeyOut } : {}),
       awaitingHistory: () => !!this.host.awaitingHistory,
       // What it was given of live editing and of components' data: none, none said or read (0601).
       rooms: this.roomsGiven,

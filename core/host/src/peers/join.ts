@@ -263,7 +263,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     // Details, each try and why it failed, and how this computer stands on the network.
     const unreachedError = () => {
       const seen = node.joinSeen();
-      return new Error([unreached(seen.tries, node.network().kind, !!(l.hints?.tcp?.length || relays.length)), ...(seen.lines.length ? ['', ...seen.lines] : [])].join('\n'));
+      return new Error([unreached(seen.tries, node.network().kind, !!(l.hints?.tcp?.length || relays.length), l.issuer.key), ...(seen.lines.length ? ['', ...seen.lines] : [])].join('\n'));
     };
     const timer = setTimeout(() => reject(askAgain
       ? new LinkRefused('Could not join. The device letting you in could not finish just now. Try again in a moment.')

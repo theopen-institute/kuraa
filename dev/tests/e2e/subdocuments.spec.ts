@@ -136,13 +136,6 @@ test('Split at cursor (its keys) makes what follows a new document after this on
   }).toPass();
   // Not in the ⋯ menu (0192): at the cursor, by its keys.
   await expect(page.getByTestId('menu-split')).toHaveCount(0);
-  // And on the text's right-click menu, where there is something to split (1134).
-  await heading.click({ button: 'right' });
-  await expect(page.getByTestId('text-menu:split')).toContainText('Split here');
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('text-menu:split')).toHaveCount(0);
-  await heading.click({ position: { x: 1, y: Math.round((await heading.boundingBox())!.height / 2) } });
-  await page.keyboard.press('Home');
   await page.keyboard.press('ControlOrMeta+Alt+Shift+k');
   await expect.poll(() => readIn(`${folder}/the-second.md`)).toContain('More of it.');
   expect(withoutId(readIn(`${folder}/the-second.md`))).toMatch(/^---\ntitle: The second\n---/);
@@ -169,6 +162,20 @@ test('Split at cursor (its keys) makes what follows a new document after this on
   await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(editor).toContainText('More of it.');
   await expect.poll(() => on(`${folder}/the-second.md`)).toBe(false);
+
+  // On the text's right-click menu too (1134): not past the text's end, where nothing follows; on a word selected, split
+  // there, the new document titled by it.
+  const last = editor.getByText('More of it.');
+  await last.click({ button: 'right', position: { x: (await last.boundingBox())!.width - 5, y: 8 } });
+  await expect(page.getByTestId('text-menu:paste')).toBeVisible();
+  await expect(page.getByTestId('text-menu:split')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await last.dblclick({ position: { x: 12, y: 8 } });
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString().trim())).toBe('More');
+  await last.click({ button: 'right', position: { x: 12, y: 8 } });
+  await page.getByTestId('text-menu:split').click();
+  await expect.poll(() => readIn(`${folder}/more.md`)).toContain('More of it.');
+  await expect(editor).not.toContainText('More of it.');
 });
 
 test('several documents chosen in the tree are merged into the first, in the list’s order; one Undo puts them back (1112)', async ({ page }) => {

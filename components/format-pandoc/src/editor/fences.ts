@@ -25,11 +25,13 @@ export function fenceKinds(typed: string, kinds: ReturnType<NonNullable<EditorCo
   const starts = (names: readonly string[]) => [...new Set(names)].filter((n) => n.startsWith(word)).sort((a, b) => a.length - b.length || a.localeCompare(b));
   const runs: FenceKind[] = starts(kinds.highlighted).filter((n) => chunk(n) && kinds.runs(n)).map((n) => ({ info: `{${n}}`, does: 'run' }));
   if (braced) return runs.slice(0, MOST);
-  const drawn = starts(kinds.drawn);
+  // Not what is typed in full already: Enter makes that.
+  const more = (names: readonly string[]) => starts(names).filter((n) => n !== word);
+  const drawn = more(kinds.drawn);
   return [
     ...runs,
     ...drawn.map((info): FenceKind => ({ info, does: 'drawn' })),
-    ...(word ? starts(kinds.highlighted).filter((n) => !drawn.includes(n)).map((info): FenceKind => ({ info, does: 'highlighted' })) : []),
+    ...(word ? more(kinds.highlighted).filter((n) => !drawn.includes(n)).map((info): FenceKind => ({ info, does: 'highlighted' })) : []),
   ].slice(0, MOST);
 }
 

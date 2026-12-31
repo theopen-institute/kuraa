@@ -12,7 +12,10 @@ describe('the kinds of block offered as a fence is typed (1134)', () => {
   });
 
   it('with a letter more: what begins so, the shortest first; in a brace, chunks alone', () => {
-    expect(offered('r')).toEqual(['{r}', 'r', 'ruby', 'rust']);
+    // What is typed in full already is not offered: Enter makes it.
+    expect(offered('r')).toEqual(['{r}', 'ruby', 'rust']);
+    expect(offered('py')).toEqual(['python']);
+    expect(offered('mermaid')).toEqual([]);
     expect(offered('M')).toEqual(['mermaid', 'markdown']);
     expect(offered('{')).toEqual(['{r}']);
     // It has a chunk, but nothing here runs it.

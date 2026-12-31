@@ -382,18 +382,21 @@ export const codingFeature = defineHost({
           const missing = [...(await codesNamed(ctx))].filter(([id]) => !held.has(id));
           if (!missing.length) return [];
           const elsewhere = await codebooksElsewhere(ctx);
+          // Those your own codings name (1124): brought by themselves, as in a move of yours.
+          const me = ctx.me();
+          const yours = me ? await codesNamed(ctx, (await ctx.list()).filter((p) => p.endsWith(`/@${me}.jsonld`))) : new Map<string, number>();
           return missing.map(([id, count]) => {
             for (const w of elsewhere) {
               const c = resolveCode(w.book, id);
-              if (c) return { id, count, found: { label: c.label, ...(c.color ? { color: c.color } : {}), workspace: w.name } };
+              if (c) return { id, count, found: { label: c.label, ...(c.color ? { color: c.color } : {}), workspace: w.name }, ...(yours.has(id) ? { yours: true } : {}) };
             }
-            return { id, count, found: null };
+            return { id, count, found: null, ...(yours.has(id) ? { yours: true } : {}) };
           }).sort((a, b) => (a.found?.label ?? '￿').localeCompare(b.found?.label ?? '￿') || b.count - a.count);
         }),
         // Those brought from where another workspace's codebook holds them (0798): `ids`, or every one.
         route(BRING, async ({ body: { ids }, person }) => {
-          const { added, book } = await bring(ids ?? null, { by: person });
-          return { brought: added.length, book };
+          const { added, names, book } = await bring(ids ?? null, { by: person });
+          return { brought: added.length, ...(added.length ? { said: broughtSaid(added, names) } : {}), book };
         }),
         // How many passages each code has (merged codes' counting as what replaces them), everyone's, this device holds.
         route(COUNTS, async () => {

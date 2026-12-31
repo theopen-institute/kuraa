@@ -124,6 +124,8 @@ export const MISSING = defineRoute({
       id: z.string(),
       count: z.number(),
       found: z.object({ label: z.string(), color: z.string().optional(), workspace: z.string() }).nullable(),
+      // One of your own codings names it (1124): unsaid by a host from before it.
+      yours: z.boolean().optional(),
     }),
   ),
 });
@@ -137,5 +139,6 @@ export const BRING = defineRoute({
   method: 'POST',
   path: 'bring',
   body: z.object({ ids: z.array(z.string()).max(10000).optional() }),
-  reply: z.object({ brought: z.number(), book: Codebook }),
+  // `said`: what was brought and from where, in words (1124); unsaid by a host from before it.
+  reply: z.object({ brought: z.number(), said: z.string().optional(), book: Codebook }),
 });

@@ -324,6 +324,12 @@ export class Watch {
           if (this.onlyRead.has(`${this.personOf(who)}|${w}`) && !l.comment) got.push({ kind: 'wrote-only-reading', who, what: `may only read ${w}, and what they typed is in its files (${l.path ?? '?'})`, more: { mark: l.mark } });
         }
         else if (Date.now() - l.at > 120_000 && !l.late) {
+          // In a workspace they have left since, it is in no copy of theirs looked at above: in anyone's, it was written.
+          const at = kept.find((k) => this.holds([k], l.mark));
+          if (at) {
+            Object.assign(l, { workspace: at.name, seen: Date.now() });
+            continue;
+          }
           // Said once; the evening still reckons it, as it may come yet.
           l.late = true;
           const crash = this.crashes.get(who) ?? 0;

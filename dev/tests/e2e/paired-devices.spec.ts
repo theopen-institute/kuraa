@@ -45,6 +45,8 @@ const DRAWN = new Map<string, string>();
 /** Folders made on the tablet from the Devices view, and what was moved to its trash (0390). */
 const MADE: { id: string; name: string; parent: string }[] = [];
 const BINNED = new Set<string>();
+/** What was renamed or moved there from the Devices view (1134), by id. */
+const CHANGED = new Map<string, { name?: string; parent?: string }>();
 /** Files of the computer dropped on the tablet's folders (0720), with what they were told to be. */
 const ADDED: { id: string; name: string; parent: string; format: string; bytes: number }[] = [];
 let remarkableCloud: TestCloud;
@@ -119,7 +121,7 @@ function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): Devi
       // Its whole library: a folder of the person's with a PDF and a notebook in it, Kuraa's folder with what was sent.
       library: {
         async list() {
-          return { own: 'kuraa', entries: [
+          const all = [
             { id: 'kuraa', name: 'Kuraa', parent: '', folder: true, modified: null },
             ...SENT.map((s) => ({ id: s.item.id, name: s.item.name, parent: 'kuraa', folder: false, modified: null })),
             { id: 'books', name: 'Books', parent: '', folder: true, modified: null },
@@ -130,7 +132,8 @@ function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): Devi
             { id: 'drawn-pdf', name: 'A field note, marked', parent: 'books', folder: false, modified: null },
             ...MADE.map((f) => ({ ...f, folder: true, modified: null })),
             ...ADDED.map((f) => ({ id: f.id, name: f.name, parent: f.parent, folder: false, modified: null })),
-          ].filter((e) => !BINNED.has(e.id) && !BINNED.has(e.parent)) };
+          ].map((e) => ({ ...e, ...CHANGED.get(e.id) }));
+          return { own: 'kuraa', entries: all.filter((e) => !BINNED.has(e.id) && !BINNED.has(e.parent)), trashed: all.filter((e) => BINNED.has(e.id)) };
         },
         async makeFolder(name: string, parent: string) {
           const made = { id: `made-${MADE.length}`, name: name.trim(), parent };
@@ -140,6 +143,21 @@ function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): Devi
         async trash(ids: string[]) {
           for (const id of ids) BINNED.add(id);
           return { trashed: ids.length };
+        },
+        async restore(ids: string[]) {
+          for (const id of ids) {
+            BINNED.delete(id);
+            CHANGED.set(id, { ...CHANGED.get(id), parent: '' });
+          }
+          return { restored: ids.length };
+        },
+        async move(ids: string[], parent: string) {
+          for (const id of ids) CHANGED.set(id, { ...CHANGED.get(id), parent });
+          return { moved: ids.length };
+        },
+        async rename(id: string, name: string) {
+          CHANGED.set(id, { ...CHANGED.get(id), name });
+          return { id, name, parent: '', folder: false, modified: null };
         },
         async add(name: string, file: Uint8Array, format: 'pdf' | 'epub', parent: string) {
           const added = { id: `added-${ADDED.length}`, name, parent, format, bytes: file.length };
@@ -872,7 +890,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await books.hover();
     await books.getByTestId('devices-trash').click();
     await expect(ask).toContainText('Move the folder “Books” and the 5 documents and 1 folder in it to your Tablet’s trash?');
-    await expect(ask).toContainText('You can take it out again there.');
+    await expect(ask).toContainText('You can take it out again.');
     await page.keyboard.press('Escape');
     await expect(ask).toBeHidden();
     expect(BINNED.has('books')).toBe(false);
@@ -886,7 +904,32 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await expect(book).toHaveCount(0);
     await expect(library.getByTestId('devices-entry:Thursday')).toBeVisible();
     expect([...BINNED]).toEqual(['lib-pdf']);
+
+    // The trash, last (1134): what is in it put back, at the top of the tablet.
+    await library.getByTestId('devices-trashed').getByRole('button').click();
+    const binned = library.getByTestId('devices-trashed:A book of my own');
+    await binned.hover();
+    await binned.getByTestId('devices-restore').click();
+    await expect(library.getByTestId('devices-trashed')).toHaveCount(0);
+    await expect(book).toBeVisible();
+    expect(BINNED.size).toBe(0);
+
+    // Renamed, then moved to a folder in another, each folder offered by its path; where it is already not to be chosen.
+    await book.hover();
+    await book.getByTestId('devices-more').click();
+    await page.getByTestId('devices-rename').click();
+    await ask.locator('input').fill('My book');
+    await ask.locator('input').press('Enter');
+    const mine = library.getByTestId('devices-entry:My book');
+    await expect(mine).toBeVisible();
+    await mine.hover();
+    await mine.getByTestId('devices-more').click();
+    await page.getByTestId('devices-move').click();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'your Tablet' })).toBeDisabled();
+    await page.getByRole('menuitemcheckbox', { name: 'Books / Read later' }).click();
+    await expect.poll(() => CHANGED.get('lib-pdf')).toEqual({ name: 'My book', parent: MADE.at(-1)!.id });
   } finally {
+    CHANGED.clear();
     await writes(false);
     for (const id of [...BINNED]) BINNED.delete(id);
     MADE.splice(0);

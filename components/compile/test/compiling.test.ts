@@ -67,7 +67,7 @@ describe('a folder compiled through the contract (0126)', () => {
     expect(await compileFolder(ctx, 'novel', { exclude: ['novel'] }, 'html')).toMatch(/no documents to compile that are not left out/);
   });
 
-  it('takes only documents of the statuses asked for, a folder with none of them giving no heading (1132)', async () => {
+  it('takes only documents of the statuses asked for, a folder with none of them giving no heading (1134)', async () => {
     const ctx = fakeContext({ ...files, 'novel/a.md': '---\ntitle: Arrival\nstatus: Final draft\n---\n\nWe came.\n', 'novel/coast/cliffs.md': '---\ntitle: Cliffs\nstatus: To do\n---\n\nHigh.\n' });
     expect((await bookContents(ctx, 'novel')).map((c) => [c.title, c.status])).toEqual([['coast', undefined], ['Cliffs', 'To do'], ['Boats', undefined], ['Arrival', 'Final draft']]);
     const book = await compileFolder(ctx, 'novel', { statuses: ['Final draft'] }, 'html');

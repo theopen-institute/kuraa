@@ -183,7 +183,7 @@ describe('a Scrivener project', () => {
     expect(split.comments[0]).toMatchObject({ quote: { exact: 'by sea', prefix: 'At the harbour and ', suffix: '.' } });
   });
 
-  it('makes its inline annotations comments on the word before them, its inline footnotes footnotes, and keeps none of its marks (1132)', () => {
+  it('makes its inline annotations comments on the word before them, its inline footnotes footnotes, and keeps none of its marks (1134)', () => {
     // As Scrivener writes them, in the RTF's own text.
     const rtf = String.raw`{\rtf1 boneless and skinless\f1 \{\\Scrv_annot \\color=\{\\R=1.0\\G=0.0\\B=0.0\} \\text= keep the skin\\end_Scrv_annot\}. North\{\\Scrv_fn=}{\f0 A source\\end_Scrv_fn\} \{\\Scrv_ps=as is\\end_Scrv_ps\}\'e9}`;
     const marked = new TextDecoder('latin1').decode(markInline(new TextEncoder().encode(rtf)));

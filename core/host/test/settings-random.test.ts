@@ -2,7 +2,7 @@
 // R1. A device shows what was just set on it.
 // R2. Once every device has met, all show the same settings.
 // R3. What was set last at a place stands: a change gives way only to one made by someone who had it, or apart from it at
-//     the same place, one item of a list being a place of its own (1132).
+//     the same place, one item of a list being a place of its own (1134).
 // R4. The devices come to rest: nothing is written back and forth.
 // KURAA_TRIAL_RUNS histories of KURAA_TRIAL_STEPS steps from KURAA_TRIAL_SEED; KURAA_TRIAL_OUT, a file for the counts.
 import { appendFileSync } from 'node:fs';

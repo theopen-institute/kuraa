@@ -89,7 +89,7 @@ test('a folder arranged by hand in the file tree; a document left out of Export 
   await page.getByTestId(`compile-include:${folder}/tide.md`).check();
   await expect(page.getByTestId(`mark:left-out:${folder}/tide.md`)).toHaveCount(0);
 
-  // Only what is of a status (1132): the rest fades, and the folder keeps it.
+  // Only what is of a status (1134): the rest fades, and the folder keeps it.
   await page.getByTestId('compile-status:Final draft').check();
   await expect(outline.locator('.compile-row:not(.compile-row-out) .compile-name')).toHaveText(['Boats']);
   await expect.poll(() => readIn(`${folder}/.kuraa-compile.yml`)).toContain('statuses:\n  - Final draft\n');

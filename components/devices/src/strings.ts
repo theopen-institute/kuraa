@@ -55,7 +55,7 @@ export const S = {
   trash: 'Move to trash',
   trashTitle: (label: string) => `Move it to your ${label}’s trash`,
   trashAsk: (label: string, what: string, inside: string) =>
-    `Move ${what}${inside} to your ${label}’s trash? You can take it out again there.`,
+    `Move ${what}${inside} to your ${label}’s trash? You can take it out again.`,
   trashDocument: (name: string) => `“${name}”`,
   trashFolder: (name: string) => `the folder “${name}”`,
   trashInside: (docs: number, folders: number) => {
@@ -65,6 +65,15 @@ export const S = {
   trashLinked: (n: number, folder: boolean) => (folder ? ` ${n} of them ${n === 1 ? 'is' : 'are'} linked here, and ${n === 1 ? 'stops' : 'stop'} syncing.` : ' It is linked here, and stops syncing.'),
   trashOwn: ' Kuraa makes its folder again when you next send something.',
   trashOk: 'Move to trash',
+  // Renamed, moved, and taken out of the trash (1134).
+  more: (name: string) => `Rename or move ${name}`,
+  rename: 'Rename…',
+  renameAsk: (name: string) => `New name for “${name}”:`,
+  renameOk: 'Rename',
+  moveTo: 'Move to…',
+  trashed: 'Trash',
+  restore: 'Put back',
+  restoreTitle: (label: string) => `Take it out of the trash, to the top of your ${label}`,
   changesOff: (label: string) => `To change things here, turn on Change it from Kuraa for your ${label}.`,
   // Files of the computer dropped on a folder (0720).
   dropTitle: (where: string) => `Drop PDFs or EPUBs here to add them to ${where}`,

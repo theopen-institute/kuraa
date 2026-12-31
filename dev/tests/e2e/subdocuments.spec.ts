@@ -136,6 +136,13 @@ test('Split at cursor (its keys) makes what follows a new document after this on
   }).toPass();
   // Not in the ⋯ menu (0192): at the cursor, by its keys.
   await expect(page.getByTestId('menu-split')).toHaveCount(0);
+  // And on the text's right-click menu, where there is something to split (1134).
+  await heading.click({ button: 'right' });
+  await expect(page.getByTestId('text-menu:split')).toContainText('Split here');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('text-menu:split')).toHaveCount(0);
+  await heading.click({ position: { x: 1, y: Math.round((await heading.boundingBox())!.height / 2) } });
+  await page.keyboard.press('Home');
   await page.keyboard.press('ControlOrMeta+Alt+Shift+k');
   await expect.poll(() => readIn(`${folder}/the-second.md`)).toContain('More of it.');
   expect(withoutId(readIn(`${folder}/the-second.md`))).toMatch(/^---\ntitle: The second\n---/);

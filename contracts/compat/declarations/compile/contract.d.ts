@@ -13,6 +13,8 @@ interface FolderCompile {
     format: CompileFormat | null;
     /** Names in the folder left out of any compile. */
     exclude: string[];
+    /** Only documents with one of these statuses, when this folder is compiled (1134); none: whatever their status. */
+    statuses: string[];
     /** Names of the documents in the folder that are front matter: between a book's title page and its contents (1115). */
     frontMatter: string[];
     /** Whether its documents' titles are headings (false: they run on, a separator between: 0106). */

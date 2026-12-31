@@ -160,10 +160,15 @@ type OpenedDocument = {
  * makes a folder there or moves something to its trash (0390), or changes a folder linked whole (0465, step 2).
  */
 interface DeviceLibrary {
-    /** Every folder and document (none in the trash); `own`, the folder Kuraa keeps to, where there is one. */
+    /**
+     * Every folder and document (none in the trash); `own`, the folder Kuraa keeps to, where there is one; `trashed`, what
+     * was put in the device's trash (a folder there for all that is in it), where `restore` can take it out (1134; since
+     * devices.kinds 1.3).
+     */
     list(): Promise<{
         entries: LibraryEntry[];
         own: string | null;
+        trashed?: LibraryEntry[];
     }>;
     /** A document, read now. Throws, in words, where it is gone or cannot be read. */
     open(id: string): Promise<OpenedDocument>;
@@ -182,6 +187,15 @@ interface DeviceLibrary {
         trashed: number;
     }>;
     /**
+     * What is in the device's trash, by `list`'s `trashed`, taken out of it to the top of the library, a folder with all
+     * that is in it; those no longer there let be. How many were taken out. Absent where the device cannot; given as
+     * `makeFolder` is (1134).
+     * @since devices.kinds 1.3
+     */
+    restore?(ids: string[]): Promise<{
+        restored: number;
+    }>;
+    /**
      * What each of the library's documents named is (0465: a folder linked whole brings a notebook in as a document, a
      * PDF or an EPUB as one naming it): by id, those gone or folders left out. Reads no more than it must: a document's
      * small file saying what it is, kept by its version where the device can.
@@ -190,7 +204,7 @@ interface DeviceLibrary {
     formats?(ids: string[]): Promise<Record<string, 'pdf' | 'epub' | 'notebook'>>;
     /**
      * Folders and documents anywhere in the library moved into the folder `parent` ('' at the top), as the person moves
-     * them in a folder linked whole (0465, step 2): those gone already, or in the trash, let be; a folder never into one
+     * them in a folder linked whole (0465, step 2) or in the Devices view (1134): those gone already, or in the trash, let be; a folder never into one
      * in it. How many were moved. Absent where the device cannot; given as `makeFolder` is.
      * @since devices.kinds 1.1
      */
@@ -198,7 +212,8 @@ interface DeviceLibrary {
         moved: number;
     }>;
     /**
-     * A folder or document renamed, as the person renames it in a folder linked whole (0465, step 2): it, as listed.
+     * A folder or document renamed, as the person renames it in a folder linked whole (0465, step 2) or in the Devices
+     * view (1134): it, as listed.
      * Throws, in words, where it is gone. Absent where the device cannot; given as `makeFolder` is.
      * @since devices.kinds 1.1
      */
@@ -889,7 +904,9 @@ interface DeviceService {
             id: string;
             path: string;
         }[]; /** Whether files may be added to it from here now (0720: dropped on a folder). @since devices.devices 1.2 */
-        adds?: boolean;
+        adds?: boolean; /** Whether what is there may be moved and renamed from here now (1134). @since devices.devices 1.3 */
+        moves?: boolean; /** What is in its trash, where it may be taken out from here now (1134). @since devices.devices 1.3 */
+        trashed?: DeviceLibraryEntry[];
     }>;
     /** The folders linked whole in this workspace (0465), as they stand. @since devices.devices 1.1 */
     folderLinks(): Promise<FolderLinkView[]>;
@@ -906,11 +923,21 @@ interface DeviceService {
     makeFolder(device: string, parent: string, name: string): Promise<DeviceLibraryEntry>;
     /**
      * Folders and documents on a device moved to its trash, a folder with all in it (0390): never deleted for good, taken
-     * out again on the device. How many were moved. Rejects, saying why (changing it from Kuraa is off).
+     * out again on the device, or here (`restore`). How many were moved. Rejects, saying why (changing it from Kuraa is off).
      */
     trash(device: string, ids: string[]): Promise<{
         trashed: number;
     }>;
+    /** What is in a device's trash taken out of it, to the top of its library (1134): how many. Rejects, saying why. @since devices.devices 1.3 */
+    restore(device: string, ids: string[]): Promise<{
+        restored: number;
+    }>;
+    /** Folders and documents on a device moved into its folder `parent` ('' at the top) (1134): how many. Rejects, saying why. @since devices.devices 1.3 */
+    move(device: string, ids: string[], parent: string): Promise<{
+        moved: number;
+    }>;
+    /** A folder or a document on a device renamed (1134): it, as listed. Rejects, saying why. @since devices.devices 1.3 */
+    rename(device: string, id: string, name: string): Promise<DeviceLibraryEntry>;
     /**
      * A file of the computer added to a device, in its folder `parent` ('' at the top), as the person drops it there in
      * the Devices view (0720): a PDF or an EPUB, named by its file's name without its extension. Never replaces anything

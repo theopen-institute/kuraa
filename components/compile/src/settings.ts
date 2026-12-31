@@ -10,7 +10,7 @@
 //   exclude:                what in this folder is left out of any compile
 //     - notes.md
 //     - research
-//   statuses:               only documents with one of these, when this folder is compiled (1132)
+//   statuses:               only documents with one of these, when this folder is compiled (1134)
 //     - Final draft
 //   front-matter:           documents in it between a book's title page and its contents (1115)
 //     - dedication.md
@@ -84,7 +84,7 @@ export interface FolderCompile {
   format: CompileFormat | null;
   /** Names in the folder left out of any compile. */
   exclude: string[];
-  /** Only documents with one of these statuses, when this folder is compiled (1132); none: whatever their status. */
+  /** Only documents with one of these statuses, when this folder is compiled (1134); none: whatever their status. */
   statuses: string[];
   /** Names of the documents in the folder that are front matter: between a book's title page and its contents (1115). */
   frontMatter: string[];

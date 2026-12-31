@@ -59,6 +59,7 @@
 .format-pandoc-citation-option { display: flex; gap: var(--sp-10); justify-content: space-between; padding: var(--sp-5) var(--sp-8); border-radius: var(--r-5); cursor: pointer; }
 .format-pandoc-citation-option.format-pandoc-citation-active, .format-pandoc-citation-option:hover { background: var(--selected); }
 .format-pandoc-citation-option-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.format-pandoc-fence-does { color: var(--muted); font-size: var(--fs-12); flex: none; }
 .format-pandoc-citation-option-key { color: var(--muted); font-family: var(--mono); font-variation-settings: var(--mono-axes); font-size: var(--fs-12); flex: none; }
 
 /* A task: its box where the bullet was (editor/tasks.ts), whatever a list's items are marked with (the box is its mark). */

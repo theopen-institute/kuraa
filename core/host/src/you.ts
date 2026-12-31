@@ -16,7 +16,7 @@ export const YOU_FILE = 'settings.json';
 
 /**
  * Your settings, as the page uses them. Each absent where never set. Of a list or a map, each item is kept as a setting of
- * its own, the later change of it winning (1132).
+ * its own, the later change of it winning (1134).
  */
 export interface YouSettings {
   name?: string;
@@ -119,7 +119,7 @@ function isObjectValue(v: unknown): v is Record<string, unknown> {
 }
 
 /**
- * An item of a list or a map (1132): `item:<setting>:<where in it>`, each part URI-encoded, as a step says its place
+ * An item of a list or a map (1134): `item:<setting>:<where in it>`, each part URI-encoded, as a step says its place
  * (`YouStep.path`); its value `{ is: … }`, or null where it was taken away. Two devices that each change an item apart so
  * lose neither. Before, each list was kept whole, by the setting's own name (`wholeOf`): still read, each of its items as
  * set when it was.
@@ -137,7 +137,7 @@ function itemPath(name: string): string[] | undefined {
 }
 /** Whether a setting's items are kept so: every list and map but a component's settings, which 0379 has kept key by key. */
 const isList = (k: string): boolean => k !== 'features' && hasItems(k);
-/** The entry that kept a place's list whole before 1132: the setting's own, or that of a feature in a workspace (0669). */
+/** The entry that kept a place's list whole before 1134: the setting's own, or that of a feature in a workspace (0669). */
 const wholeOf = ([k, ws, id]: readonly string[]): string => (k === 'featuresIn' ? featureInKey(id!, ws!) : k!);
 
 /** Your lists and maps as the file keeps them: each item the later of its own entry and the whole kept before. */
@@ -152,7 +152,7 @@ function listsOf(e: Record<string, Kept>): SentYou {
   return withSteps({ ...before, featuresIn: featuresInOf(e) } as SentYou, steps);
 }
 
-/** A feature's settings set otherwise in a workspace, as kept whole before 1132 (0669): `featureIn:<feature>:<workspace, URI-encoded>`. */
+/** A feature's settings set otherwise in a workspace, as kept whole before 1134 (0669): `featureIn:<feature>:<workspace, URI-encoded>`. */
 const FEATURE_IN_PREFIX = 'featureIn:';
 const featureInKey = (id: string, ws: string) => `${FEATURE_IN_PREFIX}${id}:${encodeURIComponent(ws)}`;
 const workspaceKeyOk = (ws: string) => ws.length > 0 && ws.length <= 200;
@@ -393,7 +393,7 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
   const lists = listsOf(e);
   /** Whether the file has anything of a list, or of a feature's settings in a workspace. */
   const known = (path: string[]) => !!e[wholeOf(path)] || Object.keys(e).some((name) => name.startsWith(`${itemName(path)}:`));
-  // A list, given whole: each item that changed dated apart (1132), one taken away kept as null.
+  // A list, given whole: each item that changed dated apart (1134), one taken away kept as null.
   const setItems = (list: SentYou) => {
     for (const { path, now } of stepsOf(lists, list)) {
       const k = itemName(path);
@@ -450,7 +450,7 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
 /**
  * The file with the steps of a change made at `at` (1093), each over what it holds now. `late`, made before now: not one
  * whose place was set since then, unless it is still as it was: set back, or dated later by a device whose clock is
- * ahead, and nobody changed it (1110); or its list was kept whole (before 1132), and another of it changed.
+ * ahead, and nobody changed it (1110); or its list was kept whole (before 1134), and another of it changed.
  */
 export function stepYou(textOf: string, steps: readonly YouStep[], at: number, late = false): string {
   const e = entries(textOf);

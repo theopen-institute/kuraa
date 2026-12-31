@@ -89,7 +89,7 @@ export const LIBRARY = defineRoute({
   method: 'GET',
   path: 'library',
   query: z.object({ device: z.string() }),
-  reply: z.object({ entries: z.array(Entry), own: z.string().nullable(), changes: z.boolean(), linked: z.array(z.string()), folders: z.array(z.object({ id: z.string(), path: z.string() })).optional(), adds: z.boolean().optional() }),
+  reply: z.object({ entries: z.array(Entry), own: z.string().nullable(), changes: z.boolean(), linked: z.array(z.string()), folders: z.array(z.object({ id: z.string(), path: z.string() })).optional(), adds: z.boolean().optional(), moves: z.boolean().optional(), trashed: z.array(Entry).optional() }),
 });
 
 /** A folder link as it stands (0465: FolderLinkView). */
@@ -145,12 +145,37 @@ export const LIBRARY_FILE = defineRoute({
 /** The most things moved or edits written at once: more than a person does between two. */
 export const MOST_EDITS = 500;
 const NOT_THINGS = 'Those are not things on the device.';
+const Things = z.array(z.string(NOT_THINGS).min(1, NOT_THINGS).max(200, NOT_THINGS), NOT_THINGS).min(1, NOT_THINGS).max(MOST_EDITS, NOT_THINGS);
 /** Folders and documents moved to its trash, never deleted for good (0390): how many. */
 export const LIBRARY_TRASH = defineRoute({
   method: 'POST',
   path: 'library/trash',
-  body: z.object({ device: z.string(), ids: z.array(z.string(NOT_THINGS).min(1, NOT_THINGS).max(200, NOT_THINGS), NOT_THINGS).min(1, NOT_THINGS).max(MOST_EDITS, NOT_THINGS) }),
+  body: z.object({ device: z.string(), ids: Things }),
   reply: z.object({ trashed: z.number() }),
+});
+
+/** Taken out of its trash again, to the top of its library (1134): how many. */
+export const LIBRARY_RESTORE = defineRoute({
+  method: 'POST',
+  path: 'library/restore',
+  body: z.object({ device: z.string(), ids: Things }),
+  reply: z.object({ restored: z.number() }),
+});
+
+/** Folders and documents moved into another folder there, `''` its top (1134): how many. */
+export const LIBRARY_MOVE = defineRoute({
+  method: 'POST',
+  path: 'library/move',
+  body: z.object({ device: z.string(), ids: Things, parent: z.string(NOT_THINGS).max(200, NOT_THINGS) }),
+  reply: z.object({ moved: z.number() }),
+});
+
+/** A folder or a document renamed there (1134): it, as listed. */
+export const LIBRARY_RENAME = defineRoute({
+  method: 'POST',
+  path: 'library/rename',
+  body: z.object({ device: z.string(), id: z.string(NOT_THINGS).min(1, NOT_THINGS).max(200, NOT_THINGS), name: z.string(NOT_THINGS) }),
+  reply: Entry,
 });
 
 /**

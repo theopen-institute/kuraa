@@ -315,6 +315,10 @@ export const subdocumentsClient = definePage('subdocuments', (ctx) => {
               return { destroy: () => views.get(document.path) === view && views.delete(document.path) };
             },
           })]),
+          // Where you right-click in the text (1134), where there is text before it and after it to split.
+          placeActions: (view) => (document.readOnly || !document.type.header?.title || typeof planSplit(view.state.doc, document.type, view.state.selection.from, view.state.selection.to) === 'string'
+            ? []
+            : [{ command: 'split', label: S.splitHere, testid: 'text-menu:split' }]),
           commands: {
             split: (view) => {
               if (document.readOnly || !document.type.header?.title) return false;

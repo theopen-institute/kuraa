@@ -15,7 +15,7 @@ import { isBookDocument, isCoverImage, isTemplate, statusesOf, STYLE_ID } from '
 export interface CompileRequest {
   /** What is left out (workspace paths; a folder's, all in it). */
   exclude?: string[];
-  /** Only documents with one of these statuses (1132); none: whatever their status. */
+  /** Only documents with one of these statuses (1134); none: whatever their status. */
   statuses?: string[];
   /** Folders (paths) whose names are no heading, nor a level. */
   noHeading?: string[];
@@ -62,7 +62,7 @@ export interface BookContent {
   depth: number;
   /** A document's words, as it is now (0094). */
   words?: number;
-  /** A document's status, where it has one (1132). */
+  /** A document's status, where it has one (1134). */
   status?: string;
 }
 
@@ -198,7 +198,7 @@ export async function bookContents(ctx: WorkspaceContext, folder: string): Promi
 export async function compileFolder(ctx: WorkspaceContext, folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
   const o = optionsOf(folder, request);
   const { paths, entries, orders, texts, statuses } = await workspace(ctx, folder);
-  // Only the documents of a status, where asked for (1132), front matter too.
+  // Only the documents of a status, where asked for (1134), front matter too.
   const exclude = [...o.exclude, ...(o.statuses.length ? entries.flatMap((e) => (o.statuses.includes(statuses.get(e.path) ?? '') ? [] : [e.path])) : [])];
   // Its front matter first, in that order too, and not among the rest (1115): a folder with nothing else in it adds no heading.
   const frontMatter = new Set(o.frontMatter);

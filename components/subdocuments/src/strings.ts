@@ -8,6 +8,7 @@ export const S = {
   addText: 'Add text to this folder',
   showFolder: 'Show what is in it',
   split: 'Split at cursor',
+  splitHere: 'Split here',
   splitHelp: 'Move what follows the cursor into a new document',
   merge: 'Merge with next document',
   /** Several chosen together in the tree (1112). */

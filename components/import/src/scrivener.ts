@@ -7,7 +7,7 @@
 // (0093, 0106). Research's PDFs and images come as files; notes, into a Notes
 // folder, with the project's notes (Scrivener 2's). Its comments become Kuraa's
 // comments on the words they were on (0082), its linked footnotes footnotes in
-// the text; its inline annotations and footnotes (1132) likewise. The Trash and snapshots are left, and said so.
+// the text; its inline annotations and footnotes (1134) likewise. The Trash and snapshots are left, and said so.
 //
 //   Scrivener 3: <Project>.scrivx, Files/Data/<UUID>/content.rtf, synopsis.txt, notes.rtf, content.<ext>,
 //                content.comments (comments and linked footnotes)

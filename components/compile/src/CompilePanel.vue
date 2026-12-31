@@ -10,7 +10,7 @@
 // book's own settings (0106: subtitle, author, a table of contents, numbering,
 // a separator, a Word template, a cover; whether a folder's documents' titles
 // are headings; 1115: figures numbered by chapter, a document as front matter;
-// 1116: how a chapter's number is written, its top folders as parts; 1132: only
+// 1116: how a chapter's number is written, its top folders as parts; 1134: only
 // documents of some statuses) are kept as each is changed.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import type { Json } from '@kuraa-writer/feature-kit';
@@ -47,7 +47,7 @@ async function loadContents() {
 /** Its top folders as parts (1116). */
 const parts = ref(false);
 
-/** Only documents of these statuses (1132); none: all. Offered: those its documents have, and those chosen. */
+/** Only documents of these statuses (1134); none: all. Offered: those its documents have, and those chosen. */
 const statuses = ref<string[]>([]);
 const statusChoices = computed(() => [...new Set([...contents.value.flatMap((c) => c.status ?? []), ...statuses.value])].sort((a, b) => a.localeCompare(b)));
 

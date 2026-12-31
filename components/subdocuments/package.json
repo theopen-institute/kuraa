@@ -28,7 +28,7 @@
     },
     "uses": {
       "kuraa.folder-text": "1.0",
-      "editor.plugins": "1.0",
+      "editor.plugins": "1.6",
       "files.rows": "1.0",
       "onetext.seams": "1.0"
     },

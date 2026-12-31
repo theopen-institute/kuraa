@@ -127,6 +127,8 @@ function takeOwnList(list: OwnTheme[]): void {
 const CHOSEN_KEY = 'kuraa:theme';
 const OWN_KEY = 'kuraa:themes';
 const SCHEME_KEY = 'kuraa:scheme';
+/** The colours of the page's first screen, before its code runs (1134): read by apps/web/public/first-screen.js. */
+const FIRST_KEY = 'kuraa:first-screen';
 
 /** Light or dark, or the system's (0302): chosen in Settings › You, kept in this browser for this person alone. */
 export type SchemeChoice = 'light' | 'dark' | 'system';
@@ -478,9 +480,18 @@ function paint(): void {
   // style.css under this attribute.
   if ((previewing?.theme ?? shown?.theme)?.marks === 'shown') root.dataset.docMarks = 'shown';
   else delete root.dataset.docMarks;
+  if (!previewing) keepFirstScreen(shown?.theme ?? { label: '' });
   for (const fn of [...listeners]) fn();
   // The column in characters of the face now shown (0274).
   measureDocChar();
+}
+
+/** The page's and its quiet text's colours, in each scheme, kept for the next opening's first screen (1134). */
+function keepFirstScreen(theme: Theme): void {
+  const colours = (scheme: 'light' | 'dark') => [coloursOf(theme, scheme).bg, coloursOf(theme, scheme).muted];
+  const now = JSON.stringify({ scheme: chosenScheme(), light: colours('light'), dark: colours('dark') });
+  const { local } = browserStorage();
+  if (local.get(FIRST_KEY) !== now) local.set(FIRST_KEY, now);
 }
 
 /**

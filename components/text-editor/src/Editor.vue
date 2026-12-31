@@ -1232,6 +1232,8 @@ function stopOvers() {
 const margin = shallowRef<(MarginItem & { at: number; left: number; room: number })[]>([]);
 /** A mark's width in the margin (style.css's .feature-mark.feature-icon). */
 const MARK_WIDTH = 26;
+/** A mark's size on a touch screen, whatever it draws (0318): a finger's. */
+const TOUCH_MARK = 44;
 /** A narrow pane's width at most (styles.css's container query, 0343). */
 const NARROW = 480;
 /** Tags in the margin (codes, say): the text moves left to make room for them, where there is room to. */
@@ -1288,9 +1290,10 @@ function drawFeatures() {
   // have the whole document scroll sideways.
   // (On a touch screen a mark is a finger's width, 0318, whatever it draws.)
   const right = box.clientWidth + box.scrollLeft - 2;
-  const least = coarse.value ? 44 : MARK_WIDTH;
+  const least = coarse.value ? TOUCH_MARK : MARK_WIDTH;
   const wide = Math.max(least, right - left - 12);
-  margin.value = marginLayout(items).map((m) => ({ ...m, left: Math.max(0, Math.min(left, right - (m.kind === 'tag' ? wide : least))), room: wide }));
+  // As far apart as they are tall there, too (1124): nearer, a tap on one was its neighbour's.
+  margin.value = marginLayout(items, coarse.value ? TOUCH_MARK : undefined).map((m) => ({ ...m, left: Math.max(0, Math.min(left, right - (m.kind === 'tag' ? wide : least))), room: wide }));
   // (A document you may not change, too: what is yours to say about it, features offer where they have your state.) Only while
   // the editor has the focus: typing elsewhere (a feature's panel), the selection stays, but what to do with it is done.
   // Asked only on a touch screen, whose bar at the foot shows them; a computer's menu asks as it opens.

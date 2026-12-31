@@ -58,6 +58,7 @@ export class RoomDesk {
       current: (rec) => this.life.current(rec),
       scheduleDrop: (rec) => this.life.scheduleDrop(rec),
       applyOutside: (turn, rec, text, quiet) => port.applyOutside(turn, rec, text, quiet),
+      writeOwn: (turn, rec) => this.saving.writeOwn(turn, rec),
     });
     this.life = new RoomLife(host, {
       closed: () => port.closed(),
@@ -109,6 +110,10 @@ export class RoomDesk {
       setAsideInSpace: (turn, path, space, bytes, by) => port.setAsideInSpace(turn, path, space, bytes, by),
       addedBy: (rev, path) => port.addedBy(rev, path),
       takenByCommit: (path) => port.takenByCommit(path),
+      featureView: (rec) => this.life.featureView(rec),
+      parsedOf: (rec, doc) => this.life.parsedOf(rec, doc),
+      writeOwn: (turn, rec) => this.saving.writeOwn(turn, rec),
+      leadUnheld: (rec) => this.sessions.leadUnheld(rec),
     });
   }
 }

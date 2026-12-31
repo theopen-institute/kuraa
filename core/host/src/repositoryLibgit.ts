@@ -165,6 +165,39 @@ function onePacking(run: () => Promise<void>): Promise<void> {
   return mine;
 }
 
+/**
+ * Objects in the order they are written one by one (unpack, 1124): files and folders, then commits, each after its
+ * parents. Whatever reads the history meanwhile finds a commit here only with all it stands on.
+ */
+export function heldFirst(objects: ReadonlyMap<string, { type: string; data: Buffer }>): string[] {
+  const parents = new Map<string, string[]>();
+  const out: string[] = [];
+  const tags: string[] = [];
+  for (const [id, o] of objects) {
+    if (o.type === 'commit') {
+      const head = o.data.toString('latin1').split('\n\n', 1)[0]!;
+      parents.set(id, [...head.matchAll(/^parent ([0-9a-f]+)$/gm)].map((m) => m[1]!));
+    } else (o.type === 'tag' ? tags : out).push(id);
+  }
+  const done = new Set<string>();
+  for (const id of parents.keys()) {
+    // Not by calling itself: a history is longer than the stack is deep.
+    const waiting = [id];
+    while (waiting.length) {
+      const at = waiting.at(-1)!;
+      const before = done.has(at) ? [] : parents.get(at)!.filter((p) => parents.has(p) && !done.has(p));
+      if (before.length) {
+        waiting.push(...before);
+        continue;
+      }
+      waiting.pop();
+      if (!done.has(at)) out.push(at);
+      done.add(at);
+    }
+  }
+  return [...out, ...tags];
+}
+
 export class LibgitRepository implements Repository {
   private opened: EsRepository | null = null;
   /** The object database of the repository opened, asked for once (odbOf). */
@@ -1632,10 +1665,15 @@ export class LibgitRepository implements Repository {
     const odb = await this.odb();
     const kinds: Record<string, 'Blob' | 'Tree' | 'Commit' | 'Tag'> = { blob: 'Blob', tree: 'Tree', commit: 'Commit', tag: 'Tag' };
     const got = await from.readMany(ids);
+    const read = new Map<string, { type: string; data: Buffer }>();
     for (const id of ids) {
       const o = got.get(id);
-      const kind = o ? kinds[o.type] : undefined;
-      if (!o || !kind) throw new Error(`The pack's ${id} could not be read`);
+      if (!o || !kinds[o.type]) throw new Error(`The pack's ${id} could not be read`);
+      read.set(id, o);
+    }
+    for (const id of heldFirst(read)) {
+      const o = read.get(id)!;
+      const kind = kinds[o.type]!;
       if (odb.write(kind, o.data) !== id) throw new Error(`The pack's ${id} is not what it says`);
     }
   }

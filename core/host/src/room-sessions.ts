@@ -22,6 +22,7 @@ export interface RoomSessionsPort {
   current(rec: RoomRecord): ReturnType<RoomRecord['type']['parse']>['doc'];
   scheduleDrop(rec: RoomRecord): void;
   applyOutside(turn: Turn, rec: RoomRecord, text: string, quiet?: boolean): Promise<void>;
+  writeOwn(turn: Turn, rec: RoomRecord): Promise<void>;
 }
 
 /** Rooms as other devices see them. */
@@ -193,18 +194,7 @@ export class RoomSessions {
         rec.waitFromNow();
         return again();
       }
-      const head = await this.host.git.head();
-      // The newest commit here that the room holds (0246): one whose edits have not all come here is not built on, or
-      // what it changed, missing from the room, would be taken away by the room's text written over it.
-      const vector = this.vectorOf(rec);
-      let base: string | null = null;
-      for (const b of [...rec.bases].reverse()) {
-        if (!holdsBase(rec, b, vector)) continue;
-        if (head && (b === head || (await this.host.git.isAncestor(b, head)))) {
-          base = b;
-          break;
-        }
-      }
+      const base = await this.baseHere(rec);
       if (base !== (rec.bases.at(-1) ?? null) && Date.now() - (rec.waitingSince ?? 0) < LEAD_WAIT_MS) return again();
       rec.takeLead();
       this.host.peerRooms?.tookLead(rec.room);
@@ -230,6 +220,40 @@ export class RoomSessions {
   }
 
   /**
+   * The newest commit here that a room holds (0246): one whose edits have not all come here is not built on, or what it
+   * changed, missing from the room, would be taken away by the room's text written over it.
+   */
+  private async baseHere(rec: RoomRecord): Promise<string | null> {
+    const head = await this.host.git.head();
+    const vector = this.vectorOf(rec);
+    for (const b of [...rec.bases].reverse()) {
+      if (holdsBase(rec, b, vector) && head && (b === head || (await this.host.git.isAncestor(b, head)))) return b;
+    }
+    return null;
+  }
+
+  /**
+   * A room another device leads, about to close here (its file renamed or deleted, the app stopping), holding what that
+   * device does not (1124: typed here as it went): led here now, so that it is written as any room led here is. Waited
+   * for by nothing: what a commit still to come changed is merged in git. In the workspace's turn. Whether it is.
+   */
+  async leadUnheld(rec: RoomRecord): Promise<boolean> {
+    if (leads(rec) || rec.gone || !this.port.relay().isOpen(rec.room) || !this.host.peerRooms) return false;
+    if (this.roomText(rec.room) === rec.previous.text || (await this.host.peerRooms.heldByLeader(rec.room)) || leads(rec)) return false;
+    const base = await this.baseHere(rec);
+    const text = base && (await this.host.textAt(base, rec.path));
+    rec.takeLead();
+    this.host.peerRooms.tookLead(rec.room);
+    this.host.log(`leading ${rec.path}'s session now: what was typed here is not held by the device that led it`);
+    // What the file has beyond that commit is an outside change to the room, merged in as it is written (takeOver).
+    if (typeof text === 'string') rec.fileSeen(text);
+    if (base) rec.noteBase(base);
+    rec.notKnownCommitted();
+    rec.edited();
+    return true;
+  }
+
+  /**
    * Move a room to another device's session of the file (0077: two sessions
    * never combine; the one whose leader has the higher key gives way, once the
    * other holds all of it): its people move to the new room, and edits of theirs
@@ -239,13 +263,24 @@ export class RoomSessions {
    * reads is kept first, then (not-kept.ts), as nowhere else has it.
    */
   async switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean, why?: string): Promise<boolean> {
-    return this.host.serial(async () => {
+    return this.host.serial(async (turn) => {
       const rec = this.port.rooms().named(name);
       const may = () => !!rec?.session && this.port.relay().isOpen(name) && !(rec.dirty && leads(rec)) && ready();
       if (!rec || !may()) return false;
       if (why) {
         const key = await this.host.peers?.node.signingKey();
         await keepNotTaken(this.host.git, rec.path, this.roomText(name)!, key && ((raw) => signCommitObject(raw, key)));
+        if (!may()) return false;
+      }
+      // This person's own beside it (0082), done in the session left and not written yet: nothing of that one comes along.
+      if (!leads(rec)) {
+        try {
+          await this.port.writeOwn(turn, rec);
+        } catch (e) {
+          // Moved once they are.
+          this.host.log(`could not write your own beside ${rec.path} before moving it: ${(e as Error).message}`);
+          return false;
+        }
         if (!may()) return false;
       }
       const old = this.port.rooms().renew(rec, this.host.workspace);

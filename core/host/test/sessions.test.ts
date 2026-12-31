@@ -6,7 +6,7 @@
 // and every file, and every device ends in one session.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -20,6 +20,8 @@ import { PersonKeys } from '../src/peers/personKeys.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from './kuraa-host.js';
 import type { HostTimings } from '../src/host.js';
 import { first } from '../src/peers/leadership.js';
+import { marksFeature } from '@kuraa-writer/feature-example';
+import { manifestOf } from './manifest-of.js';
 
 const NOTES = '---\ntitle: Field notes\n---\n\n# Day one\n\nThe tide was out.\n\nWe counted crabs.\n\nThe wind rose.\n\n# Day two\n\nIt rained.\n\nClouds came.\n\nNight fell.\n';
 const FAST: Partial<HostTimings> = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 120_000, rejoinMs: 600 };
@@ -171,9 +173,12 @@ interface Device {
 
 const device = (h: RunningHost, dir: string): Device => ({ host: h, dir, key: h.host.peers!.node.myKey, node: h.host.peers!.node });
 
-async function start(net: Net, dir: string, timings: Partial<HostTimings> = {}): Promise<Device> {
+/** The example feature, whose marks on a document are each person's own, kept beside it as comments are (0082); on by default here. */
+const MARKS = { features: [marksFeature], manifests: [manifestOf('marks', { may: ['workspace.delete', 'notify'], label: 'Marks (example)', uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, onByDefault: true })] };
+
+async function start(net: Net, dir: string, timings: Partial<HostTimings> = {}, more: Partial<typeof MARKS> = {}): Promise<Device> {
   let me = '';
-  const h = await startHost({ dir, keys: new PersonKeys(deviceFile(dir)), timings: { ...FAST, ...timings }, peers: { bootstrap: testnet.bootstrap as never, signing: signingFor(dir), person: await personFor(dir), lookupsMs: [300, 600, 1000], direct: net.reaches(() => me), tunnelAfterMs: 600_000 }, log: log(dir) });
+  const h = await startHost({ dir, ...more, keys: new PersonKeys(deviceFile(dir)), timings: { ...FAST, ...timings }, peers: { bootstrap: testnet.bootstrap as never, signing: signingFor(dir), person: await personFor(dir), lookupsMs: [300, 600, 1000], direct: net.reaches(() => me), tunnelAfterMs: 600_000 }, log: log(dir) });
   hosts.push(h);
   me = h.host.peers!.node.myKey;
   const d = device(h, dir);
@@ -192,9 +197,9 @@ function madeKey(): { publicKey: Buffer; secretKey: Buffer } {
 }
 
 /** Devices of one workspace (`made`: the one of them, past the first, whose key is made to sort first). */
-async function workspace(n: number, timings: Partial<HostTimings> = {}, made?: number): Promise<{ net: Net; devices: Device[] }> {
+async function workspace(n: number, timings: Partial<HostTimings> = {}, made?: number, more: Partial<typeof MARKS> = {}): Promise<{ net: Net; devices: Device[] }> {
   const net = new Net();
-  const first = await start(net, repo(), timings);
+  const first = await start(net, repo(), timings, more);
   const names = ['bee', 'cee', 'dee'];
   for (let i = 1; i < n; i++) {
     const parent = mkdtempSync(join(tmpdir(), `kuraa-session-${names[i - 1]}-`));
@@ -204,7 +209,7 @@ async function workspace(n: number, timings: Partial<HostTimings> = {}, made?: n
     await joinWorkspaceAs({ dir, invitation, name: names[i - 1], bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: await personFor(dir, names[i - 1]), keys: new PersonKeys(deviceFile(dir)), signing: signingFor(dir), ...(i === made ? { deviceKey: madeKey() } : {}) });
     git(dir, 'config', 'user.name', names[i - 1]!);
     git(dir, 'config', 'user.email', `${names[i - 1]}@example.org`);
-    await start(net, dir, timings);
+    await start(net, dir, timings, more);
   }
   await until(() => net.connected(), 30_000, 'every device connected to every other');
   return { net, devices: net.devices };
@@ -450,6 +455,106 @@ describe('one leader per session (0077)', () => {
     await until(() => file(leader).includes('A day at the shore'), 10_000, 'written by the device that leads the room');
     expect(file(leader)).toContain('Unsaved: The tide');
   });
+
+  // What was written on a device that does not lead the session, and that the one that leads never had (its network just
+  // gone): in no file but this device's room, which a rename or a deletion here closes (1124).
+  const ask = async (d: Device, path: string, init: RequestInit = {}) => {
+    const r = await fetch(d.host.url + path, { ...init, headers: { authorization: `Bearer ${d.host.token}`, 'content-type': 'application/json' } });
+    expect(r.status, await r.clone().text()).toBeLessThan(300);
+    return (await r.json()) as { undo?: string };
+  };
+  const named = (d: Device, name: string) => (existsSync(join(d.dir, name)) ? readFileSync(join(d.dir, name), 'utf8') : '');
+  /** Two people in one session, nothing of it written yet but by the device that leads; and that device no longer heard. */
+  async function apart(how: 'cut' | 'silent'): Promise<{ net: Net; leader: Device; other: Device; two: Someone }> {
+    const { net, devices } = await workspace(2, { rejoinMs: 60_000 });
+    const [leader, other] = byKey(devices[0]!, devices[1]!);
+    const one = await person(leader, ADA);
+    const two = await person(other, BO);
+    await until(() => session(other) === session(leader), 20_000, 'one session');
+    one.type('The tide', 'Both: ');
+    await settled(devices, [one, two]);
+    one.leave();
+    if (how === 'cut') net.cut(leader, other);
+    // As a computer whose network went a moment ago: linked still, as far as the other knows, and nothing comes of it.
+    else (leader.host.host.peers!.rooms as unknown as { message: () => void }).message = () => undefined;
+    two.type('It rained', 'Only here: ');
+    await until(() => (roomText(other) ?? '').includes('Only here'), 10_000, 'typed in the room');
+    expect(roomText(leader)).not.toContain('Only here');
+    return { net, leader, other, two };
+  }
+  for (const how of ['cut', 'silent'] as const) {
+    it(`a document renamed on a device that does not lead it keeps what was typed there, the one that leads ${how === 'cut' ? 'cut off' : 'gone with no word'} (1124)`, async () => {
+      const { other } = await apart(how);
+      await ask(other, '/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'notes.md', to: 'renamed.md' }) });
+      expect(count(named(other, 'renamed.md'), 'Only here: ')).toBe(1);
+      expect(named(other, 'notes.md')).toBe('');
+      expect(clean(other)).toBe(true);
+    }, 60_000);
+  }
+
+  it('a document deleted on a device that does not lead it, and put back, keeps what was typed there, the one that leads cut off (1124)', async () => {
+    const { other } = await apart('cut');
+    const { undo } = await ask(other, '/api/files?path=notes.md', { method: 'DELETE' });
+    await ask(other, '/api/files/restore', { method: 'POST', body: JSON.stringify({ undo }) });
+    expect(count(file(other), 'Only here: ')).toBe(1);
+  }, 60_000);
+
+  it('a rename that comes while the document is being typed in takes what was typed with it, and leaves no second document (1124)', async () => {
+    const { net, devices } = await workspace(2);
+    const [leader, other] = byKey(devices[0]!, devices[1]!);
+    const one = await person(leader, ADA);
+    net.cut(leader, other);
+    await ask(other, '/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'notes.md', to: 'renamed.md' }) });
+    // Typed as the rename is brought in: after the rooms were written for it, before it is looked at.
+    const desk = leader.host.host as unknown as { checkAll: (turn: unknown) => Promise<void> };
+    const checkAll = desk.checkAll.bind(desk);
+    desk.checkAll = async (turn) => {
+      if (!named(leader, 'notes.md') && !one.text().includes('As it came: ')) {
+        one.type('It rained', 'As it came: ');
+        await until(() => (roomText(leader) ?? '').includes('As it came: '), 10_000, 'typed as the rename came');
+      }
+      return checkAll(turn);
+    };
+    net.heal();
+    await until(() => named(other, 'renamed.md').includes('As it came: '), 30_000, 'what was typed, in the renamed document on the other device');
+    for (const d of devices) {
+      expect(count(named(d, 'renamed.md'), 'As it came: ')).toBe(1);
+      expect(named(d, 'notes.md')).toBe('');
+      expect(readdirSync(d.dir).filter((n) => n.endsWith('.md'))).toEqual(['renamed.md']);
+    }
+  }, 90_000);
+
+  it('what someone marked stays theirs as their document moves to another device’s session and the app stops (1124)', async () => {
+    const { net, devices } = await workspace(2, {}, undefined, MARKS);
+    const people = await Promise.all(devices.map((d) => person(d, d === devices[0] ? ADA : BO)));
+    await until(async () => {
+      for (const p of people) await p.follow();
+      return !!session(devices[0]!) && session(devices[0]!) === session(devices[1]!);
+    }, 20_000, 'one session');
+    net.split([devices[0]!]);
+    await until(() => session(devices[0]!) !== session(devices[1]!), 10_000, 'two sessions, after rejoinMs');
+    const own = (d: Device) => join(d.dir, 'notes.md.marks', `@${d.host.host.features.person()}.json`);
+    for (const p of people) {
+      const doc = p.c.read();
+      const f = p.c.feature('marks', p.d.host.host.features.person()!);
+      let at = -1;
+      doc.descendants((n, pos) => {
+        if (n.isText && n.text!.includes('counted')) at = pos + n.text!.indexOf('counted');
+      });
+      f.update({ set: { mine: { from: f.anchorAt(at, 1), to: f.anchorAt(at + 7, -1), quote: 'counted', by: p.user.name, color: p.user.color } } });
+    }
+    await until(() => devices.every((d) => existsSync(own(d)) && clean(d)), 20_000, 'each one’s mark in their file, committed');
+    // No one in it on either device as they meet: the room kept warm moves by itself, and no page opens it again.
+    for (const p of people) p.leave();
+    net.heal();
+    await until(() => devices.some((d) => !session(d)), 30_000, 'one’s room moved to the other’s session, opened by no page yet');
+    const moved = devices.find((d) => !session(d))!;
+    const file_ = own(moved);
+    await moved.host.close();
+    hosts.splice(hosts.indexOf(moved.host), 1);
+    expect(existsSync(file_)).toBe(true);
+    expect(readFileSync(file_, 'utf8')).toContain('mine');
+  }, 90_000);
 
   it('the leader leaves while others type: the next goes on with the same document, building on its last commit', async () => {
     const { devices } = await workspace(3, { dropMs: 300 });

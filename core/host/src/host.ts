@@ -469,6 +469,8 @@ export class Host implements HostPorts, HostServed {
     folderGone: (turn, rec) => this.desk.closing.folderGone(turn, rec),
     movedOutside: (rec) => this.desk.closing.movedOutside(rec),
     closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
+    followedTo: (turn, rec, to) => this.desk.closing.followedTo(turn, rec, to),
+    leadUnheld: (rec) => this.desk.sessions.leadUnheld(rec),
     holdsUnwritten: (rec) => this.desk.saving.holdsUnwritten(rec),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
     commitSoon: (path) => this.outsideFiles.soon(path),
@@ -1037,6 +1039,8 @@ export class Host implements HostPorts, HostServed {
     await this.serial(async (turn) => {
       for (const rec of this.desk.records.values()) {
         try {
+          // Typed here, and not held by the device that leads it (gone a moment ago): no one else's to write (1124).
+          await this.desk.sessions.leadUnheld(rec);
           await this.flushNow(turn, rec);
           await this.commitNow(turn, rec);
           // This person's own, from a room another device leads (0082).

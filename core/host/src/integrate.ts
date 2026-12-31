@@ -21,6 +21,9 @@ import type { OwnMoved } from './space-moves.js';
 import type { Turn } from './base/serial.js';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 
+/** How many renames of one file, one after another, are followed to where it is now (takenByCommit). */
+const RENAMES_MOST = 20;
+
 /** What bringing work in is given of the host's own: the types it merges by, its rooms, and what it does about them. */
 export interface IntegratorPort {
   /** Every type the host has, its features' companions' too, on or not: what merges read files by. */
@@ -103,17 +106,20 @@ export class Integrator {
 
   /**
    * Where a commit took a room's file, if one did (it is in no file now, and the
-   * commit that took it away is in the history): its new path if renamed, else null.
+   * commit that took it away is in the history): its new path if renamed (and where later ones took it from there), else null.
    * Undefined if no commit did (deleted outside git, say).
    */
-  async takenByCommit(path: string): Promise<string | null | undefined> {
+  async takenByCommit(path: string, times = 0): Promise<string | null | undefined> {
     if (await this.host.git.has(`HEAD:${path}`)) return undefined;
     const [deleted] = await this.host.git.log({ from: ['HEAD'], paths: [path], max: 1, deleted: true });
     if (!deleted) return undefined;
     const parent = deleted.parents[0];
     if (!parent) return null;
     const changed = await this.host.git.changes(parent, deleted.oid, { renames: true }).catch(() => []);
-    return changed.find((c) => c.from === path)?.path ?? null;
+    const next = changed.find((c) => c.from === path)?.path ?? null;
+    if (next === null || times >= RENAMES_MOST) return next;
+    const further = await this.takenByCommit(next, times + 1);
+    return further === undefined ? next : further;
   }
 
   /**

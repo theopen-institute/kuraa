@@ -371,6 +371,8 @@ export interface RoomsAcross extends PeerRooms {
   handedOver(name: string): void;
   /** A named version made by the device leading a room: its commit, or null. */
   askVersion(name: string, message: string): Promise<string | null>;
+  /** Whether all a room here reads is another device's to write: the one leading its session says it holds it (1124). */
+  heldByLeader(name: string): Promise<boolean>;
   /** A room's file is for other readers now than those of the space it `was` in (null: the workspace's own) (1000 A17). */
   readersChanged(name: string, was: string | null): void;
   /** Where other devices' spaces are, or this one's, moved (1000 A17). */
@@ -1309,6 +1311,24 @@ export class Rooms implements RoomsAcross {
     if (!through) return null;
     const a = await this.ask(through, direct ? m : { ...m, to: holder, from: this.node.myKey }, holder);
     return a?.op === 'versioned' && typeof a.commit === 'string' ? a.commit : null;
+  }
+
+  /**
+   * Whether all a room here reads is another device's to write (1124): the one leading its session, asked, says it
+   * holds it; or this person may not change the file. Not where the holder is gone, or does not answer: what was typed
+   * here a moment before may be nowhere else. Another device in the session holding it is no answer: it may be asking the same.
+   */
+  async heldByLeader(name: string): Promise<boolean> {
+    const room = this.host.roomView(name);
+    if (!room?.session || room.leading) return false;
+    if (!this.may(this.node.myKey, room.path)) return true;
+    const holder = this.local.get(room.key)?.leader;
+    const link = this.peersIn(room).find((p) => p.key === holder);
+    if (!link) return false;
+    const m = await this.ask(link, { type: 'room', op: 'want', key: room.key, id: '' });
+    if (m?.op !== 'state' || m.session !== room.session || !m.state) return false;
+    const held = this.host.sessionRelay.state(name);
+    return !held || !documentBeyond(held, [bytesOf(m.state)]);
   }
 
   message(link: PeerLink, raw: { type: 'room'; [k: string]: unknown }): void {

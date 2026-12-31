@@ -1038,6 +1038,47 @@ test('tabs where one pane is seen at a time (0343, 0406): none with one, as on a
   await expect(page.locator('.pane-group:not(.active)').getByTestId('editor')).toContainText('The Dogwood text.');
 });
 
+test('three comments on one paragraph each open where they are tapped (1124): their marks are as far apart as they are tall', async ({ page }) => {
+  const by = { name: 'Toucher', email: 't@example.org', color: '#3366aa' };
+  expect((await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on: true, by }) })).status).toBe(200);
+  try {
+    const path = `three-${Date.now().toString(36)}.md`;
+    const content = '---\ntitle: Three comments\n---\n\nAlpha came first, bravo after it, and charlie last.\n\nThe end.\n';
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
+    await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+    await page.getByTestId('show-navigation').tap();
+    await page.getByTestId(`file:${path}`).tap();
+    const editor = page.getByTestId('editor');
+    await expect(editor).toContainText('The end.');
+    const marks = page.getByTestId('feature-mark');
+    const words = ['Alpha', 'bravo', 'charlie'];
+    for (const [i, word] of words.entries()) {
+      await editor.locator('p', { hasText: 'The end.' }).tap();
+      await editor.locator('p', { hasText: word }).evaluate((p, w) => {
+        const node = p.firstChild!.nodeType === 3 ? [...p.childNodes].flatMap((n) => (n.nodeType === 3 ? [n] : [...n.childNodes])) : [...p.querySelectorAll('*')].flatMap((n) => [...n.childNodes]).filter((n) => n.nodeType === 3);
+        const text = node.find((n) => n.textContent!.includes(w))!;
+        const from = text.textContent!.indexOf(w);
+        document.getSelection()!.setBaseAndExtent(text, from, text, from + w.length);
+      }, word);
+      await page.getByTestId('format-bar').getByTestId('annotations-comment').tap();
+      await expect(page.getByTestId('comment-box')).toBeVisible();
+      await page.keyboard.type(`About ${word}`);
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('comment-box')).toHaveCount(0);
+      await expect(marks).toHaveCount(i + 1);
+    }
+    // None over another: what is at a mark's middle, and near its foot, is that mark.
+    const boxes = await marks.evaluateAll((all) => all.map((m) => {
+      const r = m.getBoundingClientRect();
+      const at = (y: number) => m.contains(document.elementFromPoint(r.left + r.width / 2, y));
+      return { height: r.height, middle: at(r.top + r.height / 2), foot: at(r.bottom - 4), top: at(r.top + 4) };
+    }));
+    expect(boxes).toEqual(words.map(() => ({ height: 44, middle: true, foot: true, top: true })));
+  } finally {
+    await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on: false, by }) });
+  }
+});
+
 test('a document on a phone never scrolls sideways (0343): a wide table scrolls on its own, a comment\'s mark is inside the page, what is done with a selection is in the formatting bar; a folder\'s text has a narrow page\'s margins', async ({ page }) => {
   const by = { name: 'Toucher', email: 't@example.org', color: '#3366aa' };
   const turn = async (on: boolean) => {

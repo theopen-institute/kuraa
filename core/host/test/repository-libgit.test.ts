@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
 import { unzipSync } from 'fflate';
 import type { Change, Entry, LogOptions, Repository, Signature } from '../src/repository.js';
-import { credentialFor, LibgitRepository } from '../src/repositoryLibgit.js';
+import { credentialFor, heldFirst, LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from './programRepository.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { rm } from 'node:fs/promises';
@@ -1249,6 +1249,23 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     const all = ids(await p.log({ from: ['HEAD'] }));
     const [pc, nc] = [await p.changesOf(all, { renames: true }), await n.changesOf(all, { renames: true })];
     for (const id of all) expect(sorted(nc.get(id)!), id).toEqual(sorted(pc.get(id)!));
+  });
+
+  it('writes what arrives one by one with every commit after its parents and its files, whatever order it comes in (1124)', async () => {
+    const dir = history();
+    for (let i = 0; i < 12; i++) git(dir, 'commit', '-q', '--allow-empty', '-m', `more ${i}`);
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(n);
+    const ids = git(dir, 'rev-list', '--objects', '--all').split('\n').map((l) => l.split(' ')[0]!);
+    for (const order of [[...ids].sort(), [...ids].sort().reverse(), ids]) {
+      const out = heldFirst((await n.readMany(order)) as Map<string, { type: string; data: Buffer }>);
+      expect([...out].sort()).toEqual([...new Set(ids)].sort());
+      const at = new Map(out.map((id, i) => [id, i]));
+      for (const line of git(dir, 'log', '--all', '--format=%H %T %P').split('\n')) {
+        const [commit, ...before] = line.split(' ');
+        for (const b of before.filter(Boolean)) expect(at.get(b)!, `${b} before ${commit}`).toBeLessThan(at.get(commit!)!);
+      }
+    }
   });
 
   it('makes a zip of a tree as git archive does, and says the repository\'s size as git count-objects does', async () => {

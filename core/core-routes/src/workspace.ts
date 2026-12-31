@@ -140,18 +140,6 @@ export const WORKSPACE = {
   components: coreRoute({ method: 'GET', path: '/api/components', reply: wire<ComponentsInfo>() }),
   /** A document's room; with `draft`, one with no file yet may open, empty (0097), or begun with its folder's template, filled in for who makes it (`name`) on their day (`date`: 0211). */
   room: coreRoute({ method: 'GET', path: '/api/rooms', query: wire<{ path: string; draft?: '1'; name?: string; date?: string }>(), reply: wire<RoomInfo>() }),
-  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821). */
-  held: coreRoute({ method: 'GET', path: '/api/outside/held', reply: wire<{ held: string[] }>() }),
-  /** Your answer to them: they go for everyone, or are put back as last saved. */
-  answerHeld: coreRoute({ method: 'POST', path: '/api/outside/held', body: wire<{ answer: 'delete' | 'restore' }>(), reply: wire<{ done: string[] }>() }),
-  /** Many files deleted on other devices, put away here (0822), not yet seen. */
-  deletedElsewhere: coreRoute({ method: 'GET', path: '/api/deleted-elsewhere', reply: wire<{ notices: DeletedElsewhere[] }>() }),
-  /** Them put back for everyone: those this person may change (0824). */
-  putBack: coreRoute({ method: 'POST', path: '/api/deleted-elsewhere/put-back', body: wire<{ id: string }>(), reply: wire<{ back: string[] }>() }),
-  /** A notice of them seen. */
-  seen: coreRoute({ method: 'POST', path: '/api/deleted-elsewhere/seen', body: wire<{ id: string }>(), reply: wire<{ ok: boolean }>() }),
-  /** This device's history as last checked (0826). */
-  historyCheck: coreRoute({ method: 'GET', path: '/api/history-check', reply: wire<{ checked: HistoryChecked | null }>() }),
   /** Synced now. */
   sync: coreRoute({ method: 'POST', path: '/api/sync', reply: wire<Synced>() }),
 } as const;

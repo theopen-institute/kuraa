@@ -310,8 +310,9 @@ read state checked in the extension, and other providers than Apple's until ther
    are (at its start, as the window asks, as the key is saved), so dismissed it stays dismissed and the system says
    it once; its Save it… is the window's to do, as it opens Settings (`windowAnswers` in App.vue: the buttons of the
    hub's own that open something of the window's). An update stays the window's: it is the app's, and what its
-   buttons do is this window's. Left: a newer server; and the host's
-   routes the moved bars asked, which no page asks now.*
+   buttons do is this window's. The host's routes the moved bars asked (deletions held, deleted elsewhere,
+   the history's check) are gone: their facts are in the list and their buttons answered there. Left: a newer
+   server.*
 5. The comments' notifications worked out from changes, in the host half until §7 gives background parts. *Built:
    someone else's comment on a document of yours, and their reply to a comment of yours, raised from what a merge
    brings (as the notice of 0391 was worked out), each an event of its own: its key the comment's id, its time the

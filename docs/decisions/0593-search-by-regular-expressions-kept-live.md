@@ -4,6 +4,10 @@ area: interface
 ---
 # 0593 · Search by regular expressions, and what it finds kept live
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1131](1131-ten-more-open-questions-built-or-closed.md).
+<!-- /made -->
+
 Adds to [0154](0154-search-by-words.md) and [0042](0042-search.md), each of which listed regular expressions under *Not
 yet*, and to [0203](0203-search-by-properties.md), whose conditions a pattern is typed beside.
 
@@ -57,7 +61,7 @@ so what was typed since the room last wrote is found too. Nothing is asked while
 ## Not decided
 
 - Flags after the closing slash (`/x/s`, so `.` takes a line's end): not asked for. *Known limit.*
-- Replacing across files by a pattern.
+- Replacing across files by a pattern. *Decided against in [1131](1131-ten-more-open-questions-built-or-closed.md): one wrong pattern changes many documents.*
 - Telling a page only where what it shows could change (the files it lists, the words it searched for): each page
   searches again now at each change, which costs the host one search per open panel per half second while typing.
   *Known limit.*

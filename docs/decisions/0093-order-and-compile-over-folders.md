@@ -6,7 +6,7 @@ replaces: [0088, 0090]
 # 0093 · Order and Compile over folders
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md), [0816](0816-export-is-a-dialog.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
+> Changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md), [0816](0816-export-is-a-dialog.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) and [1131](1131-ten-more-open-questions-built-or-closed.md).
 <!-- /made -->
 
 *Since [0091](0091-the-feature-runtime-commands-and-places.md): the host's calls below are its render

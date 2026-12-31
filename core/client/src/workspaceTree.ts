@@ -25,6 +25,8 @@ export interface WorkspaceTreeContext {
   /** Folders with permissions of their own, folders' orders. */
   folderMarks: ShallowRef<{ path: string; readers?: string; writers?: string }[]>;
   orders: ShallowRef<Record<string, string[]>>;
+  /** Folders' own icons (1131), by folder. */
+  folderIcons: ShallowRef<Record<string, string>>;
   /** The files shown in the panes now. */
   openPaths: () => string[];
   /** A file shown as it is (0198: a PDF), drawn again when it changes. */
@@ -60,7 +62,7 @@ const SOON = scopeKind(
 export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   const state = useShellState();
   const { api, ready, editingSettings, files, layout } = state;
-  const { folderMarks, orders, openPaths } = ctx;
+  const { folderMarks, orders, folderIcons, openPaths } = ctx;
   const queries = useQueryClient();
 
   // Refreshes overlap (a file made here, work arriving from another device): an
@@ -122,6 +124,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         startMark('files');
         folderMarks.value = tree.folders ?? [];
         orders.value = tree.orders ?? {};
+        folderIcons.value = tree.folderIcons ?? {};
         if (!o.keepError) state.error.value = null;
         state.settleCutOff(new Set(tree.files.map((f) => f.path)), new Set(openPaths()));
         // From the list as the page last had it (1100), no tab is closed: the host's says what is gone, a moment later;
@@ -264,12 +267,13 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       });
     }
     const next: Record<string, string[]> = {};
-    // A folder's own order, and those of the folders in it, go with it.
+    // A folder's own order, and those of the folders in it, go with it, and their icons.
     for (const [k, v] of Object.entries(orders.value)) next[to !== from ? moved(k) : k] = v;
     if (fromDir !== folder && next[fromDir]) next[fromDir] = next[fromDir].filter((n) => n !== name);
     if (names) next[folder] = names;
     else if (to !== from && next[folder] && !next[folder].includes(name)) next[folder] = [name, ...next[folder]];
     orders.value = next;
+    if (to !== from) folderIcons.value = Object.fromEntries(Object.entries(folderIcons.value).map(([k, v]) => [moved(k), v]));
     // Shown as the newest: refreshes asked before it are passed over when they answer (above refreshTree).
     treeShown = ++treeAsked;
   }

@@ -85,6 +85,18 @@ export interface PageFiles {
   typeOf(path: string): DocumentType | undefined;
   /** A folder's order, as people arranged it (0093): the names in it; null where it has none. */
   order(folder: string): string[] | null;
+  /**
+   * A folder's own icon (1131), as a document's header has one (`NavigationFile.icon`): an emoji, or one of the app's
+   * icons by name; null where it has none. One with text of its own (`folderText`) is drawn by its text's.
+   * @since kuraa.page.files 1.13
+   */
+  folderIcon(folder: string): string | null;
+  /**
+   * A folder's own icon set, for everyone; null: none. Rejects, saying why, where it may not be.
+   * @since kuraa.page.files 1.13
+   * @may workspace.edit
+   */
+  setFolderIcon(folder: string, icon: string | null): Promise<void>;
   /** The name of the file that is a folder's own text (0147), among `names` (what is directly in it); null for none. */
   folderText(folder: string, names: readonly string[]): string | null;
   /**
@@ -339,6 +351,13 @@ export interface DragItem {
    * @since kuraa.drag 1.1
    */
   together?: () => readonly string[] | undefined;
+  /**
+   * What it does dropped on workspace files, wherever the page or another component shows them (`DragTarget.files`: a
+   * row of the file tree, a card): a keyword given to them. `takes`: whether to this file; where to none of an
+   * element's, the element is no place for it. Neither part knows the other.
+   * @since kuraa.drag 1.2
+   */
+  onFiles?: { takes(path: string): boolean; drop(paths: readonly string[]): void };
 }
 
 /**
@@ -360,6 +379,13 @@ export interface DragTarget {
    * both (Pragmatic's stickiness): a list's rows, the list a target too.
    */
   sticky?: boolean;
+  /**
+   * The workspace files it shows, asked as a drag comes over it (those chosen with one among them): an item that does
+   * something with files (`DragItem.onFiles`) is dropped on it whatever it takes itself, the page marking it meanwhile;
+   * neither `over` nor `drop` is told of that.
+   * @since kuraa.drag 1.2
+   */
+  files?(): readonly string[];
   /** What the pointer says a drop does: `move` where not said. */
   effect?: 'move' | 'copy' | 'link';
   /**
@@ -443,8 +469,9 @@ export interface PageWindow extends FeatureWindow {
    */
   newWorkspace(name: string): Promise<MadeWorkspace | null>;
   /**
-   * The page alone (0120): the open document and nothing else on the screen, full screen where the platform allows;
-   * left by asking again, by Escape, by leaving full screen, and when no document is open.
+   * The page alone (0120): the open document, or a folder's view with documents to write in (1131), and nothing else on
+   * the screen, full screen where the platform allows; left by asking again, by Escape, by leaving full screen, and when
+   * neither is shown.
    */
   setPageAlone(on: boolean): void;
   /** Whether the page is alone now. */

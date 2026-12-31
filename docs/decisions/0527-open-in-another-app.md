@@ -5,7 +5,7 @@ area: interface
 # 0527 · Open in another app
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) and [1105](1105-small-open-items-the-page.md).
+> Changed by [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md), [1105](1105-small-open-items-the-page.md) and [1131](1131-ten-more-open-questions-built-or-closed.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-08): *"can we create "open in" dialogs for documents being viewed (on both desktop and
@@ -71,6 +71,7 @@ as any outside change (0373). On a phone, the other app has a copy.
 ## Not decided
 
 - **Other app…** on a Mac and Linux (an app the system does not list for the kind, chosen from Applications).
+  *Done in [1131](1131-ten-more-open-questions-built-or-closed.md).*
 - **The desktop app at a server's workspace**: the file is not on this computer. The desktop app could take its bytes
   into a folder of its own and offer them to this computer's apps (an `open.file` of its own). Until then the item is
   not offered there.

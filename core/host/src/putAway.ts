@@ -1,7 +1,8 @@
 // A workspace's folder put away (0545), as it is deleted, or taken off this computer with its folder: to the system's
 // Trash where the device's app offers it (the platform's `trash`), for the person to take back as they take back
 // anything else; else kept by the hub itself, in a folder beside its list of workspaces (`Deleted workspaces`), for
-// thirty days, then deleted (sweepKept). Never deleted outright: a mistake is undone from the Trash, or from there.
+// thirty days, then deleted (sweepKept). Never deleted outright: a mistake is undone from the Trash, or from there
+// (keptWorkspaces.ts).
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { isThereFollowing, moveFolder } from './base/files.js';
 import { basename, dirname, join } from 'node:path';
@@ -17,6 +18,11 @@ export const keptFolderOf = (registry: string): string => join(dirname(registry)
 export type PutAway = { trash: true } | { kept: string } | { gone: true };
 
 const KEPT_NAME = / \(deleted (\d{4}-\d{2}-\d{2})\)(?: \d+)?$/;
+/** What a folder kept was called, and the day it was put away, as its name there says; null for anything else. */
+export function keptAs(name: string): { name: string; day: string } | null {
+  const m = KEPT_NAME.exec(name);
+  return m && m.index > 0 ? { name: name.slice(0, m.index), day: m[1]! } : null;
+}
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 /** The folder at `dir` put away: to the Trash where one is given and takes it, else into `kept`. */
@@ -44,8 +50,8 @@ export async function sweepKept(kept: string, o: { now?: Date; log: (m: string) 
   const names = await readdir(kept).catch(() => [] as string[]);
   const now = (o.now ?? new Date()).getTime();
   for (const name of names) {
-    const m = KEPT_NAME.exec(name);
-    const at = m ? Date.parse(`${m[1]}T00:00:00Z`) : NaN;
+    const as = keptAs(name);
+    const at = as ? Date.parse(`${as.day}T00:00:00Z`) : NaN;
     if (Number.isNaN(at) || now - at < KEPT_DAYS * 24 * 60 * 60 * 1000) continue;
     await rm(join(kept, name), { recursive: true, force: true, maxRetries: 3 }).then(
       () => o.log(`deleted ${name}, kept ${KEPT_DAYS} days since its workspace was deleted`),

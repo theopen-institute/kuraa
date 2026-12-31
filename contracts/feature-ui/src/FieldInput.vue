@@ -11,8 +11,9 @@
 // An empty date is drawn empty, its placeholder in it: WebKit (the desktop app's
 // engine) would draw today's date there, faint, as though it were set.
 // Tags are shown as they are, not edited, where `plain`: their chips alone, each with its colour.
+// `dragTag` makes each tag something to drag (a keyword given to other documents).
 // `inputId` names its first box, so that a label beside it, pressed, goes to it.
-import { computed, getCurrentInstance, ref, watch } from 'vue';
+import { computed, getCurrentInstance, ref, watch, type Directive } from 'vue';
 
 type Kind = 'checkbox' | 'text' | 'number' | 'date' | 'select' | 'tags';
 type Value = boolean | number | string | string[] | null;
@@ -36,6 +37,8 @@ const props = defineProps<{
   colourOf?: (tag: string) => string | null;
   /** Tags: only shown, without their box, their × and what is typed in. */
   plain?: boolean;
+  /** A tag's element made something to drag; how to stop. */
+  dragTag?: (element: HTMLElement, tag: string) => () => void;
   testid?: string;
   /** Its first box's id, for a `<label for>` beside it: a press on the field's name goes to it. */
   inputId?: string;
@@ -68,6 +71,16 @@ function keepDayTime(part: 'day' | 'time', v: string) {
 }
 
 const tags = computed(() => (Array.isArray(props.value) ? props.value : typeof props.value === 'string' && props.value ? [props.value] : []));
+/** A tag drawn, dragged as its owner says; each is keyed by its name, so the element is that tag's for good. */
+const stops = new WeakMap<HTMLElement, () => void>();
+const vDragged: Directive<HTMLElement, string> = {
+  mounted(el, { value }) {
+    if (props.dragTag) stops.set(el, props.dragTag(el, value));
+  },
+  beforeUnmount(el) {
+    stops.get(el)?.();
+  },
+};
 const choices = computed(() => {
   const list = props.options ?? [];
   const v = typeof props.value === 'string' ? props.value : null;
@@ -138,7 +151,7 @@ function tagKey(e: KeyboardEvent) {
       </span>
     </template>
     <div v-else-if="kind === 'tags'" class="field-input-tags" @click.self="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">
-      <span v-for="t in tags" :key="t" class="field-input-tag" :data-testid="testid ? `${testid}-tag` : undefined">
+      <span v-for="t in tags" :key="t" v-dragged="t" :class="['field-input-tag', { 'field-input-tag-dragged': dragTag }]" :data-testid="testid ? `${testid}-tag` : undefined">
         <button
           v-if="colourOf && chooses"
           type="button"
@@ -242,6 +255,7 @@ input:focus + .field-input-date-placeholder { display: none; }
   display: inline-flex; align-items: center; gap: var(--sp-4); max-width: 100%; padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-6);
   border-radius: 999px; background: var(--selected); font-size: var(--fs-12); line-height: 1.5;
 }
+.field-input-tag-dragged { cursor: grab; }
 .field-input-tag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .field-input-tag-dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; flex: none; }
 button.field-input-tag-dot { cursor: pointer; }

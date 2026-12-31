@@ -389,9 +389,13 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
           return `Could not copy the workspace from ${from}. See the log for why.`;
         }
         if (!(await git.commitAt(`refs/remotes/${remote}/${branch}`))) {
+          const { sealed } = await node.identity.policy();
+          // This one a server joining a sealed workspace: none of it is ever given to it in the clear, by anyone, so
+          // there is no other device to look for. It has what it is to hold, and the packs come as it syncs.
+          if (sealed && l.grant?.role === 'server') return null;
           // A server of a sealed workspace holds none of its history in the clear (0757), and offers none: its history
           // comes from the sealed packs, unless a device of someone in it offers it first.
-          if (fromServer && (await node.identity.policy()).sealed) {
+          if (fromServer && sealed) {
             emptyFrom ??= source;
             return `${from} (a server) carries the workspace sealed, and offers none of its history in the clear`;
           }

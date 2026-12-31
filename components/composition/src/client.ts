@@ -1,7 +1,8 @@
 // Composition mode's page part (0120; 0417 §3): the page alone (the core's: nothing but the open document, full
 // screen), with typewriter scrolling and the other paragraphs faded (`editor.plugins`), and the document's words and
 // target at the page's foot (`shell.surfaces`, the foot region), as each person's settings say (prefs.ts, Settings ›
-// You: `shell.settings`). ⌥⌘P, or the ⋯ menu (`shell.menus`), turns it on and off; Escape leaves it.
+// You: `shell.settings`). ⌥⌘P, or the ⋯ menu (`shell.menus`), turns it on and off; Escape leaves it. In a folder's Text
+// view too (1131), whose editors' it is as the open document's: no count there, as it is of no one document.
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, the editor's contract, ProseMirror) and
 // its own files; its look is its own (`styles`, from styles.css, every class it draws starting "composition-", beside
@@ -100,11 +101,21 @@ export const compositionPage = definePage('composition', (ctx) => {
     contributes: [
       contribute(SHELL_MENUS_2, {
         group: S.label,
-        commands: [{ id: 'compose', label: S.label, keys: KEYS, about: 'document', run: () => toggle(ctx), help: S.help }],
+        commands: [{ id: 'compose', label: S.label, keys: KEYS, about: 'editor', help: S.help }],
         documentMenu: () => [{ label: S.menu, keys: KEYS, testid: 'menu-composition', run: () => toggle(ctx) }],
       }),
       contribute(EDITOR_PLUGINS, {
-        open: () => ({ plugins: () => [typewriter(() => composing && prefs().typewriter), fade(() => composing && prefs().fade)] }),
+        open: (document) => ({
+          plugins: () => [typewriter(() => composing && prefs().typewriter, !document.together), fade(() => composing && prefs().fade)],
+          commands: {
+            compose: (view) => {
+              toggle(ctx);
+              // Writing is what it is for: the text has the focus, wherever it was asked from.
+              if (ctx.window.pageAlone() && !view.hasFocus()) view.focus();
+              return true;
+            },
+          },
+        }),
       }),
       contribute(SHELL_SURFACES_2, {
         id: COUNT,

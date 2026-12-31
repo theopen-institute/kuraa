@@ -57,13 +57,14 @@ export function centre(view: EditorView): void {
 
 /**
  * Typewriter scrolling: as you type or move with the keys, the line you are on
- * stays at one height; room is made below the end, so the last lines can come
- * up to it. Not while choosing with the pointer (the page would move under it).
+ * stays at one height; room is made below the end (`room`), so the last lines can come
+ * up to it: not in one of several documents shown as one text, whose view has room below them all. Not while
+ * choosing with the pointer (the page would move under it).
  */
-export function typewriter(active: () => boolean): Plugin {
+export function typewriter(active: () => boolean, room = true): Plugin {
   return new Plugin({
     props: {
-      attributes: (): Record<string, string> => (active() ? { class: 'composition-typewriter' } : {}),
+      attributes: (): Record<string, string> => (room && active() ? { class: 'composition-typewriter' } : {}),
     },
     view(view) {
       views.add(view);

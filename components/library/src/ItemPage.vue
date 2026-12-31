@@ -17,7 +17,7 @@ import { useForHost } from '@kuraa-writer/feature-ui';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE, type PdfLinkService, type PdfLinkView } from '@kuraa-writer/devices/contract';
 import { SHOWN_VIEW } from '@kuraa-writer/editor/contract';
 import NoteList from './NoteList.vue';
-import { EPUB, isEpub, isImage, isPdf, sizeOf, webLinkOf } from './files.js';
+import { EPUB, fileShown, isEpub, isImage, isPdf, sizeOf, webLinkOf } from './files.js';
 import { editing, lastDocument, NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceItemView, ReferenceLinkView, ReferenceNoteView, ReferenceService } from './contract.js';
@@ -159,11 +159,7 @@ const viewer = props.ctx.service(SHOWN_VIEW);
 /** Whether a file is one shown here: a PDF, an image, or an EPUB while its format is on (0460). */
 const opens = (f: File) => isPdf(f) || isImage(f) || (isEpub(f) && !!viewer?.shows(f.name ?? f.title, EPUB));
 function open(f: File, e?: MouseEvent) {
-  const arg = {
-    item: id, key: f.key, title: f.name ?? f.title, type: f.type, name: f.name,
-    itemTitle: item.value?.title || S.untitled, from: item.value?.source.label ?? '',
-  };
-  props.ctx.window.showPage('file', arg, { in: e ? openIn(e) : 'here' });
+  props.ctx.window.showPage('file', fileShown({ id, title: item.value?.title || S.untitled, from: item.value?.source.label ?? '' }, f), { in: e ? openIn(e) : 'here' });
 }
 
 /** Any file kept at the library: saved, by its name, how far it has come shown as it comes. */

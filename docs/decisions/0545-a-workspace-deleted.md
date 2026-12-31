@@ -5,7 +5,7 @@ area: interface
 # 0545 · A workspace deleted, and a folder put in the Trash
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0900](0900-a-testers-fifth-round-second-quick-batch.md), [1089](1089-only-what-is-checked-is-deleted.md) and [1091](1091-a-device-that-let-versions-go-holds-not-all.md).
+> Changed by [0900](0900-a-testers-fifth-round-second-quick-batch.md), [1089](1089-only-what-is-checked-is-deleted.md), [1091](1091-a-device-that-let-versions-go-holds-not-all.md) and [1131](1131-ten-more-open-questions-built-or-closed.md).
 <!-- /made -->
 
 > Extends [0376](0376-your-workspaces-on-all-your-computers.md) (an entry may say its workspace was deleted) and
@@ -79,7 +79,7 @@ starts). Not a phone's special case: any device without a Trash.
 ## Not decided here
 
 - **Taking one back from Kuraa's own kept folder** is by hand (move it back, Open a folder…). An app with no Trash
-  of the system's might list them.
+  of the system's might list them. *Done in [1131](1131-ten-more-open-questions-built-or-closed.md).*
 - **An older Kuraa on another computer of yours** reads a deleted entry as one that does not open: it does not offer
   it, but where it holds the workspace it writes the entry back, and the others offer it again. All your computers
   update together; this is left. *Decided against: all your computers update together; it is left.*

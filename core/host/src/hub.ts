@@ -66,6 +66,7 @@ import { DeviceSettings } from './hub-device-settings.js';
 import { HubReports } from './hub-reports.js';
 import { healthLine, healthOf } from './health.js';
 import { DiskUseReader } from './diskUse.js';
+import { KeptWorkspaces } from './keptWorkspaces.js';
 import { LeftHistories } from './leftHistories.js';
 import { Listening } from './listening.js';
 import { HubComponents } from './hub-components.js';
@@ -1133,7 +1134,15 @@ export class Hub implements HubServed, HubParts {
     open: (dir) => this.places.openPutBack(dir),
     log: (m) => this.log(m),
   });
-  readonly diskReader = new DiskUseReader({ left: () => (this.profile.keepsHistoryApart ? this.leftHistories.list() : Promise.resolve([])), root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id), kept: () => keptFolderOf(this.registry), tools: () => [...toolFolders(this.o.settings?.current.dataDir ?? this.o.settings?.defaultDataDir), computerCacheDir()] });
+  /** Workspaces deleted here and kept a while (0545), each put back as its owner asks (1131). */
+  readonly keptWorkspaces = new KeptWorkspaces({
+    kept: () => keptFolderOf(this.registry),
+    entries: () => this.table.entries(),
+    root: () => this.root,
+    open: (dir) => this.places.openPutBack(dir),
+    log: (m) => this.log(m),
+  });
+  readonly diskReader = new DiskUseReader({ deleted: () => this.keptWorkspaces.list(), left: () => (this.profile.keepsHistoryApart ? this.leftHistories.list() : Promise.resolve([])), root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id), kept: () => keptFolderOf(this.registry), tools: () => [...toolFolders(this.o.settings?.current.dataDir ?? this.o.settings?.defaultDataDir), computerCacheDir()] });
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {

@@ -21,6 +21,8 @@ type __VLS_Props = {
     colourOf?: (tag: string) => string | null;
     /** Tags: only shown, without their box, their × and what is typed in. */
     plain?: boolean;
+    /** A tag's element made something to drag; how to stop. */
+    dragTag?: (element: HTMLElement, tag: string) => () => void;
     testid?: string;
     /** Its first box's id, for a `<label for>` beside it: a press on the field's name goes to it. */
     inputId?: string;

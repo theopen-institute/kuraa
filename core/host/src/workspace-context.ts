@@ -4,12 +4,12 @@
 // may (0417 §9), its settings, the rooms' clients told, what happened told after it happened. Out of features.ts (0613 2F).
 import { lstat } from 'node:fs/promises';
 import { documentOfFiles, inAppFolder } from '@kuraa-writer/kernel';
-import { KEPT_NAME, ORDER_FILE, companionFolder, documentOf, ownFile, ownerOf, type DataMessage, type DeviceDataShelf, type FeatureSettings, type Json, type PublishedData, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { KEPT_NAME, companionFolder, documentOf, ownFile, ownerOf, type DataMessage, type DeviceDataShelf, type FeatureSettings, type Json, type PublishedData, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import type { HookBus, HookEvent } from './hook-bus.js';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { featureCacheDir } from './computer-cache.js';
-import { CORE_STORED, asStored, editablePath, featurePath, isCoreFile, nameMatches, pathMatches } from './feature-paths.js';
+import { CORE_STORED, asStored, editablePath, featurePath, isCoreFile, isFoldersOwn, nameMatches, pathMatches } from './feature-paths.js';
 import { keptInWorkspace, present, readPlain, utf8OrNull } from './feature-disk.js';
 import type { KnownFeature } from './feature-shape.js';
 import { componentBase, type ComponentPort } from './component-base.js';
@@ -76,7 +76,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
     // Never the core's (its files in .kuraa/, a folder's order), nor what is kept beside a document by any other
     // feature, whatever it declares or a name of its matches (0189: `*.json`).
     const stored = asStored(path);
-    if (CORE_STORED.has(stored) || stored.slice(stored.lastIndexOf('/') + 1) === asStored(ORDER_FILE) || features.documentOf(path) !== null) return null;
+    if (CORE_STORED.has(stored) || isFoldersOwn(stored) || features.documentOf(path) !== null) return null;
     if ((f.files?.(features.settings(f.id)) ?? []).some((p) => pathMatches(p, path))) return { doc: null };
     // A file by its name, wherever it is (0088).
     const name = path.slice(path.lastIndexOf('/') + 1);

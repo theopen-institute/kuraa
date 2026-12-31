@@ -583,8 +583,9 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('brought:KaTeX Fraktur');
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa KaTeX Fraktur, Kuraa Face Recursive, /);
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
-    // Not for the app's own words.
+    // Not for the app's own words: refused after what was kept, and taken back, it is as kept (1131).
     await editor.getByTestId('theme-editor-face-font').selectOption('');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
     await editor.getByTestId('theme-editor-font-font').fill('KaTeX Fraktur, sans-serif');
     await expect(editor.getByTestId('theme-editor-problem')).toContainText('may be a document\'s (serif, title, mono) but not the app\'s own (font)');
     // Not saved, so Done stays and says why (0557), until it can be kept.

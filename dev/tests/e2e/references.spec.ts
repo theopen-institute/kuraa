@@ -547,7 +547,8 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
   await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
-  await library.getByTestId('library-item:http://refs.test/items/HALL').getByRole('button', { name: /Hall/ }).click();
+  const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
+  await hall.getByRole('button', { name: /Hall/ }).click();
 
   const item = page.getByTestId('item-page');
   await expect(item.getByRole('heading', { name: 'The City as a Refuge', level: 1 })).toBeVisible();
@@ -590,6 +591,14 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await page.getByTestId('pane-back').click();
   await expect(item.getByRole('heading', { name: 'The City as a Refuge', level: 1 })).toBeVisible();
   await expect(file).toHaveCount(0);
+
+  // From its row in the list too (1131), offered only where there is one; the row marked while it is shown.
+  await expect(library.getByTestId('library-pdf')).toHaveCount(1);
+  await hall.getByTestId('library-pdf').click();
+  await expect(file).toBeVisible();
+  await expect(hall).toHaveClass(/library-item-open/);
+  await page.getByTestId('pane-back').click();
+  await expect(item.getByRole('heading', { name: 'The City as a Refuge', level: 1 })).toBeVisible();
 
   // ⌘-click (Ctrl elsewhere): the PDF in a tab of its own; the item's tab still there.
   await item.getByTestId('item-open-pdf').click({ modifiers: ['ControlOrMeta'] });

@@ -22,6 +22,8 @@ export const S = messages('editor', {
     addIcon: 'Add icon',
     changeIcon: 'Change the icon',
     pickerTitle: 'Icon',
+    /** In a folder's menu (1131). */
+    folderIcon: 'Icon…',
     emoji: 'Emoji',
     icons: 'Icons',
     searchIcons: 'Find an icon',

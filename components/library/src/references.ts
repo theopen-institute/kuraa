@@ -21,6 +21,7 @@
 import { route, routeError, RouteError, WORKSPACE_BIBLIOGRAPHY, type PartRoute, type Person, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { REFERENCE_LIBRARIES, type CslItem, type OpenedLibrary, type ReferenceItem, type ReferenceLibraries } from '@kuraa-writer/references/contract';
 import { citedEntry, citedFrom, entriesText, readEntries, summary, withItem } from './cite.js';
+import { isPdf } from './files.js';
 import { ANNOTATIONS, CITE, CITED, COLLECTIONS, FILE, ITEM, ITEMS, NOTE, NOTES, SEARCH, UPDATE_CITED } from './routes.js';
 
 /** What is said where nobody's libraries can be reached here. */
@@ -52,9 +53,13 @@ function inTurns<T>(lists: T[][]): T[] {
   return out;
 }
 
-/** What a list shows of an item, with the key it is cited by in the workspace, if it is. */
+/** What a list shows of an item, with the key it is cited by in the workspace, if it is, and its first PDF kept at the library. */
 function listed(item: ReferenceItem, cited: Map<string, string>) {
-  return { ...summary(item), cited: cited.get(item.id) ?? null, notes: item.notes ?? 0, attachments: item.attachments ?? 0 };
+  const pdf = item.files?.find((f) => f.kind === 'stored' && isPdf(f));
+  return {
+    ...summary(item), cited: cited.get(item.id) ?? null, notes: item.notes ?? 0, attachments: item.attachments ?? 0,
+    ...(pdf ? { pdf: { key: pdf.key, title: pdf.title, type: pdf.type, name: pdf.name } } : {}),
+  };
 }
 
 /** A bibliography a request names: a CSL JSON file in the workspace, not among its own settings but its own bibliography (0195). */

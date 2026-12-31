@@ -20,14 +20,16 @@
     },
     "requires": {
       "kuraa.page": "6.0",
-      "kuraa.page.files": "1.12",
+      "kuraa.page.files": "1.13",
       "kuraa.page.window": "1.1",
       "kuraa.prosemirror": "1.9",
       "shell.citing": "1.0",
       "shell.document-surface": "1.1",
+      "shell.menus": "2.0",
       "shell.settings": "1.1"
     },
     "uses": {
+      "kuraa.file-marks": "1.1",
       "kuraa.format": "4.10",
       "kuraa.rooms": "2.2",
       "kuraa.formats": "2.1",
@@ -42,6 +44,7 @@
       "editor.embed": "1.2"
     },
     "may": [
+      "workspace.edit",
       "workspace.live",
       "notify"
     ],

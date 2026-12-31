@@ -5,19 +5,20 @@
 // there is no Trash (a phone: 0900). Read from the disk as Settings opens (it may take a
 // moment for many files), the owner's alone, as the folders are (0047). Under it, the histories whose folder is gone and
 // which no workspace listed has (1066), each put back as a folder where its owner says (1068), or removed, only as they ask.
+// What is kept of workspaces deleted is listed so too, each put back while it is kept (1131).
 import { computed, shallowRef, watch } from 'vue';
 import { askConfirm } from './ask.js';
-import type { DiskTaken, DiskUse, HubApi, LeftHistory } from './hubApi.js';
+import type { DiskTaken, DiskUse, HubApi, KeptWorkspace, LeftHistory } from './hubApi.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
 
 const props = defineProps<{
   hub: HubApi;
   /**
-   * Asks where the folder of a history goes, from where it was: its path, null where none was chosen, undefined where
+   * Asks where the folder of a history, or of a workspace deleted, goes, from where it was if that is known: its path, null where none was chosen, undefined where
    * this device keeps every workspace in one place. Absent where workspaces cannot be added here.
    */
-  choosePlace?: (name: string, was: string) => Promise<string | null | undefined>;
+  choosePlace?: (name: string, was: string | null) => Promise<string | null | undefined>;
 }>();
 const emit = defineEmits<{
   /** A workspace is on the list that was not. */
@@ -72,16 +73,16 @@ const leftSaid = shallowRef('');
 /** One being put back or removed. */
 const working = shallowRef(false);
 
-/** One put back as a folder where its owner says, and opened (1068): the disk read again after, the workspace being on it. */
-async function putBack(h: LeftHistory): Promise<void> {
+/** One put back as a folder where its owner says, and opened (1068, 1131): the disk read again after, the workspace being on it. */
+async function putBack(h: LeftHistory | KeptWorkspace): Promise<void> {
   const hub = props.hub;
   leftFailed.value = '';
   leftSaid.value = '';
   working.value = true;
   try {
-    const into = await props.choosePlace?.(h.name, h.folder);
+    const into = await props.choosePlace?.(h.name, 'folder' in h ? h.folder : null);
     if (into === null) return;
-    const { workspace: w, own } = await hub.thisDevice.putBackHistory(h.id, into);
+    const { workspace: w, own } = await ('folder' in h ? hub.thisDevice.putBackHistory(h.id, into) : hub.thisDevice.putBackDeleted(h.id, into));
     if (hub !== props.hub) return;
     leftSaid.value = (own ? S.diskUse.leftIsOwn : S.diskUse.leftIsBack)(w.name, w.shownAt ?? w.path ?? '');
     emit('listed');
@@ -121,7 +122,17 @@ const FOLD_PAST = 8;
     <span v-else-if="failed" class="pref-hint warn">{{ S.diskUse.failed(failed) }}</span>
     <template v-else-if="use">
       <span class="pref-hint" data-testid="disk-use-total">{{ summary }}</span>
-      <span v-if="use.kept" class="pref-hint" data-testid="disk-use-kept">{{ S.diskUse.kept(S.images.bytes(use.kept.bytes)) }}</span>
+      <details v-if="use.kept && use.deleted?.length && choosePlace" data-testid="disk-use-deleted">
+        <summary data-testid="disk-use-kept">{{ S.diskUse.kept(S.images.bytes(use.kept.bytes)) }}</summary>
+        <ul class="disk-use-left">
+          <li v-for="k in use.deleted" :key="k.id" :data-testid="`disk-use-deleted-${k.id}`">
+            <span class="disk-use-left-what">{{ k.name }}<span class="disk-use-count">{{ S.diskUse.keptSince(new Date(`${k.day}T12:00:00Z`).toLocaleDateString()) }}</span></span>
+            <span>{{ bytes(k) }}</span>
+            <button type="button" :disabled="working" :aria-label="S.diskUse.keptPutBackAbout(k.name)" data-testid="disk-use-put-back-deleted" @click="putBack(k)">{{ S.diskUse.leftPutBack }}</button>
+          </li>
+        </ul>
+      </details>
+      <span v-else-if="use.kept" class="pref-hint" data-testid="disk-use-kept">{{ S.diskUse.kept(S.images.bytes(use.kept.bytes)) }}</span>
       <span v-if="use.tools" class="pref-hint" data-testid="disk-use-tools">{{ S.diskUse.tools(S.images.bytes(use.tools.bytes)) }}</span>
       <component :is="use.workspaces.length > FOLD_PAST ? 'details' : 'div'" v-if="use.workspaces.length">
         <summary v-if="use.workspaces.length > FOLD_PAST">{{ S.diskUse.each(use.workspaces.length) }}</summary>

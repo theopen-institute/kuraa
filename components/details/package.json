@@ -27,6 +27,7 @@
     },
     "uses": {
       "kuraa.documents": "1.0",
+      "kuraa.drag": "1.2",
       "kuraa.file-marks": "1.0",
       "inspector.sections": "1.0",
       "search.properties": "1.1"

@@ -43,6 +43,7 @@ import type { DiskUseReader } from './diskUse.js';
 import { EVENTS_MOST, type NotificationList } from './notificationList.js';
 import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import type { Notices } from './notices.js';
+import type { KeptWorkspaces } from './keptWorkspaces.js';
 import type { LeftHistories } from './leftHistories.js';
 import type { HubFolders } from './hub-folders.js';
 import type { HubJoins } from './hub-joins.js';
@@ -125,6 +126,7 @@ export interface HubParts {
   /** A button of one pressed: those who raised it told (`DeviceServices.answerNotification`). */
   answerNotification(key: string, action: string): Promise<'answered' | 'gone' | 'unanswered'>;
   readonly leftHistories: Pick<LeftHistories, 'remove' | 'putBack'>;
+  readonly keptWorkspaces: Pick<KeptWorkspaces, 'putBack'>;
   /** Its workspaces' folders (hub-folders.ts): one opened, this computer's folders browsed, one found again or moved. */
   readonly places: Pick<HubFolders, 'openFolder' | 'duplicate' | 'fork' | 'folders' | 'found' | 'takeBack' | 'move'>;
   /** The forks of the workspaces here (hub-forks.ts): those one knows of. */
@@ -407,6 +409,11 @@ const deviceRoutes: HubRoute[] = [
   served(HUB_DEVICE.putBackHistory, ['owner', 'add'], async ({ parts, own, body: read }) => {
     const b = await read(z.object({ id: z.string(), into: z.string().optional() }, { error: 'The history to put back (id), and the folder to put it in (into)' }));
     const back = await parts.leftHistories.putBack(b.id, b.into);
+    return withStatus(201, { ...back, workspace: own.shown(back.workspace) });
+  }),
+  served(HUB_DEVICE.putBackDeleted, ['owner', 'add'], async ({ parts, own, body: read }) => {
+    const b = await read(z.object({ id: z.string(), into: z.string().optional() }, { error: 'The deleted workspace to put back (id), and the folder to put it in (into)' }));
+    const back = await parts.keptWorkspaces.putBack(b.id, b.into);
     return withStatus(201, { ...back, workspace: own.shown(back.workspace) });
   }),
   served(HUB_DEVICE.setSaving, 'owner', async ({ parts, body: read }) => parts.device.setSaveChoices(await read(z.unknown()))),

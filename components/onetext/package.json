@@ -19,6 +19,7 @@
     "requires": {
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
+      "kuraa.page.window": "1.0",
       "shell.tabs": "2.5"
     },
     "uses": {

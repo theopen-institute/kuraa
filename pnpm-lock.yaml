@@ -530,6 +530,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../../dev/tools/component-fakes
       linkedom:
         specifier: ^0.18.15
         version: 0.18.15
@@ -1825,9 +1828,6 @@ importers:
 
   components/sets:
     dependencies:
-      '@kuraa-writer/details':
-        specifier: workspace:*
-        version: link:../details
       '@kuraa-writer/editor':
         specifier: workspace:*
         version: link:../../core/editor

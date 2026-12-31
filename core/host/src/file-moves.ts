@@ -56,7 +56,7 @@ export async function movesOnBase(host: Pick<MovesHost, 'git' | 'spaces'>, pairs
 /**
  * Refused before anything is written (1000 R1), where this person may not change one of the paths a move or delete
  * changes, as the gate will judge its commit (Peers.mayChangeHere): a file, or each file in a folder but others' own
- * files (0082: kept where they are by a delete, carried unchanged with their documents by a move, which the gate takes
+ * files (0082: asked of apart by a delete, othersGoing; carried unchanged with their documents by a move, which the gate takes
  * from anyone). `to`: where a move takes them.
  */
 async function mayChangeAll(host: Pick<MovesHost, 'features' | 'listFiles' | 'peers'>, path: string, isFolder: boolean, to?: string): Promise<void> {
@@ -69,6 +69,28 @@ async function mayChangeAll(host: Pick<MovesHost, 'features' | 'listFiles' | 'pe
     const next = to === undefined ? null : `${to}${p.slice(path.length)}`;
     if (next !== null && !(await peers.mayChangeHere(next))) throw new NotAllowed(`You may not make ${next}`);
   }
+}
+
+/** Whether a path is another person's own file (0082), and not this host's person's. */
+export function othersOwn(host: Pick<MovesHost, 'features'>): (path: string) => boolean {
+  const me = host.features.person();
+  return (p) => ownerOf(p) !== null && ownerOf(p) !== me;
+}
+
+/**
+ * Others' own files that go with what is deleted (1120): those kept beside a document deleted with them, or beside none.
+ * Not those whose document stays (a companion folder deleted alone): theirs alone to change (0082); nor any the rules
+ * keep this person from. Judged as every device judges them once the documents are gone: as any file.
+ */
+async function othersGoing(host: Pick<MovesHost, 'features' | 'listFiles' | 'peers'>, path: string, isFolder: boolean): Promise<{ going: string[]; staying: string[] }> {
+  const all = isFolder ? (await host.listFiles()).filter((p) => p.startsWith(`${path}/`)) : await host.features.filesOf(path);
+  const going: string[] = [];
+  const staying: string[] = [];
+  for (const p of all.filter(othersOwn(host))) {
+    const may = !host.peers || (await host.peers.mayChangeHere(p, { going: (doc) => doc === path || doc.startsWith(`${path}/`) }));
+    (may ? going : staying).push(p);
+  }
+  return { going, staying };
 }
 
 /** Remove the empty folders under a folder, and it if that leaves it empty. */
@@ -188,9 +210,11 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
 
 /**
  * A file or folder deleted, as the file tree does it: taken into the hold, so it can be undone (0397); its own files
- * (0109) and the deleter's own companions with it, others' left theirs (0082); its place in its folder's order kept for
- * the undo, and the order following (0093). One commit (`message` where given; credited to `by`). Its commit and the
- * undo's id. Throws an `HttpError` where nothing is there.
+ * (0109) and what is kept beside it with it, everyone's (1120); its place in its folder's order kept for the undo, and
+ * the order following (0093). One commit (`message` where given; credited to `by`), and one after it for others' own
+ * files: theirs alone while their document is there (0082), anyone's who may change files there once it is gone, so
+ * every device takes them, one of an older version too. Its commit and the undo's id. Throws an `HttpError` where
+ * nothing is there.
  */
 export async function deleteFile(host: MovesHost, path: string, o: { message?: string; by?: PresenceUser[] } = {}): Promise<{ commit: string | null; undo: string | null }> {
   // A link is deleted itself (never what it points to).
@@ -199,14 +223,12 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
   const isFolder = (await lstat(abs)).isDirectory();
   // Not this person's to change (1000 R1): refused as they ask, before it is taken into the hold.
   await mayChangeAll(host, path, isFolder);
-  // What is kept beside a file: only the deleter's own goes with it; others' stay, theirs (0082).
+  // What is kept beside a file goes with it: the deleter's own in its commit, others' in one after it (1120).
+  const { going, staying } = await othersGoing(host, path, isFolder);
   const companions = isFolder ? [] : await host.features.ownFilesOf(path);
   // Its own files (0109: `report.md.files/`) are the document's: they go with it, all of them.
   const own = isFolder ? null : filesFolderOf(path);
   const ownFiles = own && lexists(host.resolvePath(own, { link: 'self' })) ? own : null;
-  // A folder: everything in it but others' own files, which stay where they are, theirs.
-  const me = host.features.person();
-  const theirs = isFolder ? (await host.listFiles()).filter((p) => p.startsWith(`${path}/`) && ownerOf(p) !== null && ownerOf(p) !== me) : [];
   // Where it stood in its folder's order (0093), to be put back there by an undo (0397).
   const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
   const name = path.slice(folder ? folder.length + 1 : 0);
@@ -227,16 +249,19 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
         if (host.spaces?.ids().length) holding.inSpaces((await host.spaces.spacesOf(paths, await host.branchName())).inSpaces);
       };
       let commit: string | null;
-      if (theirs.length) {
-        const gone = (await host.listFiles()).filter((p) => p.startsWith(`${path}/`) && !theirs.includes(p));
-        await inSpaces(gone);
-        for (const p of gone) await holding.take(p);
-        await removeEmptyFolders(abs);
-        commit = await host.commitPaths(turn, gone, o.message ?? `Delete ${path} (but others’ own files in it)`, o.by ?? []);
+      if (isFolder && (going.length || staying.length)) {
+        const others = new Set([...going, ...staying]);
+        const gone = (await host.listFiles()).filter((p) => p.startsWith(`${path}/`) && !others.has(p));
+        await inSpaces([...gone, ...going]);
+        if (staying.length) {
+          for (const p of [...gone, ...going]) await holding.take(p);
+          await removeEmptyFolders(abs);
+        } else await holding.take(path);
+        commit = gone.length ? await host.commitPaths(turn, gone, o.message ?? `Delete ${path}${staying.length ? ' (but others’ own files in it)' : ''}`, o.by ?? []) : null;
       } else {
-        await inSpaces([path, ...companions, ...(ownFiles ? [ownFiles] : [])]);
+        await inSpaces([path, ...companions, ...going, ...(ownFiles ? [ownFiles] : [])]);
         await holding.take(path);
-        for (const c of companions) {
+        for (const c of [...companions, ...going]) {
           await holding.take(c);
           await holding.tidyAbove(c);
         }
@@ -245,6 +270,11 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
           await holding.take(ownFiles);
         }
         commit = await host.commitPaths(turn, [path, ...companions, ...(ownFiles ? [ownFiles] : [])], o.message ?? `Delete ${path}`, o.by ?? []);
+      }
+      // Their documents gone now: others' own files with them, and whatever of a folder is still to be taken out of git.
+      if (going.length) {
+        const theirs = await host.commitPaths(turn, isFolder && !staying.length ? [path] : going, `Delete what others kept beside ${path}`, o.by ?? []);
+        commit ??= theirs;
       }
       undo = await holding.keep();
       return commit;
@@ -262,20 +292,31 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
 /**
  * A held delete put back (0397) and committed into the history each file was in (0613 H1): a space's file into its
  * space, as the delete found it, never onto the workspace's own branch, which every member fetches; one new to git
- * where its folder's readers say (0069), as a file made there is; the rest the workspace's own. Its last commit. The
+ * where its folder's readers say (0069), as a file made there is; the rest the workspace's own. Others' own files
+ * first, in a commit before their documents' (1120): taken from whoever puts them back while no document is beside
+ * them, as their deletion was. Its last commit. The
  * clashes looked at first (DeletedFiles.clashes). Credited to `by` (0902), whoever put it back, where given.
  */
 export async function commitRestored(turn: Turn, host: MovesHost, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }, by: PresenceUser[] = []): Promise<string | null> {
-  const paths = await host.deleted.putBack(undo);
+  const isOthers = othersOwn(host);
+  const paths = await host.deleted.putBack(undo, isOthers);
   const message = `Restore ${held.path}`;
   const bySpace = new Map<string, string[]>();
+  const theirs: string[] = [];
   // What was put back is in no commit now: each file of it untracked (a space's, no longer kept from plain git, too).
   for (const p of await host.git.files({ others: true, tracked: false, paths })) {
     const id = held.spaces.get(p) ?? (host.peers ? await host.peers.spaceForNew(p) : null);
     if (id) bySpace.set(id, [...(bySpace.get(id) ?? []), p]);
+    else if (isOthers(p)) theirs.push(p);
   }
   let commit: string | null = null;
-  for (const [id, files] of bySpace) commit = (await host.commitIntoSpace(turn, id, files, message, by)) ?? commit;
+  const first = `Restore what others kept beside ${held.path}`;
+  for (const [id, files] of bySpace) {
+    const [others, rest] = [files.filter(isOthers), files.filter((p) => !isOthers(p))];
+    if (others.length) commit = (await host.commitIntoSpace(turn, id, others, first, by)) ?? commit;
+    if (rest.length) commit = (await host.commitIntoSpace(turn, id, rest, message, by)) ?? commit;
+  }
+  if (theirs.length) commit = (await host.commitPaths(turn, theirs, first, by)) ?? commit;
   // The rest, the workspace's own: the spaces' files, read again, are kept from plain git once more.
   return (await host.commitPaths(turn, paths, message, by)) ?? commit;
 }

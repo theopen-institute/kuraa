@@ -43,5 +43,5 @@ export { fakeDocumentTabFrame, fakeEditorDocument, fakeFooterDocument, fakeHeade
 export { fakePlatform, type FakePlatform } from './platform.js';
 export { fakeWorkspaces, type FakeWorkspace, type FakeWorkspaceDocument, type FakeWorkspaces, type FakeWorkspacesOptions } from './workspaces.js';
 export { FAKE_REMOTE, fakeRooms, type FakeRoom, type FakeRooms, type FakeRoomsOptions } from './rooms.js';
-export { fakeBlocks, fakeCode, fakeFormats, fakeRunning, type FakeBlocks, type FakeBlocksOptions, type FakeCode, type FakeCodeOptions, type FakeFormats, type FakeFormatsOptions, type FakeRunner, type FakeRunning, type FakeRunningOptions } from './services.js';
+export { fakeBlocks, fakeCode, fakeFormats, fakePageNotifications, fakeRunning, type FakePageNotifications, type FakeBlocks, type FakeBlocksOptions, type FakeCode, type FakeCodeOptions, type FakeFormats, type FakeFormatsOptions, type FakeRunner, type FakeRunning, type FakeRunningOptions } from './services.js';
 export { fakeServer, type FakeServer, type FakeServerOptions } from './server.js';

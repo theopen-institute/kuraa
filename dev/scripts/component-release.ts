@@ -23,12 +23,12 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { zipSync, type Zippable } from 'fflate';
-import { checkComponent } from '../tools/component-test/src/index.js';
+import { checkComponent, declaredIn } from '../tools/component-test/src/index.js';
 import { CATALOGUE_BASE, CATALOGUE_URL, catalogueSchema, readCatalogue, type Catalogue, type CatalogueComponent, type CatalogueVersion } from '../../core/host/src/catalogue.js';
 import table from '../../core/host/shared-modules.json' with { type: 'json' };
 import { packageDir, workspacePackages } from './package-folders.mjs';
 
-export interface Manifest { id: string; label?: string; description?: string; host?: string; page?: string; runtimes?: string[]; requires?: { [p: string]: string } }
+export interface Manifest { id: string; label?: string; description?: string; host?: string; page?: string; runtimes?: string[]; requires?: { [p: string]: string }; uses?: { [p: string]: string } }
 export interface Package { name: string; version: string; kuraa?: Manifest; dependencies?: { [name: string]: string }; optionalDependencies?: { [name: string]: string }; peerDependencies?: { [name: string]: string } }
 
 const TEMPLATE = join(import.meta.dirname, '../tools/component-template/build.mjs');
@@ -56,11 +56,17 @@ const isKit = (name: string) => /^@kuraa-writer\/[a-z]+-kit$/.test(name);
  * Its peers as a component from elsewhere names them: each package it depends on, or names as a peer already (a host
  * half alone names feature-kit so, as run-kit does), that the host or the page shares, at the range the table says;
  * a kit `>=` its major (0434 §3: its points say where it runs, not the kit's number); else at its own version's major
- * (a component's contract).
+ * (a component's contract). And the package of each point its manifest names, though it imports nothing from it: a
+ * service asked for by its name alone (Document sets, of Document details, which needs Search, which needs sets).
  */
 export function peers(pkg: Package): { [name: string]: string } {
   const out: { [name: string]: string } = {};
-  for (const name of Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })) {
+  const names = new Set(Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }));
+  for (const point of Object.keys({ ...pkg.kuraa?.uses, ...pkg.kuraa?.requires })) {
+    const declared = declaredIn(point);
+    if (declared && !declared.some((name) => names.has(name))) names.add(declared[0]!);
+  }
+  for (const name of names) {
     if (!modules.some((m) => packageOf(m.name) === name)) continue;
     const own = name.startsWith('@kuraa-writer/') ? read(name.slice('@kuraa-writer/'.length)).version : null;
     out[name] = modules.find((m) => packageOf(m.name) === name && m.range)?.range ?? (isKit(name) ? `>=${own!.split('.')[0]}.0.0` : `^${own}`);

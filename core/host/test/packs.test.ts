@@ -14,6 +14,7 @@ import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from './programRepository.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { checkReached, commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/objectCheck.js';
+import { VERSIONS_SERVICE } from '../src/peers/pastVersions.js';
 import { fetchPack, frame, isHidden, NO_ANSWER, PACK_SERVICE, Reader, refNameOk, servePack } from '../src/peers/packs.js';
 import { rm } from 'node:fs/promises';
 import { whenLetGo } from '../src/heldFiles.js';
@@ -912,6 +913,37 @@ describe('fetches served a device at once (transfer.ts, 1000 R9)', () => {
     ask(SEALED_PACK_SERVICE, SEALED_VERSION);
     expect(serving).toHaveLength(6);
     for (const s of serving) s.destroy();
+  });
+
+  it.each([PACK_SERVICE, VERSIONS_SERVICE])('counts one no longer whose stream closed before it was answered, its link replaced meanwhile: %s', async (service) => {
+    const dir = repo();
+    const tip = commitFile(dir, 'a.md', 'One.\n');
+    const git = open((d) => ProgramRepository.at(d), dir);
+    // Its refs read a moment longer than its link stays.
+    let read!: () => void;
+    const reading = new Promise<void>((r) => (read = r));
+    let asked = false;
+    const refs = git.refs.bind(git);
+    git.refs = async (...prefixes) => {
+      asked = true;
+      await reading;
+      return refs(...prefixes);
+    };
+    const transfer = new GitTransfer({
+      dir: () => dir, git: () => git, log: () => undefined, closing: () => false, isOut: () => false, myKey: () => 'a'.repeat(64),
+      can: () => true, hiddenRefs: () => [],
+    } as unknown as TransferContext);
+    const [asking, served] = duplexPair();
+    transfer.serveGit({ key: 'b'.repeat(64), accepted: true } as unknown as PeerLink, service, '', served);
+    // It has all there is: nothing to send but the refs, or the word that it is here.
+    asking.write(frame(service === PACK_SERVICE ? { want: ['refs/heads/'], have: [tip] } : { kind: 'have', items: [{ space: '', commit: tip, path: 'a.md', oid: '0'.repeat(40) }] }));
+    await vi.waitFor(() => expect(asked).toBe(true));
+    expect(transfer.busy()).toBe(true);
+    const closed = new Promise((r) => served.once('close', r));
+    served.destroy();
+    await closed;
+    read();
+    await vi.waitFor(() => expect(transfer.busy()).toBe(false));
   });
 });
 

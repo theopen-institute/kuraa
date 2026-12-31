@@ -123,6 +123,12 @@ export interface Settings {
    * /hub/api/update-looks): changed at once, nothing opened again.
    */
   lookForUpdates?: boolean;
+  /**
+   * Whether this device interrupts its person (1114 §7: *Notifications on this device*): the system's notifications
+   * and what is told to pages not in front. Unset, it does. Off, nothing is told here; the list stays. Kept as
+   * `lookForUpdates` is (PUT /hub/api/notifications/here): changed at once, nothing opened again.
+   */
+  notificationsHere?: boolean;
 }
 
 /** What GET /hub/api/settings answers: what the Preferences dialog shows. */
@@ -263,6 +269,7 @@ function settingsSchema(strict: boolean) {
     ),
     pastVersions: field(z.enum(['kept', 'fetched']).optional(), undefined),
     lookForUpdates: field(z.boolean().optional(), undefined),
+    notificationsHere: field(z.boolean().optional(), undefined),
   }));
 }
 const STRICT = settingsSchema(true);

@@ -150,6 +150,15 @@ mod mac {
         center.removePendingNotificationRequestsWithIdentifiers(&ids);
     }
 
+    /// The number on the app's icon in the Dock (1114 §7): 0, none. Where the system has it (macOS 13), and shown
+    /// only where the person allows Kuraa's badge.
+    pub fn badge(count: u64) {
+        let center = UNUserNotificationCenter::currentNotificationCenter();
+        if center.respondsToSelector(objc2::sel!(setBadgeCount:withCompletionHandler:)) {
+            center.setBadgeCount_withCompletionHandler(count.min(99_999) as isize, None);
+        }
+    }
+
     /// Every one of Kuraa's taken away: those shown and those waiting (0402: someone signing out); `person`, theirs
     /// alone (0479), as the centre lists them.
     pub fn clear(person: Option<String>) {
@@ -190,7 +199,7 @@ mod mac {
                 let _ = tx.send(granted.as_bool());
             }
         });
-        UNUserNotificationCenter::currentNotificationCenter().requestAuthorizationWithOptions_completionHandler(UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound, &allowed);
+        UNUserNotificationCenter::currentNotificationCenter().requestAuthorizationWithOptions_completionHandler(UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound | UNAuthorizationOptions::Badge, &allowed);
     }
 
     /// Shown, once the person has allowed them (asked the first time): whether it was.
@@ -230,7 +239,7 @@ mod mac {
             let added = RcBlock::new(move |error: *mut NSError| answer(error.is_null()));
             UNUserNotificationCenter::currentNotificationCenter().addNotificationRequest_withCompletionHandler(&request, Some(&added));
         });
-        center.requestAuthorizationWithOptions_completionHandler(UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound, &allowed);
+        center.requestAuthorizationWithOptions_completionHandler(UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound | UNAuthorizationOptions::Badge, &allowed);
     }
 }
 
@@ -246,6 +255,16 @@ pub fn clear(person: Option<String>) {
     }
     #[cfg(not(target_os = "macos"))]
     let _ = person;
+}
+
+/// The number on the app's icon (1114 §7); nothing where the app shows no notifications.
+pub fn badge(count: u64) {
+    #[cfg(target_os = "macos")]
+    if offered() {
+        mac::badge(count);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = count;
 }
 
 /// The one shown with this tag taken away, if it is still there (0651); `person`, theirs (0479); nothing where the app

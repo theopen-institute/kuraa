@@ -40,8 +40,11 @@ import type { Json } from '@kuraa-writer/host-kit';
 /** Where the feed is, on the host's address (under /w/<id> on a hub). */
 export const CHANGES_PATH = '/changes';
 
-/** What else the feed says the changes of (0622), each as a message of that type: named in its `ready`. */
-export const FEED_SAYS = ['peers', 'backups', 'downloads'] as const;
+/**
+ * What else the feed says the changes of (0622), each as a message of that type: named in its `ready`. `notifications`:
+ * the device's list of them (1113), the hub's, said to every workspace's pages as it changes.
+ */
+export const FEED_SAYS = ['peers', 'backups', 'downloads', 'notifications'] as const;
 export type FeedTopic = (typeof FEED_SAYS)[number];
 
 /** What the host says of files that changed (0204). */

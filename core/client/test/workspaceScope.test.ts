@@ -179,6 +179,7 @@ function aTree(state: ReturnType<typeof testShellState>, shown: string[]) {
     loadYou: async () => undefined,
     featureMessage: () => undefined,
     toolsChanged: () => undefined,
+    notificationsChanged: () => undefined,
   }))))!;
   return { tree, stop: () => scope.stop() };
 }

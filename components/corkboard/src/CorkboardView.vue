@@ -244,8 +244,9 @@ function choose(i: Item, mode: ChooseMode) {
 /**
  * A click with Shift, before anything on the card or the row hears it: chosen, with ⌘ (Ctrl elsewhere) one at a time,
  * else a range. Not in its fields, where it selects text. The focus is its title's then, for the keys that move it.
+ * Shift+Enter on its title as well, by its key: the click Firefox makes of it does not say Shift.
  */
-function chooseBy(i: Item, e: MouseEvent) {
+function chooseBy(i: Item, e: MouseEvent | KeyboardEvent) {
   if (!e.shiftKey || (e.target as Element).closest('input, textarea, select')) return;
   e.preventDefault();
   e.stopPropagation();
@@ -473,6 +474,11 @@ function arrange(from: string[], at: { path: string; side: 'before' | 'after' })
   void nav.place(from[0]!, folder, placeName(names, moved, before));
 }
 
+/** A key on a card or a row: Shift+Enter chooses it, Alt+↑ and ↓ move it. */
+function onItemKey(e: KeyboardEvent, i: Item) {
+  if (e.key === 'Enter') chooseBy(i, e);
+  else nudge(e, i);
+}
 /**
  * Alt+↑ or Alt+↓ on a card or a row (0136: as in the file tree, where arranging here was by dragging alone): a place
  * earlier or later in the folder's order, which the folder keeps from then on; those chosen with it too (1117). Not
@@ -551,7 +557,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         @click.capture="chooseBy(i, $event)"
         @click="openAround(i, $event)"
         @contextmenu="fileMenu(i, $event)"
-        @keydown="nudge($event, i)"
+        @keydown="onItemKey($event, i)"
       >
         <button type="button" class="corkboard-card-title" :title="i.kind === 'folder' ? S.openFolder(i.title) : S.open(i.title)" :aria-description="chosen.has(keyOf(i)) ? S.chosen : undefined" :data-testid="`card-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
         <template v-if="i.kind === 'document'">
@@ -636,7 +642,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         @click.capture="chooseBy(i, $event)"
         @click="openAround(i, $event)"
         @contextmenu="fileMenu(i, $event)"
-        @keydown="nudge($event, i)"
+        @keydown="onItemKey($event, i)"
       >
         <span class="corkboard-row-title" role="cell">
           <span v-if="docCard(i)?.label" class="corkboard-dot" :style="{ backgroundColor: colourOfLabel(docCard(i)!.label!) }" :title="docCard(i)!.label!" />

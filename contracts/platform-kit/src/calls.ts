@@ -221,6 +221,7 @@ const FROM_CALLS: {
     allow: () => call('allow').then((v) => v === true, () => false),
     clear: (person) => call('clear', ...(typeof person === 'string' ? [person] : [])).then(() => undefined, () => undefined),
     withdraw: (tag, person) => call('withdraw', tag, ...(typeof person === 'string' ? [person] : [])).then(() => undefined, () => undefined),
+    badge: (count) => call('badge', Math.max(0, Math.floor(Number(count) || 0))).then(() => undefined, () => undefined),
     ...(listen
       ? {
           onOpen: (fn: (open: { workspace: string; path?: string; person?: string }) => void) =>

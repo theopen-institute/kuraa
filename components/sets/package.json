@@ -61,7 +61,6 @@
     "build": "tsup && node ../../dev/scripts/contract-types.mjs sets"
   },
   "dependencies": {
-    "@kuraa-writer/details": "workspace:*",
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",

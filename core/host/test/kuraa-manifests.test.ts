@@ -57,6 +57,23 @@ describe('Kuraa’s own manifests', () => {
     expect(manifestProblem({ ...m, settingsTopic: 3 }, null)).toMatch(/its "settingsTopic" is the topic of Settings its settings are under: "editor", "notifications", "connections", "running-code"/);
   });
 
+  it('declare the kinds of notice their features say, each a feature’s own (1113 §4)', () => {
+    const m = { id: 'acme.cloud', label: 'Cloud', host: './host.js', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.host': '6.0' }, may: ['notify'] };
+    const kinds = (...k: unknown[]) => ({ ...m, notices: { kinds: k } });
+    expect(manifestProblem(kinds({ id: 'acme.cloud', label: 'Cloud news' }, { id: 'acme.cloud.synced', label: 'A sync finished', off: true }), null)).toBeNull();
+    expect(manifestProblem(kinds({ id: 'acme.other.synced', label: 'x' }), null)).toMatch(/are of no feature it brings: "acme.other.synced" \(each is a feature's id, or that, a dot and a word: acme.cloud.…\)/);
+    expect(manifestProblem(kinds({ id: 'update', label: 'x' }), null)).toMatch(/take kinds of the core's own: "update"/);
+    expect(manifestProblem(kinds({ id: 'acme.cloud', label: 'x' }, { id: 'acme.cloud', label: 'y' }), null)).toMatch(/say a kind twice: "acme.cloud"/);
+    expect(manifestProblem(kinds({ id: 'acme.cloud', label: '  ' }), null)).toMatch(/its "notices" › "kinds" are the kinds of notice its features say/);
+    expect(manifestProblem(kinds({ id: 'Acme Cloud', label: 'x' }), null)).toMatch(/its "notices" › "kinds" are the kinds of notice its features say/);
+    expect(manifestProblem(kinds(), null)).toMatch(/its "notices" › "kinds" are the kinds of notice its features say/);
+    expect(manifestProblem({ ...kinds({ id: 'acme.cloud', label: 'x' }), may: [] }, null)).toMatch(/without saying it may tell the person \("may": \["notify"\]\)/);
+    // Each of Kuraa's own kinds is said by one component, and none takes the core's.
+    const said = kuraas.flatMap((pkg) => ((pkg.kuraa as { notices?: { kinds: { id: string }[] } }).notices?.kinds ?? []).map((k) => k.id));
+    expect(said).toContain('comments');
+    expect(new Set(said).size).toBe(said.length);
+  });
+
   it('come with the features the app starts, one bringing each', () => {
     const brought = new Set(standardManifests.flatMap((m) => broughtBy(manifestSchema.parse(m)).filter(([kind]) => kind === 'features').map(([, id]) => id)));
     expect(standardFeatures.map((f) => f.id).filter((id) => !brought.has(id))).toEqual([]);

@@ -9,17 +9,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 not listed. See the [index](README.md) for the records themselves.
 
 223 not decided and 364 left for later, in 316 records.
+226 not decided and 364 left for later, in 316 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 26
-- [Reading and research](#reading-and-research): 85
-- [The window](#the-window): 90
+- [Reading and research](#reading-and-research): 88
+- [The window](#the-window): 92
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
-- [Components and the core](#components-and-the-core): 52
+- [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 33
 
@@ -524,6 +525,14 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A comprehensive review of the `.kuraa-link` architecture, settling in one design what this record only closed.
 
+### [1120](1120-others-comments-go-with-their-document.md) Others' comments go with their document, and come back with it
+
+*Not decided* ([Not decided](1120-others-comments-go-with-their-document.md#not-decided)):
+
+- A comment committed on one device while the document is deleted on another is on no document once the two are merged: it stays, shown greyed in the file list as before, for anyone to delete.
+- A document deleted in the file browser leaves what was beside it where it was (0800), as Kuraa cannot always tell a deletion there from a rename.
+- A document moved to another workspace leaves others' own files that may not go with it, theirs.
+
 ## The window
 
 ### [0096](0096-corkboard-and-outline.md) The corkboard and the outline
@@ -891,6 +900,8 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](1114-notifications-shown-a-mark-its-list-and-one-bar.md#later)):
 
+- A part asking whether its kind is wanted before it works anything out (`ctx.notifications`), when one's work is heavy enough to be worth a point of the kit.
+- Several events about one document said as one line of words (Mateo and Ana commented), the words the raising component's; they are folded under their count meanwhile.
 - A component drawing its own row in the list.
 - Something put off until later (Remind me tomorrow).
 
@@ -2020,6 +2031,9 @@ not listed. See the [index](README.md) for the records themselves.
 - Web Push, for a browser with no tab open.
 - A digest, by mail or otherwise, as another way to tell.
 - A widget reading the shelf's list.
+- From the review of 2026-12-30, left as they are for now: a notification's words are those of the day it was raised (an event kept thirty days stays in the language it was said in); an event stays after its component…
+- The files of devices long gone, in the store's `notifications/`, cleared.
+- What a person saw in a browser on a server carried to their other devices (a server device has no settings key).
 
 ## The desktop and phone apps
 

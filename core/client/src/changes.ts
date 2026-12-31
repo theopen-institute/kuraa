@@ -2,12 +2,16 @@
 // says when the workspace's files change, to every page of it, a document open or not (the host's
 // changes.ts). Held as long as the workspace is shown: come again after the host restarts or the network
 // drops, sooner and sooner after it is back, and told that what changed meanwhile was said to no one. It says the
-// changes of the workspace's devices and people, your backups and the downloads too, where the host says it does (0622).
+// changes of the workspace's devices and people, your backups, the downloads and the device's notifications too, where
+// the host says it does (0622).
 
 import { onCameBack } from './cameBack.js';
 
-/** What else a host's feed may say the changes of (0622): its `ready` names those it does (none, a host before it). */
-export const FEED_TOPICS = ['peers', 'backups', 'downloads'] as const;
+/**
+ * What else a host's feed may say the changes of (0622): its `ready` names those it does (none, a host before it).
+ * `notifications`: the device's list of them (1113), its hub's.
+ */
+export const FEED_TOPICS = ['peers', 'backups', 'downloads', 'notifications'] as const;
 export type FeedTopic = (typeof FEED_TOPICS)[number];
 
 /** What the page is told. */

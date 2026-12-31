@@ -33,9 +33,9 @@ test('changes of yours not kept are said over the page: the file here opened, th
     const file = (path: string, here: boolean, commits: string[]) => ({ path, file: path, commits, date: '2026-12-21T09:00:00Z', here });
     await page.route('**/api/not-kept', (r) => r.fulfill({ json: { files: [file('gone.md', false, [commit]), file(LONG, true, ['b'.repeat(40)])] } }));
     await page.goto(`${h.url}/?token=${h.token}&name=Viewer&email=viewer%40example.org`);
-    const bar = page.getByTestId('not-kept-banner');
+    const bar = page.getByTestId('notification-bar');
     await expect(bar).toContainText('Your changes to 2 files were not kept.', { timeout: 15_000 });
-    await page.getByTestId('not-kept-see').click();
+    await page.getByTestId('notification-bar-see').click();
     await expect(page.getByTestId('not-kept-file')).toHaveCount(2);
     // At a phone's width, each name whole and its date under it, the button beside them (1098).
     const wide = page.viewportSize()!;
@@ -50,7 +50,7 @@ test('changes of yours not kept are said over the page: the file here opened, th
     // Closed with nothing done, they are said still.
     await page.getByTestId('not-kept-close').click();
     await expect(bar).toContainText('2 files');
-    await page.getByTestId('not-kept-see').click();
+    await page.getByTestId('notification-bar-see').click();
     const saving = page.waitForEvent('download');
     await page.getByTestId('not-kept-save').click();
     const saved = await saving;

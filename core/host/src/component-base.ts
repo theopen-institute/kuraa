@@ -4,7 +4,7 @@
 // which major (0403, 0434 §4), what its own points are contributed (0146, 0427 §5), its downloads and credentials where
 // its manifest names their points (0434 §5), the network as its manifest says (0417 §9), notices only where it may
 // (0391), and the device's budget and memory (0389, 0401), clocks and queues.
-import { contributionsAsNewest, contributionsTo, givenAs, servedHere, serviceMajorProblem, serviceName, versionParts, type Budget, type Notice, type PointVersion, type ServicePoint } from '@kuraa-writer/feature-kit';
+import { contributionsAsNewest, contributionsTo, givenAs, servedHere, serviceMajorProblem, serviceName, versionParts, type Budget, type Notice, type NotificationGiven, type PointVersion, type ServicePoint } from '@kuraa-writer/feature-kit';
 import type { BaseContext, Contribution, Download, Extending, GivenCredential, GivenDownload, HostFeature, MemoryLevel, PersonContext } from '@kuraa-writer/host-kit';
 import { NotAllowed } from './base/errors.js';
 import type { HostFeatures } from './features.js';
@@ -29,6 +29,17 @@ export interface ComponentPort {
   onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
   /** The person told something (0391), the manifest's "may" checked already. */
   notice(n: Notice): void;
+  /**
+   * The device's list of notifications (1113), the manifest's "may" and the kind checked already: a feature's, of the
+   * workspace its part is for or of none. `over`: its part closed, the conditions it raised there no longer true.
+   */
+  notifications: {
+    raise(feature: string, given: NotificationGiven): void;
+    withdraw(feature: string, key: string): void;
+    over(feature: string): void;
+    /** Told as the person presses a button of one the feature raised here. Returns how to stop. */
+    onAction(feature: string, fn: (key: string, action: string) => void | Promise<void>): () => void;
+  };
   /** One of the core's services by its point: the service, null where it has none here now, undefined where the core has none of that point. */
   coreService(point: string): object | null | undefined;
   /** A service a part provides, from the first of `providers` (feature ids) whose part does; undefined where none does. */
@@ -66,6 +77,14 @@ export function componentBase(f: HostFeature, port: ComponentPort, life: PartLif
     }
     return out;
   }));
+  /** Whether the feature may say something of this kind: its manifest's "may", and a kind it declares. */
+  const maySay = (kind: unknown): void => {
+    if (!features.pointsOf(f.id).may.includes('notify')) throw new NotAllowed(`The feature ${f.id} tells the person something without its manifest saying it may ("may": ["notify"]).`);
+    // Of a kind its manifest declares (1113 §4), so that the person has a switch for it: never the core's, nor another's.
+    if (!features.saysNoticeKind(f.id, kind)) throw new NotAllowed(`The feature ${f.id} says a notice of a kind its manifest does not declare (${JSON.stringify(kind ?? null)}; "notices": { "kinds": [{ "id": "${f.id}", "label": "…" }] }).`);
+  };
+  /** How to stop saying the conditions it raised are true, once it has raised any: as it closes. */
+  let raises: (() => void) | null = null;
   return {
     id: f.id,
     log: (m) => port.log(`${f.id}: ${m}`),
@@ -130,8 +149,26 @@ export function componentBase(f: HostFeature, port: ComponentPort, life: PartLif
     // Only where its manifest says it may (0417 §9), refused as every other "may" is.
     notice: (n) => {
       life.live();
-      if (!features.pointsOf(f.id).may.includes('notify')) throw new NotAllowed(`The feature ${f.id} tells the person something without its manifest saying it may ("may": ["notify"]).`);
+      maySay((n as { kind?: unknown } | null)?.kind);
       port.notice(n);
+    },
+    notifications: {
+      raise: (given) => {
+        life.live();
+        maySay((given as { kind?: unknown } | null)?.kind);
+        // A condition is true while its part says so (1113 §2): over as it closes, a component turned off saying nothing more.
+        if (!raises) raises = kept(() => port.notifications.over(f.id));
+        port.notifications.raise(f.id, given);
+      },
+      withdraw: (key) => {
+        life.live();
+        port.notifications.withdraw(f.id, key);
+      },
+      // Its own, stopped as it closes (1000 K5).
+      onAction: (fn) => {
+        life.live();
+        return kept(port.notifications.onAction(f.id, fn));
+      },
     },
     budget: () => port.budget(),
     // Its own (1000 K5), stopped as it closes: a component turned off in a workspace that stays open is told no more.

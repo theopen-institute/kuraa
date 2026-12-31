@@ -57,6 +57,7 @@ import ComponentPage, { type PageException, type PageLevel, type PageLine } from
 import SettingsTopicPage from './SettingsTopic.vue';
 import type { OpensAsPlace, PagePanel, PagePlace, TopicCard } from './settingsPanels.js';
 import { topicOf } from './settingsSections.js';
+import SettingsNoticeKinds from './SettingsNoticeKinds.vue';
 import { chosenOn, defaultOn, fixedOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations, type PersonExceptionsView } from './features.js';
 import { FEATURE_CATEGORIES, SETTINGS_TOPICS, type FeatureCategory, type FeatureScope, type SettingsTopic } from '@kuraa-writer/feature-kit';
 import { settingsOf } from './pointsInUse.js';
@@ -927,6 +928,8 @@ watch(shownPage, (p) => {
     <!-- A topic (1009), in place of the list, which stays as it was. -->
     <template v-if="topicPage">
       <div v-if="featureError" class="components-error" role="alert">{{ featureError }}</div>
+      <!-- The kinds of notification, yours (1114 §7): the core's own part of this topic, over the components' cards. -->
+      <SettingsNoticeKinds v-if="topicPage.topic === 'notifications'" :hub="hub" />
       <SettingsTopicPage
         :key="topicPage.topic"
         v-bind="topicPage"
@@ -956,6 +959,7 @@ watch(shownPage, (p) => {
     >
       <!-- A device's component's options (1000 M1: an engine's images), its owner's; and rendering's settings, where code runs nowhere. -->
       <template #computer="{ id }"><ComputerSettings v-bind="computerOf(id)" /></template>
+      <template #kinds><SettingsNoticeKinds :hub="hub" :feature="shownPage.id" /></template>
     </ComponentPage>
     <form v-else :data-testid="canChangeSettings ? 'preferences-components' : undefined" novalidate @submit.prevent>
       <!-- A tab for each level (0614): You, Workspace, Device; under each, every group a card of its own, its rows in it. -->

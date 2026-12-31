@@ -622,9 +622,13 @@ test('the open document deleted from its ⋯ menu at once, and it closes (0374);
   await expect(page.getByTestId(`file:${file}`)).toHaveCount(0);
   await expect(page.getByTestId('notice')).toContainText('Redone: delete “Doomed”.');
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(false);
-  // Its row gone with it, focus is nowhere text is typed: ⌘Z there is the files'.
-  await page.keyboard.press('ControlOrMeta+z');
-  await expect(page.getByTestId(`file:${file}`)).toBeVisible();
+  // ⌘Z where no text is typed is the files': the new document shown in its place may take the cursor at any moment
+  // (WebKit on CI, 0.39.6), so out of it first, and again where it was the text's.
+  await expect(async () => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(page.getByTestId(`file:${file}`)).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(true);
   // Its step done (said once it is): another asked for while one is under way is not taken (fileUndo.ts).
   await expect(page.getByTestId('notice')).toContainText('Undone:');

@@ -255,7 +255,7 @@ claimant and choose **Move my copy over** (with what the claim says, and *Move y
 the workspace it was in, so one no one lets in stays where it was ([1065](../decisions/1065-let-in-before-leaving.md)); their
 places are given back ([0688](../decisions/0688-a-workspace-founded-again.md)): by the claimant's computer, or by any other
 admin there who may give each, as they accept it under People (**Accept…**), admins by the owner. The claimant's People
-says who is still in the workspace before, to send links to. Those who stay see each claim under People, by whom, in
+says who is still in the workspace before, to send links to. Those who stay see each claim under People (and **Ownership claimed** among what waits for them in the window's row), by whom, in
 whose place, and who has joined it, until they join one or **Dismiss** it (it stays in *Separate copies of
 this workspace*); several claims are several offers, none of them *the* workspace. A claim stays sealed if the workspace
 was: a sealed space opens to its new owner once one of its readers who joins agrees

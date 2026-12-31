@@ -73,7 +73,7 @@ import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
 import { Integrator } from './integrate.js';
 import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
-import { deleteFile, renameFile } from './file-moves.js';
+import { deleteFile, othersOwn, renameFile } from './file-moves.js';
 import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
@@ -90,7 +90,8 @@ import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { thisDevice, type Device } from './device.js';
 import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js';
 import { RUNS_SERVICE, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
-import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
+import type { HostNotifications, HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
+import { HostConditions } from './host-conditions.js';
 import type { Backups, BackupStore } from './backups.js';
 import { BackupsKept } from './backups-kept.js';
 import { inState, makeStateFolders, stateDirIn } from './base/stateFolder.js';
@@ -194,6 +195,8 @@ export interface HostOptions extends PortOptions {
    * workspace, whose listeners decide what becomes a notification. Default: none told.
    */
   notice?: (event: HostNoticeEvent) => void;
+  /** The device's list of notifications (1113), what this workspace's parts raise kept in it. Default: none kept. */
+  notifications?: HostNotifications;
   identity?: { name: string; email: string };
   /**
    * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF), every one of
@@ -410,6 +413,8 @@ export class Host implements HostPorts, HostServed {
     resolve: (p) => this.resolvePath(p, { link: 'self' }),
     away: (folder) => this.putAwayFolder(folder),
     name: () => this.name,
+    // In the device's list (1113 §5), with Put them back for everyone.
+    told: (notice) => this.conditions.deletedElsewhere(notice),
     log: (m) => this.log(m),
   });
 
@@ -450,8 +455,9 @@ export class Host implements HostPorts, HostServed {
     },
     // A move made in the file browser, done as the app does one (0800).
     moves: new OutsideMoves(this),
-    // Many deleted at once asked of the person first (0821).
+    // Many deleted at once asked of the person first (0821), in the device's list (1113 §5).
     asks: true,
+    heldNow: (paths) => this.conditions.heldNow(paths),
   });
   /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */
   private readonly outside: OutsideChanges = new OutsideChanges(this, {
@@ -971,6 +977,12 @@ export class Host implements HostPorts, HostServed {
       this.historyCheckSoon(HISTORY_FIRST_MS);
       this.historyStepSoon(STEP_FIRST_MS);
     }
+    // What it raises itself (1113 §5): its buttons answered from now, and what the last check of its history left.
+    await this.deletedElsewhere.load();
+    this.stopConditions = this.conditions.listen();
+    void lastChecked(this.git)
+      .then((checked) => this.closed || this.conditions.historyNow(checked?.problem ?? null))
+      .catch(() => undefined);
   }
 
   /** A request to it, handed to it by its hub (0497), at its own path (the hub's `/w/<id>` taken off): as if it had come to its port. */
@@ -998,6 +1010,7 @@ export class Host implements HostPorts, HostServed {
   async close(o: CloseOptions = {}): Promise<void> {
     if (this.closed) return void o.saved?.();
     this.closed = true;
+    this.stopConditions();
     if (this.historyTimer) clearTimeout(this.historyTimer);
     if (this.stepTimer) clearTimeout(this.stepTimer);
     const began = Date.now();
@@ -1018,6 +1031,7 @@ export class Host implements HostPorts, HostServed {
     await this.leavePersonParts?.().catch((e: Error) => this.log(`the parts of features that are yours did not close cleanly: ${e.message}`));
     for (const t of this.outside.watchTimers.values()) clearTimeout(t);
     this.outsideFiles.close();
+    await this.deletedElsewhere.written();
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
     await this.serial(async (turn) => {
@@ -1757,6 +1771,7 @@ export class Host implements HostPorts, HostServed {
     await this.peers?.node.checkSealed({ full: full || then }).catch((e: Error) => this.log(`could not check this device's sealed copies: ${e.message}`));
     // How long reading everything takes on this device, a phone above all (0868), sleep counted in.
     if (full || then) this.log(`history checked in full: its own took ${read - began} ms, its sealed copies ${Date.now() - read} ms`);
+    if (!this.closed) this.conditions.historyNow(checked.problem);
     return checked;
   }
 
@@ -1851,14 +1866,15 @@ export class Host implements HostPorts, HostServed {
    * Files another device deleted, told to the person (0822), put back for everyone (0824): each as the commit before the
    * deletion had it, where nothing is there now, and only those the person may change (who could delete them may put
    * them back: the owner, 2026-12-15); committed as a change of theirs, into the space they were in, if one. What was
-   * put back; the notice seen.
+   * put back; the notice seen. Others' own files first, in a commit before their documents' (1120: commitRestored).
    */
   putBackDeletedElsewhere(id: string): Promise<string[]> {
     return this.serial(async (turn) => {
       const told = this.deletedElsewhere.notices().find((t) => t.id === id);
       if (!told) throw new HttpError(404, 'That deletion is not told of here any more');
       const back: string[] = [];
-      for (const p of told.paths) {
+      const isOthers = othersOwn(this);
+      for (const p of [...told.paths.filter(isOthers), ...told.paths.filter((x) => !isOthers(x))]) {
         const abs = this.resolvePath(p, { link: 'self' });
         if (await exists(abs)) continue;
         if (this.peers && !(await this.peers.access(p)).canWrite) continue;
@@ -1871,8 +1887,11 @@ export class Host implements HostPorts, HostServed {
       }
       if (back.length) {
         const message = `Put back ${back.length === 1 ? back[0] : `${back.length} files`}${told.by.length ? ` ${told.by.join(' and ')} deleted` : ' deleted on another device'}`;
-        if (told.space) await this.commitIntoSpace(turn, told.space, back, message);
-        else await this.commitPaths(turn, back, message, [], [], { told: true });
+        for (const some of [back.filter(isOthers), back.filter((p) => !isOthers(p))]) {
+          if (!some.length) continue;
+          if (told.space) await this.commitIntoSpace(turn, told.space, some, message);
+          else await this.commitPaths(turn, some, message, [], [], { told: true });
+        }
         this.filesChanged(back, { rooms: true });
         this.outsideFiles.lookAgainAt(back);
       }
@@ -2189,6 +2208,26 @@ export class Host implements HostPorts, HostServed {
     this.noticeEvent({ kind: 'said', notice: n });
   }
 
+  /** The device's list of notifications (1113), where this host is given one: what its parts raise, as this workspace's. */
+  readonly notifications: HostNotifications = {
+    raise: (source, given, o) => this.notifying(() => this.options.notifications?.raise(source, given, o)),
+    withdraw: (source, key, o) => this.notifying(() => this.options.notifications?.withdraw(source, key, o)),
+    over: (source, o) => this.notifying(() => this.options.notifications?.over(source, o)),
+    onAction: (source, fn, o) => this.options.notifications?.onAction(source, fn, o) ?? (() => undefined),
+  };
+
+  /** What the host raises itself, as the core (host-conditions.ts). */
+  private readonly conditions = new HostConditions({ notifications: this.notifications, answerHeld: (answer) => this.answerHeldDeletions(answer), putBack: (id) => this.putBackDeletedElsewhere(id) });
+  private stopConditions: () => void = () => undefined;
+
+  private notifying(run: () => void): void {
+    try {
+      run();
+    } catch (e) {
+      this.log(`a notification could not be kept: ${(e as Error).message}`);
+    }
+  }
+
   private noticeEvent(event: HostNoticeEvent): void {
     try {
       this.options.notice?.(event);
@@ -2236,6 +2275,7 @@ export class Host implements HostPorts, HostServed {
       onBudget: (fn) => this.onBudget(fn),
       onMemoryLow: (fn) => this.onMemoryLow(fn),
       notice: (n) => this.notice(n),
+      notifications: this.notifications,
       personRoutes: (id) => this.personRoutes?.(id),
       personService: (name, from) => this.personService?.(name, from),
       personContributes: (id) => this.personContributes?.(id) ?? [],

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { makePlatform, type SystemNotification } from '@kuraa-writer/platform-kit';
 import type { FeatureSettings, NoticeEvent, NoticeWays } from '@kuraa-writer/host-kit';
-import { LASTING_MS, LONG_DONE_MS, doneNotice, noticesListener, SyncWatch, tell } from '../src/index.js';
+import { LONG_DONE_MS, doneNotice, noticesListener, tell } from '../src/index.js';
 
 function ways(o: { settings?: FeatureSettings; shows?: boolean | null; pages?: boolean; person?: string }) {
   const shown: SystemNotification[] = [];
@@ -57,12 +57,11 @@ describe('notices (0391)', () => {
     expect(await tell(null, { kind: 'update', title: 'x' }, a.w)).toBe('unshown');
   });
 
-  it('says none of a kind turned off in its settings, nor one that is not a notice', async () => {
-    const kindOff = ways({ shows: true, settings: { comments: false } });
-    expect(await tell('w1', { kind: 'comments', title: 'x' }, kindOff.w)).toBe('off');
-    expect(await tell('w1', { kind: 'done', title: 'x' }, kindOff.w)).toBe('shown');
-    expect(await tell('w1', { kind: 'made-up', title: 'x' } as never, kindOff.w)).toBe('off');
-    expect(await tell('w1', { kind: 'done', title: '  ' }, kindOff.w)).toBe('off');
+  it('says none that is not a notice; which kinds the person wants is the hub’s to say (1114 §7), whatever its own settings hold', async () => {
+    const a = ways({ shows: true, settings: { comments: false } });
+    expect(await tell('w1', { kind: 'comments', title: 'x' }, a.w)).toBe('shown');
+    expect(await tell('w1', { kind: 'Made Up', title: 'x' }, a.w)).toBe('off');
+    expect(await tell('w1', { kind: 'done', title: '  ' }, a.w)).toBe('off');
   });
 });
 
@@ -86,93 +85,22 @@ describe('renders and runs done (0391: `done`)', () => {
   });
 });
 
-describe('sync trouble that lasts (0391)', () => {
-  it('is told once it has lasted an hour, once each time it starts', () => {
-    const w = new SyncWatch();
-    const t = { line: 'x', since: null };
-    expect(w.look('w1', t, 0)).toBeNull();
-    expect(w.look('w1', t, LASTING_MS - 1)).toBeNull();
-    expect(w.look('w1', t, LASTING_MS)).toBe(t);
-    expect(w.look('w1', t, LASTING_MS * 2)).toBeNull();
-    expect(w.look('w1', null, LASTING_MS * 3)).toBeNull();
-    // Known to have begun long before it was first seen: told at once.
-    expect(w.look('w1', { line: 'y', since: 0 }, LASTING_MS * 4)).toEqual({ line: 'y', since: 0 });
-  });
-
-  it('is taken away once it is over (0651), and where it may have been told before the hub started', () => {
-    const w = new SyncWatch();
-    const t = { line: 'x', since: 0 };
-    // Seen first with no trouble: what may be left from before taken away, once.
-    expect(w.step('w1', null, 0)).toEqual({ tell: null, withdraw: { told: false } });
-    expect(w.step('w1', null, 1)).toEqual({ tell: null, withdraw: null });
-    // Trouble not yet told, then over: nothing to take away.
-    expect(w.step('w1', { line: 'x', since: null }, 2)).toEqual({ tell: null, withdraw: null });
-    expect(w.step('w1', null, 3)).toEqual({ tell: null, withdraw: null });
-    // Told, then over: taken away, once.
-    expect(w.step('w1', t, LASTING_MS)).toEqual({ tell: t, withdraw: null });
-    expect(w.step('w1', t, LASTING_MS + 1)).toEqual({ tell: null, withdraw: null });
-    expect(w.step('w1', null, LASTING_MS + 2)).toEqual({ tell: null, withdraw: { told: true } });
-    expect(w.step('w1', null, LASTING_MS + 3)).toEqual({ tell: null, withdraw: null });
-    // Closed and opened again: looked at as new.
-    w.keepOnly(new Set());
-    expect(w.step('w1', null, LASTING_MS + 4)).toEqual({ tell: null, withdraw: { told: false } });
-  });
-
-  it("is taken away by the listener through the device's app, else by the pages it was told to", async () => {
-    let at = 0;
-    const l = noticesListener(() => at);
-    const trouble = { line: 'No server of the workspace has been reached.', since: 0 };
-    const round = (trouble: { line: string; since: number | null } | null): NoticeEvent => ({ kind: 'sync', workspaces: [{ id: 'w1', name: 'Notes', trouble }] });
+describe('what is over (0651; 1114 §3)', () => {
+  it("is taken away by the listener through the device's app, else by its workspace's pages", async () => {
+    const l = noticesListener();
+    const over: NoticeEvent = { kind: 'over', workspace: 'w1', tag: 'core:w1:sync' };
     const app = ways({ shows: true, person: 'ana' });
-    at = LASTING_MS;
-    await l.heard(round(trouble), app.w);
-    expect(app.shown.map((n) => n.tag)).toEqual(['sync:w1']);
-    expect(app.withdrawn).toEqual([]);
-    await l.heard(round(null), app.w);
-    expect(app.withdrawn).toEqual([['sync:w1', 'ana']]);
-    // A browser's host: its pages told to take theirs away, only where they were told of it.
+    await l.heard(over, app.w);
+    expect(app.withdrawn).toEqual([['core:w1:sync', 'ana']]);
+    // A browser's host: its pages told to take theirs away; of no workspace, none to tell.
     const pages = ways({});
-    const p = noticesListener(() => at);
-    await p.heard(round(null), pages.w);
-    expect(pages.told).toEqual([]);
-    await p.heard(round(trouble), pages.w);
-    await p.heard(round(null), pages.w);
-    expect(pages.told.map(([, m]) => m)).toEqual([expect.objectContaining({ notification: expect.objectContaining({ tag: 'sync:w1' }) }), { withdraw: 'sync:w1' }]);
+    await l.heard(over, pages.w);
+    await l.heard({ kind: 'over', workspace: null, tag: 'core::x' }, pages.w);
+    expect(pages.told.map(([, m]) => m)).toEqual([{ withdraw: 'core:w1:sync' }]);
     // As the app is given it: the tag, and whose.
     const said: unknown[] = [];
     const platform = makePlatform({ notify: '1.3' }, async (service, method, args) => void said.push([service, method, args]));
-    await platform.get('notify')!.withdraw!('sync:w1', 'ana');
-    expect(said).toEqual([['notify', 'withdraw', ['sync:w1', 'ana']]]);
-  });
-
-  it("is told by the listener from the hub's rounds, each person's apart, a workspace no longer open forgotten", async () => {
-    let at = 0;
-    const l = noticesListener(() => at);
-    const ana = ways({ shows: true, person: 'ana' });
-    const ben = ways({ shows: true, person: 'ben' });
-    const trouble = { line: 'No server of the workspace has been reached.', since: null };
-    const round = (trouble: { line: string; since: number | null } | null, ...ids: string[]): NoticeEvent => ({ kind: 'sync', workspaces: ids.map((id) => ({ id, name: id === 'w1' ? 'Notes' : '', trouble })) });
-    await l.heard(round(trouble, 'w1', 'w2'), ana.w);
-    at = LASTING_MS / 2;
-    await l.heard(round(trouble, 'w1'), ben.w);
-    at = LASTING_MS;
-    await l.heard(round(trouble, 'w1', 'w2'), ana.w);
-    await l.heard(round(trouble, 'w1'), ben.w);
-    expect(ana.shown.map((n) => [n.title, n.body, n.tag])).toEqual([
-      ['Notes is not syncing', trouble.line, 'sync:w1'],
-      ['A workspace is not syncing', trouble.line, 'sync:w2'],
-    ]);
-    // Ben's began later: not yet.
-    expect(ben.shown).toEqual([]);
-    // Told once; w2 closed is forgotten, and told again only an hour after it is seen anew.
-    at = LASTING_MS * 2;
-    await l.heard(round(trouble, 'w1'), ana.w);
-    at = LASTING_MS * 2 + 1;
-    await l.heard(round(trouble, 'w1', 'w2'), ana.w);
-    expect(ana.shown).toHaveLength(2);
-    // A kind turned off: none.
-    const off = ways({ shows: true, person: 'cy', settings: { sync: false } });
-    await l.heard(round({ ...trouble, since: 0 }, 'w1'), off.w);
-    expect(off.shown).toEqual([]);
+    await platform.get('notify')!.withdraw!('core:w1:sync', 'ana');
+    expect(said).toEqual([['notify', 'withdraw', ['core:w1:sync', 'ana']]]);
   });
 });

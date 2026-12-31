@@ -188,6 +188,8 @@ test('a document starred is first in each of its lists, for everyone, and is not
 
   // On the dashboard, above the days, opened anew; and the document as it was.
   await page.reload();
+  // Known for a project, so opened as its dashboard: before, a folder like any other (WebKit on CI, 0.39.6).
+  await expect(page.getByTestId(`mark:khaani:${folder}`)).toBeVisible();
   await page.getByTestId(`folder:${folder}`).click();
   await expect(page.getByTestId('khaani-journal-favorites').locator('.khaani-item-title')).toHaveText(['At the gate']);
   await expect(page.getByTestId('khaani-journal').locator('.khaani-item-title')).toHaveText(['At the gate', 'Tea at the stall']);

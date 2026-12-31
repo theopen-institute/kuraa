@@ -1,13 +1,15 @@
 // The window's row, out of App.vue (0514, WindowRow.vue): where it is drawn (along the window's top, short over the
 // panes' corner, or beside navigation over the centre column; 0564, 0565), what it shows (the window's buttons' room, the
-// only pane's tabs and ⋯, whose window it is, what waits), what is at the window's lower right, and the panes along the
+// only pane's tabs and ⋯, whose window it is, what waits: the mark, 1114 §1), what is at the window's lower right, and the panes along the
 // window's top that it leaves to drag the window by. App.vue draws it; this says where and what.
 // Browser specs: navigation.spec.ts, panes.spec.ts, touch.spec.ts, collab.spec.ts
 import { computed, nextTick, onBeforeUnmount, ref, watch, watchEffect, type Ref, type ShallowRef } from 'vue';
+import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import type { RoomStatus } from './types.js';
+import { waitingOf } from './notificationList.js';
 import { useShellState } from './shellState.js';
 import type { Shell } from './shell.js';
-import type { UpdateWaiting } from './appKeys.js';
+import { CORE_RECOVERY, OWN_UPDATE } from './ownNotifications.js';
 import type { PaneGroupApp, PaneView } from './PaneGroup.vue';
 import type * as L from './layout.js';
 import { S } from './strings.js';
@@ -36,24 +38,29 @@ export interface WindowRowOptions {
   /** The open document's room's standing: who else is in it. */
   status: Readonly<Ref<RoomStatus | null>>;
   docMenu: Readonly<Ref<{ anchor: HTMLElement } | null>>;
-  /** An update waiting (0514), its notice said again where it is pressed. */
-  updateWaiting: Readonly<Ref<UpdateWaiting | null>>;
-  /** Your recovery key on this device only (0577, 0949), and Save it… in Settings › You, where it is pressed. */
-  recoveryHere: Readonly<Ref<boolean>>;
-  openRecovery: () => void;
+  /**
+   * The device's notifications (1113): what the window itself knows waits (an update, your recovery key:
+   * ownNotifications.ts), then the hub's list; and one of them opened from the mark, where no list shows them: what
+   * it is about, or what it says said again.
+   */
+  notifications: Readonly<Ref<readonly NotificationListed[]>>;
+  openNotification: (n: NotificationListed) => void;
   /** Several people signed in at once (0479), and you. */
   severalSignedIn: Readonly<Ref<boolean>>;
   /** What a pane reads of the app, for the only pane's tabs drawn in the row. */
   paneApp: () => PaneGroupApp;
 }
 
-/** What waits for you, as the row or the window's lower right shows it: its kind (for its mark), a word, a tooltip. */
-export type Waiting = { kind: 'update' | 'recovery'; label: string; title: string };
+/**
+ * What waits for you, as the row or the window's lower right shows it (the mark, 1114 §1): its kind (for its sign), the
+ * most pressing thing in a word and how many more, a tooltip.
+ */
+export type Waiting = { kind: 'update' | 'recovery' | 'notification'; label: string; title: string };
 
 /** The window's row, and the window's lower right. */
 export function useWindowRow(o: WindowRowOptions) {
-  const { pageAlone, compact, oneAtATime, layoutMount, navAway, navHidden, navDrawn, treeViews, placed, panesArea, status, docMenu, updateWaiting, recoveryHere, severalSignedIn } = o;
-  const { layout, editingSettings, notice, settings } = useShellState();
+  const { pageAlone, compact, oneAtATime, layoutMount, navAway, navHidden, navDrawn, treeViews, placed, panesArea, status, docMenu, notifications, severalSignedIn } = o;
+  const { layout, editingSettings, settings } = useShellState();
   // The window's row (0514, WindowRow.vue): along its top, unless the page is alone (0120). At a phone's width (0294) only
   // where the window's title bar is over the page (a Mac's, `shell.frame`), for its buttons and to drag it by; navigation's
   // button is the drawer's there, and each pane keeps its own tabs where one is seen at a time (0343).
@@ -107,11 +114,18 @@ export function useWindowRow(o: WindowRowOptions) {
     });
     return was && was.length === now.length && was.every((o, i) => o.name === now[i]!.name && o.color === now[i]!.color) ? was : now;
   });
-  /** What waits for you (0514): an update first; else your recovery key, until it is saved elsewhere (0949). */
+  /**
+   * The mark (1114 §1): the most pressing thing that waits in a word, and how many more (the window's own first, then
+   * the list's conditions true and not dismissed, and what is new); where nothing waits but something is new, how
+   * many. Nothing otherwise.
+   */
   const rowWaiting = computed((): Waiting | null => {
-    const w = updateWaiting.value;
-    if (w) return w.kind === 'ready' ? { kind: 'update', label: S.app.updateReadySign, title: S.app.updateReadySignTip(w.version) } : { kind: 'update', label: S.app.updateHeldSign, title: S.app.updateHeldSignTip(w.version) };
-    return recoveryHere.value ? { kind: 'recovery', label: S.app.recoverySign, title: S.account.recoveryHere } : null;
+    const { waits, news } = waitingOf(notifications.value);
+    const n = waits[0];
+    if (!n) return news.length ? { kind: 'notification', label: S.app.notificationsNew(news.length), title: news[0]!.title } : null;
+    const first: Waiting = { kind: n.key === OWN_UPDATE ? 'update' : n.key === CORE_RECOVERY ? 'recovery' : 'notification', label: n.title, title: n.body ?? n.title };
+    const more = waits.length - 1 + news.length;
+    return more ? { ...first, label: S.app.waitingAndMore(first.label, more) } : first;
   });
   /** The only pane's document, or file shown as it is (0764), where the row has its ⋯ (0564): whether its menu is open. */
   const rowMenu = computed(() => {
@@ -183,11 +197,15 @@ export function useWindowRow(o: WindowRowOptions) {
     if (overlay.value) document.documentElement.toggleAttribute('data-window-row', rowShown.value);
   });
   onBeforeUnmount(() => document.documentElement.removeAttribute('data-window-row'));
-  /** The update waiting, said again (its notice, with Restart now or Update anyway); your recovery key, Save it…. */
+  /**
+   * The mark pressed where no list shows what waits: the first that waits opened (the update waiting, said again;
+   * your recovery key, Save it…), or the newest that is new.
+   */
   function sayWaiting() {
-    if (updateWaiting.value) notice.value = updateWaiting.value.notice;
-    else if (recoveryHere.value) o.openRecovery();
+    const { waits, news } = waitingOf(notifications.value);
+    const n = waits[0] ?? news[0];
+    if (n) o.openNotification(n);
   }
 
-  return { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting };
+  return { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, rowWaiting, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting };
 }

@@ -4,7 +4,7 @@
 // apart are merged to the later change, the same on every device (0025), from the files alone.
 import { themeProblem, type Theme } from '@kuraa-writer/theme-kit';
 import { FEATURE_ID, pointOwner } from '@kuraa-writer/host-kit';
-import { onForYou, type PersonChoices, type SwitchedFeature } from '@kuraa-writer/feature-kit';
+import { NOTICE_KIND_ID, onForYou, type PersonChoices, type SwitchedFeature } from '@kuraa-writer/feature-kit';
 import type { MergeResult } from '@kuraa-writer/kernel';
 import { asItWas, changeOf, type YouSettings as SentYou, type YouStep } from '@kuraa-writer/core-routes';
 import { HttpError } from './base/errors.js';
@@ -41,6 +41,11 @@ export interface YouSettings {
    * key bindings write them ('Mod-Shift-b'), or '' for none. Absent, or empty: every key as at first.
    */
   shortcuts?: Record<string, string>;
+  /**
+   * The kinds of notification you turned off or on (1113 §4; 1114 §7), by kind: one not named is as declared (on,
+   * unless its declaration has it off until turned on). A kind off is none at all, on every device of yours.
+   */
+  noticeKinds?: Record<string, boolean>;
   /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
   nameInFiles?: boolean;
   /**
@@ -265,6 +270,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features' | 'featuresIn'>]-?: 
   workspaceOrder,
   workspaceHidden: workspaceOrder,
   shortcuts,
+  noticeKinds: switchedBy((id) => NOTICE_KIND_ID.test(id)),
   nameInFiles: (v) => (typeof v === 'boolean' ? v : undefined),
   reportsTo: (v) => text(v, 300),
   reportsDaily: (v) => (typeof v === 'boolean' ? v : undefined),

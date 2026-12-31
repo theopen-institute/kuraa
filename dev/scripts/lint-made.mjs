@@ -17,6 +17,8 @@
 //   node dev/scripts/transitions.mjs --check        the markers of code kept for a transition, each well formed (0754)
 //   tsx dev/scripts/english-pack.ts --check         Kuraa's own English pack, made from the code's tables (en.test; stale at
 //                                               two candidates running, 0.32.6's and 0.33.0's)
+//   node dev/scripts/kits.mjs --check               the kits depend on each other in no ring, so that a release can build them
+//                                               (the Release workflow, after the tag: 0.36.1, 0.39.6)
 import { execFile } from 'node:child_process';
 import console from 'node:console';
 import { resolve } from 'node:path';
@@ -33,6 +35,7 @@ const CHECKS = [
   { what: 'Kuraa’s own components’ lists, made from their manifests', run: node('dev/scripts/own-components.mjs', '--check'), fix: 'node dev/scripts/own-components.mjs' },
   { what: 'the decision records’ index', run: node('dev/scripts/decisions.mjs', '--check'), fix: 'node dev/scripts/decisions.mjs --write' },
   { what: 'Kuraa’s own English pack', run: tsx('dev/scripts/english-pack.ts', '--check'), fix: 'pnpm english' },
+  { what: 'the kits’ dependencies', run: node('dev/scripts/kits.mjs', '--check'), say: 'take one of the ring’s dependencies out (a service of another component can be asked for by its name: servicePoint)' },
   { what: 'the markers of transitions', run: node('dev/scripts/transitions.mjs', '--check'), say: 'each names a record there is, and the version it may go in (node dev/scripts/transitions.mjs --check says which)' },
   { what: 'the browser specs', run: node('dev/scripts/stale-specs.mjs'), say: 'look for names the app no longer has (bring them to its own; node dev/scripts/stale-specs.mjs says them)' },
 ];

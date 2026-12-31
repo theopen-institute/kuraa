@@ -1,34 +1,64 @@
-// Comments told while Kuraa is not in front (0391: the `comments` notice): from what comes in from another device (a
-// merge), someone else's comment on a document of yours, or their reply to a comment of yours. A document is yours
-// where you have worked on it on this device (its edits saved here, remembered) or have comments on it yourself; a
-// comment is yours where it is in your own file (0136), never by the name written in it.
-import type { WorkspaceContext, Notice } from '@kuraa-writer/host-kit';
-import { aboutOf, annotationsDocOf, creatorOf, EXTENSION, kindOf, readPage, SUFFIX, textOf, type Item } from '@kuraa-writer/annotations/contract';
+// Comments for you, as notifications (1113 §2, step 5; before it a notice said once, 0391): from what comes in from
+// another device (a merge), someone else's comment on a document of yours, or their reply to a comment of yours, each
+// raised into the device's list as what happened: its key the comment's own id and its time the comment's, so every
+// device of yours works out the same one, and what you saw or dismissed on one is so on all. A comment taken back is
+// withdrawn. A document is yours where you have worked on it on this device (its edits saved here, remembered) or
+// have comments on it yourself; a comment is yours where it is in your own file (0136), never by the name written
+// in it. The list shows them under their document; the system says the newest for a document where Kuraa is not in
+// front (the hub tells what is new to the notices' listeners).
+import type { NotificationGiven, WorkspaceContext } from '@kuraa-writer/host-kit';
+import { aboutOf, annotationsDocOf, creatorOf, EXTENSION, findPassage, kindOf, readPage, SUFFIX, textForFinding, textOf, type Item } from '@kuraa-writer/annotations/contract';
 import { ownerOf } from '@kuraa-writer/host-kit';
 
 /** Documents worked on here, remembered for this (the feature's store): the newest last, at most this many. */
 const MINE_MOST = 500;
 const MINE = 'notice-documents';
 
-/** What a document's new comments say, as one notice: who, how many, the first's words. */
-export interface NewOnDocument {
-  doc: string;
-  /** Replies to yours, and comments by others on a document of yours; each by the name written in it. */
-  replies: { by: string; text: string }[];
-  comments: { by: string; text: string }[];
+/** A comment's key in the list, from its id (`urn:uuid:…`): what a key may not hold made a hyphen. */
+export function keyOf(id: string): string {
+  return `c/${id.replace(/^urn:uuid:/, '').replace(/[^A-Za-z0-9._:@/-]/g, '-')}`.slice(0, 200);
 }
 
-/** The notice for a document's new comments and replies, or null where there are none for you. */
-export function noticeFor(n: NewOnDocument): Notice | null {
-  const name = n.doc.slice(n.doc.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '') || n.doc;
-  const first = n.replies[0] ?? n.comments[0];
-  if (!first) return null;
-  const count = n.replies.length + n.comments.length;
-  const who = first.by || 'Someone';
-  const title =
-    count > 1 ? `${count} new comments on ${name}` : n.replies.length ? `${who} replied to your comment on ${name}` : `${who} commented on ${name}`;
-  const words = first.text.trim();
-  return { kind: 'comments', title, ...(words ? { body: words.length > 300 ? `${words.slice(0, 299)}…` : words } : {}), path: n.doc, tag: `comments:${n.doc}` };
+/** A place in a document's text as a search match says one (page-kit's `MatchTarget`): its line and the words there. */
+export interface Place {
+  line: number;
+  at: number;
+  query: string;
+  caseSensitive: boolean;
+}
+
+/**
+ * A range of a document's text as a place to open it at: its line (from 1), where it starts there, and its words as far
+ * as the line goes, found again in the document as it is then, so text changed before it meanwhile does not move it.
+ * Null for a range of no words.
+ */
+export function placeIn(text: string, range: { from: number; to: number }): Place | null {
+  const start = text.lastIndexOf('\n', range.from - 1) + 1;
+  const query = text.slice(range.from, range.to).split('\n')[0]!;
+  if (!query.trim()) return null;
+  return { line: text.slice(0, start).split('\n').length, at: range.from - start, query, caseSensitive: true };
+}
+
+/**
+ * The notification for someone's comment on a document of yours, or their reply to a comment of yours: who and on
+ * what, its words, the document it opens, whose it is (`owner`: the person whose file it is in, 0136), and when it
+ * was made, as the comment says; `now` only where it says no time. `place`: its passage in the document's text as it
+ * was found when this was worked out (`placeIn`), which the list's row opens the document at.
+ */
+export function notificationFor(doc: string, item: Item, what: 'reply' | 'comment', owner: string | null, now: number, place: Place | null = null): NotificationGiven {
+  const name = doc.slice(doc.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '') || doc;
+  const who = creatorOf(item) || 'Someone';
+  const words = textOf(item).trim();
+  const made = Date.parse(String(item.created ?? ''));
+  return {
+    key: keyOf(String(item.id)),
+    kind: 'comments',
+    at: Number.isFinite(made) && made > 0 ? made : now,
+    title: what === 'reply' ? `${who} replied to your comment on ${name}` : `${who} commented on ${name}`,
+    ...(words ? { body: words.length > 300 ? `${words.slice(0, 299)}…` : words } : {}),
+    about: { path: doc, ...(place ? { anchor: { ...place } } : {}) },
+    ...(owner ? { by: owner } : {}),
+  };
 }
 
 /** The items of `after` not in `before`, by id. */
@@ -37,7 +67,9 @@ export function added(before: readonly Item[], after: readonly Item[]): Item[] {
   return after.filter((i) => !had.has(String(i.id)));
 }
 
-/** Watch what comes in, and tell of others' comments and replies for you. Returns how to stop. */
+const said = (x: Item) => kindOf(x) === 'comment' || kindOf(x) === 'reply';
+
+/** Watch what comes in, and raise others' comments and replies for you. Returns how to stop. */
 export function watchComments(ctx: WorkspaceContext): () => void {
   let mine: string[] | null = null;
   const remembered = async () => (mine ??= ((await ctx.kept(MINE).json().catch(() => null)) as string[] | null) ?? []);
@@ -57,27 +89,38 @@ export function watchComments(ctx: WorkspaceContext): () => void {
     });
     if (!theirs.length) return;
     const before = await ctx.history.read(theirs.map((path) => ({ commit: from, path })));
-    const byDoc = new Map<string, NewOnDocument>();
     const worked = new Set(await remembered());
+    const raise: NotificationGiven[] = [];
+    const gone: string[] = [];
     for (const [i, p] of theirs.entries()) {
       const doc = annotationsDocOf(ctx, p)!;
-      const fresh = added(readPage(before[i] ?? null), readPage(await ctx.read(p))).filter((x) => kindOf(x) === 'comment' || kindOf(x) === 'reply');
+      const was = readPage(before[i] ?? null);
+      const now = readPage(await ctx.read(p));
+      // Taken back since (deleted there): no longer something that happened for you.
+      gone.push(...added(now, was).filter(said).map((x) => keyOf(String(x.id))));
+      const fresh = added(was, now).filter(said);
       if (!fresh.length) continue;
       const own = readPage(await ctx.read(ctx.companionOf(doc, { person: me, suffix: SUFFIX, extension: EXTENSION })));
       const ownIds = new Set(own.map((x) => String(x.id)));
       const yours = worked.has(doc) || own.length > 0;
-      const n = byDoc.get(doc) ?? { doc, replies: [], comments: [] };
+      // Where each is in the document, as its text is now: a comment's passage, a reply's the comment's it answers.
+      let text: Promise<string | null> | undefined;
+      const placeOf = async (of: Item | undefined) => {
+        const passage = of ? aboutOf(of) : null;
+        if (passage?.kind !== 'passage') return null;
+        const docText = await (text ??= textForFinding(ctx, doc).catch(() => null));
+        const found = docText === null ? null : findPassage(docText, passage);
+        return found ? placeIn(docText!, found) : null;
+      };
       for (const x of fresh) {
         const about = aboutOf(x);
-        if (kindOf(x) === 'reply' && about?.kind === 'annotation' && ownIds.has(about.id)) n.replies.push({ by: creatorOf(x), text: textOf(x) });
-        else if (kindOf(x) === 'comment' && yours) n.comments.push({ by: creatorOf(x), text: textOf(x) });
+        if (kindOf(x) === 'reply' && about?.kind === 'annotation' && ownIds.has(about.id)) raise.push(notificationFor(doc, x, 'reply', ownerOf(p), Date.now(), await placeOf(own.find((o) => String(o.id) === about.id))));
+        else if (kindOf(x) === 'comment' && yours) raise.push(notificationFor(doc, x, 'comment', ownerOf(p), Date.now(), await placeOf(x)));
       }
-      byDoc.set(doc, n);
     }
-    for (const n of byDoc.values()) {
-      const notice = noticeFor(n);
-      if (notice) ctx.notice(notice);
-    }
+    // All of them together, the oldest first: the hub tells the newest for each document, once.
+    for (const key of gone) ctx.notifications.withdraw(key);
+    for (const n of raise.sort((a, b) => (a.at ?? 0) - (b.at ?? 0))) ctx.notifications.raise(n);
   });
   return () => {
     stopSave();

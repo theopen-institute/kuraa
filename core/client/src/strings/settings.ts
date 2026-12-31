@@ -533,6 +533,8 @@ export const settingsStrings = {
       withIt: 'With it',
       whereOn: 'Where it is on',
       settings: 'Settings',
+      /** Its kinds of notification, a switch each (1114 §7). */
+      notifications: 'Notifications',
       keys: 'Your keys',
       thisComputer: 'On this computer',
       noLevel: 'Always on where this host has it.',
@@ -777,6 +779,7 @@ export const settingsStrings = {
       'workspaces.edit': 'change files in your workspaces on this device',
   'you.styles': 'keep export styles as your own, offered in every workspace of yours',
       notify: 'tell you things',
+      'notifications.read': 'read your notifications, of every workspace on this device',
       network: 'reach the internet',
       'server.web': 'answer at the server’s web address, with no one signed in',
       'server.requests': 'answer what the server’s people ask of it from their computers',

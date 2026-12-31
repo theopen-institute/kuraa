@@ -58,6 +58,9 @@ import { errorKindOf, GONE, TakenElsewhere, WorkspaceTable } from './hub-workspa
 import { hubProfile, type HubProfile } from './hub-profile.js';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { Notices } from './notices.js';
+import type { NotificationList } from './notificationList.js';
+import { RECOVERY_KEY, SERVER_NEWER, recoveryCondition, serverNewerCondition } from './host-conditions.js';
+import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
 import { HubReports } from './hub-reports.js';
@@ -107,6 +110,8 @@ import { carriedFromSaid, carryDevice, carryHolder } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, tokensAtOf, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
+import { sealKeys } from './settingsRing.js';
+import type { FeatureNotifications } from '@kuraa-writer/host-kit';
 import { readEveryKept } from './credentialed.js';
 import { keyStorePrefix, useKeyStore } from './credentials.js';
 import { errorBody, errorStatus } from './error-kinds.js';
@@ -169,7 +174,14 @@ export class Hub implements HubServed, HubParts {
   /** Its workspaces (hub-workspaces.ts): the list and its file, and what it knows of each, by id. */
   private readonly table = new WorkspaceTable({
     registry: () => (this.profile.oneFolder ? null : this.registry),
-    told: (change) => void this.here.tell(change),
+    told: (change) => {
+      // Closed: what was true there is no longer known to be (1113 §2). Opened: what was made of its notifications on
+      // your other devices can be told apart now (§3).
+      if (change.kind === 'closed') this.services.workspaceClosed(change.workspace);
+      else this.services.carryRead();
+      void this.here.tell(change);
+    },
+    dropped: (id) => this.services.workspaceClosed(id, { gone: true }),
     log: (m) => this.log(m),
   });
   /** The workspaces' hosts open now, by id (the table's). */
@@ -308,7 +320,7 @@ export class Hub implements HubServed, HubParts {
       early: (id) => this.table.earlyOf(id), whenEarly: (id) => this.table.whenEarly(id), shown: (id) => this.noteShown(id),
     });
     this.person = new HubPerson({
-      o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
+      o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, recoverySeen: (state) => this.recoverySeen(state), you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
       peerOptions: () => this.peerOptions(), opaque: () => this.opaque, deviceName: () => this.device.deviceName(), rootFollowsPerson: () => this.rootFollowsPerson(), log: (m) => this.log(m),
       accountServer: () => void this.giving.accountServer.run(),
       keptBy: async (workspace) => {
@@ -335,7 +347,7 @@ export class Hub implements HubServed, HubParts {
       defaultRoot: () => this.defaultRoot(), canAdd: () => this.canAdd, reconfigure: () => this.reconfigure(),
     });
     this.device = new DeviceSettings({
-      o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), optionsGiven: () => this.optionsGiven, log: (m) => this.log(m),
+      o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), interruptsChanged: () => this.services.countNew(), optionsGiven: () => this.optionsGiven, log: (m) => this.log(m),
     });
     this.reports = new HubReports({
       logs: o.logs ?? [], stops: o.reportStops === true, personFile: this.personFile, you: () => this.yoursSet(),
@@ -361,8 +373,13 @@ export class Hub implements HubServed, HubParts {
     if (this.profile.hasPerson) identityUnderApp(!!o.platform);
     this.services = new DeviceServices({
       o, profile: this.profile, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
-      list: () => this.list(), runsHere: (id) => this.device.runsHere(id), onForYou: (id) => this.device.onForYou(id, this.o.you ? this.choices : null), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
+      list: () => this.list(), runsHere: (id) => this.device.runsHere(id), interrupts: () => this.device.interrupts(), onForYou: (id) => this.device.onForYou(id, this.o.you ? this.choices : null), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
       yourServers: () => this.giving.yourServers(),
+      ownIds: async () => new Map((await this.nodes.held()).map((h) => [h.entry.id, h.workspace])),
+      settingsKeys: async () => {
+        const seal = (await this.settingsKeys?.sealKeyNow()) ?? null;
+        return seal && { seal, open: [seal, ...(await sealKeys(this.personFile)).filter((k) => !k.equals(seal))] };
+      },
     });
     this.notices = this.services.notices;
     // This person's choices, kept apart from other people's hubs' on the device's one budget (0831).
@@ -422,6 +439,34 @@ export class Hub implements HubServed, HubParts {
    * System notifications component), which decide what becomes a notification.
    */
   readonly notices: Notices;
+
+  /** Your recovery key on this device only (0949): a condition of the core's, of no workspace, while it is so. */
+  private recoverySeen(state: 'here' | 'saved' | 'missing' | null): void {
+    if (!this.notifications) return;
+    const core = this.services.core(null);
+    if (state === 'here') core.raise(recoveryCondition());
+    else core.withdraw(RECOVERY_KEY);
+  }
+
+  /** The device's list of notifications (1113 §1), raised into by the core and the components; none on a server. */
+  get notifications(): NotificationList | null {
+    return this.services.notifications;
+  }
+
+  /** The list as its person's pages are given it: none of a kind they turned off (1114 §7). */
+  listedNotifications(): Promise<NotificationListed[]> {
+    return this.services.listedNotifications();
+  }
+
+  /** The core's own notifications (1113 §5), of a workspace (by its id here) or of none (null). */
+  coreNotifications(workspace: string | null): FeatureNotifications {
+    return this.services.core(workspace);
+  }
+
+  /** A button of a notification's pressed: those who raised it told. */
+  answerNotification(key: string, action: string): Promise<'answered' | 'gone' | 'unanswered'> {
+    return this.services.answerNotification(key, action);
+  }
 
   /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
   notice(n: unknown): void {
@@ -627,6 +672,12 @@ export class Hub implements HubServed, HubParts {
     // The environments loaded, so that a setting naming one no longer there is passed over; and what each engine and
     // environment is from, for its component's options.
     if (this.o.settings || this.renderPage || Object.keys(this.optionsGiven).length) await this.components.loadComponents();
+    // The notifications kept from before (1113 §3), before any workspace opens and raises its own.
+    await this.services.loadNotifications();
+    // Your recovery key, where it is on this device only: said from the start, and as it is read again.
+    if (this.profile.hasPerson && this.notifications) {
+      void this.keys.readPerson().then(async (p) => this.recoverySeen(p ? await this.keys.recoveryState() : null)).catch(() => undefined);
+    }
     if (this.o.folder) {
       const name = basename(this.root);
       // One folder: no list to save.
@@ -677,6 +728,8 @@ export class Hub implements HubServed, HubParts {
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
         // What it writes signed by this computer, and taken only where a key of yours said it (0661, 0673).
         said: { signing: () => this.keys.signingKey(), mine: () => this.person.yourKeysNow(), cut: () => this.person.yourKeysCut(), leftBehind: () => this.person.leftBehindHere(), startingAgain: () => this.person.startingAgain, person: this.personFile },
+        // What you made of your notifications on your other devices (1113 §3), taken in as their files come.
+        moved: () => this.services.carryRead(),
         // Every page of every workspace told at once, for it to ask again (0204's feed).
         changed: () => {
           for (const h of this.hosts.values()) {
@@ -685,6 +738,8 @@ export class Hub implements HubServed, HubParts {
           }
           // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
+          // What you made of your notifications on your other devices (1113 §3), taken in; this device's written.
+          this.services.carryRead();
           // Only read here (0582): what follows changes things, which the process keeping your settings does.
           if (!this.you?.host) return;
           // A lost identity's place taken on this device (0752): what is yours carried over from it, once.
@@ -744,6 +799,13 @@ export class Hub implements HubServed, HubParts {
         log: (m) => this.log(m),
       });
       this.servers = new YourServers({
+        // A server you run that could be updated: a condition of the core's while it says so (1113 §5).
+        newerSaid: (server, newer) => {
+          if (!this.notifications) return;
+          const core = this.services.core(null);
+          if (newer) core.raise(serverNewerCondition(server, newer));
+          else core.withdraw(`${SERVER_NEWER}${server.key}`);
+        },
         store: () => (you.host ? you : null),
         person: () => personOf(this.peerOptions(), this.keys),
         keys: this.keys,
@@ -1193,6 +1255,8 @@ export class Hub implements HubServed, HubParts {
         ...(hostOptions.invites ? { invites: { ...hostOptions.invites, peers: { ...hostOptions.invites.peers, ...chosen } } } : {}),
         // What the person may want to hear of while Kuraa is not in front (0391, 0628), of this workspace.
         notice: (event) => void this.notices.tell({ ...event, workspace: e.id }).catch((err: Error) => this.log(`[${e.id}] a notice could not be said: ${err.message}`)),
+        // What its parts raise, kept in the device's list as this workspace's (1113).
+        notifications: this.services.notificationsOf(e.id),
         // A server's (0099): nothing edits its folders.
         ...(this.profile.watchesFiles ? {} : { watchFiles: false }),
         // A server's (0099): an access code of its own, told to no one (nothing is passed to it: headless).
@@ -1963,6 +2027,8 @@ export class Hub implements HubServed, HubParts {
     this.screen.release();
     await parts.time('workspaces still opening', this.opened());
     await parts.time('your identity being named', this.person.naming);
+    // While your settings' store is still open.
+    await parts.time('what you saw of your notifications', this.services.flushRead());
     const saves: Promise<void>[] = [];
     const stops = [...this.hosts.entries()].map(([id, h]) => {
       let saved!: () => void;
@@ -1981,6 +2047,7 @@ export class Hub implements HubServed, HubParts {
       'its workspaces',
       Promise.all([...stops, this.you?.close({ quitting: o.quitting }).catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`)), this.servers?.close()]),
     );
+    await parts.time('its notifications', this.services.flushNotifications());
     // A save of the list no one waited for (a workspace renamed): written now, not over the list of a hub started after.
     await parts.time('its list being saved', this.table.saved());
     this.log(`stopped in ${Date.now() - began} ms${o.quitting ? ', quitting' : ''}${parts.said()}`);

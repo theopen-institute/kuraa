@@ -20,9 +20,9 @@
 // go to: no documents of the set's, so without fields, and neither filtered nor sorted among them.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
+import { servicePoint } from '@kuraa-writer/feature-kit';
 import { buildTree, placeName, shownName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
-import { DETAILS_FIELDS } from '@kuraa-writer/details/contract';
 import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
 import { openChoiceOf, openChoices } from './opens.js';
 import { arranged, columnsOf, moved, useArranging } from './arrange.js';
@@ -540,6 +540,11 @@ function updateColumns(p: { properties?: Property[]; titleAt?: number; body?: bo
   const as = { ...(gone(s.board) ? { board: null } : {}), ...(gone(s.calendar) ? { calendar: null } : {}) };
   change({ ...(p.properties ? { properties: p.properties } : {}), ...as, list });
 }
+/**
+ * Document details' service (`details.fields`), as much of it as is asked here: by its name, as Document details is made
+ * with a set's properties, so a set's cannot be made with it (the kits are built one after another).
+ */
+const DETAILS_FIELDS = servicePoint<{ names(): { [key: string]: string } }>('details.fields', 1);
 /** What Document details calls a header's field here (1118), for a column made of one: `label` added as POV, where that is its name. */
 const nameOfField = (key: string) => ctx.service(DETAILS_FIELDS)?.names()[key] ?? null;
 const sortName = computed(() => {

@@ -23,7 +23,10 @@ export const POINTS = Object.freeze({
   // newest at most (`FeatureHistory.log`'s `max`, 1000 K10). 6.8: the workspace's name (`workspaceName`).
   // 6.9: a converted file's comments' replies, and whether a thread is resolved (`ConvertedFile`). 6.10: a file's fields
   // wherever it keeps them (`fields`, 1115).
-  'kuraa.host': '6.10', // service point
+  // 6.11: a notice's kind is one its manifest declares (`notices.kinds`, 1113 §4), any id of its own in place of the
+  // four of before; one it does not declare is refused. And a notification raised into the device's list and withdrawn,
+  // its buttons answered (`notifications`, 1113 §2).
+  'kuraa.host': '6.11', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
   // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,
@@ -81,7 +84,11 @@ export const POINTS = Object.freeze({
   'kuraa.git-sites': '1.2', // contribution point, passed on by kuraa.backups (now().kinds)
   // What the hub tells of for the person to hear while Kuraa is not in front (0628): a notice said, a render or run done,
   // the open workspaces' sync; the listeners a device's features contribute decide what becomes a notification.
-  'kuraa.notices': '1.0', // contribution point
+  // 1.1: a notice said comes with its kind as declared (`declared`, 1113 §4): its label, and whether it is off until
+  // turned on.
+  // 1.2: what a notice told of is over (`over`: taken away from what the system shows); sync trouble is a notice said
+  // once it has lasted (1114 §3), no event of its own.
+  'kuraa.notices': '1.2', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

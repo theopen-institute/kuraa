@@ -25,7 +25,7 @@ export interface ForApiOptions {
  * `value`: what `ask` answers of the api shown now (a host's, the hub's), as `what` (`empty()` until it has, or where
  * it does not, or where there is no api: null); `load()` asks again; with `pollMs`, asked again that often while shown;
  * `error`: why the last asking failed, until one does not; `set`: an answer put in place, as a change made here
- * returned it.
+ * returned it; `known`: whether there is an answer yet (`value` is not `empty()` for want of one).
  */
 export function useForApi<T, A extends object = HostApi>(what: MaybeRefOrGetter<string>, api: MaybeRefOrGetter<A | null>, ask: (api: A) => Promise<T>, empty: () => T, o: ForApiOptions = {}) {
   const client = useQueryClient();
@@ -49,6 +49,7 @@ export function useForApi<T, A extends object = HostApi>(what: MaybeRefOrGetter<
   const value = computed<T>(() => (q.data.value === undefined ? empty() : q.data.value));
   return {
     value,
+    known: computed(() => q.data.value !== undefined),
     error: q.error,
     load: async () => {
       if (enabled.value) await q.refetch();

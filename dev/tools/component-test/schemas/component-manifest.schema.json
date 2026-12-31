@@ -56,6 +56,42 @@
       "type": "string",
       "pattern": "^[a-z][a-z-]{0,39}$"
     },
+    "notices": {
+      "description": "The kinds of notice its features say (1113 §4), each the person’s to turn off: { \"kinds\": [{ \"id\": \"acme.cloud.synced\", \"label\": \"A sync finished\" }] }. An id is its feature’s, or that, a dot and a word; \"off\": true for a kind that is off until the person turns it on. A notice of a kind it does not declare is refused. With \"may\": [\"notify\"].",
+      "type": "object",
+      "properties": {
+        "kinds": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(?=.{1,80}$)[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "off": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "kinds"
+      ],
+      "additionalProperties": false
+    },
     "host": {
       "description": "Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.",
       "type": "string",
@@ -190,7 +226,7 @@
       },
       "examples": [
         {
-          "kuraa.host": "6.10"
+          "kuraa.host": "6.11"
         }
       ]
     },
@@ -236,6 +272,7 @@
           "workspaces.edit",
           "you.styles",
           "notify",
+          "notifications.read",
           "network",
           "server.web",
           "server.requests"

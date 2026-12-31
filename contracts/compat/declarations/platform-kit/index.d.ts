@@ -12,7 +12,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.popupMenus': "1.4";
     readonly 'platform.haptics': "1.0";
     readonly 'platform.device': "1.0";
-    readonly 'platform.notify': "1.3";
+    readonly 'platform.notify': "1.4";
     readonly 'platform.links': "1.0";
     readonly 'platform.searchIndex': "1.1";
     readonly 'platform.keyStore': "1.3";
@@ -455,6 +455,11 @@ interface NotifyService {
      * (0479), as it was shown. An app from before does nothing. @since platform.notify 1.3
      */
     withdraw?(tag: string, person?: string): Promise<void>;
+    /**
+     * The number on the app's icon (1114 §7): how many things are new; 0, none shown. Shown only where the person
+     * allows it, as the system has it. An app from before does nothing. @since platform.notify 1.4
+     */
+    badge?(count: number): Promise<void>;
 }
 
 /**

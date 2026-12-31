@@ -2,7 +2,7 @@
 // the second taking it from the first as the holder hands it with its vouch (0454), with no invite link.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -12,7 +12,9 @@ import { createPerson, personFile, readPerson, youOf, type Person } from '../src
 import { PersonKeys } from '../src/peers/personKeys.js';
 import { revokeKeyMessage } from '../src/peers/records.js';
 import { bootedAt } from '../src/processLock.js';
+import { randomBytes } from '../src/base/crypto.js';
 import { readSignedSince, signer } from '../src/settingsSigned.js';
+import { READ_DIR, READ_FILE, readFileText } from '../src/readCarried.js';
 import { YouKeeper } from '../src/youStore.js';
 import { changeServers, YOU_FILE } from '../src/you.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
@@ -357,8 +359,7 @@ describe('your settings’ workspace (0205)', () => {
     await until(async () => (await desktopAgain.read())?.name === 'Ada', 60_000, 'the desktop to take the laptop’s settings');
     expect((await desktopAgain.host!.host.peers!.node.identity.workspace())?.id).toBe(src.workspace.id);
     await until(async () => (await desktopAgain.read())?.editorsOff?.[0] === 'text', 20_000, 'what the desktop had filled in');
-    await until(() => !existsSync(`${desktopDir}.taking.json`), 20_000, 'nothing awaited any longer');
-    expect(desktopAgain.arriving).toBe(false);
+    await until(() => !existsSync(`${desktopDir}.taking.json`) && !desktopAgain.arriving, 20_000, 'nothing awaited any longer');
     // One a page changed as yours were awaited, sent once they are here: later than what the store put aside had (1093).
     expect((await desktopAgain.change([{ path: ['nameInFiles'], was: true, now: false }], { at: waiting })).nameInFiles).toBe(false);
   });
@@ -652,6 +653,60 @@ describe('your settings’ workspace (0205)', () => {
     const kept = JSON.parse(readFileSync(file, 'utf8')) as Record<string, { value: { by: string } }>;
     expect(names.map((n) => kept[`server:${n}`]!.value.by)).toEqual([hexOf(mine), hexOf(mine)]);
     expect(Object.keys((await k.servers())!).sort()).toEqual([...names].sort());
+  });
+
+  // 1113 §3: what you made of your notifications on a device, a file of its own in the store, signed by it.
+  it('keeps what you have seen of your notifications in a file of this device’s own, signed; one a server device writes not taken (1113)', async () => {
+    const folder = temp('kuraa-you-person-');
+    const ada = await createPerson('Ada', join(folder, 'person.json'));
+    const [mine, serverDevice] = [crypto.keyPair(), crypto.keyPair()];
+    let moved = 0;
+    const k = new YouKeeper({
+      keys: new PersonKeys(personFile()),
+      dir: join(temp('kuraa-you-read-'), 'you'),
+      peers: () => ({ bootstrap: testnet.bootstrap as never, signing: mine, person: ada, lan: false }),
+      types: standardTypes, timings: FAST, log: (m) => logged.push(m),
+      said: { signing: async () => mine, mine: async () => new Set([mine.publicKey.toString('hex')]), person: join(folder, 'person.json') },
+      moved: () => void moved++,
+    });
+    keepers.push(k);
+    // Not open yet: nothing read, nothing written.
+    const settingsKey = randomBytes(32);
+    const keys = { seal: settingsKey, open: [settingsKey] };
+    const at = Date.now();
+    expect(await k.readStates(keys.open)).toBeNull();
+    expect(await k.saveReadState({ 'core::update': { dismissed: at } }, keys)).toBe(false);
+    await k.start();
+    expect(await k.readStates(keys.open)).toEqual([]);
+    // Nothing made of anything yet: no file for it.
+    expect(await k.saveReadState({}, keys)).toBe(true);
+    expect(existsSync(join(k.host!.host.dir, READ_DIR))).toBe(false);
+    const read = { 'comments:ab12:c1': { seen: at - 20, dismissed: at - 10 }, 'core::update': { dismissed: at } };
+    expect(await k.saveReadState(read, keys)).toBe(true);
+    expect(await k.readStates(keys.open)).toEqual([read]);
+    // Not to be read without your settings key.
+    expect(await k.readStates([randomBytes(32)])).toEqual([]);
+    await until(() => moved > 0, 10_000, 'the store to say it moved');
+    const dir = k.host!.host.dir;
+    const log = () => new Git(dir).run(['log', '--format=%s']).then((r) => r.stdout.split('\n').filter((l) => l.includes('notifications')).length);
+    expect(await log()).toBe(1);
+    // The same again: nothing written.
+    expect(await k.saveReadState({ 'core::update': { dismissed: at }, 'comments:ab12:c1': { dismissed: at - 10, seen: at - 20 } }, keys)).toBe(true);
+    expect(await log()).toBe(1);
+    // What it cannot name now (a workspace whose folder is away) is not taken back: what it said before stays, and
+    // what is new is added.
+    expect(await k.saveReadState({ 'core::update': { dismissed: at }, 'core::other': { seen: at } }, keys)).toBe(true);
+    expect(await log()).toBe(2);
+    const all = { ...read, 'core::other': { seen: at } };
+    expect(await k.readStates(keys.open)).toEqual([all]);
+    // A server device keeps the store too: its own file, signed by its own key, is not one of yours; nor one it
+    // writes under this device's name.
+    const theirs = serverDevice.publicKey.toString('hex');
+    mkdirSync(join(dir, READ_DIR, theirs), { recursive: true });
+    writeFileSync(join(dir, READ_DIR, theirs, READ_FILE), readFileText({ 'comments:ab12:c2': { dismissed: 30 } }, serverDevice, 40, settingsKey));
+    expect(await k.readStates(keys.open)).toEqual([all]);
+    writeFileSync(join(dir, READ_DIR, mine.publicKey.toString('hex'), READ_FILE), readFileText({ 'comments:ab12:c2': { dismissed: 30 } }, serverDevice, 40, settingsKey));
+    expect(await k.readStates(keys.open)).toEqual([]);
   });
 
   // 0661: what is sealed in it, signed by the computer that wrote it; what a server device writes there not taken.

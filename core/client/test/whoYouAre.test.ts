@@ -163,23 +163,14 @@ describe('a name this browser kept alone (0637)', () => {
 });
 
 describe('your identity, made from your name (0038)', () => {
-  it('is made once the hub is known, not before, and its recovery key said to be here only (0949)', async () => {
+  it('is made once the hub is known, not before', async () => {
     const host = fakeHost(null);
     const p = start({ settings: as('Ada'), host: host.api, known: false });
     await settle();
     expect(host.state.made).toEqual([]);
-    p.askRecovery();
-    await settle();
-    expect(p.recoveryHere.value).toBe(false);
     p.hubKnown.value = true;
     await settle();
     expect(host.state.made).toEqual(['Ada']);
-    expect(p.recoveryHere.value).toBe(true);
-    // Saved elsewhere, and asked again.
-    host.state.identity = { recovery: 'saved' };
-    p.askRecovery();
-    await settle();
-    expect(p.recoveryHere.value).toBe(false);
   });
 
   it('is not made from a name changed while the host was asked', async () => {

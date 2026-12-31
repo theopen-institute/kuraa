@@ -11,7 +11,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import { KURAA_FILE_MARKS, type Page, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type WayToOpen, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type FormatsService, type RunInfo } from '@kuraa-writer/page-kit';
 import { guarded, HOST_SLOT_POINTS, isDeviceSlot, pointOwner, isWorkspaceSlot, type Contributed, type ContributionPoint, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { type SyncStateService } from '@kuraa-writer/page-kit';
+import { type PageNotificationsService, type SyncStateService } from '@kuraa-writer/page-kit';
 import type { KeyOwner } from './commands.js';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi } from './api.js';
@@ -167,6 +167,8 @@ export interface FeatureHostOptions {
   platform?(): Platform;
   /** How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`); none where not given (a test's). */
   syncState?(): SyncStateService | null;
+  /** The device's notifications (1114 §2: `kuraa.page.notifications`); none where not given (a test's). */
+  notifications?(): PageNotificationsService | null;
   /** Documents' rooms (0423 §4: `kuraa.rooms`), the core's, as a page part is given them; none where not given (a test's). */
   rooms?(): RoomsService | null;
   /** What a document's format does in an editor, and block renderers (0423 §4: `kuraa.formats`, `kuraa.blocks`). */
@@ -290,6 +292,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     shownView: () => o.shownView?.() ?? null,
     platform: () => o.platform?.() ?? NO_PLATFORM,
     syncState: () => o.syncState?.() ?? null,
+    notifications: () => o.notifications?.() ?? null,
     rooms: () => o.rooms?.() ?? null,
     formats: () => o.formatsService?.() ?? null,
     blocks: () => o.blocksService?.() ?? null,

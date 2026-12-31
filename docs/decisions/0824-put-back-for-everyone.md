@@ -5,6 +5,10 @@ changes: [0821, 0822]
 ---
 # 0824 · Put back for everyone, and the bars tried in a browser
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1120](1120-others-comments-go-with-their-document.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-15), after 0821 to 0823; built.**
 
 ## Decided

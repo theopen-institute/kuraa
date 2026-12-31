@@ -179,7 +179,9 @@ test('a dropped folder merged into one of its name there: nothing written over, 
   expect(errors).toEqual([]);
 });
 
-test('⌘C on a row of the file list and ⌘V on a folder make a copy there, undone with ⌘Z (1111)', async ({ page }) => {
+test('⌘C on a row of the file list and ⌘V on a folder make a copy there, undone with ⌘Z (1111)', async ({ page, browserName }) => {
+  // With a window it keeps them (tried on 1.65's Firefox 159).
+  test.skip(browserName === 'firefox' && process.platform === 'linux', 'Firefox without a window, on Linux, keeps only text and HTML on its clipboard');
   const folder = `copied-${Date.now().toString(36)}`;
   write(`${folder}/notes.md`, '---\ntitle: Notes\n---\n\nThe tide was out.\n');
   write(`${folder}/later/index.txt`, 'Later\n');

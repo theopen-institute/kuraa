@@ -5,6 +5,10 @@ changes: [0082, 0343, 0791]
 ---
 # 0987 · Codes on a phone as comments are, and a selection that leaves the margin alone
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1121](1121-nothing-moves-as-it-opens.md).
+<!-- /made -->
+
 Changes [0791](0791-the-texts-right-click-menu.md)'s ＋ in the margin (none on a touch screen),
 [0343](0343-small-screens-and-touch.md)'s marks in a narrow pane, and [0082](0082-annotations.md)'s codes as tags in
 the margin (on a narrow pane, marks and a card).

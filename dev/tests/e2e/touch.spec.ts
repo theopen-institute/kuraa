@@ -1508,3 +1508,38 @@ test('a document in a peek on a phone (1006): its bar\'s × under a finger, no w
   await draw(420);
   await expect(peek).toBeHidden();
 });
+
+test('the margin\'s room is there from the first while Annotations is on (1121): the preview, the live editor and a document with no mark are as wide; off, the room is the text\'s', async ({ page }) => {
+  const by = { name: 'Toucher', email: 't@example.org', color: '#3366aa' };
+  const turn = async (on: boolean) => expect((await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on, by }) })).status).toBe(200);
+  const id = Date.now().toString(36);
+  const path = `room-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Room ${id}\n---\n\nAfter the flood, I never trusted the council again.\n` }) })).status).toBe(201);
+  const room = (mount: Locator) => mount.evaluate((e) => getComputedStyle(e).paddingRight);
+  const live = page.locator('.editor-scroll:not(.editor-preview) > .editor-mount');
+  await turn(true);
+  try {
+    // The host slow to give the room: held back here until released, the preview shown meanwhile.
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route('**/api/rooms?**', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+    await page.getByTestId('show-navigation').tap();
+    await page.getByTestId(`file:${path}`).tap();
+    const previewed = page.getByTestId('editor-preview');
+    await expect(previewed).toContainText('After the flood');
+    const before = await room(previewed.locator('.editor-mount'));
+    expect(parseFloat(before)).toBeGreaterThan(30);
+    release();
+    await expect(previewed).toHaveCount(0);
+    await expect(page.getByTestId('feature-mark')).toHaveCount(0);
+    expect(await room(live)).toBe(before);
+    await turn(false);
+    await expect.poll(async () => parseFloat(await room(live))).toBeLessThan(30);
+  } finally {
+    await turn(false);
+  }
+});

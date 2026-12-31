@@ -293,6 +293,11 @@ const stopContributions = props.ctx.onContributions(() => void contributed.value
 onBeforeUnmount(stopContributions);
 /** What each component adds to the document (0082: plugins, the margin, actions on a selection), by its feature's id. */
 const editorPlugins = () => props.ctx.contributions(EDITOR_PLUGINS);
+/** A component in use marks the margin (editor.plugins 1.5): its room kept in a narrow pane, over the preview as over the live editor. */
+const marginKept = computed(() => {
+  void contributed.value;
+  return editorPlugins().some(({ value }) => value.marksMargin === true);
+});
 const underParts = computed(() => {
   void contributed.value;
   return props.ctx.contributions(EDITOR_UNDER_TITLE);
@@ -1646,7 +1651,7 @@ watch([() => showSource.value, view], ([showSource, v], [, had], onCleanup) => {
   <div :class="['editor-pane', { 'editor-embedded': embedded }]">
     <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
     <div v-if="loading && !error && !previewShown && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
-    <div v-if="previewShown" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview" @scroll.passive="previewScroll" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
+    <div v-if="previewShown" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-margin-kept': marginKept, 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview" @scroll.passive="previewScroll" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
       <div ref="previewBand" class="editor-over-title-at" />
       <ReadOnlyDoc ref="previewDoc" :text="preview!" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :contributions="formatContributions" :questions="questions" :editable="previewEditable" :typing="previewTyping" :rows="titleRows()" @drawn="previewDrawn" @changed="previewTick++" />
     </div>
@@ -1656,7 +1661,7 @@ watch([() => showSource.value, view], ([showSource, v], [, had], onCleanup) => {
     </Teleport>
     <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
     <div v-show="view && !showSource" ref="overs" class="editor-overs" />
-    <div v-show="!showSource && !previewShown" ref="scroller" :class="['editor-scroll', { 'editor-margin-tags': marginTags, 'editor-margin-marks': margin.length > 0, 'editor-under-bar': topBarShown }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown" @contextmenu="onTextMenu">
+    <div v-show="!showSource && !previewShown" ref="scroller" :class="['editor-scroll', { 'editor-margin-tags': marginTags, 'editor-margin-marks': margin.length > 0, 'editor-margin-kept': marginKept, 'editor-under-bar': topBarShown }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown" @contextmenu="onTextMenu">
       <div ref="liveBand" class="editor-over-title-at" />
       <div ref="mount" :class="frame.type.lines ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
       <div v-if="dropCaret" class="editor-drop-caret" :style="{ top: `${dropCaret.top}px`, left: `${dropCaret.left}px`, height: `${dropCaret.height}px` }" data-testid="drop-caret" />

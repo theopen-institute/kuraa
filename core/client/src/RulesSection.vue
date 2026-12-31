@@ -46,7 +46,9 @@ async function load() {
     rules.value = null;
   }
 }
-onMounted(load);
+/** Not yet read, whether there are any to show (1121). */
+const waiting = ref(true);
+onMounted(() => load().finally(() => (waiting.value = false)));
 
 /** Everyone a rule may name: the admins, each group, each person. */
 const choices = computed(() => [
@@ -91,6 +93,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
 </script>
 
 <template>
+  <span v-if="waiting" hidden data-waiting />
   <template v-if="rules && people?.founded">
   <section class="menu-section" data-testid="rules">
     <h3>{{ S.rules.title }}<HelpTip :text="S.rules.about" :about="S.rules.title" /></h3>

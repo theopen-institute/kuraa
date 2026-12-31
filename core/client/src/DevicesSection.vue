@@ -43,7 +43,7 @@ const props = defineProps<{
  */
 const emit = defineEmits<{ invite: []; open: [who: Who]; removal: [op: string]; you: []; rejoin: []; switch: [id: string] }>();
 // The people and their computers, read every 3 s while shown (polling.ts).
-const { info, load } = usePeers(() => props.api);
+const { info, load, known } = usePeers(() => props.api);
 // Busy while something is done, what went wrong said, the people read again after (actions.ts).
 const { busy, error, act } = useAction(load);
 
@@ -143,7 +143,7 @@ const noContact = (i: Info) =>
 
 <template>
   <!-- Not known yet (the workspace still opening): its place held and said, not a section that looked empty. -->
-  <section v-if="info === null" class="menu-section" data-testid="devices-loading">
+  <section v-if="info === null" class="menu-section" :data-waiting="known ? undefined : ''" data-testid="devices-loading">
     <h3>{{ S.people.title }}</h3>
     <p class="muted">{{ S.common.loading }}</p>
   </section>

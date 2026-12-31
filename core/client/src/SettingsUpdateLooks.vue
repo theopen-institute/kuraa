@@ -17,11 +17,13 @@ const props = defineProps<{
 
 const looks = shallowRef<UpdateLooks | null>(null);
 const failed = shallowRef('');
+/** Not yet answered (1121). */
+const waiting = shallowRef(true);
 watch(() => props.hub, (hub) => {
   looks.value = null;
   hub.thisDevice.updateLooks().then((l) => {
     if (hub === props.hub) looks.value = l;
-  }, () => undefined);
+  }, () => undefined).finally(() => (waiting.value = false));
 }, { immediate: true });
 
 async function choose(box: HTMLInputElement): Promise<void> {
@@ -37,6 +39,7 @@ async function choose(box: HTMLInputElement): Promise<void> {
 </script>
 
 <template>
+  <span v-if="waiting" hidden data-waiting />
   <fieldset v-if="looks && (app || looks.components)" class="settings-part pref-group" data-testid="pref-update-looks">
     <label class="pref-check">
       <input type="checkbox" :checked="looks.on" data-testid="pref-look-for-updates" @change="choose($event.target as HTMLInputElement)">

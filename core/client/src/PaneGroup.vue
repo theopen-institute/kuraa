@@ -24,6 +24,8 @@ import type { ShownTab } from './TabStrip.vue';
 import type { WrittenAhead } from './writingAhead.js';
 import ErrorBanner from './ErrorBanner.vue';
 import DocumentCrumbs from './DocumentCrumbs.vue';
+import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
+import { contributedTo } from './pointsInUse.js';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import AccessBar from './AccessBar.vue';
@@ -174,6 +176,8 @@ const viewReady = computed(() => !!props.app.documentView(props.v.id));
 
 /** What is written in its document before it is there (1036): its field has the focus as it comes. */
 const ahead = computed(() => props.app.aheadIn(props.v.id));
+/** A component in use marks the margin: a phone's text leaves it room (1121), a document still being made too. */
+const marginKept = computed(() => contributedTo(props.app.features, EDITOR_PLUGINS).some(({ value }) => value.marksMargin === true));
 /** As it is in the page: a ref's function is called before that, when it cannot have the focus yet. */
 const vTakeFocus = { mounted: (el: HTMLElement) => el.focus({ preventScroll: true }) };
 
@@ -286,7 +290,7 @@ onBeforeUnmount(() => gripDown?.());
       </nav>
       <!-- A document still being made (1016): its title, where the document will be, and its text, typed from the start
            (1036); there until its editor has it, over it as it opens. -->
-      <div v-if="ahead" :key="ahead.id" class="pane-making" :class="{ 'bar-to-come': app.formatBar }" role="group" :aria-label="S.panes.making(ahead.title)" data-testid="pane-making">
+      <div v-if="ahead" :key="ahead.id" class="pane-making" :class="{ 'bar-to-come': app.formatBar, 'margin-kept': marginKept }" role="group" :aria-label="S.panes.making(ahead.title)" data-testid="pane-making">
         <div class="pane-making-page">
           <h1 class="pane-making-title">{{ ahead.title }}</h1>
           <textarea v-take-focus v-model="ahead.words" class="pane-making-text" rows="1" :aria-label="ahead.title" data-testid="pane-making-text" @compositionstart="ahead.composing = true" @compositionend="ahead.composing = false" />

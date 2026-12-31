@@ -204,8 +204,11 @@ test('the first run signs you in from another device of yours instead, with no i
   });
   // Your workspaces on your other devices (0376), listed in the same store; one copied here, as asked (0387).
   const copied: string[] = [];
+  // The key to the list comes a moment after your name has (1128): none at first, then all of it.
+  let askedYours = 0;
   await page.route('**/hub/api/yours', async (route) => {
     if (!identity) return route.fulfill({ status: 404, json: { error: 'no settings of yours here' } });
+    if (!askedYours++) return route.fulfill({ json: { workspaces: [] } });
     await route.fulfill({ json: { workspaces: [{ id: 'grant', name: 'Grant', on: ['Ada’s MacBook'] }, { id: 'novel', name: 'Novel', on: ['Ada’s MacBook', 'Ada’s iPhone'] }] } });
   });
   await page.route('**/hub/api/yours/*', async (route) => {

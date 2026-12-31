@@ -397,6 +397,38 @@ describe('what the review of the host found', () => {
     expect(readdirSync(dir).filter((f) => f.includes('.outside-'))).toEqual([]);
   });
 
+  it('a letter typed just as a change from elsewhere comes to the passage being typed in stays (1125)', async () => {
+    await start();
+    const host = running.host;
+    const c = await connect('notes.md');
+    const ref = elsewhere((clone) => writeFileSync(join(clone, 'notes.md'), NOTES.replace('Light rain all morning.', 'Heavy rain all morning, and wind.')));
+    const merge = host.merge.bind(host);
+    host.merge = async (x, y, space) => {
+      c.write(insertAt(c.read(), 'Light rain', 'No more than '));
+      await until(() => !!host.roomText(record().room)?.includes('No more than Light rain'), 5000, 'the edit to reach the host');
+      return merge(x, y, space);
+    };
+    // Typed on while the host looks up whose change it is: the text was read before, and is made into the room after.
+    const outside = (host as unknown as { outside: { committedBy: (path: string, text: string) => Promise<unknown> } }).outside;
+    const committedBy = outside.committedBy.bind(outside);
+    let typed = false;
+    outside.committedBy = async (path, text) => {
+      if (!typed) {
+        typed = true;
+        c.write(insertAt(c.read(), 'No more than', 'It was '));
+        await until(() => !!host.roomText(record().room)?.includes('It was No more than'), 5000, 'typed on');
+      }
+      return committedBy(path, text);
+    };
+    await bring(ref);
+    expect(typed).toBe(true);
+    await until(() => git(dir, 'status', '--porcelain') === '' && git(dir, 'show', 'HEAD:notes.md').includes('No more than'), 15_000, 'the room to be committed');
+    for (const text of [file(), pandocMarkdown.serialize(c.read())]) {
+      expect(text).toContain('It was No more than Light rain all morning.');
+      expect(text).toContain('Heavy rain all morning, and wind.');
+    }
+  });
+
   it('a change from elsewhere to the passage being typed in keeps both versions in the document, and sets no file aside', async () => {
     await start();
     const host = running.host;

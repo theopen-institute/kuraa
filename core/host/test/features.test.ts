@@ -648,6 +648,26 @@ describe('features', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
+  it('a mark written with its document and not committed as the host stopped is committed with it as it next starts, the document opened again at once (1125)', async () => {
+    await turn('marks', true);
+    await running.close();
+    const slow = { ...FAST, idleCommitMs: 60_000, maxCommitMs: 60_000 };
+    running = await startHost({ dir, timings: slow, features: [marksFeature], manifests: MARKS });
+    const c = await connect('notes.md');
+    mark(c, 'm1', 'tide');
+    await until(() => file(COMPANION)?.includes('m1') ?? false, 5_000, 'your mark written');
+    // Stopped before its commit: killed, as another program holding git has it.
+    writeFileSync(join(dir, '.git', 'index.lock'), '');
+    for (const x of clients.splice(0)) x.destroy();
+    await running.close();
+    rmSync(join(dir, '.git', 'index.lock'), { force: true });
+    expect(git(dir, 'status', '--porcelain', '-uall')).toContain(COMPANION);
+    running = await startHost({ dir, timings: slow, features: [marksFeature], manifests: MARKS });
+    await connect('notes.md');
+    await until(() => git(dir, 'status', '--porcelain', '-uall') === '', 10_000, 'your mark committed');
+    expect(git(dir, 'show', `HEAD:${COMPANION}`)).toContain('m1');
+  });
+
   it('deletes a folder with everyone’s own files in it (1120)', async () => {
     await turn('marks', true);
     mkdirSync(join(dir, 'field/notes.md.marks'), { recursive: true });

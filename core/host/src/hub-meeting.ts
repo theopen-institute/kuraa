@@ -19,7 +19,10 @@ export interface HubMeetingPort {
   log(m: string): void;
 }
 
-/** How often it looks at which workspaces the hub syncs: one may begin to (a link made, one joined) at any time. */
+/**
+ * How often it looks at its places besides: told as a workspace's people change and as one begins to sync (1126; refresh),
+ * so this is for what was not told, or could not be announced.
+ */
 const LOOK_MS = 60_000;
 
 export class HubMeeting {
@@ -27,8 +30,6 @@ export class HubMeeting {
   private starting: Promise<void> | null = null;
   private closed = false;
   private timer: ReturnType<typeof setInterval> | null = null;
-  /** The places last announced, as one string: announced again only where they change (the DHT is asked each time). */
-  private placed = '';
 
   constructor(private readonly p: HubMeetingPort) {}
 
@@ -40,17 +41,14 @@ export class HubMeeting {
     void this.refresh().catch((e: Error) => this.p.log(`meeting places: ${e.message}`));
   }
 
-  /** The places announced again where they changed; the listener started with the first of them. */
+  /** The places as they are now: those new announced (meeting.ts, refresh); the listener started with the first of them. */
   async refresh(): Promise<void> {
     if (this.closed) return;
-    const places = (await this.p.places().catch(() => [] as { workspace: string; backup: string }[])).map((p) => `${p.workspace}:${p.backup}`).sort().join();
-    if (places === this.placed) return;
-    if (this.point) {
-      this.placed = places;
-      return this.point.refresh();
-    }
-    if (!places) return;
-    this.starting ??= this.start().then(() => void (this.placed = places)).finally(() => (this.starting = null));
+    // Being started: it may have read its places before what changed now.
+    await this.starting;
+    if (this.point) return this.point.refresh();
+    if (!(await this.p.places().catch(() => [])).length) return;
+    this.starting ??= this.start().finally(() => (this.starting = null));
     await this.starting;
   }
 

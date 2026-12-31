@@ -51,6 +51,8 @@ interface Doc {
   /** The card open at the text (a comment being written, or a thread), and what it is for (`new`, or the comment's id). */
   card: Card | null;
   cardFor: string | null;
+  /** Its editor is going (its document closed, or drawn in another made anew). */
+  going?: boolean;
   /** A comment being written on the whole document (in a thread at the top of the document). */
   onDocument: boolean;
   /** The comment a reply is being written to, or being edited. */
@@ -251,10 +253,50 @@ function resolveThread(base: Store, doc: Node, id: string, resolved: boolean) {
 }
 
 /**
+ * A comment typed and not saved as its editor went (1125): the document's room moved to another device's session, or
+ * the document was renamed elsewhere, and its editor made anew. Its box opened again, with what was typed, by the editor
+ * that has its passage next, within a moment.
+ */
+let unsaved: { text: string; quote: string; before: string; after: string; until: number } | null = null;
+const UNSAVED_MS = 15_000;
+/** How much of the text on each side of the passage is to be as it was. */
+const AROUND = 40;
+
+/** Where the passage of a comment not saved is in a document: in its block, between the same words. */
+function placeOfUnsaved(doc: Node): { from: number; to: number } | null {
+  if (!unsaved) return null;
+  const { quote, before, after } = unsaved;
+  let found: { from: number; to: number } | null = null;
+  doc.descendants((node, pos) => {
+    if (found || !node.isTextblock) return !found;
+    // One character for each place in the block, so that where the words are is where they are in the document.
+    const text = node.textBetween(0, node.content.size, '\ufffc', '\ufffc');
+    const at = text.length === node.content.size ? text.indexOf(before + quote + after) : -1;
+    if (at >= 0) found = { from: pos + 1 + at + before.length, to: pos + 1 + at + before.length + quote.length };
+    return false;
+  });
+  return found;
+}
+
+function takeUpUnsaved(store: Doc, view: EditorView) {
+  if (!unsaved || hidden || !store.base.ctx.state || store.card || view.isDestroyed) return;
+  if (Date.now() > unsaved.until) {
+    unsaved = null;
+    return;
+  }
+  const at = placeOfUnsaved(view.state.doc);
+  if (!at) return;
+  const { text } = unsaved;
+  unsaved = null;
+  openCommentBox(store, view, at, text);
+}
+
+/**
  * Write a comment on what is selected, in a box just below it (Comment beside a selection, ⌥⌘M): Enter saves it, as a
  * comment of yours. False where there is nothing to comment on (no room, comments off, a selection of nothing but space).
+ * `begun`: what was typed in it already.
  */
-function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to: number }): boolean {
+function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to: number }, begun = ''): boolean {
   const { ctx } = store.base;
   const room = ctx.state;
   if (!room || view.isDestroyed) return false;
@@ -266,8 +308,10 @@ function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to
   const pending = { from: room.anchorAt(from, 1), to: room.anchorAt(to, -1), quote };
   store.pending = pending;
   store.cardFor = 'new';
-  let typed = '';
+  let typed = begun;
   let saved = false;
+  const block = view.state.doc.resolve(from);
+  const within = to <= block.end() ? { before: block.parent.textBetween(Math.max(0, block.parentOffset - AROUND), block.parentOffset, '\ufffc', '\ufffc'), after: block.parent.textBetween(to - block.start(), Math.min(block.parent.content.size, to - block.start() + AROUND), '\ufffc', '\ufffc') } : null;
   const where = () => [ctx.state?.positionOf(pending.from) ?? null, ctx.state?.positionOf(pending.to) ?? null] as const;
   store.card = openCard(ctx.window, {
     testid: 'comment-box',
@@ -279,6 +323,7 @@ function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to
       cardComposer({
         testid: 'comment-box-text',
         placeholder: 'Your comment',
+        initial: begun,
         action: 'Comment',
         autofocus: true,
         input: (t) => {
@@ -301,6 +346,7 @@ function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to
       store.cardFor = null;
       store.pending = null;
       store.base.tell();
+      if (store.going && !saved && typed.trim() && within) unsaved = { text: typed, quote, ...within, until: Date.now() + UNSAVED_MS };
       // Back in the text (not where something else was clicked): the passage selected again, or, saved, the caret after it.
       if (how === 'away' || view.isDestroyed) return;
       const [a, b] = where();
@@ -759,6 +805,7 @@ function editor(base: Store): KindEditor {
     if (view && !view.isDestroyed) fn(view);
   };
   const stop = () => {
+    store.going = true;
     stopDevices?.();
     stopMarks?.();
   };
@@ -866,8 +913,16 @@ function editor(base: Store): KindEditor {
     redrawn: () => {
       for (const t of store.threads.values()) t.update();
     },
-    mounted: (view) => byView.set(view, store),
-    update: () => store.card?.move(),
+    mounted: (view) => {
+      byView.set(view, store);
+      store.going = false;
+      // Once the editor is drawn, where its passage is to be seen.
+      if (unsaved) setTimeout(() => takeUpUnsaved(store, view), 0);
+    },
+    update: () => {
+      store.card?.move();
+      if (unsaved && !store.card && base.view) takeUpUnsaved(store, base.view);
+    },
     unmounted: stop,
     destroy: () => {
       stop();

@@ -30,6 +30,10 @@ export interface OutsidePort {
   /** Where a room's file went in the file browser, where that can be told (room-closing.ts, 0800). */
   movedOutside(rec: RoomRecord): Promise<string | null>;
   closeGone(rec: RoomRecord, to: string | null): void;
+  /** A room another device leads, its file renamed by a commit (room-closing.ts, 1125). */
+  followedTo(turn: Turn, rec: RoomRecord, to: string): Promise<void>;
+  /** A room another device leads led here, where what it reads is not held there (room-sessions.ts, 1125). */
+  leadUnheld(rec: RoomRecord): Promise<boolean>;
   /** Whether a room this device leads holds edits its files do not: its text, or what features keep beside it (saving.ts). */
   holdsUnwritten(rec: RoomRecord): Promise<boolean>;
   takenByCommit(path: string): Promise<string | null | undefined>;
@@ -187,7 +191,9 @@ export class OutsideChanges {
   /**
    * A room's file gone, its folder still there: deleted outside the app (the file browser, another program), or renamed
    * or deleted by a commit (another device's, a push, git outside the app). Edits are never lost with it (1000 A3):
-   * - edits not yet written (told by what the room holds, not by `dirty`: edits that came to nothing are none) are
+   * - in a room another device leads, what was typed here and that one does not hold makes it led here (1125);
+   * - renamed by a commit, edits not yet written go with it, merged with what the file says there (folderGone, 1125);
+   * - else edits not yet written (told by what the room holds, not by `dirty`: edits that came to nothing are none) are
    *   written, and the file with them, its people told so (flushNow);
    * - edits written and in no commit are kept beside where the file was, the room closed and its people sent there;
    * - else the room is closed, so it never writes the old path again, its people told it is gone, or where it went.
@@ -201,12 +207,18 @@ export class OutsideChanges {
     const to = await this.port.takenByCommit(rec.path);
     // This person's own files written from the room (0082): committed once it is closed, as they are.
     const beside = [...rec.companions];
-    if (!leads(rec)) this.port.closeGone(rec, to ?? null);
+    const taken = await this.port.leadUnheld(rec);
+    if (!leads(rec)) {
+      if (to) await this.port.followedTo(turn, rec, to);
+      else this.port.closeGone(rec, null);
+    } else if (to && (await this.port.holdsUnwritten(rec))) await this.port.folderGone(turn, rec);
     else {
       if (await this.port.holdsUnwritten(rec)) {
         rec.edited();
-        // Taken by a commit just brought in: written with the room's next save.
-        return to === undefined ? this.host.flushNow(turn, rec) : undefined;
+        if (to === undefined) return this.host.flushNow(turn, rec);
+        // Deleted by a commit just brought in: written with the room's next save.
+        if (taken) this.host.commitSoon(rec.room, 0);
+        return;
       }
       rec.editsTaken();
       // Written as committed, but for what is beside it: nothing of its own to keep.
@@ -312,7 +324,10 @@ export class OutsideChanges {
         // commit changed in it, with nobody having chosen to. Merged as two commits are, what met kept to choose from.
         const names = [...rec.contributors.values()].map((u) => oneLine(u.name)).filter(Boolean);
         const sides: [MergeSide, MergeSide] = [{ by: names.join(', ') || 'Not yet committed' }, from];
-        const kept = rec.type.merge ? rec.type.merge(base, ours, text, sides) : mergeLines(base, ours, text, sides);
+        // The room's text as it is by now: what was typed while the commit was looked up is in it (1125), and what is
+        // made of the text before would take it back.
+        const now = rec.type.serialize(this.port.current(rec), rec.previous);
+        const kept = rec.type.merge ? rec.type.merge(base, now, text, sides) : mergeLines(base, now, text, sides);
         this.applyDoc(rec, rec.type.parse(kept.text).doc, kept.text);
         if (!quiet) this.port.broadcast(rec, { type: 'outside-change', at, merged: true });
         this.host.log(`change to ${rec.path} from ${from.commit!.slice(0, 7)} merged into what is being written${kept.conflicts ? ` (${kept.conflicts} conflict${kept.conflicts === 1 ? '' : 's'} kept in it)` : ''}`);

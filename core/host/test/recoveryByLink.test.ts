@@ -119,6 +119,31 @@ describe('a recovery pulled by a link (0828)', () => {
     expect(readFileSync(join(copied.body.workspace.path, 'notes.md'), 'utf8')).toBe(NOTES);
   }, 120_000);
 
+  // 1126: a device waited for someone let in after it from its next look only, up to a minute later (ten, at a server).
+  it('finds Bo’s device for someone let in after him, within moments of it', async () => {
+    const carol = await createPerson('Carol', join(tmp('carol-person'), 'person.json'));
+    const c = await startHost({ dir: repo(), timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: carol, unsealed: true }, log: log('carol') ?? (() => undefined) });
+    hosts.push(c);
+    const boFile = join(tmp('bo-person'), 'person.json');
+    await createPerson('Bo', boFile);
+    const bo = await hubOf('bo', boFile);
+    const joined = await bo.call<{ workspace: { id: string } }>('/hub/api/workspaces', { kind: 'join', invitation: await c.host.peers!.inviteLink({ hours: 24, once: true }), name: 'Notes' });
+    expect(joined.status).toBe(201);
+    // Bo's places looked at for him and Carol; then Ada comes, and her one device is lost.
+    const adaFile = join(tmp('ada-person'), 'person.json');
+    const ada = await createPerson('Ada', adaFile);
+    const line = (await recoveryLine(adaFile))!;
+    const link = await c.host.peers!.inviteLink({ hours: 24, once: true });
+    const lost = await hubOf('ada', adaFile);
+    expect((await lost.call('/hub/api/workspaces', { kind: 'join', invitation: link, name: 'Notes' })).status).toBe(201);
+    await until(async () => !!(await bo.hub.hub.hostOf(joined.body.workspace.id)?.host.peers?.node.identity.sealing())?.people.get(ada.id)?.backupXwing, 20_000, 'Ada, and her backup key’s X-Wing half, on Bo’s device');
+    await lost.hub.close();
+    hubs.splice(hubs.indexOf(lost.hub), 1);
+
+    const blank = await hubOf('new', join(tmp('new-person'), 'person.json'));
+    await until(async () => (await blank.call<{ members?: string[] }>('/hub/api/recover/find', { line, address: link })).body.members?.includes('Bo') ?? false, 15_000, 'Bo’s device waiting for Ada');
+  }, 120_000);
+
   it('answers no one for a workspace they are not in', async () => {
     const adaFile = join(tmp('ada-person'), 'person.json');
     await createPerson('Ada', adaFile);

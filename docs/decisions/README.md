@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 224 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 165 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 167 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 218 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
@@ -582,7 +582,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0053](0053-reaching-each-other.md) | Devices reach each other through each other, over TCP to a server, and over one link per pair of computers; and say how they are connected | done; changed by [0850](0850-joining-through-the-workspaces-server.md) |
 | [0057](0057-opening-files-quickly.md) | Opening a file does not wait behind the host's other work | done |
 | [0059](0059-online-copy-is-a-component.md) | The online copy is a component | done; changed by [0076](0076-a-quieter-sidebar.md), [0115](0115-a-personal-backup.md), [0422](0422-the-personal-backup-a-persons-feature.md) |
-| [0077](0077-one-leader-per-room.md) | A room is one session, with one leader | done; changed by [0246](0246-the-lead-of-a-session.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) |
+| [0077](0077-one-leader-per-room.md) | A room is one session, with one leader | done; changed by [0246](0246-the-lead-of-a-session.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0865](0865-a-device-whose-git-is-busy-leads-no-session.md), [1125](1125-what-the-people-sim-found-mended.md) |
 | [0080](0080-tester-fixes.md) | What a tester found: rooms of files gone, case renames, syncing on quit, and smaller things | done; changed by [0086](0086-plus-makes-files-and-folders.md), [0131](0131-closing-says-so.md), [0250](0250-a-link-shown-beside-the-cursor.md), [0378](0378-a-new-document-where-you-are.md) |
 | [0101](0101-syncing-any-workspace.md) | Syncing any workspace from the workspaces' menu | done; changed by [0279](0279-the-sync-icon-only-when-it-has-something-to-say.md), [0377](0377-sync-with-nothing-to-press.md) |
 | [0115](0115-a-personal-backup.md) | The online copy is a personal backup | done; changed by [0382](0382-a-seat-keeps-its-persons-backup.md), [0422](0422-the-personal-backup-a-persons-feature.md) |
@@ -732,6 +732,8 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1089](1089-only-what-is-checked-is-deleted.md) | Only what is checked is deleted, and in one way | done |
 | [1091](1091-a-device-that-let-versions-go-holds-not-all.md) | A device that let past versions go does not hold all of your work | done |
 | [1110](1110-your-settings-on-random-histories.md) | Your settings on random histories, and what does not hold | done |
+| [1125](1125-what-the-people-sim-found-mended.md) | What the people sim found, mended: words kept as the leading device goes, and thirteen more | done |
+| [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) | A DHT node kept once, and a meeting place announced as someone comes | done |
 
 ## Identity, keys and permissions
 
@@ -874,7 +876,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0806](0806-the-recovery-key-opens-and-finds.md) | The recovery key: it rotates, it opens, and it finds | done; changed by [0828](0828-one-recovery-pushed-or-pulled.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0871](0871-nothing-sealed-to-a-box-key.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md), [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md) |
 | [0813](0813-claimed-on-another-device-joined-by-its-link.md) | Claimed on another device, joined by its link | done; changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
 | [0817](0817-an-x-wing-key-made-taken-whole.md) | An X-Wing key made, taken whole | done |
-| [0828](0828-one-recovery-pushed-or-pulled.md) | One recovery, pushed or pulled | done; changed by [0830](0830-your-servers-carry-your-settings-sealed.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) |
+| [0828](0828-one-recovery-pushed-or-pulled.md) | One recovery, pushed or pulled | done; changed by [0830](0830-your-servers-carry-your-settings-sealed.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md), [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) |
 | [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done; changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md), [0963](0963-a-server-removed-stops-keeping-your-settings.md) |
 | [0836](0836-pairing-failures-say-what-was-seen.md) | Pairing that failed says what it saw of the network | done; changed by [0921](0921-a-network-sim.md) |
 | [0837](0837-pairing-words-sooner-and-seen-coming.md) | Pairing words sooner, and seen coming | done; changed by [1035](1035-reconnect-answered-before-syncing-starts-again.md) |
@@ -1296,14 +1298,14 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0885](0885-spikes-compat-and-own-components-in-their-folders.md) | Spikes, compat and own-components in their folders | done; changed by [0886](0886-how-kuraa-is-made-under-dev.md) |
 | [0886](0886-how-kuraa-is-made-under-dev.md) | How Kuraa is made, under dev/ | done |
 | [0889](0889-fewer-merges-stopped-for-nothing.md) | Fewer merges stopped for nothing | done |
-| [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress; changed by [0996](0996-a-joins-wait-and-its-report.md), [1119](1119-people-simulated.md) |
+| [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress; changed by [0996](0996-a-joins-wait-and-its-report.md), [1119](1119-people-simulated.md), [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) |
 | [0965](0965-each-copy-carries-its-licences.md) | Each copy of Kuraa carries its licences | done |
 | [0980](0980-transitions-due-at-0-36-dropped.md) | The transitions due at 0.36, dropped | done |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md), [1093](1093-a-change-to-your-settings-as-its-steps.md) |
 | [1031](1031-a-release-sooner.md) | A release sooner: the Intel app on Apple silicon, the host's tests in four, main left to its candidate | done; changed by [1107](1107-the-app-built-while-ci-runs.md) |
 | [1038](1038-kuraa-notes-released-for-its-own-changes.md) | Kuraa Notes released for its own changes, not for each of the host's | done |
 | [1107](1107-the-app-built-while-ci-runs.md) | The app built and signed while CI runs, published once it passes | done |
-| [1119](1119-people-simulated.md) | People simulated: a few of them, using Kuraa through its page for days | in progress |
+| [1119](1119-people-simulated.md) | People simulated: a few of them, using Kuraa through its page for days | in progress; changed by [1125](1125-what-the-people-sim-found-mended.md) |
 
 ## Open
 
@@ -1348,7 +1350,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0873](0873-a-site-linked-whole.md) | A site linked whole: Sites, and Ghost | in progress; changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md), [1085](1085-once-each-and-said-plainly.md), [1086](1086-connections-a-line-each.md), [1108](1108-ten-open-questions-answered.md) |
 | [0878](0878-workspace-parameters.md) | Workspace parameters | in progress; changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md), [1108](1108-ten-open-questions-answered.md) |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [1014](1014-a-line-earns-its-place.md), [1071](1071-a-copy-made-with-its-whole-history.md), [1074](1074-a-workspaces-separate-copies-shown.md), [1077](1077-a-backup-of-its-own-for-each-copy.md) |
-| [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress; changed by [0996](0996-a-joins-wait-and-its-report.md), [1119](1119-people-simulated.md) |
+| [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress; changed by [0996](0996-a-joins-wait-and-its-report.md), [1119](1119-people-simulated.md), [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) |
 | [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | in progress; changed by [0960](0960-links-to-private-files.md), [1041](1041-a-persons-key-and-three-acts.md) |
 | [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md), [0988](0988-the-catalogue-waits-for-the-budget.md), [1034](1034-a-components-release-tested-by-its-own.md) |
 | [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) | A start timed in the log, and the iPhone's host started as the app begins | in progress; changed by [1094](1094-the-last-screen-shown-as-the-app-starts.md), [1106](1106-small-open-items-the-easy-ones.md) |
@@ -1372,4 +1374,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [1109](1109-ten-more-open-questions-answered.md) | Ten more open questions answered | in progress; changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md) |
 | [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) | Notifications: kept by the core, said by a component, reaching a phone that sleeps | in progress |
 | [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) | Notifications shown: a mark, its list, and one bar | in progress; changed by [1123](1123-the-systems-notification-settings-opened.md) |
-| [1119](1119-people-simulated.md) | People simulated: a few of them, using Kuraa through its page for days | in progress |
+| [1119](1119-people-simulated.md) | People simulated: a few of them, using Kuraa through its page for days | in progress; changed by [1125](1125-what-the-people-sim-found-mended.md) |

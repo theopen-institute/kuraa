@@ -162,16 +162,22 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
   await mayChangeAll(host, from, isFolder, to);
   // What is kept beside a file goes with it (0082): its companion folders, everyone's files in them, unchanged; a folder's go with it anyway.
   // And its own files (0109: `report.md.files/`), all of them.
-  const companions = isFolder ? [] : [...host.features.foldersOf(from), filesFolderOf(from)].filter((c) => lexists(host.resolvePath(c, { link: 'self' }))).map((c) => [c, `${to}${c.slice(from.length)}`] as const);
+  const companionsNow = () => (isFolder ? [] : [...host.features.foldersOf(from), filesFolderOf(from)].filter((c) => lexists(host.resolvePath(c, { link: 'self' }))).map((c) => [c, `${to}${c.slice(from.length)}`] as const));
   // Documents whose references to what moved are not this person's to write again (0109): left as they are, and said.
   let left: string[] = [];
-  for (const [, c] of companions) if (lexists(host.resolvePath(c, { link: 'self' })) && !caseOnly) throw new HttpError(409, `${c} already exists`);
+  const noClash = (companions: ReturnType<typeof companionsNow>) => {
+    for (const [, c] of companions) if (lexists(host.resolvePath(c, { link: 'self' })) && !caseOnly) throw new HttpError(409, `${c} already exists`);
+  };
+  noClash(companionsNow());
   const commit = await host.serial(async (turn) => {
     await host.requireWritable();
-    // Asked before the spaces' files are carried to where they go.
-    const onBase = await movesOnBase(host, [[from, to], ...companions], isFolder ? 'a moved folder' : 'a moved file');
     if (isFolder) await host.dropRoomsUnder(turn, from, to);
     else await host.dropRoom(turn, from, to);
+    // Looked for now, in the turn: a comment made a moment before is written as its room closes (1125).
+    const companions = companionsNow();
+    noClash(companions);
+    // Asked before the spaces' files are carried to where they go.
+    const onBase = await movesOnBase(host, [[from, to], ...companions], isFolder ? 'a moved folder' : 'a moved file');
     for (const [c] of companions) await host.dropRoomsUnder(turn, c);
     await mkdir(dirname(absTo), { recursive: true });
     if (caseOnly) {

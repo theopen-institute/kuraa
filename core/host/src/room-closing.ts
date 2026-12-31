@@ -2,12 +2,14 @@
 // it went), its branch deleted or its folder gone outside the app, or read by others now than it was opened for; what
 // a room held is never lost, but kept where it went, beside where it was, or in its space.
 import { basename, dirname } from 'node:path';
+import { isUtf8 } from 'node:buffer';
 import { lstat, mkdir, rm } from 'node:fs/promises';
-import type { DocumentType } from '@kuraa-writer/kernel';
-import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
+import { mergeLines, type DocumentType, type MergeSide, type ParsedDocument } from '@kuraa-writer/kernel';
+import type { FeatureView, PresenceUser, Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { isFolder, present, readNoFollow, writeAtomic } from './base/files.js';
 import { blobId } from './git.js';
 import type { HostPorts } from './host-ports.js';
+import { AUTOSAVE_TRAILER, describeEdit, oneLine } from './messages.js';
 import { clearTimers, leads, recordKey, roomKey, type RoomRecord, type RoomTable } from './room-records.js';
 import type { Turn } from './base/serial.js';
 import type { KeptEntry, Unsaved } from './room-cache.js';
@@ -30,11 +32,34 @@ export interface RoomClosingPort {
   setAsideInSpace(turn: Turn, path: string, space: string, bytes: Buffer, by: string): Promise<string>;
   addedBy(rev: string, path: string): Promise<string | null>;
   takenByCommit(path: string): Promise<string | null | undefined>;
+  featureView(rec: RoomRecord): FeatureView | null;
+  parsedOf(rec: RoomRecord, doc: ParsedDocument['doc']): ParsedDocument;
+  /** This person's own files beside a room another device leads, written and committed (saving.ts). */
+  writeOwn(turn: Turn, rec: RoomRecord): Promise<void>;
+  /** A room another device leads led here, where what it reads is not held there (room-sessions.ts, 1125). */
+  leadUnheld(rec: RoomRecord): Promise<boolean>;
 }
+
+/** How many rooms closed for good are remembered. */
+const WENT_KEPT = 200;
 
 /** Rooms closed for good. */
 export class RoomClosing {
-  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'git' | 'spaces' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'filesChanged' | 'features' | 'commitIntoSpace' | 'branchName' | 'dropRoom' | 'typeFor'>, private readonly port: RoomClosingPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'git' | 'spaces' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'filesChanged' | 'features' | 'commitIntoSpace' | 'commitPaths' | 'serial' | 'textAt' | 'branchName' | 'dropRoom' | 'typeFor'>, private readonly port: RoomClosingPort) {}
+
+  /** Where the files of rooms closed for good went, by the room's key: for a page on its way to one as it closed (1125). */
+  private readonly went = new Map<string, string | null>();
+
+  /** Where a file no longer there went (null: deleted), however many renames on; undefined where no room of it was closed here. */
+  whereWent(branch: string, path: string): string | null | undefined {
+    let to = this.went.get(recordKey(branch, path));
+    for (let i = 0; to && i < WENT_KEPT; i++) {
+      const next = this.went.get(recordKey(branch, to));
+      if (next === undefined || present(this.host.resolvePath(to, { link: 'self' }))) break;
+      to = next;
+    }
+    return to;
+  }
 
   /**
    * Close a file's room and forget its cache (before a rename or delete): saved
@@ -46,6 +71,9 @@ export class RoomClosing {
     const rec = this.port.rooms().at(branch, path);
     const key = rec?.key ?? recordKey(branch, path);
     if (rec) {
+      // Led by another device: what was typed here and that one does not hold is written here (1125); and this person's
+      // own beside it, which only their device writes (0082).
+      if (!(await this.port.leadUnheld(rec)) && !leads(rec)) await this.port.writeOwn(turn, rec);
       // Written and committed until the file holds all the room does (0136): a commit is several git commands
       // long, and what was typed during the one before the room closed was in neither the file nor any room after.
       // Someone who goes on typing is moved on first (told, and let go of), so that it ends; what the host has of
@@ -118,6 +146,9 @@ export class RoomClosing {
    * its next save, and a new file given the old name would join its session.
    */
   closeGone(rec: RoomRecord, to: string | null, told = false): void {
+    this.went.delete(rec.key);
+    this.went.set(rec.key, to);
+    if (this.went.size > WENT_KEPT) this.went.delete(this.went.keys().next().value!);
     if (!told) this.port.broadcast(rec, { type: 'gone', at: new Date().toISOString(), to });
     clearTimers(rec);
     // Its session left here: the other devices are told.
@@ -154,24 +185,26 @@ export class RoomClosing {
    * A room's file gone with its folder (renamed or deleted in another program, or by a commit), which the watcher may
    * not have said of the file, or deleted alone (outside.ts, fileGone): as a file renamed or deleted (closeGone), never a save failing again and again, nor its
    * folder made again. Where it went, where that is known (a commit's rename, or the file as last written under its name
-   * in a folder no commit has: movedOutside), its people go, and what the room held is written there; else what it held
-   * is kept in the nearest folder of it still there (keepBeside). What is typed meanwhile is kept with it.
+   * in a folder no commit has: movedOutside), its people go, and what the room held is written there, merged with what
+   * the file says there since (writeThere); else what it held is kept in the nearest folder of it still there
+   * (keepBeside). What is typed meanwhile is kept with it.
    */
   async folderGone(turn: Turn, rec: RoomRecord): Promise<void> {
     const now = () => rec.type.serialize(this.port.current(rec), rec.previous);
-    let to = (await this.port.takenByCommit(rec.path)) ?? (await this.movedOutside(rec));
+    const taken = await this.port.takenByCommit(rec.path);
+    let to = taken ?? (await this.movedOutside(rec));
     let text = now();
-    const keeps = rec.dirty || rec.uncommitted || text !== rec.previous.text;
+    const people = [...rec.contributors.values()];
+    // The file's text the room's is a change of, at each write; and whether it was written where the file went.
+    let was = rec.previous.text;
+    let there = false;
+    const keeps = rec.dirty || rec.uncommitted || text !== was;
     if (keeps) {
-      let there: Buffer | null = null;
-      try {
-        there = to ? await readNoFollow(this.host.resolvePath(to)) : null;
-      } catch { /* not there, or not to be read */ }
-      // Only over the file as this room last wrote it (moved): anything else there is someone's, and kept.
-      if (to && there && blobId(there) === rec.lastHash) {
-        if (text !== rec.previous.text) await writeAtomic(this.host.resolvePath(to), text);
-      } else to = await this.keepBeside(turn, rec.openedIn, text, to ?? rec.path, 'unsaved');
+      there = !!to && (await this.writeThere(rec, to, was, text));
+      if (!there) to = await this.keepBeside(turn, rec.openedIn, text, to ?? rec.path, 'unsaved');
+      was = text;
     }
+    const own = taken ? await this.ownThere(turn, rec, taken) : [];
     // Nothing of it left to keep for the next start: it is where it went, or beside.
     await this.port.unmarkWritten(rec);
     await this.port.removeUnsaved(rec.key);
@@ -184,16 +217,73 @@ export class RoomClosing {
         told = true;
       }
       text = now();
-      if (!keeps && tries === 1) to = await this.keepBeside(turn, rec.openedIn, text, to ?? rec.path, 'unsaved');
+      if (to && (there || !keeps) && (await this.writeThere(rec, to, was, text))) there = true;
+      else if (!keeps && tries === 1) to = await this.keepBeside(turn, rec.openedIn, text, to ?? rec.path, 'unsaved');
       else {
         const abs = this.host.resolvePath(to!);
         await writeAtomic(abs, text);
         if (rec.openedIn) await this.host.commitIntoSpace(turn, rec.openedIn, [to!], `Keep what was being written in ${basename(rec.path)}`);
       }
+      was = text;
     }
     rec.nothingToKeep();
     this.host.log(`${rec.path} is gone (deleted, moved, or with its folder): its room is closed${to ? `, what it held at ${to}` : ''}`);
     this.closeGone(rec, to, told);
+    // Where a commit took it: committed there as its people's, once what brought that commit in is done with.
+    if (taken && (there || own.length)) this.commitThere(rec, taken, there ? people : [], own);
+  }
+
+  /**
+   * What a room holds (`text`, a change of `was`) written to where its file went, `to` (1125): over the file as it was,
+   * else merged with what it says there (as commits are, 0222: what met is kept, to choose from). False where that is not for this
+   * room to write: no text there, or read by others than the room was opened for.
+   */
+  private async writeThere(rec: RoomRecord, to: string, was: string, text: string): Promise<boolean> {
+    if ((this.host.spaces?.spaceOf(to) ?? null) !== (rec.openedIn ?? null)) return false;
+    const abs = this.host.resolvePath(to);
+    const bytes = await readNoFollow(abs).catch(() => null);
+    if (!bytes || !isUtf8(bytes)) return false;
+    const now = bytes.toString('utf8');
+    if (text === was || text === now) return true;
+    let next = text;
+    if (now !== was) {
+      const [last] = await this.host.git.log({ from: ['HEAD'], paths: [to], max: 1 });
+      const names = [...rec.contributors.values()].map((u) => oneLine(u.name)).filter(Boolean);
+      const sides: [MergeSide, MergeSide] = [{ by: names.join(', ') || 'Not yet committed' }, { by: (last && oneLine(last.author.name)) || 'A commit', ...(last ? { commit: last.oid } : {}) }];
+      next = (rec.type.merge ? rec.type.merge(was, text, now, sides) : mergeLines(was, text, now, sides)).text;
+    }
+    await writeAtomic(abs, next);
+    this.host.filesChanged([to], { rooms: true });
+    return true;
+  }
+
+  /** This person's own files beside a room's document (0082), written beside where a commit took it: those written. */
+  async ownThere(turn: Turn, rec: RoomRecord, to: string): Promise<string[]> {
+    const view = this.port.featureView(rec);
+    if (!view) return [];
+    const doc = this.port.current(rec);
+    return this.host.features.writeRoom(turn, to, rec.type, doc, this.port.parsedOf(rec, doc), view, rec.mine);
+  }
+
+  /**
+   * A room another device leads, its file renamed to `to` by a commit: closed, this person's own beside it (which only
+   * their device writes) written there first; the text is the leading device's to write there.
+   */
+  async followedTo(turn: Turn, rec: RoomRecord, to: string): Promise<void> {
+    const own = await this.ownThere(turn, rec, to);
+    this.closeGone(rec, to);
+    if (own.length) this.commitThere(rec, to, [], own);
+  }
+
+  /** What was written where a room's file went, committed as its people's edit (a host stopped before leaves it to the next). */
+  private commitThere(rec: RoomRecord, to: string, people: PresenceUser[], own: string[]): void {
+    void this.host.serial(async (turn) => {
+      const read = (p: string) => readNoFollow(this.host.resolvePath(p)).then((b) => b.toString('utf8'), () => null);
+      const [before, after] = [await this.host.textAt('HEAD', to), await read(to)];
+      if (after === null) return;
+      const beside = this.host.features.describe(await Promise.all(own.map(async (path) => ({ path, before: await this.host.textAt('HEAD', path), after: await read(path) }))));
+      await this.host.commitPaths(turn, [to, ...own], describeEdit(rec.type, to, before, after, people.map((u) => u.name), beside), people, [AUTOSAVE_TRAILER]);
+    }).catch((e: Error) => this.host.log(`could not commit what was written in ${rec.path} at ${to}: ${e.message}`));
   }
 
   /**

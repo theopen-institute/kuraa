@@ -31,7 +31,7 @@
       "kuraa.notices": "1.2",
       "kuraa.page.files": "1.0",
       "kuraa.page.notifications": "1.1",
-      "platform.notify": "1.3"
+      "platform.notify": "1.5"
     },
     "may": ["notify", "notifications.read"]
   },

@@ -23,6 +23,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } from '@kuraa-writer/session/client';
 import { prosemirrorBinding, roomContent, typedHere } from '@kuraa-writer/session-prosemirror/client';
 import { onCameBack } from './cameBack.js';
+import { ApiError, wentOf } from './hostApi.js';
 import { carryOver } from './carry.js';
 import { lastText } from './lastAnswers.js';
 import { useShellState } from './shellState.js';
@@ -202,6 +203,13 @@ export function useRooms(ctx: RoomsContext) {
       if (!closed) tell(told.replaced);
     };
 
+    /** Closed for good: the panes open where its file went, if anywhere (which closes this room). */
+    const gone = (to: string | null) => {
+      wentTo = to;
+      tell(told.gone, to);
+      if (holder !== null) ctx.gone(path, to);
+    };
+
     const onMessage = (m: RoomMessage) => {
       if (closed) return;
       // A service's word of the document (1000 M2: the run broker's, on its own word), to whoever listens for it.
@@ -226,10 +234,7 @@ export function useRooms(ctx: RoomsContext) {
       } else if (m.type === 'files-changed') {
         if (pane) state.treeSoon();
       } else if (m.type === 'gone') {
-        // Closed for good: the panes open where it went, if anywhere (which closes this room).
-        wentTo = m.to;
-        tell(told.gone, m.to);
-        if (pane) ctx.gone(path, m.to);
+        gone(m.to);
       } else if (m.type === 'tools') {
         if (pane) ctx.toolsChanged();
       } else if (m.type === 'feature') {
@@ -246,7 +251,22 @@ export function useRooms(ctx: RoomsContext) {
     const by = draft ? { name: user().name, date: isoDay(new Date()) } : null;
     const ready = (async () => {
       if (!type) throw new Error(S.editor.cannotEmbed(path));
-      const info = await api.room(path, by);
+      // Asked again while the host is not reached (1125): a browser drops what it asked as its network changes, this
+      // computer's own host's too, and the document stayed unopened until the page was loaded again. That the host is
+      // not there is said beside Files meanwhile.
+      const asked = async () => {
+        for (let wait = 250; ; wait = Math.min(wait * 2, 4000)) {
+          try {
+            return await api.room(path, by);
+          } catch (e) {
+            const went = wentOf(e);
+            if (went && !closed) gone(went.to);
+            if (closed || !(e instanceof ApiError) || e.status !== 0) throw e;
+            await new Promise((go) => setTimeout(go, wait));
+          }
+        }
+      };
+      const info = await asked();
       if (closed) return;
       update({ room: info, lastFlushAt: info.lastFlushAt, lastCommitAt: info.lastCommitAt, lastCommit: info.lastCommit });
       const c = connectRoom({
@@ -271,8 +291,11 @@ export function useRooms(ctx: RoomsContext) {
             if (closed) return;
             if (now.room !== info.room) void replaced(null);
             else update({ connection: 'unauthorized' });
-          }, () => {
-            if (!closed) update({ connection: 'unauthorized' });
+          }, (e: unknown) => {
+            if (closed) return;
+            // Its file went as this was on its way to the room, which was closed with nobody in it to tell (1125).
+            if (e instanceof ApiError && e.status === 404) gone(wentOf(e)?.to ?? null);
+            else update({ connection: 'unauthorized' });
           });
         },
         onPeers: (peers) => update({ peers }),

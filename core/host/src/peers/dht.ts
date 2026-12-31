@@ -53,6 +53,17 @@ export async function dhtNodeAt(at: { host: string; port: number }): Promise<{ h
   return host ? { host, port: at.port } : null;
 }
 
+/**
+ * A DHT node another device names, for this one's to start from too: added where it does not know it (1126). dht-rpc's
+ * `addNode` keeps the same address again each time it is given, and a server says its own in every hello: some eight
+ * times, and HyperDHT took a table of a few nodes for a full one, asked too few others how this device's router treats
+ * it, and refused every connection that needed one opened through it, for as long as the copies stayed.
+ */
+export function startFromToo(dht: Pick<HyperDHT, 'toArray' | 'addNode'>, node: { host: string; port: number }): void {
+  if (dht.toArray().some((n) => n.host === node.host && n.port === node.port)) return;
+  dht.addNode(node);
+}
+
 /** Where the DHT nodes this computer knows are kept between runs. */
 export function dhtNodesFile(): string {
   return process.env.KURAA_DHT_NODES || join(homedir(), '.kuraa', 'dht-nodes.json');
@@ -65,7 +76,9 @@ async function readNodes(file: string): Promise<{ host: string; port: number }[]
   try {
     const list = JSON.parse(await readFile(file, 'utf8')) as unknown;
     if (!Array.isArray(list)) return [];
-    return list.filter((n): n is { host: string; port: number } => !!n && typeof n.host === 'string' && Number.isInteger(n.port) && n.port > 0 && n.port < 65536).slice(0, 128);
+    const nodes = list.filter((n): n is { host: string; port: number } => !!n && typeof n.host === 'string' && Number.isInteger(n.port) && n.port > 0 && n.port < 65536);
+    // Each once: a run before 1126 may have kept one many times (startFromToo).
+    return [...new Map(nodes.map((n) => [`${n.host}:${n.port}`, n])).values()].slice(0, 128);
     // eslint-disable-next-line kuraa/read-not-absent -- a cache, made again
   } catch {
     return [];

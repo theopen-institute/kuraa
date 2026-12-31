@@ -11,6 +11,14 @@ export class HttpError extends Error {
   }
 }
 
+/** No such file, as its room was closed when it was renamed (to `to`) or deleted (null): said to a page that asks for it late (1125). */
+export class FileWent extends HttpError {
+  constructor(path: string, readonly to: string | null) {
+    super(404, `No such file: ${path}`);
+    this.name = 'FileWent';
+  }
+}
+
 /**
  * A join turned away by the workspace's devices (a link used, revoked or expired), not one that reached none (0702, low).
  * `lasting`: for a reason that trying again will not change (the link itself refused), so a join cut short is not gone

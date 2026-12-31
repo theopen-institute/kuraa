@@ -471,6 +471,8 @@ export class Host implements HostPorts, HostServed {
     folderGone: (turn, rec) => this.desk.closing.folderGone(turn, rec),
     movedOutside: (rec) => this.desk.closing.movedOutside(rec),
     closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
+    followedTo: (turn, rec, to) => this.desk.closing.followedTo(turn, rec, to),
+    leadUnheld: (rec) => this.desk.sessions.leadUnheld(rec),
     holdsUnwritten: (rec) => this.desk.saving.holdsUnwritten(rec),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
     commitSoon: (path) => this.outsideFiles.soon(path),
@@ -1040,6 +1042,8 @@ export class Host implements HostPorts, HostServed {
     await this.serial(async (turn) => {
       for (const rec of this.desk.records.values()) {
         try {
+          // Typed here, and not held by the device that leads it (gone a moment ago): no one else's to write (1125).
+          await this.desk.sessions.leadUnheld(rec);
           await this.flushNow(turn, rec);
           await this.commitNow(turn, rec);
           // This person's own, from a room another device leads (0082).
@@ -1185,6 +1189,14 @@ export class Host implements HostPorts, HostServed {
 
   private onClientChange(room: string, user: PresenceUser | null): void {
     this.desk.life.onClientChange(room, user);
+  }
+
+  /**
+   * The policy moved: a document opened in a workspace's first second, before the policy says whose device this is, had
+   * no place for its person's comments, and what they wrote was in no file of theirs (1125).
+   */
+  async personMayBeKnown(): Promise<void> {
+    if (await this.features.personCame()) await this.seedOpenRooms();
   }
 
   /** Rooms open here whose maps for this host's person are not seeded (0082), seeded now from their own files. */
@@ -1670,6 +1682,7 @@ export class Host implements HostPorts, HostServed {
       roomContributors: (name) => s.roomContributors(name),
       addContributors: (name, users) => s.addContributors(name, users),
       roomHolds: (name, commit, at) => s.roomHolds(name, commit, at ?? null),
+      roomHoldsToo: (name, commit, at) => s.roomHoldsToo(name, commit, at),
       roomVector: (name) => s.roomVector(name),
       committedSvOf: (name, commit) => s.committedSvOf(name, commit),
       cannotSave: (name) => s.cannotSave(name),

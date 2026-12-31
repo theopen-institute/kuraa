@@ -116,6 +116,8 @@ export interface RoomsHost {
   addContributors(name: string, users: PresenceUser[]): void;
   /** A commit the room holds, as the device that leads its session says (`at`: its room's state vector then; 0246). */
   roomHolds(name: string, commit: string, at?: Uint8Array | null): void;
+  /** The same as another device says as the two meet again: taken where this room is on none newer (1125). */
+  roomHoldsToo(name: string, commit: string, at: Uint8Array): Promise<void>;
   /** A room's state vector now (null where it is not open). */
   roomVector(name: string): Uint8Array | null;
   /** How far a room's edits went in a commit it made here (its last), for the others (0246); null if not known. */
@@ -371,6 +373,8 @@ export interface RoomsAcross extends PeerRooms {
   handedOver(name: string): void;
   /** A named version made by the device leading a room: its commit, or null. */
   askVersion(name: string, message: string): Promise<string | null>;
+  /** Whether all a room here reads is another device's to write: the one leading its session says it holds it (1125). */
+  heldByLeader(name: string): Promise<boolean>;
   /** A room's file is for other readers now than those of the space it `was` in (null: the workspace's own) (1000 A17). */
   readersChanged(name: string, was: string | null): void;
   /** Where other devices' spaces are, or this one's, moved (1000 A17). */
@@ -1311,6 +1315,24 @@ export class Rooms implements RoomsAcross {
     return a?.op === 'versioned' && typeof a.commit === 'string' ? a.commit : null;
   }
 
+  /**
+   * Whether all a room here reads is another device's to write (1125): the one leading its session, asked, says it
+   * holds it; or this person may not change the file. Not where the holder is gone, or does not answer: what was typed
+   * here a moment before may be nowhere else. Another device in the session holding it is no answer: it may be asking the same.
+   */
+  async heldByLeader(name: string): Promise<boolean> {
+    const room = this.host.roomView(name);
+    if (!room?.session || room.leading) return false;
+    if (!this.may(this.node.myKey, room.path)) return true;
+    const holder = this.local.get(room.key)?.leader;
+    const link = this.peersIn(room).find((p) => p.key === holder);
+    if (!link) return false;
+    const m = await this.ask(link, { type: 'room', op: 'want', key: room.key, id: '' });
+    if (m?.op !== 'state' || m.session !== room.session || !m.state) return false;
+    const held = this.host.sessionRelay.state(name);
+    return !held || !documentBeyond(held, [bytesOf(m.state)]);
+  }
+
   message(link: PeerLink, raw: { type: 'room'; [k: string]: unknown }): void {
     try {
       this.handle(link, raw);
@@ -1358,6 +1380,7 @@ export class Rooms implements RoomsAcross {
           // Who edited it there since its last commit: credited by whichever device commits (its person, as the records say).
           if (m.people?.length && theyMay) this.host.addContributors(now.name, [this.credit(link.key)]);
           if (m.op === 'sync' && this.takes(now, bytesOf(m.update), link.key, null)) relay.applyPeerUpdate(now.name, bytesOf(m.update), link.key, null, { sync: true });
+          if (m.base && theyMay) void this.host.roomHoldsToo(now.name, m.base, bytesOf(m.sv)).catch((e: Error) => this.log(`could not tell what ${now.path}'s room holds: ${e.message}`));
           const update = relay.diff(now.name, bytesOf(m.sv));
           if (m.op === 'open') {
             const local = this.local.get(now.key);

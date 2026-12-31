@@ -179,6 +179,7 @@ export class Saving {
         for (const c of written) rec.companions.add(c);
         if (written.length) {
           rec.toCommit();
+          await this.port.roomCache().markWritten(rec);
           if (!rec.timers.commit) this.host.commitSoon(rec.room);
         }
       } catch (e) {
@@ -458,7 +459,8 @@ export class Saving {
 
   /**
    * Commit the files a host before this one wrote from their rooms and did not commit (markWritten), as
-   * its rooms' saves are committed. Only on the branch they were written on, and only what is there now
+   * its rooms' saves are committed: with this person's own beside each (1125), which nothing else would commit once the
+   * document is open again. Only on the branch they were written on, and only what is there now
    * as text; a file since deleted is left to whoever deleted it.
    */
   async commitWrittenBefore(turn: Turn): Promise<void> {
@@ -482,11 +484,13 @@ export class Saving {
         if (bytes && isUtf8(bytes)) {
           const text = bytes.toString('utf8');
           const was = await this.host.textAt(this.host.refFor(path), path);
-          if (was !== text) {
-            const message = describeEdit(this.host.typeFor(path), path, was, text, []);
+          const own = await this.ownNotCommitted(path);
+          if (was !== text || own.length) {
+            const message = describeEdit(this.host.typeFor(path), path, was, text, [], this.host.features.describe(own));
+            const paths = [path, ...own.map((c) => c.path)];
             // A file made and never committed, in a folder fewer read: into its space, as its room would have (0069).
             const space = was === null ? await this.host.spaceForNewFile(path) : null;
-            const commit = space ? await this.host.commitIntoSpace(turn, space, [path], withTrailers(message, [], [AUTOSAVE_TRAILER])) : await this.host.commitPaths(turn, [path], message, [], [AUTOSAVE_TRAILER]);
+            const commit = space ? await this.host.commitIntoSpace(turn, space, paths, withTrailers(message, [], [AUTOSAVE_TRAILER])) : await this.host.commitPaths(turn, paths, message, [], [AUTOSAVE_TRAILER]);
             if (commit) this.host.log(`${path} was written and not committed when the host last stopped: committed now`);
           }
         }
@@ -498,5 +502,17 @@ export class Saving {
       }
       await rm(mark, { force: true }).catch(() => undefined);
     }
+  }
+  /** This person's own files beside a document (0082) that are not as they are committed: written, or taken away. */
+  private async ownNotCommitted(path: string): Promise<{ path: string; before: string | null; after: string | null }[]> {
+    const here = await this.host.features.ownFilesOf(path);
+    const me = this.host.features.person();
+    const folders = this.host.features.foldersOf(path);
+    const committed = me && folders.length ? (await this.host.git.list('HEAD', { recursive: true, paths: folders, mayFail: true })).map((e) => e.path).filter((c) => c.includes(`/@${me}`)) : [];
+    const all = await Promise.all([...new Set([...here, ...committed])].map(async (c) => {
+      const abs = this.host.resolvePath(c);
+      return { path: c, before: await this.host.textAt(this.host.refFor(c), c), after: (await isThereAsync(abs)) ? await readFile(abs, 'utf8') : null };
+    }));
+    return all.filter((c) => c.before !== c.after);
   }
 }

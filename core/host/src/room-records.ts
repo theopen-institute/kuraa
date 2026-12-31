@@ -342,7 +342,9 @@ export class RoomRecord {
 
   /**
    * Moved to another device's session of the file (switchRoom): its state to open, led there, on the commit it holds
-   * (and only that: the commits held before are this session's no more); nothing here waits to write or commit it.
+   * (and only that: the commits held before are this session's no more); nothing here waits to write or commit it. What
+   * this person did in the session before is written by now (switchRoom), and nothing they did in this one yet (1125):
+   * counted on, what is not in this one would be taken for theirs taken away.
    */
   moveToSession(session: string, state: Uint8Array, base: string | null): void {
     this.#session = session;
@@ -353,6 +355,7 @@ export class RoomRecord {
     this.#waitingSince = null;
     stopTimers(this, ['flush', 'commit', 'max', 'lead']);
     this.#editingSince = null;
+    this.mine = new Map();
     this.#bases = [];
     this.#basesAt.clear();
     this.noteBase(base);

@@ -34,6 +34,33 @@ async function annotationsOn(page: Page, on: boolean) {
   await page.getByTestId('settings-close').click();
 }
 
+test('a comment being typed as its document is renamed elsewhere, its editor made anew, is there to go on with (1125)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const [path, to] = [`typing-${id}.md`, `typed-${id}.md`];
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: '# Interview\n\nAfter the flood, I never trusted the council.\n\nNobody came for us.\n' }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await annotationsOn(page, true);
+  const editor = page.getByTestId('editor');
+  await editor.locator('p', { hasText: 'council' }).selectText();
+  await page.getByTestId('comment-new').click();
+  const text = page.getByTestId('comment-box-text');
+  await expect(text).toBeFocused();
+  await page.keyboard.type('Which flood was');
+  expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: path, to }) })).status).toBe(200);
+  await expect(page.getByTestId(`file:${to}`)).toBeVisible();
+  await expect(text).toHaveValue('Which flood was');
+  await expect(text).toBeFocused();
+  await page.waitForTimeout(500);
+  await expect(text).toBeFocused();
+  await page.keyboard.type(' it?');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('comment-box')).toHaveCount(0);
+  await expect(page.getByTestId('feature-mark')).toHaveCount(1);
+  await expect(editor.locator('.comments-commented')).toHaveText('After the flood, I never trusted the council.');
+});
+
 test('comments: on a passage and on the document, replied to, edited, kept beside the document, never in it', async ({ page }) => {
   const path = `comments-${Date.now().toString(36)}.md`;
   const TEXT = '# Interview\n\nAfter the flood, I never trusted the council.\n\nNobody came for us.\n';

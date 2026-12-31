@@ -303,8 +303,8 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
   /** Each type in use, as the core says (in the order components are listed): what it does here, made afresh. */
   const make = () => {
     for (const e of editors) {
-      e.close?.();
       if (store.view) e.unmounted?.();
+      e.close?.();
       e.destroy?.();
     }
     store.top = null;
@@ -424,6 +424,8 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
     margin: (view: EditorView, room?: MarginRoom) => editors.flatMap((e) => (e.margin ? e.margin(view, room) : [])),
     destroy: () => {
       stopKinds();
+      // Told that their editor goes before what they have open is closed, as where the editor goes first (above).
+      if (store.view) for (const e of editors) e.unmounted?.();
       store.closeOpen();
       for (const e of editors) e.destroy?.();
       editors = [];

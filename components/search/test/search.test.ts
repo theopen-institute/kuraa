@@ -179,6 +179,29 @@ describe('the index of words (0154)', () => {
     expect(back.search([{ terms: ['kelp'] }])).toEqual(w.search([{ terms: ['kelp'] }]));
   });
 
+  it('cleans out what was taken away while more is added, with nothing thrown, and is found right after (1125)', async () => {
+    const thrown: unknown[] = [];
+    const heard = (e: unknown) => void thrown.push(e);
+    process.on('unhandledRejection', heard);
+    try {
+      const w = new WordIndex();
+      // Thousands of terms, that begin alike: the index is a tree of beginnings, split as terms are added.
+      const words = (doc: number) => Array.from({ length: 60 }, (_, i) => `t${((doc * 7919 + i * 104_729) % 99_991).toString(5)}`);
+      for (let d = 0; d < 100; d++) w.add(d, [...words(d), 'tide'], []);
+      for (let d = 0; d < 50; d++) w.remove(d);
+      for (let d = 100; d < 160; d++) {
+        w.add(d, [...words(d), 'tide'], []);
+        w.remove(d - 50);
+        await new Promise((r) => setTimeout(r, 2));
+      }
+      await new Promise((r) => setTimeout(r, 50));
+      expect(thrown).toEqual([]);
+      expect(w.search([{ terms: ['tide'] }])).toHaveLength(50);
+    } finally {
+      process.off('unhandledRejection', heard);
+    }
+  });
+
   it('puts each term found with the word of the query it answers', () => {
     const w = index();
     const [hit] = w.search([{ terms: ['kelp'] }, { terms: ['forst'], typos: 1 }]);

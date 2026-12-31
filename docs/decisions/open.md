@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-226 not decided and 364 left for later, in 316 records.
+226 not decided and 369 left for later, in 317 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 26
@@ -21,7 +21,7 @@ not listed. See the [index](README.md) for the records themselves.
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
-- [How Kuraa is made](#how-kuraa-is-made): 28
+- [How Kuraa is made](#how-kuraa-is-made): 33
 
 ## Writing in the editor
 
@@ -2321,3 +2321,13 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1107-the-app-built-while-ci-runs.md#later)):
 
 - CI's Tauri workflow builds the same five apps unsigned, to rehearse the release.
+
+### [1119](1119-people-simulated.md) People simulated: a few of them, using Kuraa through its page for days
+
+*Later* ([Later](1119-people-simulated.md#later)):
+
+- Someone with a browser alone, brought into a workspace by the server's owner (Your servers › People), and writing there.
+- The desktop app itself, and the phone's host under Bare, for one of the people.
+- Two versions of Kuraa in one world, one person updating before another.
+- Days that are months: the devices' clocks set ahead (dev/tests/trials/clock.mjs).
+- A Linux computer of its own, for more people and longer runs.

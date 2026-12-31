@@ -14,6 +14,8 @@ export interface Run {
   exited(ms: number): Promise<number | null | undefined>;
   /** Stop it: SIGTERM to its group (a host writes and commits first), SIGKILL after `graceMs`. */
   stop(graceMs?: number): Promise<void>;
+  /** A signal to its group: SIGKILL (gone with no warning), SIGSTOP and SIGCONT (a lid shut, and opened). */
+  signal(sig: NodeJS.Signals): void;
 }
 
 const started = new Set<Run>();
@@ -80,18 +82,19 @@ export function runIn(ns: string, label: string, cmd: string, args: string[], o:
       if (code !== undefined) return code;
       return Promise.race([exit, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
     },
+    signal(sig) {
+      if (code !== undefined) return;
+      try {
+        process.kill(-child.pid!, sig);
+      } catch {
+        // Gone.
+      }
+    },
     async stop(graceMs = 15_000) {
       if (code !== undefined) return;
-      const kill = (sig: NodeJS.Signals) => {
-        try {
-          process.kill(-child.pid!, sig);
-        } catch {
-          // Gone.
-        }
-      };
-      kill('SIGTERM');
+      run.signal('SIGTERM');
       if ((await run.exited(graceMs)) === undefined) {
-        kill('SIGKILL');
+        run.signal('SIGKILL');
         await exit;
       }
     },

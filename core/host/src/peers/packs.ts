@@ -219,6 +219,19 @@ export function prefixesOf(refspec: string): { from: string; to: string } {
 }
 
 /**
+ * A stream's end said, once all written on it is sent, or it is gone: closed before this too, its link replaced while
+ * what to answer was read. It says so once, so waited for after, a serve never ended, and counted as one running for good
+ * (transfer.ts: a round in the background never done, and after a few every fetch of that device refused).
+ */
+export async function endSent(stream: Duplex): Promise<void> {
+  if (stream.destroyed) return;
+  await new Promise<void>((done) => {
+    stream.once('finish', done).once('close', done);
+    stream.end();
+  });
+}
+
+/**
  * Serve a device's fetch (it asked on `stream`): the refs of the prefixes it wants that `hidden` does not hide, and
  * a pack of what they reach less what it has (as far as this device can tell from them). Settles when it is done.
  */
@@ -268,12 +281,7 @@ export async function servePack(repo: Repository, stream: Duplex, o: { hidden: s
         clearTimeout(stalled);
       }
     }
-    else {
-      await new Promise<void>((done) => {
-        stream.once('finish', done).once('close', done);
-        stream.end();
-      });
-    }
+    else await endSent(stream);
   } catch (e) {
     if (!stream.destroyed && !stream.writableEnded) stream.end(frame({ error: (e as Error).message.slice(0, 500) }));
   } finally {

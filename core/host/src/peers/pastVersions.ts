@@ -18,7 +18,7 @@ import type { Duplex } from 'node:stream';
 import { proofOf, WORD_BYTES } from './letGo.js';
 import type { Repository } from '../repository.js';
 import { SPACES } from '../base/spaceRefs.js';
-import { frame, isHidden, Reader } from './packs.js';
+import { endSent, frame, isHidden, Reader } from './packs.js';
 import { saidByPeer } from './said.js';
 
 export const VERSIONS_SERVICE = 'kuraa-past-versions';
@@ -120,10 +120,7 @@ export async function serveVersions(
     }
     stream.write(frame({ versions }));
     for (const b of sending) stream.write(b);
-    await new Promise<void>((done) => {
-      stream.once('finish', done).once('close', done);
-      stream.end();
-    });
+    await endSent(stream);
   } catch (e) {
     if (!stream.destroyed && !stream.writableEnded) stream.end(frame({ error: (e as Error).message.slice(0, 500) }));
   }

@@ -29,6 +29,14 @@ describe('a join that reached no device', () => {
     expect(unreached([{ key: '00000000', why: 'HOLEPUNCH_ABORTED', opened: true }], 'router', false)).toMatch(/No device was online to let you in/);
   });
 
+  it('says the link may be used or expired where the device that made it was reached and said nothing, not that the network is the cause (1135)', () => {
+    const maker = '0962c552'.padEnd(64, '0');
+    const tries: Try[] = [{ key: '0962c552', why: 'HOLEPUNCH_ABORTED', opened: false }, { key: '0962c552', why: null, opened: true }];
+    expect(unreached(tries, 'hard', false, maker)).toMatch(/did not take this link. It may be used or expired. Ask for a new one/);
+    // Another device reached says nothing of the link: it may not know it.
+    expect(unreached([{ key: '11111111', why: null, opened: true }], 'router', false, maker)).toMatch(/No device was online to let you in/);
+  });
+
   it('says this network reaches no one where the DHT was not reached', () => {
     expect(unreached(tried(), 'unreachable', false)).toMatch(/This network blocks Kuraa/);
     expect(unreached(tried(), 'unreachable', true)).toMatch(/the workspace’s server did not answer/);

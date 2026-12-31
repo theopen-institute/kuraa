@@ -945,7 +945,8 @@ describe('a server in a workspace (0099)', () => {
     void sk;
   });
 
-  it('in a sealed workspace, lets someone in by a link while every member is away, who reads its history at once by the key in the link (0757, step 4)', async () => {
+  // As the app joins, the device going on from the join (1135), and as a host started on a copy joined before.
+  it.each(['going on from the join', 'started after it'])('in a sealed workspace, lets someone in by a link while every member is away, who reads its history at once by the key in the link (0757, step 4): %s', async (how) => {
     const { a, dirA, s } = await withServer();
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
     await a.host.peers!.seal();
@@ -974,10 +975,10 @@ describe('a server in a workspace (0099)', () => {
     const boKeys = new PersonKeys(boFile);
     const boKey = crypto.keyPair();
     const dirB = join(tmp('bee'), 'notes');
-    await joinWorkspace({ dir: dirB, invitation: link, name: 'bee', person: bo, keys: boKeys, signing: boKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, log: log('join bee') });
+    const joined = await joinWorkspace({ dir: dirB, invitation: link, name: 'bee', person: bo, keys: boKeys, signing: boKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, log: log('join bee'), keep: how === 'going on from the join' });
     const onBo: string[] = [];
     const shown = log('bee');
-    hosts.push(await startHost({ dir: dirB, timings: FAST, invites: {}, keys: boKeys, peers: { bootstrap: testnet.bootstrap as never, signing: boKey, person: bo, unsealed: true }, log: (m) => { onBo.push(m); shown?.(m); } }));
+    hosts.push(await startHost({ dir: dirB, timings: FAST, invites: {}, keys: boKeys, peers: { bootstrap: testnet.bootstrap as never, signing: boKey, person: bo, unsealed: true, ...(joined.node ? { node: joined.node } : {}) }, log: (m) => { onBo.push(m); shown?.(m); } }));
     await until(() => read(dirB, 'notes.md') === NOTES, 45_000, 'the workspace’s history on Bo’s device, by the key in the link');
     // By the key in the link: no member was online to seal it for him (said as it opens, the packs read meanwhile).
     await until(() => onBo.some((m) => m.includes('opened by the key in the link')), 10_000, 'Bo’s device saying the link’s key opened it').catch((e: Error) => {

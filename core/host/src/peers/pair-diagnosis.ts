@@ -116,9 +116,13 @@ const FOUND_NOT_REACHED = new Set(['PEER_CONNECTION_FAILED', 'HOLEPUNCH_PROBE_TI
  * Why a join reached no device of the workspace, in a sentence for the person (0921): the network the sim found said
  * as the cause where it is one, not the link. `network` is this computer's (network.ts: hard, a router that changes its
  * port for each connection; unreachable, the DHT not reached at all); `throughServer`, whether the link names a server
- * or a relay to go through.
+ * or a relay to go through; `maker`, the key of the device that made the link: reached, and saying nothing, it does not
+ * take the link (1135: a device does not answer one that is used or ended, 1040), whatever other tries met.
  */
-export function unreached(tries: readonly Try[], network: string, throughServer: boolean): string {
+export function unreached(tries: readonly Try[], network: string, throughServer: boolean, maker?: string): string {
+  if (maker && tries.some((t) => t.opened && t.key === maker.slice(0, 8))) {
+    return 'Could not join. The sender’s device did not take this link. It may be used or expired. Ask for a new one.';
+  }
   if (network === 'unreachable') {
     return `Could not join. This network blocks Kuraa${throughServer ? ', and the workspace’s server did not answer' : ''}. Try another network, such as a home Wi-Fi or a phone’s.`;
   }

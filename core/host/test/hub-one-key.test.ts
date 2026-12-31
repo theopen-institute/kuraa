@@ -126,6 +126,31 @@ describe('a device under one key, and one connection between two devices (1040)'
     await until(() => existsSync(join(back.path, 'not-his.md')), 30_000, 'what was written meanwhile on Bo’s new copy');
   }, 240_000);
 
+  it('joins again by a new link though the others have told its key that it is out, and hear it no more (1135)', async () => {
+    const people = temp('kuraa-onekey-people-');
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const a = await hub(ada);
+    const b = await hub(bo, { lookMs: 20_000 * SLOW, againMs: 600_000 });
+    await made(a, 'Field');
+    const r = await join_(b, await link(a, 'field'));
+    expect(r.status, await r.clone().text()).toBe(201);
+    const field = ((await r.json()) as { workspace: Listed }).workspace;
+    const was = keyOf(b, field.id);
+    await a.hub.hostOf('field')!.host.peers!.removePerson(bo.id);
+    await until(async () => !!(await b.hub.hostOf(field.id)!.host.peers?.status())?.removed, 20_000, 'Bo’s copy removed');
+    // Bo's copy, listening still, came back to Ada's device, which told it that it is out: from then on it hears no
+    // more of that key (nodeMembership.ts, toldOut), what it brings included.
+    const refuses = () => (node(a, 'field') as unknown as { membership: { refuse(device: string): boolean } }).membership.refuse(was);
+    await until(refuses, 30_000, 'Ada’s device hearing Bo’s key no more');
+
+    const again = await join_(b, await link(a, 'field'), field.id);
+    expect(again.status, await again.clone().text()).toBe(201);
+    const back = ((await again.json()) as { workspace: Listed }).workspace;
+    expect(keyOf(b, back.id)).not.toBe(was);
+    await until(async () => (await b.hub.hostOf(back.id)!.host.peers?.status())?.removed === false, 20_000, 'Bo’s new copy in');
+  }, 240_000);
+
   it('does not take another device’s word that it was removed as its key being out of the workspace for good', async () => {
     const people = temp('kuraa-onekey-people-');
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));

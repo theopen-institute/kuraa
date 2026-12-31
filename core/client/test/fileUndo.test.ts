@@ -51,7 +51,7 @@ describe('the file actions’ undo', () => {
     undo.push(toggle(files, 'a'));
     let finish!: () => void;
     /** Something done that takes until `finish`: its step pushed then, or none. */
-    const doing = (step?: FileStep) => void undo.during(new Promise<void>((r) => (finish = r)).then(() => step && undo.push(step)));
+    const doing = (step?: FileStep) => void undo.during((push) => new Promise<void>((r) => (finish = r)).then(() => step && push(step)));
     doing(toggle(files, 'b', 'move b'));
     const undone = undo.step();
     // One at a time, as ever.
@@ -75,6 +75,34 @@ describe('the file actions’ undo', () => {
     finish();
     expect(await left).toBeNull();
     expect(undo.can()).toBe(true);
+  });
+
+  it('undoes last what was asked for first, though the host answered it last', async () => {
+    const files = new Set<string>();
+    const undo = new FileUndo();
+    /** Something being done, which gives its step as the test says it is done. */
+    const doing = (said: string) => {
+      let finish!: () => void;
+      void undo.during((push) => new Promise<void>((r) => (finish = r)).then(() => push(toggle(files, said, said))));
+      return finish;
+    };
+    const first = doing('first');
+    const second = doing('second');
+    second();
+    await Promise.resolve();
+    // The first still being done: waited for, and what was asked for after it undone.
+    const undone = undo.step();
+    first();
+    expect(await undone).toEqual({ said: 'second', undone: true });
+    expect(await undo.step()).toEqual({ said: 'first', undone: true });
+
+    const third = doing('third');
+    const fourth = doing('fourth');
+    fourth();
+    third();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((await undo.step())?.said).toBe('fourth');
+    expect((await undo.step())?.said).toBe('third');
   });
 
   it('takes one step at a time, and says which was last', async () => {

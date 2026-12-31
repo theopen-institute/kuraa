@@ -190,8 +190,24 @@ async function evidence(as: string): Promise<string[]> {
   }
   return got;
 }
+/**
+ * The computer all this runs on slept, or had no time for it: the clock went on and nobody did. Everyone starts afresh from
+ * there, and what is found within a few minutes says so, as it may be no more than that.
+ */
+let stood: { at: number; ms: number } | null = null;
+let ticked = Date.now();
+setInterval(() => {
+  const gap = Date.now() - ticked - 2_000;
+  ticked = Date.now();
+  if (gap < 10_000) return;
+  stood = { at: ticked, ms: gap };
+  for (const b of bodies) b.wellSince = ticked;
+  log('world', 'all stood still', { said: `for ${Math.round(gap / 1000)} s: the computer this runs on slept, or was busy` });
+}, 2_000).unref();
+
 async function found(kind: string, who: string, what: string, more: Record<string, unknown> = {}): Promise<void> {
   if (phase === 'ending') return;
+  if (stood && Date.now() - stood.at < 180_000) what = `(just after all stood still for ${Math.round(stood.ms / 1000)} s) ${what}`;
   const f = watch.finding(kind, who, what, day, more);
   if (!f) return;
   log(who, `FOUND #${f.n} ${kind}: ${what}`);

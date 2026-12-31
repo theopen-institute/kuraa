@@ -116,6 +116,9 @@ async function menuOf(h: Hands, p: Page, row: Locator): Promise<Locator> {
 async function inDocument(h: Hands, p: Page): Promise<boolean> {
   await outOfSettings(h, p, 0);
   await drawerShut(h, p);
+  // On a phone a panel left open (History, say) lies over the text and its bar: put away first, as anyone would.
+  const over = p.getByRole('button', { name: /^Close (?!the )/ }).first();
+  if (h.phone && (await over.isVisible().catch(() => false))) await press(h, over);
   if ((await current(p)) && (await editor(p).isVisible())) return true;
   return !(await acts.openDocument!(h, {})).nothing;
 }

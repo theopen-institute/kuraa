@@ -31,6 +31,8 @@ export interface SyncHost {
   /** One change of the repository at a time: bringing work in, moving a file between spaces. */
   serial<T>(fn: (turn: Turn) => Promise<T>): Promise<T>;
   log(msg: string): void;
+  /** What is typed in the documents open here written and committed (Saving.commitAll). A host with none open has no need of it. */
+  commitAll?(turn: Turn): Promise<void>;
   /** Whose device this is: their keys, beside their identity's file (PersonKeys, 0719), handed to the workspace's node. */
   readonly keys: PersonKeys;
   readonly options: {

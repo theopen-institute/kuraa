@@ -1380,9 +1380,9 @@ export class PeerNode {
     return this.away.settle(deadline, quiet);
   }
 
-  /** Before it closes: what this device did last given to a server connected now (nodeHistory.ts, handOver: 1132). */
-  handOver(ms: number): Promise<void> {
-    return this.history.handOver(ms);
+  /** Before it closes: what this device did last given to a server connected now, or to anyone (nodeHistory.ts, handOver: 1132, 1140). */
+  handOver(ms: number, anyone?: boolean): Promise<void> {
+    return this.history.handOver(ms, anyone);
   }
 
   /**

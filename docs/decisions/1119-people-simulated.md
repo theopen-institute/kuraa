@@ -56,6 +56,7 @@ browser takes about 0.9 GB).
 
 ## Later
 
+- Someone with a browser alone, brought into a workspace by the server's owner (Your servers › People), and writing there.
 - The desktop app itself, and the phone's host under Bare, for one of the people.
 - Two versions of Kuraa in one world, one person updating before another.
 - Days that are months: the devices' clocks set ahead (dev/tests/trials/clock.mjs).

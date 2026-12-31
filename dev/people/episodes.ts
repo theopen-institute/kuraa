@@ -64,7 +64,10 @@ async function atBook(s: Stage, b: Body): Promise<void> {
 /** Whether a sentence comes to someone's device within so long. */
 async function comes(s: Stage, to: string, mark: string, seconds: number): Promise<boolean> {
   for (let i = 0; i < seconds; i++) {
-    if (s.holds(to, mark)) return true;
+    if (s.holds(to, mark)) {
+      s.say('a sentence came', `to ${to}'s device in ${i} s`);
+      return true;
+    }
     await sleep(1_000);
   }
   return false;
@@ -156,7 +159,7 @@ export const episodes: Episode[] = [
       await s.act(tablet, 'openDocument');
       const [t] = (await s.must(tablet, 'write', { sentences: 1 })).wrote!;
       if (!(await comes(s, 'Ben', t!, 60))) await s.found('not-synced', 'Tablet', 'what Ana wrote on her tablet did not come to Ben within a minute');
-      await s.must(ana, 'removeDevice', { device: 'Ana’s tablet' });
+      await s.must(ana, 'removeDevice', { device: 'Tablet' });
       tablet.out.add(BOOK);
       await sleep(10_000);
       const [after] = (await s.must(ana, 'write', { sentences: 1 })).wrote!;
@@ -242,24 +245,16 @@ export const episodes: Episode[] = [
   },
   {
     name: 'browser-alone',
-    about: 'Iris has only a browser: an account and a passkey on the server, in the book by a link, out and in again',
+    about: 'Iris has only a browser: an account and a passkey on the server, which says no workspace has her in yet',
     async play(s) {
-      const ana = who(s, 'Ana');
       const iris = await s.arrive(guest('Iris', 'cafe'), 'browser');
       const email = `iris${Math.floor(s.r() * 1e6)}@sim.invalid`;
       await s.must(iris, 'askForAccount', { email });
       await s.must(iris, 'makeAccount', { code: await s.passcode(email), called: 'Iris' });
-      await s.must(iris, 'signInAtServer');
-      await join(s, ana, iris);
-      const [mine] = (await s.must(iris, 'newDocument')).wrote!;
-      if (!(await comes(s, 'Ana', mine!, 60))) await s.found('not-synced', 'Iris', 'what was written in a browser at the server did not come to Ana within a minute');
-      await s.act(iris, 'signOutAtServer');
-      await s.must(iris, 'signInAtServer');
-      await s.act(iris, 'write', { sentences: 1 });
-      await s.act(ana, 'takeOut', { who: 'Iris' });
-      await s.act(iris, 'toldOut');
+      // No workspace there has her in, so there is nothing to sign in to: said, not left waiting.
+      const tried = await s.attempt(iris, 'signInAtServer');
+      if (tried.ok || !/No workspace on Field server has you in yet/.test(tried.said ?? '')) await s.found('server-said', 'Iris', `with an account and in no workspace, signing in ${tried.ok ? 'went through' : `said: ${tried.said}`}`);
       await s.depart(iris);
-      await mustAgree(s, 'Iris was taken out');
     },
     clear: gone('Iris'),
   },
@@ -278,7 +273,7 @@ export const episodes: Episode[] = [
       await s.depart(hal);
       if (!key) throw new Error('no recovery key was copied');
       const again = await s.arrive(guest('Hal2', 'hotspot'), 'app');
-      const back = await s.act(again, 'recover', { key, address: '11.0.0.20' });
+      const back = await s.act(again, 'recover', { key });
       if (back.ok) {
         await s.act(again, 'signedIn', { called: 'Hal’s new laptop', workspaces: 1 });
         if (!(await comes(s, 'Hal2', mine!, 120))) await s.found('not-recovered', 'Hal', 'recovered with their key, and what they wrote is not on their new device two minutes later');

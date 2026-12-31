@@ -545,7 +545,8 @@ export const acts: Record<string, Act> = {
   async saveRecovery(h) {
     const p = await h.page();
     await atYou(h, p);
-    if (!(await p.getByTestId('recovery-save').isVisible())) {
+    // Your identity comes a moment after the section: the key to save with it, where it is on this device only.
+    if (!(await p.getByTestId('recovery-save').waitFor({ timeout: 10_000 }).then(() => true, () => false))) {
       await outOfSettings(h, p);
       return nothing('no recovery key here to save');
     }
@@ -691,7 +692,9 @@ export const acts: Record<string, Act> = {
     const p = await h.page();
     await p.goto(`${h.url}/auth/`);
     await press(h, p.getByTestId('auth-passkey'));
-    await p.locator('[data-testid="workspace-name"], [data-testid="no-workspace"]').first().waitFor({ timeout: 90_000 });
+    const wrong = p.getByRole('alert').filter({ hasText: /\S/ });
+    await p.locator('[data-testid="workspace-name"], [data-testid="no-workspace"]').or(wrong).first().waitFor({ timeout: 90_000 });
+    if (await wrong.first().isVisible()) throw new Error(`Signing in failed, saying: ${(await wrong.first().textContent())?.trim()}`);
     return { said: 'signed in' };
   },
   async signOutAtServer(h) {

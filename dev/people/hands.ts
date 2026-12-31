@@ -34,6 +34,8 @@ async function openPage(): Promise<Page> {
   // The context kept between pages, as a browser keeps what a page stored.
   context ??= await browser.newContext(phone ? { ...devices['iPhone 15'], reducedMotion: 'reduce' } : { viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce' });
   page = await context.newPage();
+  // tsx keeps each function's name by a helper of its own, which what is sent to the page asks for too.
+  await page.addInitScript({ content: 'globalThis.__name ??= (f) => f;' });
   // What is copied is kept where an act can read it: a browser no one looks at has no clipboard to paste from.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void ((window as unknown as { copied: string }).copied = t) } });
@@ -85,15 +87,13 @@ async function glance() {
   if (!page || page.isClosed()) return { open: false, ...said };
   const seen = await Promise.race([
     page.evaluate(() => {
-      const visible = (e: Element) => !!(e as HTMLElement).offsetParent || getComputedStyle(e).position === 'fixed';
-      const words = (sel: string) => [...document.querySelectorAll(sel)].filter(visible).map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean);
       const editor = document.querySelector('[data-testid="editor"]');
       return {
         status: document.querySelector('[data-testid="status"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
         workspace: document.querySelector('[data-testid="workspace-name"]')?.textContent?.trim() ?? null,
         path: document.querySelector('[role="treeitem"][aria-current="page"]')?.getAttribute('data-path') ?? null,
         // An alert, or a banner over the page: what the app thinks its person must know.
-        alerts: words('[role="alert"], .banner'),
+        alerts: [...document.querySelectorAll('[role="alert"], .banner')].filter((e) => !!(e as HTMLElement).offsetParent || getComputedStyle(e).position === 'fixed').map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean),
         text: editor?.textContent ?? null,
       };
     }),

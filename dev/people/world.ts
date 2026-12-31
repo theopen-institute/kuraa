@@ -129,15 +129,18 @@ const inHome = (name: string) => {
 };
 let started = 0;
 const node = (m: Machine, label: string, script: string, args: string[], env: Record<string, string> = {}) =>
-  runIn(m.ns, `${m.name} ${label}`, 'node', ['--import', 'tsx', join(ROOT, script), ...args], { env: { HOME: join(SIM, m.name), KURAA_TOKEN: TOKEN, KURAA_CATALOGUE_URL: 'off', ...env }, log: join(OUT, 'logs', `${m.name}-${label}-${++started}.log`), cwd: ROOT });
+  // Each computer called by its own name: Kuraa calls a device by its computer's until told otherwise.
+  runIn(m.ns, `${m.name} ${label}`, 'unshare', ['--uts', 'sh', '-c', 'hostname "$0" && exec "$@"', m.name, 'node', '--import', 'tsx', join(ROOT, script), ...args], { env: { HOME: join(SIM, m.name), KURAA_TOKEN: TOKEN, KURAA_CATALOGUE_URL: 'off', ...env }, log: join(OUT, 'logs', `${m.name}-${label}-${++started}.log`), cwd: ROOT });
 
 async function startHost(b: Body): Promise<void> {
   b.host = node(b.machine, 'host', 'apps/kuraa/src/host-cli.ts', ['--workspaces', join(SIM, b.p.name, 'Workspaces'), '--port', String(PORT), '--static', join(ROOT, 'apps/web/dist'), ...BOOTSTRAP]);
   if (!(await b.host.waitFor(/ready:|open:/, 120_000))) throw new Error(`${b.p.name}'s host did not start: ${b.host.lines.slice(-4).join(' / ')}`);
   b.wellSince = Date.now();
 }
+/** Each browser its own numbers: two with the same would type the same marks. */
+let handed = 0;
 async function startHands(b: Body, app = false): Promise<void> {
-  b.hands = node(b.machine, 'hands', 'dev/people/hands.ts', [b.p.name, b.socket, b.browser ? `http://localhost:${WEB_PORT}` : `http://127.0.0.1:${PORT}`, b.p.engine, b.p.size, join(OUT, 'evidence'), String(SEED * 100 + bodies.indexOf(b)), ...(app ? [TOKEN] : [])]);
+  b.hands = node(b.machine, 'hands', 'dev/people/hands.ts', [b.p.name, b.socket, b.browser ? `http://localhost:${WEB_PORT}` : `http://127.0.0.1:${PORT}`, b.p.engine, b.p.size, join(OUT, 'evidence'), String(SEED * 10_000 + ++handed), ...(app ? [TOKEN] : [])]);
   if (!(await b.hands.waitFor(/^hands ready/, 60_000))) throw new Error(`${b.p.name}'s browser did not start: ${b.hands.lines.slice(-4).join(' / ')}`);
 }
 
@@ -425,7 +428,11 @@ async function look(): Promise<void> {
       await startHost(b).catch((e: Error) => log(b.p.name, 'its host does not start', { said: e.message }));
     }
     if (b.asleep || !b.hands) continue;
-    const g = await call<Parameters<Watch['glanced']>[1]>(b.socket, '/glance', {}, 15_000).catch(() => null);
+    const g = await call<Parameters<Watch['glanced']>[1]>(b.socket, '/glance', {}, 15_000).catch((e: Error) => {
+      // A look that fails is a page not watched: said, once for each way it fails.
+      if (b.hands?.code === undefined && !b.asleep) void found('not-watched', b.p.name, e.message.slice(0, 300));
+      return null;
+    });
     if (g) for (const f of watch.glanced(b.p.name, g, kept, b.well ? Date.now() - b.wellSince : 0)) await found(f.kind, b.p.name, f.what, f.more);
     for (const f of watch.hostSaid(b.p.name, b.host?.lines ?? [], b.host)) await found(f.kind, b.p.name, f.what);
   }

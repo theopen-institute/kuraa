@@ -194,7 +194,10 @@ export const episodes: Episode[] = [
       await s.must(ana, 'setRole', { who: 'Ben', to: 'member' });
       await mustAgree(s, 'Fay was taken out');
     },
-    clear: gone('Fay'),
+    clear: async (s) => {
+      await gone('Fay')(s);
+      await s.attempt(who(s, 'Ana'), 'setRole', { who: 'Ben', to: 'member' });
+    },
   },
   {
     name: 'revoked-link',
@@ -242,6 +245,8 @@ export const episodes: Episode[] = [
       await sleep(15_000);
       await mustAgree(s, 'Ana is the owner again');
     },
+    // Handed back where it broke off between: refused where Ana has it still.
+    clear: async (s) => void (await s.attempt(who(s, 'Ben'), 'setRole', { who: 'Ana', to: 'owner' })),
   },
   {
     name: 'browser-alone',
@@ -273,7 +278,9 @@ export const episodes: Episode[] = [
       await s.depart(hal);
       if (!key) throw new Error('no recovery key was copied');
       const again = await s.arrive(guest('Hal2', 'hotspot'), 'app');
-      const back = await s.act(again, 'recover', { key });
+      // With no server of his own, his keys are found by a link to a workspace he is in: asked of Ana.
+      const { made } = await s.must(ana, 'invite');
+      const back = await s.act(again, 'recover', { key, address: made });
       if (back.ok) {
         await s.act(again, 'signedIn', { called: 'Hal’s new laptop', workspaces: 1 });
         if (!(await comes(s, 'Hal2', mine!, 120))) await s.found('not-recovered', 'Hal', 'recovered with their key, and what they wrote is not on their new device two minutes later');

@@ -140,8 +140,9 @@ async function startHost(b: Body): Promise<void> {
 /** Each browser its own numbers: two with the same would type the same marks. */
 let handed = 0;
 async function startHands(b: Body, app = false): Promise<void> {
-  b.hands = node(b.machine, 'hands', 'dev/people/hands.ts', [b.p.name, b.socket, b.browser ? `http://localhost:${WEB_PORT}` : `http://127.0.0.1:${PORT}`, b.p.engine, b.p.size, join(OUT, 'evidence'), String(SEED * 10_000 + ++handed), ...(app ? [TOKEN] : [])]);
-  if (!(await b.hands.waitFor(/^hands ready/, 60_000))) throw new Error(`${b.p.name}'s browser did not start: ${b.hands.lines.slice(-4).join(' / ')}`);
+  const hands = node(b.machine, 'hands', 'dev/people/hands.ts', [b.p.name, b.socket, b.browser ? `http://localhost:${WEB_PORT}` : `http://127.0.0.1:${PORT}`, b.p.engine, b.p.size, join(OUT, 'evidence'), String(SEED * 10_000 + ++handed), ...(app ? [TOKEN] : [])]);
+  if (!(await hands.waitFor(/^hands ready/, 60_000))) throw new Error(`${b.p.name}'s browser did not start: ${hands.lines.slice(-4).join(' / ')}`);
+  b.hands = hands;
 }
 
 /** Pictures of what everyone sees, for a finding. */
@@ -235,8 +236,9 @@ async function recount(): Promise<void> {
 }
 
 let serverAt!: Machine;
-let server!: Run;
+let server: Run | null = null;
 async function startServer(): Promise<void> {
+  if (server && server.code === undefined) return;
   server = node(serverAt, 'server', 'apps/kuraa/src/main.ts', ['--public-address', SERVER, ...BOOTSTRAP,
     '--web-domain', 'localhost', '--behind-proxy', '--trust-proxy', '11.0.0.0/8', '--web-host', '0.0.0.0', '--web-port', String(WEB_PORT), '--name', 'Field server', '--static', join(ROOT, 'apps/web/dist'),
     '--accounts', '--mail-from', 'server@sim.invalid'], { KURAA_SMTP: 'smtp://127.0.0.1:2525' });
@@ -265,10 +267,10 @@ const stage: Stage = {
       const run = node(serverAt, args[0]!, 'apps/kuraa/src/main.ts', args);
       return { run, lines: run.lines };
     },
-    stop: async () => server.stop(20_000),
+    stop: async () => server?.stop(20_000),
     crash: async () => {
-      server.signal('SIGKILL');
-      await server.exited(5_000);
+      server?.signal('SIGKILL');
+      await server?.exited(5_000);
     },
     start: startServer,
   },
@@ -421,6 +423,10 @@ async function befall(b: Body, what: Mishap, ms: number): Promise<void> {
 
 /** A look at each page and each host as the day goes. */
 async function look(): Promise<void> {
+  if (server && server.code !== undefined && !phase.includes('server-down')) {
+    await found('host-died', 'server', `the server exited by itself (${server.code ?? 'a signal'}): ${server.lines.slice(-3).join(' / ')}`);
+    await startServer().catch((e: Error) => log('server', 'does not start', { said: e.message }));
+  }
   for (const b of bodies) {
     // A host that ended with nobody ending it.
     if (b.host && b.host.code !== undefined && b.host.code !== 0) {
@@ -428,6 +434,12 @@ async function look(): Promise<void> {
       await startHost(b).catch((e: Error) => log(b.p.name, 'its host does not start', { said: e.message }));
     }
     if (b.asleep || !b.hands) continue;
+    // Its browser gone (out of memory, most likely): the sim's own trouble, said, and another opened.
+    if (b.hands.code !== undefined && !phase.startsWith('episode')) {
+      await found('browser-died', b.p.name, `its browser's program ended: ${b.hands.lines.slice(-3).join(' / ')}`);
+      await startHands(b).then(() => act(b, 'openApp')).catch((e: Error) => log(b.p.name, 'its browser does not start', { said: e.message }));
+      continue;
+    }
     const g = await call<Parameters<Watch['glanced']>[1]>(b.socket, '/glance', {}, 15_000).catch((e: Error) => {
       // A look that fails is a page not watched: said, once for each way it fails.
       if (b.hands?.code === undefined && !b.asleep) void found('not-watched', b.p.name, e.message.slice(0, 300));

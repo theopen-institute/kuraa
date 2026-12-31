@@ -160,9 +160,10 @@ this device* is on.
    are still read, until 0.42. **Notifications on this device**: a setting of the device's, kept by its hub
    (`/hub/api/notifications/here`, its owner's to change), on unless turned off; off, the hub tells the notices'
    listeners nothing and looks for nothing to tell, and the list stays; drawn by the Notifications component in
-   its panel, with the system's permission (`kuraa.page.notifications` 1.1: `here`, `setHere`). Left: "not worked
-   out" (a part asking whether its kind is wanted before it works anything out); the window's own (an update),
-   which no switch reaches. The component is a person's (owner, 2026-12-30), named Notifications: on for you on
+   its panel, with the system's permission (`kuraa.page.notifications` 1.1: `here`, `setHere`). Left: the window's own (an update),
+   which no switch reaches. A part asking whether its kind is wanted before it works anything out is under Later:
+   what it raises of a kind turned off is not kept or said as it is, so asking would save only its own work, which
+   is slight in every part there is. The component is a person's (owner, 2026-12-30), named Notifications: on for you on
    every device of yours, under Components › You; what is a device's is the one switch, Notifications on this
    device, which its panel keeps for the device. The hub reads its listener where its person has it on.*
 7. The number on the icon. *Built (owner, 2026-12-30), untried on a device: the hub counts the events not yet
@@ -175,5 +176,9 @@ this device* is on.
 
 ## Later
 
+- A part asking whether its kind is wanted before it works anything out (`ctx.notifications`), when one's work is
+  heavy enough to be worth a point of the kit.
+- Several events about one document said as one line of words (*Mateo and Ana commented*), the words the raising
+  component's; they are folded under their count meanwhile.
 - A component drawing its own row in the list.
 - Something put off until later (*Remind me tomorrow*).

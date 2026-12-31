@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-225 not decided and 368 left for later, in 318 records.
+225 not decided and 370 left for later, in 318 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 26
 - [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 95
+- [The window](#the-window): 97
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
@@ -914,6 +914,8 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](1114-notifications-shown-a-mark-its-list-and-one-bar.md#later)):
 
+- A part asking whether its kind is wanted before it works anything out (`ctx.notifications`), when one's work is heavy enough to be worth a point of the kit.
+- Several events about one document said as one line of words (Mateo and Ana commented), the words the raising component's; they are folded under their count meanwhile.
 - A component drawing its own row in the list.
 - Something put off until later (Remind me tomorrow).
 

@@ -10,6 +10,8 @@
 //   pnpm kits --release <tag>    as a release carries them (0928): the checkout must be that tag, with nothing changed;
 //                                component-test with every platform's libgit2, pinned; and kits.txt beside them, each
 //                                file's address in that release, a line each, for `npm install $(curl … kits.txt)`
+//   pnpm kits --check            that they can be built, no more: none depends on itself by way of others, which pnpm refuses
+//                                (0.36.1 and 0.39.6 were tagged so, and their kits not made); `pnpm lint` runs it
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -84,6 +86,32 @@ export function packKits(into, { only, release = false } = {}) {
   });
 }
 
+/** Packages that depend on each other in a ring, by whatever kind of dependency pnpm orders a build by: the first found, else null. */
+function cycleAmong(names, needs) {
+  const done = new Set();
+  const visit = (name, path) => {
+    if (path.includes(name)) return [...path.slice(path.indexOf(name)), name];
+    if (done.has(name)) return null;
+    for (const next of needs(name)) {
+      const found = visit(next, [...path, name]);
+      if (found) return found;
+    }
+    done.add(name);
+    return null;
+  };
+  for (const name of names) {
+    const found = visit(name, []);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The kits another of them needs built first, as its package.json says. */
+function kitsNeeded(name) {
+  const p = JSON.parse(readFileSync(join(packageDir(name), 'package.json'), 'utf8'));
+  return Object.keys({ ...p.dependencies, ...p.devDependencies, ...p.optionalDependencies }).filter((n) => kits().has(n));
+}
+
 /** The commit the kits were packed from, and whether it had changes not committed: said in kits.json. */
 function commitOf() {
   try {
@@ -105,6 +133,11 @@ const option = (name) => {
 };
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  if (process.argv.includes('--check')) {
+    const ring = cycleAmong([...kits().keys()], kitsNeeded);
+    if (ring) console.error(`the kits cannot be built, as these depend on each other: ${ring.map(short).join(' → ')}`);
+    process.exit(ring ? 1 : 0);
+  }
   const into = resolve(option('--out') ?? join(ROOT, 'dist/kits'));
   const release = option('--release');
   if (release) {

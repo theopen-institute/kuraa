@@ -55,6 +55,8 @@ export interface NotificationListOptions {
   /** The file its events are kept in, among the device's state; null: kept in memory alone (a test's, a server's). */
   file: string | null;
   now?: () => number;
+  /** Whether its person wants a kind at all (1114 §7); absent: every kind. An event of one they do not is not kept. */
+  wanted?(kind: string): boolean;
   log(message: string): void;
 }
 
@@ -156,6 +158,9 @@ export class NotificationList {
       return n;
     }
     if (was && was.at === n.at && said(was) === said(n)) return was;
+    // An event of a kind its person turned off is none at all (1114 §7): not kept, so that none is new on the day
+    // the kind is turned on again. A condition is kept while true, and not given while its kind is off (the hub).
+    if (nature === 'event' && this.o.wanted && !this.o.wanted(n.kind)) return null;
     if (nature === 'event' && (n.at < this.now() - EVENTS_KEPT_MS || atOrAfter(this.read.get(key)?.dismissed, n.at))) return null;
     if (!was && nature === 'condition' && [...this.kept.values()].filter((x) => x.source === source && x.nature === 'condition').length >= CONDITIONS_MOST) {
       this.o.log(`${source} has ${CONDITIONS_MOST} conditions raised: one more is not kept (${g.key})`);

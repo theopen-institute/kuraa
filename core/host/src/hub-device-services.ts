@@ -106,7 +106,7 @@ export class DeviceServices {
       log: (m) => this.p.log(m),
     });
     this.notifications = p.profile.usesDeviceServices
-      ? new NotificationList({ file: p.profile.oneFolder ? null : join(dirname(p.registry), NOTIFICATIONS_FILE), log: (m) => this.p.log(m) })
+      ? new NotificationList({ file: p.profile.oneFolder ? null : join(dirname(p.registry), NOTIFICATIONS_FILE), wanted: (kind) => this.notices.wants(kind), log: (m) => this.p.log(m) })
       : null;
     const list = this.notifications;
     this.carrier = list && new ReadCarrier({
@@ -140,13 +140,9 @@ export class DeviceServices {
       // part says it again; and once it is over, what the system showed of it is taken away (0651).
       if (change.kind === 'raised' && change.fresh) this.news(change.notification);
       if (change.kind === 'withdrawn' && change.notification.nature === 'condition') this.newsOver(change.notification);
-      // An event of a kind its person turned off (1114 §7) is none at all: not kept, so that none of them is new on
-      // the day the kind is turned on again. (A condition is kept while true, and not given: `listedNotifications`.)
-      if (change.kind === 'raised' && change.notification.nature === 'event' && change.notification.importance !== 'passing') {
-        const { key, kind } = change.notification;
-        void this.notices.wanted([kind]).then((wanted) => void (wanted.has(kind) || list.remove(key)), () => undefined);
-      }
     });
+    // Which kinds its person wants, read as it starts: until then every kind is as declared.
+    void this.kindsChanged();
     // Sync trouble (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes, half-hourly
     // while saving battery, not while offline. Not a server's (its notices are its people's).
     if (p.profile.usesDeviceServices) {
@@ -341,20 +337,31 @@ export class DeviceServices {
    * listeners say which are wanted.
    */
   async listedNotifications(): Promise<NotificationListed[]> {
-    const turn = ++this.listings;
-    const all = this.notifications?.listed() ?? [];
-    const wanted = all.length ? await this.notices.wanted(all.map((n) => n.kind)) : new Set<string>();
-    const listed = all.filter((n) => wanted.has(n.kind));
-    // Counted from the latest reading alone: one begun earlier may end later.
-    if (turn === this.listings) this.badge(listed);
-    return listed;
+    // Once its person's settings are read, as they are now: a change of theirs being read is waited for.
+    await (this.notices.reading ?? this.notices.refresh());
+    return this.listedNow();
   }
 
-  /** How many times the list has been read for its person. */
-  private listings = 0;
+  private listedNow(): NotificationListed[] {
+    return (this.notifications?.listed() ?? []).filter((n) => this.notices.wants(n.kind));
+  }
 
-  /** The number last put on the app's icon. */
-  private badged = 0;
+  /**
+   * The person's settings changed (or are first read): which kinds they want read again; the events kept of a kind
+   * now off are none, so that none is new on the day it is turned on again; their pages ask for the list again, and
+   * the icon's number is counted again.
+   */
+  async kindsChanged(): Promise<void> {
+    await this.notices.refresh();
+    const list = this.notifications;
+    if (!list) return;
+    for (const n of list.current()) if (n.nature === 'event' && !this.notices.wants(n.kind)) list.remove(n.key);
+    for (const h of this.p.hosts.values()) h.host.changes?.told('notifications');
+    this.countNew();
+  }
+
+  /** The number last put on the app's icon; null: none put yet (one a run before left is taken away by the first). */
+  private badged: number | null = null;
   private counting = false;
 
   /**
@@ -374,7 +381,7 @@ export class DeviceServices {
     this.counting = true;
     queueMicrotask(() => {
       this.counting = false;
-      void this.listedNotifications().catch(() => undefined);
+      this.badge(this.listedNow());
     });
   }
 

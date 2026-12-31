@@ -384,7 +384,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const pageAlone = ref(false);
   const pageAloneListeners = new Set<(on: boolean) => void>();
   function setPageAlone(on: boolean) {
-    if (on && !o.documentShown()) return;
+    if (on && !(o.editorShown?.() ?? o.documentShown())) return;
     if (pageAlone.value === on) return;
     pageAlone.value = on;
     for (const fn of [...pageAloneListeners]) {

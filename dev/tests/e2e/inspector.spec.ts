@@ -38,11 +38,14 @@ test('a keyword dragged from the inspector onto documents in the tree and on the
   // After those it has; one that has none.
   await storm.dragTo(page.getByTestId(`file:${folder}/b.md`));
   await expect.poll(() => readIn(`${folder}/b.md`)).toMatch(/keywords:\s*(\[boats, storm\]|- boats\s+- storm)\n/);
-  // Several chosen together: all of them, but for one that has it.
-  await page.getByTestId(`file:${folder}/b.md`).click({ modifiers: ['ControlOrMeta'] });
-  await page.getByTestId(`file:${folder}/c.md`).click({ modifiers: ['ControlOrMeta'] });
-  await page.getByTestId(`file:${folder}/d.md`).click({ modifiers: ['ControlOrMeta'] });
-  await storm.dragTo(page.getByTestId(`file:${folder}/d.md`));
+  // On the corkboard in the pane beside, several cards chosen together: all of them, but for one that has it.
+  await page.getByTestId(`folder:${folder}`).click({ modifiers: ['Alt'] });
+  const card = (name: string) => page.getByTestId(`card:${folder}/${name}.md`);
+  await card('b').click({ modifiers: ['Shift'] });
+  await card('d').click({ modifiers: ['Shift'] });
+  // The document's pane the one in use again, for its inspector.
+  await page.getByTestId('editor').getByText('Text.').click();
+  await storm.dragTo(card('d'));
   await expect.poll(() => readIn(`${folder}/c.md`)).toContain('storm');
   await expect.poll(() => readIn(`${folder}/d.md`)).toContain('storm');
   expect(readIn(`${folder}/b.md`).match(/storm/g)).toHaveLength(1);

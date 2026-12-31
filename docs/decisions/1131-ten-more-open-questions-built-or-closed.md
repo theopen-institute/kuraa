@@ -13,8 +13,8 @@ changes: [0093, 0096, 0148, 0185, 0210, 0413, 0527, 0545, 0593]
 
 1. **Composition mode over a folder's Text view** ([0148](0148-a-folder-as-one-text.md)): ⌥⌘P from the text shows it
    alone, the line being written kept at one height. No count at its foot: that is one document's. *Built.*
-2. **A keyword dragged onto documents** ([0210](0210-the-inspector.md)): from the inspector onto a file of the list, a card
-   or a row of the outline, or several chosen, each given it after those it has. *Built.*
+2. **A keyword dragged onto documents** ([0210](0210-the-inspector.md)): from the inspector onto a file of the list, or a
+   card or a row of the outline beside it, or several chosen there, each given it after those it has. *Built.*
 3. **The outline's columns widened** ([0096](0096-corkboard-and-outline.md)) by dragging the edge between two headings, or by
    the arrow keys on it; a double click makes them all as they were. *Built.*
 4. **An emoji found in the app's language** ([0413](0413-a-documents-icon.md)), by the words of the emoji picker's own data,

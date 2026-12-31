@@ -469,8 +469,9 @@ export interface PageWindow extends FeatureWindow {
    */
   newWorkspace(name: string): Promise<MadeWorkspace | null>;
   /**
-   * The page alone (0120): the open document and nothing else on the screen, full screen where the platform allows;
-   * left by asking again, by Escape, by leaving full screen, and when no document is open.
+   * The page alone (0120): the open document, or a folder's view with documents to write in (1131), and nothing else on
+   * the screen, full screen where the platform allows; left by asking again, by Escape, by leaving full screen, and when
+   * neither is shown.
    */
   setPageAlone(on: boolean): void;
   /** Whether the page is alone now. */

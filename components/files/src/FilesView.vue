@@ -414,12 +414,10 @@ function attachRow(el: HTMLElement, get: () => DropAt): () => void {
   const stops = [
     ctx.drag.target(el, {
       ...(get().row ? { hitbox: () => hitboxOf(get()) } : {}),
-      // What does something with files (a keyword, 1131) is given the row's own, or all those chosen with it: a folder's, its text.
+      // What does something with files (a keyword, 1131) is given the row's own: a folder's, its text.
       files: () => {
         const { row } = get();
-        if (!row) return [];
-        const key = keyOf(row.path, row.folder);
-        return chosenIn(tree.value, chosen.value.has(key) ? [...chosen.value] : [key]).flatMap((c) => (c.folder ? c.folder.text?.path ?? [] : c.file.path));
+        return row ? chosenIn(tree.value, [keyOf(row.path, row.folder)]).flatMap((c) => (c.folder ? c.folder.text?.path ?? [] : c.file.path)) : [];
       },
       outside: true,
       // A row takes any file, and one that may not go there lands nowhere (1118): refused, the list below would take it, to the top level's end.

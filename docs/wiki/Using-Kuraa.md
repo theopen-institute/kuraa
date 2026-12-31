@@ -562,7 +562,7 @@ documents are opened, and after a reload, until it is closed. Its sections come 
 **synopsis**, **label**, **status** and **keywords** (tags, each in its colour), kept in the document's header
 (`synopsis`, `label`, `status`, `keywords`), a label's colour by the document in the file tree; Label and Status called
 what you like and a label's or keyword's colour chosen in Settings › Components › Document details ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)); a
-keyword dragged onto a document in the file list or on the corkboard, or onto several chosen, given to them too ([1131](../decisions/1131-ten-more-open-questions-built-or-closed.md)); the
+keyword dragged onto a document in the file list, or onto one or several chosen on a corkboard beside, given to them too ([1131](../decisions/1131-ten-more-open-questions-built-or-closed.md)); the
 workspace's own **fields** (a checkbox, text, number, date, choice or tags, set in Settings › Components ›
 Document details, a default shown faint until set); a set's columns, for a document in a set; its **words**
 and target; **notes**, a document of their own kept with it (`chapter.md.files/notes.md`), edited there by

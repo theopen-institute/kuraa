@@ -85,6 +85,52 @@ export function whenOf(at: number, now: number): string {
   return same ? d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+/** Whether a touch that moved this far has swiped a row of this width away: sideways, a third of the row or 120 px. */
+export function swipedAway(dx: number, dy: number, width: number): boolean {
+  return Math.abs(dx) > Math.abs(dy) && Math.abs(dx) >= Math.min(120, width / 3);
+}
+
+/**
+ * A row swiped away on a touch screen (1114 §6): it follows the finger sideways, and let go far enough it is
+ * dismissed; else it goes back. Scrolling the list up and down is the system's (`touch-action: pan-y`).
+ */
+function swipeAway(row: HTMLElement, done: () => void): void {
+  let from: { x: number; y: number; id: number } | null = null;
+  let moved = false;
+  const back = () => {
+    from = null;
+    row.style.transform = '';
+    row.style.opacity = '';
+  };
+  row.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    from = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    moved = false;
+  });
+  row.addEventListener('pointermove', (e) => {
+    if (!from || e.pointerId !== from.id) return;
+    const dx = e.clientX - from.x;
+    if (!moved && (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - from.y))) return;
+    moved = true;
+    row.style.transform = `translateX(${dx}px)`;
+    row.style.opacity = String(Math.max(0.3, 1 - Math.abs(dx) / Math.max(1, row.offsetWidth)));
+  });
+  row.addEventListener('pointerup', (e) => {
+    if (!from || e.pointerId !== from.id) return;
+    const away = moved && swipedAway(e.clientX - from.x, e.clientY - from.y, row.offsetWidth);
+    back();
+    if (away) done();
+  });
+  row.addEventListener('pointercancel', back);
+  // A swipe is not a press of what it began on.
+  row.addEventListener('click', (e) => {
+    if (!moved) return;
+    moved = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+}
+
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] => {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -139,6 +185,7 @@ export function mountList(el: HTMLElement, frame: NotificationsFrame, service: P
       x.dataset.testid = 'notification-dismiss';
       x.addEventListener('click', () => void service.dismiss(n.key));
       buttons.append(x);
+      swipeAway(r, () => void service.dismiss(n.key));
     }
     r.append(buttons);
     return r;

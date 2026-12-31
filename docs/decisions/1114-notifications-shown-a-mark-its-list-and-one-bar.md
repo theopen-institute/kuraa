@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; step 2; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5; step 6; step 7, the number on the icon, written and untried on a device.**
+**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; step 2; step 3, the list, but for its grouped words; steps 4 and 5; step 6; step 7, the number on the icon, written and untried on a device.**
 
 ## What there is
 
@@ -130,8 +130,9 @@ this device* is on.
    (ownNotifications.ts), with its notice's own buttons, dismissed for the window's time, until the hub keeps them
    (1113's step 4). The bar's "and 1 more" opens the list; so does Notifications among the commands, by a shortcut
    where one is given (none at first). With the component off the mark opens the first that waits, as before.
+   A row swiped sideways with a finger is dismissed (a third of its width, or 120 px), as its Dismiss does.
    Left: events of one document said in one line ("Mateo and Ana commented · 3"), which needs words from the
-   component that raised them; a row swiped away on a touch screen; a row opening its place in the document
+   component that raised them; a row opening its place in the document
    (`about.anchor`), with the comments' (1113's step 5); the mark in navigation's own row at a phone's width, where
    the list opens from the commands and the bar.*
 4. In front, not in front, looking at it. *Built: in the window in front, something new since it last looked is a

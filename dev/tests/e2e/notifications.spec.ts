@@ -127,6 +127,22 @@ test('at a phone’s width, navigation’s button carries a dot while something 
   const shown = page.getByTestId('notification-list');
   await expect(shown).toHaveClass(/window-sheet/);
   await expect(row(page, 'core::b')).toBeVisible();
+  // A row swiped away with a finger is dismissed (1114 §6): a short drag is not, nor one up and down.
+  const swipe = (key: string, dx: number, dy: number) =>
+    row(page, key).evaluate((el, [dx, dy]) => {
+      const box = el.getBoundingClientRect();
+      const at = (type: string, x: number, y: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, clientX: box.left + 20 + x, clientY: box.top + 10 + y }));
+      at('pointerdown', 0, 0);
+      at('pointermove', dx! / 2, dy! / 2);
+      at('pointermove', dx!, dy!);
+      at('pointerup', dx!, dy!);
+    }, [dx, dy]);
+  await swipe('core::b', 30, 0);
+  await swipe('core::b', 20, 200);
+  await expect(row(page, 'core::b').getByTestId('notification-dismiss')).toBeVisible();
+  await swipe('core::b', 200, 4);
+  await expect(row(page, 'core::b').getByTestId('notification-dismiss')).toHaveCount(0);
+  await expect(row(page, 'core::a').getByTestId('notification-dismiss')).toBeVisible();
   await page.getByTestId('window-sheet-grab').click();
   await expect(shown).toHaveCount(0);
 });

@@ -2,13 +2,23 @@
 // the older ones. Drawn, it is the browser spec's (notifications.spec.ts).
 import { describe, expect, it } from 'vitest';
 import type { NotificationListed } from '@kuraa-writer/page-kit';
-import { freshPaths, grouped, nameOf, partsOf, RECENT_MS, whenOf } from '../src/list.js';
+import { freshPaths, grouped, nameOf, partsOf, RECENT_MS, swipedAway, whenOf } from '../src/list.js';
 
 const NOW = Date.UTC(2026, 11, 30, 12);
 const DAY = 24 * 60 * 60 * 1000;
 const event = (key: string, at: number, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: key, at, ...more });
 const condition = (key: string, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', title: key, at: NOW - DAY, ...more });
 const keys = (gs: { path: string | null; entries: NotificationListed[] }[]) => gs.map((g) => [g.path, ...g.entries.map((n) => n.key)]);
+
+describe('a row swiped away (1114 §6)', () => {
+  it('is one moved sideways a third of its width, or 120 px in a wide one; not one moved up and down', () => {
+    expect(swipedAway(130, 5, 360)).toBe(true);
+    expect(swipedAway(-125, 0, 360)).toBe(true);
+    expect(swipedAway(90, 0, 360)).toBe(false);
+    expect(swipedAway(90, 0, 240)).toBe(true);
+    expect(swipedAway(130, 200, 360)).toBe(false);
+  });
+});
 
 describe('the documents something new is about (1114 §5)', () => {
   it('are those of the open workspace’s events not yet seen: no condition, none seen, none of another workspace', () => {

@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0077, 1119]
 ---
-# 1125 · What the people sim found, mended: words kept as the leading device goes, and ten more
+# 1125 · What the people sim found, mended: words kept as the leading device goes, and eleven more
 
 > After the first night of [1119](1119-people-simulated.md), the owner: *"fix all remaining bugs observed"*.
 
@@ -43,6 +43,9 @@ changes: [0077, 1119]
 11. **A device whose person becomes known only as the workspace's membership settles reads it again then.** A document
     opened in a workspace's first second had no place for its person's comments, and they were in no file of theirs.
     Found by the third's test.
+12. **A letter typed just as a merge with a conflict comes in stays.** The room's text was read, the commit it met looked
+    up, and the merge made of the text as it had been: what was typed in between was taken out. It is now read again
+    after the looking up. Found in the second run made to check these.
 
 ## Not explained
 

@@ -324,7 +324,10 @@ export class OutsideChanges {
         // commit changed in it, with nobody having chosen to. Merged as two commits are, what met kept to choose from.
         const names = [...rec.contributors.values()].map((u) => oneLine(u.name)).filter(Boolean);
         const sides: [MergeSide, MergeSide] = [{ by: names.join(', ') || 'Not yet committed' }, from];
-        const kept = rec.type.merge ? rec.type.merge(base, ours, text, sides) : mergeLines(base, ours, text, sides);
+        // The room's text as it is by now: what was typed while the commit was looked up is in it (1125), and what is
+        // made of the text before would take it back.
+        const now = rec.type.serialize(this.port.current(rec), rec.previous);
+        const kept = rec.type.merge ? rec.type.merge(base, now, text, sides) : mergeLines(base, now, text, sides);
         this.applyDoc(rec, rec.type.parse(kept.text).doc, kept.text);
         if (!quiet) this.port.broadcast(rec, { type: 'outside-change', at, merged: true });
         this.host.log(`change to ${rec.path} from ${from.commit!.slice(0, 7)} merged into what is being written${kept.conflicts ? ` (${kept.conflicts} conflict${kept.conflicts === 1 ? '' : 's'} kept in it)` : ''}`);

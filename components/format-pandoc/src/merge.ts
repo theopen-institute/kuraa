@@ -44,18 +44,73 @@ interface Block {
 
 const attr = (v: string) => v.replace(/["\\\n]/g, '');
 
+const versionAttrs = (s: MergeSide) => `{.version by="${attr(s.by)}"${s.commit ? ` commit="${attr(s.commit.slice(0, 7))}"` : ''}}`;
+
+/** One version in a conflict: its text, and its div's attributes (who wrote it, in which commit). */
+interface Version {
+  attrs: string;
+  text: string;
+}
+
+/** A conflict block of these versions, and what they started from where there was something. */
+function blockOf(versions: readonly Version[], original: string): string {
+  const divs = versions.map((v) => `::: ${v.attrs}\n${v.text.trimEnd()}\n:::`);
+  if (original.trim()) divs.push(`::: {.${ORIGINAL}}\n${original.trimEnd()}\n:::`);
+  return `:::: {.conflict}\n${divs.join('\n\n')}\n::::`;
+}
+
 /** A conflict block holding both versions, and what both started from where there was something. */
 export function conflictBlock(a: string, b: string, sides: [MergeSide, MergeSide], original = ''): string {
-  const version = (text: string, s: MergeSide) =>
-    `::: {.version by="${attr(s.by)}"${s.commit ? ` commit="${attr(s.commit.slice(0, 7))}"` : ''}}\n${text.trimEnd()}\n:::`;
-  const before = original.trim() ? `\n\n::: {.${ORIGINAL}}\n${original.trimEnd()}\n:::` : '';
-  return `:::: {.conflict}\n${version(a, sides[0])}\n\n${version(b, sides[1])}${before}\n::::`;
+  return blockOf([{ attrs: versionAttrs(sides[0]), text: a }, { attrs: versionAttrs(sides[1]), text: b }], original);
 }
 
 /** Whether a fenced div's attributes (`{.conflict}`) mark a conflict block, one of its versions, or what they started from. */
 export const isConflictAttrs = (attrs: string) => /(^|[\s{])\.conflict(?=[\s}]|$)/.test(attrs);
 export const isVersionAttrs = (attrs: string) => /(^|[\s{])\.version(?=[\s}]|$)/.test(attrs);
 export const isOriginalAttrs = (attrs: string) => /(^|[\s{])\.original(?=[\s}]|$)/.test(attrs);
+
+/** A div's opening fence, with its attributes; one that closes; a code block's fence. */
+const OPENS = /^:{3,}[ \t]*(\{[^}\n]*\}|[^\s{:]+)[ \t]*:*[ \t]*$/;
+const CLOSES = /^:{3,}[ \t]*$/;
+const CODE = /^ {0,3}(`{3,}|~{3,})/;
+
+/** The divs a text is made of, one after another with nothing but blank lines between; null where it is not so made. */
+function divsOf(text: string): { attrs: string; inner: string }[] | null {
+  const out: { attrs: string; inner: string }[] = [];
+  let depth = 0;
+  let from = 0;
+  let attrs = '';
+  let code: string | null = null;
+  const lines = text.split('\n');
+  for (const [i, line] of lines.entries()) {
+    if (code) {
+      if (line.trim().startsWith(code) && !line.trim().slice(code.length).replaceAll(code[0]!, '').trim()) code = null;
+      continue;
+    }
+    const fence = depth ? CODE.exec(line) : null;
+    const opens = OPENS.exec(line);
+    if (fence) code = fence[1]!;
+    else if (opens) {
+      if (!depth++) [attrs, from] = [opens[1]!, i + 1];
+    } else if (CLOSES.test(line)) {
+      if (!depth) return null;
+      if (!--depth) out.push({ attrs, inner: lines.slice(from, i).join('\n') });
+    } else if (!depth && line.trim()) return null;
+  }
+  return depth || !out.length ? null : out;
+}
+
+/** The versions a conflict block holds, and what they started from; null for any other block. */
+function conflictIn(block: string): { versions: Version[]; original: string } | null {
+  const [div, ...more] = divsOf(block) ?? [];
+  if (!div || more.length || !isConflictAttrs(div.attrs)) return null;
+  const parts = divsOf(div.inner);
+  if (!parts?.every((p) => isVersionAttrs(p.attrs) || isOriginalAttrs(p.attrs))) return null;
+  const versions = parts.filter((p) => isVersionAttrs(p.attrs)).map((p) => ({ attrs: p.attrs, text: p.inner.trimEnd() }));
+  return versions.length ? { versions, original: parts.find((p) => isOriginalAttrs(p.attrs))?.inner.trimEnd() ?? '' } : null;
+}
+
+const byOf = (v: Version) => /\bby="([^"]*)"/.exec(v.attrs)?.[1] ?? '';
 
 /** Count the conflict blocks in a document's text. */
 export function countConflicts(text: string): number {
@@ -329,6 +384,57 @@ function bothPut(x: readonly Block[], y: readonly Block[]): string[] {
 
 const byCodeUnit = (p: string, q: string) => (p < q ? -1 : p > q ? 1 : 0);
 
+/**
+ * A passage as one side has it, as versions (1127): what it says, or, where a conflict is kept in it, each version of
+ * that, with what is beside it; one a conflict within a version holds is a version like the others.
+ */
+function versionsOf(blocks: readonly Block[], attrs: string): { versions: Version[]; original: string | null } {
+  const inside = blocks.map((b) => conflictIn(b.key));
+  const at = inside.findIndex((c) => c !== null);
+  if (at < 0) return { versions: [{ attrs, text: blocks.map((b) => b.key).join('\n\n') }], original: null };
+  // Several conflicts in the passage: each person's version of all of them.
+  const said = (i: number, by: string, k: number) => {
+    const c = inside[i];
+    return c ? (c.versions.find((v) => byOf(v) === by) ?? c.versions[Math.min(k, c.versions.length - 1)]!).text : blocks[i]!.key;
+  };
+  const whole = (text: (i: number) => string) => blocks.map((_, i) => text(i)).filter((t) => t.trim()).join('\n\n');
+  const versions = inside[at]!.versions.flatMap((v, k) => {
+    const text = whole((i) => (i === at ? v.text : said(i, byOf(v), k)));
+    const within = divsWithin(text);
+    return within ? versionsOf(within, v.attrs).versions : [{ attrs: v.attrs, text }];
+  });
+  return { versions, original: whole((i) => (inside[i] ? inside[i].original : blocks[i]!.key)) };
+}
+
+/** A text that is a conflict block alone, as that block; null for any other. */
+const divsWithin = (text: string): Block[] | null => (conflictIn(text) ? [{ text, key: text, kind: 'fenced_div' }] : null);
+
+/**
+ * A passage in conflict that is changed again (1127): its versions and the other side's, each once, less those one side
+ * has gone on from (there before, and no longer on that side). So a version goes on in its place, one chosen is chosen,
+ * and a conflict is never kept within another, which doubled it each time two devices met while both wrote on. Two
+ * versions of one person's are one where their words merge. Null where no side has a conflict there.
+ */
+function versionsMerged(o: readonly Block[], x: readonly Block[], y: readonly Block[], sides: [MergeSide, MergeSide]): string | null {
+  const [vo, vx, vy] = [versionsOf(o, ''), versionsOf(x, versionAttrs(sides[0])), versionsOf(y, versionAttrs(sides[1]))];
+  if (vo.original === null && vx.original === null && vy.original === null) return null;
+  const has = (s: { versions: readonly Version[] }, text: string) => s.versions.some((v) => v.text === text);
+  const kept: Version[] = [];
+  for (const [mine, other] of [[vx, vy], [vy, vx]] as const) {
+    for (const v of mine.versions) {
+      if (!v.text.trim() || kept.some((k) => k.text === v.text) || (has(vo, v.text) && !has(other, v.text))) continue;
+      const same = kept.findIndex((k) => byOf(k) === byOf(v));
+      const before = vo.versions.find((k) => byOf(k) === byOf(v))?.text ?? (vo.original === null ? vo.versions[0]!.text : '');
+      const one = same < 0 ? null : mergeWords(before, kept[same]!.text, v.text, { looseSpaces: true });
+      if (one === null) kept.push(v);
+      else kept[same] = { attrs: v.attrs, text: one };
+    }
+  }
+  if (!kept.length) return '';
+  if (kept.length === 1) return kept[0]!.text;
+  return blockOf(kept, vo.original ?? vx.original ?? vy.original ?? '');
+}
+
 export function createMerge(parse: (text: string) => ParsedDocument) {
   const read = (text: string): { leading: string; blocks: Block[] } => {
     // A blank document has no blocks (0892): emptied, every block is deleted, not one changed to nothing.
@@ -411,7 +517,16 @@ export function createMerge(parse: (text: string) => ParsedDocument) {
       // Changed in place on both sides (no block added or removed): merge block by block,
       // so a conflict holds only the blocks that clash.
       if (o.length === x.length && x.length === y.length) {
-        for (let i = 0; i < o.length; i++) pieces.push(mergeGroup([o[i]!], [x[i]!], [y[i]!]) ?? conflictBlock(x[i]!.key, y[i]!.key, sides, o[i]!.key));
+        for (let i = 0; i < o.length; i++) {
+          const [bo, bx, by] = [[o[i]!], [x[i]!], [y[i]!]];
+          const changed = bx[0]!.key !== by[0]!.key && bx[0]!.key !== bo[0]!.key && by[0]!.key !== bo[0]!.key;
+          pieces.push((changed ? versionsMerged(bo, bx, by, sides) : null) ?? mergeGroup(bo, bx, by) ?? conflictBlock(x[i]!.key, y[i]!.key, sides, o[i]!.key));
+        }
+        continue;
+      }
+      const versions = versionsMerged(o, x, y, sides);
+      if (versions !== null) {
+        pieces.push(versions);
         continue;
       }
       const whole = mergeGroup(o, x, y) ?? besideEachOther(o, x, y);

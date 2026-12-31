@@ -1,7 +1,7 @@
 // Merging documents by blocks and words; conflicts kept as conflict blocks.
 import { describe, expect, it } from 'vitest';
 import { diff3, hunksBy, matchesBy, mergeLines, type MergeSide } from '@kuraa-writer/kernel';
-import { countConflicts, pandocMarkdown } from '../src/index.js';
+import { conflictBlock, countConflicts, pandocMarkdown } from '../src/index.js';
 import { parseDocument } from 'yaml';
 
 const sides: [MergeSide, MergeSide] = [{ by: 'Ada', commit: '3f2c1e0aaaa' }, { by: 'Bo', commit: '9a41d7bbbbb' }];
@@ -217,5 +217,72 @@ describe('merging documents', () => {
     const b = doc('Y.');
     expect(merge(doc('W.'), a, b)).toEqual(merge(doc('W.'), a, b));
     expect(pandocMarkdown.merge!(doc('W.'), b, a, [sides[1], sides[0]]).text).toContain('by="Bo"');
+  });
+});
+
+describe('a passage in conflict changed again (1127)', () => {
+  const by = (who: string) => ({ by: who, commit: `${who.toLowerCase()}000000` });
+  const merge3 = (o: string, a: string, b: string, who: [string, string] = ['Ada', 'Bo']) => pandocMarkdown.merge!(o, a, b, [by(who[0]), by(who[1])]);
+  const versions = (text: string) => [...text.matchAll(/^::: \{\.version by="([^"]*)"[^\n]*\n([\s\S]*?)\n:::$/gm)].map((m) => `${m[1]}: ${m[2]}`);
+  const o = doc('First.', 'The council m');
+  const ada = doc('First.', 'The council measured');
+  const bo = doc('First.', 'The council mentions');
+  const kept = merge3(o, ada, bo).text;
+
+  it('a version gone on with is replaced by how it goes on', () => {
+    expect(versions(kept)).toEqual(['Ada: The council measured', 'Bo: The council mentions']);
+    // Ada wrote on from the text as it was before the two met; either side first.
+    const on = doc('First.', 'The council measured the tide.');
+    for (const r of [merge3(ada, on, kept, ['Ada', 'Kuraa']), merge3(ada, kept, on, ['Kuraa', 'Ada'])]) {
+      expect(r.conflicts).toBe(1);
+      expect(versions(r.text).sort()).toEqual(['Ada: The council measured the tide.', 'Bo: The council mentions']);
+      expect(r.text).toContain('::: {.original}\nThe council m\n:::');
+    }
+  });
+
+  it('versions gone on with on both sides, within the conflict, both go on', () => {
+    const r = merge3(kept, kept.replace('measured', 'measured the tide.'), kept.replace('mentions', 'mentions a list.'));
+    expect(r.conflicts).toBe(1);
+    expect(versions(r.text)).toEqual(['Ada: The council measured the tide.', 'Bo: The council mentions a list.']);
+  });
+
+  it('one chosen on one side, the other gone on with on the other: those two are what is left to choose from', () => {
+    const r = merge3(kept, doc('First.', 'The council measured'), kept.replace('mentions', 'mentions a list.'));
+    expect(versions(r.text)).toEqual(['Ada: The council measured', 'Bo: The council mentions a list.']);
+  });
+
+  it('one kept within another before, as releases kept them, is one again as it is next changed', () => {
+    const nested = doc('First.', conflictBlock('The council measured the', kept.slice(kept.indexOf('::::')).trimEnd(), [by('Ada'), by('Kuraa')], 'The council measured'));
+    expect(nested.match(/\.conflict/g)).toHaveLength(2);
+    const r = merge3(nested, nested.replace('mentions', 'mentions a'), nested.replace('measured the\n', 'measured the tide.\n'));
+    expect(r.conflicts).toBe(1);
+    expect(r.text).toContain('The council mentions a');
+    expect(r.text).toContain('The council measured the tide.');
+  });
+
+  it('two people writing on at one place, their commits crossing again and again, keep one conflict and all they wrote', () => {
+    const says = { Ada: 'The council measured the tide by hand, and I should check it before the road was made.', Bo: 'The council mentions the same two names in a letter from March, as Bo suspected.' };
+    const rounds = 30;
+    // What each has written by a round: in the passage, or in the version of it that is theirs once there is a conflict.
+    const at = (who: 'Ada' | 'Bo', n: number) => says[who].slice(0, 13 + n * 2);
+    const goesOn = (text: string, who: 'Ada' | 'Bo', n: number) => {
+      const [was, now] = [at(who, n - 1), at(who, n)];
+      const i = text.lastIndexOf(`${was.trimEnd()}\n`);
+      return i < 0 ? null : `${text.slice(0, i)}${now.trimEnd()}${text.slice(i + was.trimEnd().length)}`;
+    };
+    let base = doc('First.', at('Ada', 0));
+    let [a, b] = [base, base];
+    for (let n = 1; n <= rounds; n += 2) {
+      // Each commits what they have; by the time the two are merged, each has gone on: the merge is merged into that.
+      const [a1, b1] = [goesOn(a, 'Ada', n), goesOn(b, 'Bo', n)];
+      const [a2, b2] = [goesOn(a1!, 'Ada', n + 1), goesOn(b1!, 'Bo', n + 1)];
+      expect(a2 && b2, `round ${n}`).toBeTruthy();
+      const met = merge3(base, a1!, b1!);
+      const [ra, rb] = [merge3(a1!, a2!, met.text, ['Ada', 'Kuraa']), merge3(b1!, b2!, met.text, ['Bo', 'Kuraa'])];
+      expect([met.conflicts, ra.conflicts, rb.conflicts], `round ${n}`).toEqual([1, 1, 1]);
+      [base, a, b] = [met.text, ra.text, rb.text];
+    }
+    a = merge3(base, a, b).text;
+    expect(versions(a).sort()).toEqual([`Ada: ${at('Ada', rounds).trimEnd()}`, `Bo: ${at('Bo', rounds).trimEnd()}`]);
   });
 });

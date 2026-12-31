@@ -73,7 +73,7 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     };
     const ws = (await h.hub.create('Notes')).id;
     await expect.poll(keys).toEqual([`sites:${ws}:unpublished`, `sites:${ws}:published/1`]);
-    expect(h.hub.notifications!.current()[0]).toMatchObject({ source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', about: { workspace: ws, path: 'index.md' }, title: '2 pages not published' });
+    expect(h.hub.notifications!.current().find((n) => notRecovery(n.key))).toMatchObject({ source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', about: { workspace: ws, path: 'index.md' }, title: '2 pages not published' });
     expect(refused).toEqual([expect.stringMatching(/^The feature sites says a notice of a kind its manifest does not declare \("comments"/)]);
     // Withdrawn by its key, as its fact ends; raised again, there again.
     part!.notifications.withdraw('unpublished');
@@ -130,7 +130,8 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     // What is new is told to the notices' listeners (0391), which say it by the system: once for each thing it is
     // about. Three events about one document raised together are one telling, the newest's words. A condition is told as
     // it becomes true, under its own key, not as it is said again; and what was told of it is over with it (1114 §3).
-    await expect.poll(() => heard.length).toBeGreaterThan(0);
+    // The last raised above told first: anything of what came before may have been, on a busy computer.
+    await expect.poll(() => heard).toContain(`sites:${ws}:held|3 pages held`);
     heard.length = 0;
     const t = Date.now() - 1000;
     for (const [i, n] of [3, 1, 2].entries()) part!.notifications.raise({ key: `said/${i}`, kind: 'sites.published', title: `Published ${n}`, at: t + n, about: { path: 'index.md' } });

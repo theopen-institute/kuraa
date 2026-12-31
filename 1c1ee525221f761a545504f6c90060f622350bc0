@@ -1,0 +1,65 @@
+Kuraa-Release: v0.39.8
+
+Fixes for words, comments and joining that could go wrong as devices sleep, close or change networks, and many smaller additions.
+
+This version syncs with 0.39.0 to 0.39.7. Update all your devices if you can: until then, a device on an older version does not see changes made on a newer one to the lists in your settings, such as your shortcuts.
+
+## New
+
+- **Sort a set by one field, then by another** (1122): in progress first, then the newest. **Then by…** is at the end of the **Sort** menu.
+- **Export only the documents with a status** (1134). Tick the statuses in a folder's Export. The choice is kept with the book.
+- **Split here** in the text's right-click menu puts what follows in a new document (1134).
+- **An icon for a folder without text of its own** (1131): **Icon…** in its menu. Emoji are found by their names in your language.
+- **Drag a keyword onto documents** (1131), from the inspector to the file list, or to a card or row of the outline beside it.
+- **Wider columns in the outline** (1131). Drag the edge between two headings. Double-click it to have them as they were.
+- **Composition mode over a folder's text** (1131), with ⌥⌘P.
+- **The kinds of block offered as you type** ```` ``` ```` (1134). Tab takes the first, and the arrows choose another.
+- **PDF on an item's row in the Library** opens it at once (1131).
+- **Other app…** in **Open in**, on a Mac and on Linux, for any app on the computer (1131).
+- **Put back a deleted workspace** from Settings › Host, *Disk use*, for the thirty days Kuraa keeps it (1131).
+- **Rename, move and put back on a reMarkable tablet** (1134): **⋯** on a row, and **Trash** at the end of the list. This has not yet been tried on a tablet itself.
+- **Field memos in Khaani's calendar** (1134), on the day of the observation they were written from.
+- **Scrivener's notes in the line** are imported, as comments and footnotes (1134).
+
+## Changed
+
+- **Deleting a document deletes everyone's comments and codings on it** (1120), not only your own. **Undo** brings all of them back.
+- **A code of yours missing here is added by itself** (1124), once you open the document on a computer that has the workspace the code is in. Other people's are still only offered.
+- **Shortcuts, switches and names of keys changed on two devices while apart** are both kept (1134).
+- **Less moves as things open** (1121, 1134): a document with comments on a phone, the formatting bar, and Settings. The first screen is in your own theme's colours.
+- **Open the system's settings…** in Settings › Notifications, where you have refused Kuraa's notifications (1123).
+- **Separate copies, claims of ownership and a missing backup** are now said for every workspace open on the device, and dismissed on all your devices at once (1114).
+- **The number on Kuraa's icon** is for the person whose window is in front, where several people use one computer (1114).
+
+## Fixed
+
+**Words and comments**
+
+- Words could be lost where the other device in a document went away just as you closed, renamed or left it (1125).
+- A passage in conflict that was still being written could become many conflicts, one inside another. It is now one, with each version once, and the cursor stays in your own version (1127).
+- A document renamed by someone else while you were writing in it could be there twice (1125).
+- Your comments on a document could be deleted for everyone as Kuraa quit, and a comment you were typing could go as the document was renamed (1125).
+- A letter typed just as a conflict came in could be lost, and a sentence could be there twice after a device had slept (1125).
+- A document that could not be opened as the network changed is now tried again by itself (1125).
+
+**Syncing and joining**
+
+- Kuraa now gives a connected server what you did last before it closes, so your other devices have it while this one is off (1132). It takes five seconds at most.
+- A server joins a new workspace at once, where it could take over a minute and a half (1126, 1128).
+- Someone out of a workspace can come back by a new link at once, with **Rejoin…** in People (1133, 1135).
+- An encrypted workspace joined by a link opens with only its servers on (1135).
+- Recovering your workspaces by a link works better from a phone's hotspot (1126).
+- A new device keeps looking for your workspaces while the welcome is shown (1128).
+- A link that is used or expired is said to be so, and the network is no longer blamed (1135).
+- A device could be refused by another until that one was started again, after several transfers that broke off.
+
+**Elsewhere**
+
+- ⌘A in a document's title selects the title, not the whole document (1121).
+- A banner no longer covers a Mac window's buttons (1121).
+- A set no longer shows as a list in the sidebar for a moment (1122).
+- Marks in the margin are easier to tap on a touch screen (1125).
+
+## For makers of components
+
+- New, each only adding to what there was: `kuraa.page.files` 1.13 (`folderIcon`, `setFolderIcon`), `kuraa.drag` 1.2 (`onFiles`, `files`), `kuraa.prosemirror` 1.11 (`codeKinds`), `editor.plugins` 1.6 (`marksMargin`, `placeActions`), `platform.notify` 1.5 (`openSettings`), `library.references` 1.1 (`pdf`), and `devices.kinds` and `devices.devices` 1.3 (`restore`, `move`, `rename`) (1121, 1123, 1131, 1134).

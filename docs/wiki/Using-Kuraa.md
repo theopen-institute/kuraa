@@ -914,7 +914,7 @@ with nothing in it yet shows them too. Enter at the end of a section's or a cate
 Point at an item or a category for its handle (⋮⋮) at its side: drag an item's to move it, or click either for a menu —
 move an item to another category, out of its own, up or down, or delete it; move a category up or down, remove it
 keeping what it holds, or delete it with everything in it. With the cursor in an item, ⌃⌘↑ and ⌃⌘↓ (Alt+Shift+↑ and ↓
-away from a Mac) move it, past the end of its category into the next ([1136](../decisions/1136-ten-more-open-questions-windows-items-and-scrivener-folders.md)). It is all still Markdown: a category is a `###` heading, its
+away from a Mac) move it, past the end of its category into the next ([1137](../decisions/1137-ten-more-open-questions-windows-items-and-scrivener-folders.md)). It is all still Markdown: a category is a `###` heading, its
 items a list, Next steps' items tasks (`- [ ]`). Any shape can ask for the same (a section part whose content names a
 list of items and a part with `heading: {}`, each with a `label:`), and gets the same controls.
 

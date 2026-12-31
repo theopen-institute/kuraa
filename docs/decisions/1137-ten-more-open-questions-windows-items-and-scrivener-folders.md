@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0147, 0214, 0268, 0375, 0607, 0687, 0784, 1016, 1036, 1114]
 ---
-# 1136 · Ten more open questions: windows opened again, items moved by keys, and Scrivener's folders with text
+# 1137 · Ten more open questions: windows opened again, items moved by keys, and Scrivener's folders with text
 
 > Ten more of the questions the records had left to the owner, each answered as it was recommended.
 

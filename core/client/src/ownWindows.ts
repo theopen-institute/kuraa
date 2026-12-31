@@ -1,4 +1,4 @@
-// Windows of their own opened again (1136): the desktop app keeps what each shows (its `windowShows`), and gives the
+// Windows of their own opened again (1137): the desktop app keeps what each shows (its `windowShows`), and gives the
 // windows a person had as it last quit to the page they are of, once (`windowsBefore`), which opens each again. A
 // browser's windows are its own to bring back.
 import { onBeforeUnmount, watch } from 'vue';

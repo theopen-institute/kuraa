@@ -66,7 +66,7 @@ variable's place):
   makes it one way, both ways (a common cause left out, `<->`) or of no direction (`--`), flips it or deletes it. An
   arrow that would make a cycle in a DAG is refused, saying which.
 - **Several at once**: Shift-click variables, or draw a box round them with Shift; they are then moved, marked and
-  deleted together ([1136](../decisions/1136-ten-more-open-questions-windows-items-and-scrivener-folders.md)).
+  deleted together ([1137](../decisions/1137-ten-more-open-questions-windows-items-and-scrivener-folders.md)).
 - **Move about**: drag a variable to move it (the arrow keys nudge it), drag empty space to move the whole drawing,
   pinch to zoom; **Fit** shows it all again, **Tidy layout** lays it out anew.
 - **Analysis**, beside or below the drawing, says what DAGitty works out as you draw: what to adjust for to estimate the

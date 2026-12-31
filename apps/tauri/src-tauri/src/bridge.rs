@@ -204,7 +204,7 @@ pub async fn open_window(app: AppHandle, webview: Webview, page: String, opens: 
     crate::own_windows::open(&app, webview.label(), &page, opens)
 }
 
-/// The windows of its own this window's person had as the app last quit (1136), as their page opened them: given once,
+/// The windows of its own this window's person had as the app last quit (1137), as their page opened them: given once,
 /// to a window in sight.
 #[tauri::command]
 pub async fn windows_before(app: AppHandle, webview: Webview) -> Result<Vec<Value>, String> {
@@ -212,7 +212,7 @@ pub async fn windows_before(app: AppHandle, webview: Webview) -> Result<Vec<Valu
     Ok(crate::own_windows::before(&app, webview.label()))
 }
 
-/// What a window of its own shows now (1136), said by its page: what it is opened with as the app next starts.
+/// What a window of its own shows now (1137), said by its page: what it is opened with as the app next starts.
 #[tauri::command]
 pub async fn window_shows(app: AppHandle, webview: Webview, opens: Value) -> Result<(), String> {
     only(&app, &webview, &[Page::Hub])?;

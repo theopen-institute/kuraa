@@ -1366,7 +1366,7 @@ const { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab,
     if (was instanceof HTMLElement && !pane?.contains(was)) was.blur();
   }),
 });
-// Windows of their own opened again as the desktop app starts (1136, ownWindows.ts).
+// Windows of their own opened again as the desktop app starts (1137, ownWindows.ts).
 useOwnWindows({
   shell: props.shell,
   own: ownWindow,

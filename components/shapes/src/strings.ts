@@ -44,7 +44,7 @@ export const S = {
   moveOutOf: (name: string) => `Move out of ${name}`,
   moveUp: 'Move up',
   moveDown: 'Move down',
-  // The same by keys (1136), past a category's end into the next.
+  // The same by keys (1137), past a category's end into the next.
   helpGroup: 'Items and categories',
   itemUp: 'Move item up',
   itemDown: 'Move item down',

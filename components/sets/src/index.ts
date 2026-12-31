@@ -39,7 +39,7 @@ export async function setFolders(ctx: WorkspaceContext): Promise<string[]> {
 
 /** A document of a set as its text was read: kept until its text, or its type, is not that (Readings). */
 interface Reading {
-  /** Its file's stamp as it was read (1136): not read again while it has it. Null for one read from its room. */
+  /** Its file's stamp as it was read (1137): not read again while it has it. Null for one read from its room. */
   stamp: string | null;
   text: string;
   type: object;

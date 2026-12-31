@@ -5,7 +5,7 @@ area: editor
 # 0147 · Documents in documents
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0192](0192-one-page-tabs-and-beside.md), [0371](0371-documents-in-documents-off-by-default.md), [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1136](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md).
+> Changed by [0192](0192-one-page-tabs-and-beside.md), [0371](0371-documents-in-documents-off-by-default.md), [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).
 <!-- /made -->
 
 **Status: built** (where they are offered revised by [0192](0192-one-page-tabs-and-beside.md): none in the ⋯ menu; New document inside and Merge with next on a document's menu in the tree, Split at cursor at its keys, Join at the Text view's seams; a folder's own text, everywhere through the core; New document inside, a document
@@ -121,5 +121,5 @@ after one, and its folder's names in the tree's order), `GET text?path=` (a docu
 - Merging several chosen documents at once (the tree chooses one at a time), or with a folder after.
   *Partly built in [1112](1112-ten-more-open-questions-headings-books-and-merging.md); left: merging with a folder after.*
 - A Scrivener project's documents with documents in them imported as folders with text (0116 makes
-  their text the folder's first, untitled document). *Done in [1136](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md).*
+  their text the folder's first, untitled document). *Done in [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).*
 - The top level's own text; a document set's (0142) folder text left out of its list.

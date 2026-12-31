@@ -6,7 +6,7 @@ changes: [0653, 0984, 1016]
 # 1036 · The iPhone's page kept as its host starts again, and a new document written in at once
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1121](1121-nothing-moves-as-it-opens.md) and [1136](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md).
+> Changed by [1121](1121-nothing-moves-as-it-opens.md) and [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).
 <!-- /made -->
 
 **Status: built (2026-12-25).** From App Testing's reports. The iPhone's part is compiled, not tried on one.
@@ -45,6 +45,6 @@ changes: [0653, 0984, 1016]
 - Tried on an iPhone: left and come back to, with a document open and something half typed; and a document made from a
   set, the keyboard staying up.
 - A set's documents read again only where they changed: the host reads each of them for every answer, one to two seconds
-  for four hundred on a phone, and up to ten as the app starts. *Done in [1136](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md).*
+  for four hundred on a phone, and up to ten as the app starts. *Done in [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).*
 - A set's last rows kept from one start of the app to the next.
 - What makes typing slow on an older iPhone: its log is needed.

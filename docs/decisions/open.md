@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-218 not decided and 362 left for later, in 314 records.
-222 not decided and 367 left for later, in 315 records.
+219 not decided and 362 left for later, in 315 records.
 
 - [Writing in the editor](#writing-in-the-editor): 19
 - [Formats and files](#formats-and-files): 24
@@ -17,10 +16,8 @@ not listed. See the [index](README.md) for the records themselves.
 - [The window](#the-window): 84
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
 - [Running code](#running-code): 5
-- [Sync, history and backups](#sync-history-and-backups): 95
-- [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Sync, history and backups](#sync-history-and-backups): 96
-- [Identity, keys and permissions](#identity-keys-and-permissions): 98
+- [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 55
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
@@ -856,9 +853,9 @@ not listed. See the [index](README.md) for the records themselves.
 - What a component draws in its own card in Settings (a site's links, tablets) says nothing of waiting: it may still grow as it is answered.
 - Edit › Select All chosen from the menu with the mouse, in a title, is still the browser's.
 
-### [1136](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md) Ten more open questions: windows opened again, items moved by keys, and Scrivener's folders with text
+### [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) Ten more open questions: windows opened again, items moved by keys, and Scrivener's folders with text
 
-*Later* ([Later](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md#later)):
+*Later* ([Later](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md#later)):
 
 - A published link that ends on a date (6).
 

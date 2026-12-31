@@ -28,7 +28,7 @@ export interface EditorModel {
 
 type Selection =
   | { kind: 'node'; id: string }
-  /** Several variables, two at least (1136): moved, marked and deleted together. */
+  /** Several variables, two at least (1137): moved, marked and deleted together. */
   | { kind: 'nodes'; ids: string[] }
   | { kind: 'link'; key: string }
   | null;

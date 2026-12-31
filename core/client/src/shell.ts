@@ -102,9 +102,9 @@ export interface Shell {
   opens?: WindowOpens;
   /** Another window opened for something (1016): whether it could be. Absent: this shell has one window. */
   openWindow?(o: WindowOpens): boolean;
-  /** The windows of its own this window's person had as the app last quit (1136), given once; none while it is out of sight. */
+  /** The windows of its own this window's person had as the app last quit (1137), given once; none while it is out of sight. */
   windowsBefore?(): Promise<WindowOpens[]>;
-  /** What this window, one of its own, shows now (1136): what it is opened with again. */
+  /** What this window, one of its own, shows now (1137): what it is opened with again. */
   windowShows?(o: WindowOpens): void;
   /**
    * What this device offers (0369): the app's services as it reports them (the system's spell checker and voices, the
@@ -297,7 +297,7 @@ export interface ShellBridge {
   frame?: 'overlay';
   /** A window of its own for something (1016): the app's own pages alone. */
   openWindow?(o: WindowOpens): boolean;
-  /** Those there were as the app last quit, and what this one shows now (1136). */
+  /** Those there were as the app last quit, and what this one shows now (1137). */
   windowsBefore?(): Promise<WindowOpens[]>;
   windowShows?(o: WindowOpens): void;
 }

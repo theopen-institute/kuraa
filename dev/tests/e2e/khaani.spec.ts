@@ -422,7 +422,7 @@ test('a project’s codes arranged: dragged under another and undone, moved by t
   for (const p of [map, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
 });
 
-test('an item of a concept map moved by keys, past its category’s end into the next, and back (1136)', async ({ page }) => {
+test('an item of a concept map moved by keys, past its category’s end into the next, and back (1137)', async ({ page }) => {
   const run = Date.now().toString(36);
   const folder = `khaani-keys-${run}`;
   const map = `${folder}/Concept maps/care-${run}.md`;

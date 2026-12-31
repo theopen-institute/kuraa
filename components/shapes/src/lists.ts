@@ -199,7 +199,7 @@ export function moveItemBy(state: EditorState, item: Range, by: -1 | 1): Transac
 }
 
 /**
- * The item the cursor is in moved one place up or down (1136): among its list's items, and past its first or last into
+ * The item the cursor is in moved one place up or down (1137): among its list's items, and past its first or last into
  * the category before or after, among those its section takes that hold items of its part; into one with none, begun
  * there. The cursor stays where it is in it. Null where the cursor is in no item, or there is nowhere further.
  */

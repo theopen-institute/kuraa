@@ -91,7 +91,7 @@ the browser then keeps the access code, so a bookmark works after a restart too)
 where the desktop shows no tray, opening Kuraa again shows its window.
 
 **A document in a window of its own** (**Open in a new window**) is opened again, where it was, as Kuraa next starts,
-unless you closed it ([1136](../decisions/1136-ten-more-open-questions-windows-items-and-scrivener-folders.md)).
+unless you closed it ([1137](../decisions/1137-ten-more-open-questions-windows-items-and-scrivener-folders.md)).
 
 **Several people signed in at once** on one computer, each in a window of their own
 ([0479](../decisions/0479-several-people-signed-in-at-once.md)): the **Accounts** menu's **New Window As** signs in someone kept on this computer, or someone new, whose

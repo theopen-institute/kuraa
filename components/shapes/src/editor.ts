@@ -449,7 +449,7 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
     ]);
   }
 
-  /** The item at the cursor moved one place by its keys (1136), into the next category past its own's end; false in no item. */
+  /** The item at the cursor moved one place by its keys (1137), into the next category past its own's end; false in no item. */
   function moveByKeys(view: EditorView, by: -1 | 1): boolean {
     if (!editable) return false;
     const holders = holdersNow(view.state);

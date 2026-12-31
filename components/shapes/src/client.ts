@@ -19,7 +19,7 @@ const ShapesPage = defineAsyncComponent(() => import('./ShapesPage.vue'));
 /** The page of shapes' id, as `showPage` names it. */
 export const SHAPES_PAGE = 'shapes';
 
-/** An item's keys (1136), as other programs move a line of a list: ⌃⌘↑ and ⌃⌘↓ on a Mac, Alt+Shift+↑ and ↓ elsewhere. */
+/** An item's keys (1137), as other programs move a line of a list: ⌃⌘↑ and ⌃⌘↓ on a Mac, Alt+Shift+↑ and ↓ elsewhere. */
 const ITEM_KEYS = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Ctrl-Mod' : 'Alt-Shift';
 
 function drawn(view: Component, props: Record<string, unknown>, element: HTMLElement): () => void {

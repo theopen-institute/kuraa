@@ -546,7 +546,7 @@ test('⌘W closes the tab in the main window, and the focused window elsewhere; 
   }
 });
 
-test('a document’s own window is opened again as the app next starts, showing what it last showed; one closed is not (1136)', async () => {
+test('a document’s own window is opened again as the app next starts, showing what it last showed; one closed is not (1137)', async () => {
   const dir = makeRepo();
   const args = ['--open', dir];
   const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));

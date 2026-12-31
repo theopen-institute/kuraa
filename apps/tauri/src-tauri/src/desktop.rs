@@ -353,7 +353,7 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
     let label_of = label.to_string();
     // One of its own (1016), for one document: a window's size, not the screen's.
     let one = crate::own_windows::is_window(label);
-    // Opened again where it was (1136), and not in front of the window it is of.
+    // Opened again where it was (1137), and not in front of the window it is of.
     let place = crate::own_windows::place(label);
     // Opened filling the screen (zoomed, not a full-screen space): at 1280 wide, with the folder column open, a
     // set's table only just failed to fit and came up as its narrow list (0546). 1280×820 is the size it is

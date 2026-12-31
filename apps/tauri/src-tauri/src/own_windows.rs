@@ -2,7 +2,7 @@
 // in its address what to show (bridge.ts, `windowPage`). Such a window (`window-<n>`) is its opener's person's, and may
 // show, ask and be told what that person's window may: each is kept here by the window it is of (`main`, or a person's,
 // 0479). Closed, it is gone; closed too as its hub goes elsewhere or its person signs out, as its page could reach
-// nothing then. Those open as the app quits are opened again as it next starts (1136): what each shows, as its page
+// nothing then. Those open as the app quits are opened again as it next starts (1137): what each shows, as its page
 // says it, and where it is are kept in the app's data (`windows.json`), and given once to the page of the window they
 // are of, which opens them.
 use crate::shell::Page;

@@ -199,9 +199,25 @@ pub async fn open_in_browser(app: AppHandle, webview: Webview) -> Result<(), Str
 /// A document in a window of its own (1016), from the page of a window at this app's hub: the same hub's page, told in
 /// its address what to show. Async, as a window made on the main thread while a command holds it would wait for itself.
 #[tauri::command]
-pub async fn open_window(app: AppHandle, webview: Webview, page: String) -> Result<(), String> {
+pub async fn open_window(app: AppHandle, webview: Webview, page: String, opens: Value) -> Result<(), String> {
     only(&app, &webview, &[Page::Hub])?;
-    crate::own_windows::open(&app, webview.label(), &page)
+    crate::own_windows::open(&app, webview.label(), &page, opens)
+}
+
+/// The windows of its own this window's person had as the app last quit (1136), as their page opened them: given once,
+/// to a window in sight.
+#[tauri::command]
+pub async fn windows_before(app: AppHandle, webview: Webview) -> Result<Vec<Value>, String> {
+    only(&app, &webview, &[Page::Hub])?;
+    Ok(crate::own_windows::before(&app, webview.label()))
+}
+
+/// What a window of its own shows now (1136), said by its page: what it is opened with as the app next starts.
+#[tauri::command]
+pub async fn window_shows(app: AppHandle, webview: Webview, opens: Value) -> Result<(), String> {
+    only(&app, &webview, &[Page::Hub])?;
+    crate::own_windows::shows(&app, webview.label(), opens);
+    Ok(())
 }
 
 /// An update downloaded, if one is, as { version, notes, text, earlier } (where its release notes are, the notes, or

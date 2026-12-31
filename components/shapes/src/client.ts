@@ -5,7 +5,7 @@
 // document's kind (1009). Its host half
 // lists the shapes and the documents a link may name (./index.ts).
 import { createApp, defineAsyncComponent, type Component } from 'vue';
-import { definePage, contribute, SHELL_SETTINGS, SHELL_TABS_2 } from '@kuraa-writer/page-kit';
+import { definePage, contribute, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_TABS_2 } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
 import ShapeLine from './ShapeLine.vue';
 import { shapesEditor } from './editor.js';
@@ -18,6 +18,9 @@ const ShapesPage = defineAsyncComponent(() => import('./ShapesPage.vue'));
 
 /** The page of shapes' id, as `showPage` names it. */
 export const SHAPES_PAGE = 'shapes';
+
+/** An item's keys (1136), as other programs move a line of a list: ⌃⌘↑ and ⌃⌘↓ on a Mac, Alt+Shift+↑ and ↓ elsewhere. */
+const ITEM_KEYS = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Ctrl-Mod' : 'Alt-Shift';
 
 function drawn(view: Component, props: Record<string, unknown>, element: HTMLElement): () => void {
   const app = createApp(view, props);
@@ -38,6 +41,13 @@ export const shapesPage = definePage('shapes', (ctx) => {
         // and one with none takes no room.
         shows: (path) => !!ctx.files.typeOf(path)?.semantics && !!ctx.files.typeOf(path)?.header,
         mount: (element, document) => drawn(ShapeLine, { ctx, document, showShapes }, element),
+      }),
+      contribute(SHELL_MENUS_2, {
+        group: S.helpGroup,
+        commands: [
+          { id: 'item-up', label: S.itemUp, keys: `${ITEM_KEYS}-ArrowUp`, about: 'editor', help: S.itemUpHelp },
+          { id: 'item-down', label: S.itemDown, keys: `${ITEM_KEYS}-ArrowDown`, about: 'editor', help: S.itemDownHelp },
+        ],
       }),
       // In the text: kept as the shape's guard says, cues where something is missing, answers drawn as inputs (0586 §7).
       contribute(EDITOR_PLUGINS, { open: (document) => shapesEditor(ctx, document) }),

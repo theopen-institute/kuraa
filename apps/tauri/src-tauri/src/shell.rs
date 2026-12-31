@@ -598,6 +598,7 @@ impl Shell {
         if self.quitting.swap(true, Ordering::SeqCst) {
             return;
         }
+        crate::own_windows::leaving(app);
         // The page first, while the host still listens: what the client had still to send goes. Not waited for long.
         if let Some(w) = Self::window(app) {
             // The Dock's (taskbar's) icon says it is busy too, until the app has gone (0412).

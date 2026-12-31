@@ -4,6 +4,10 @@ area: research
 ---
 # 0607 · A shape's items and their categories, managed in place
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1136](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md).
+<!-- /made -->
+
 Extends [0586](0586-shapes.md) (shapes: §3's language, §7's editor) and [0570](0570-kuraa-khaani.md) (a concept map's
 three sections). Grows `kuraa.format` to 4.5 (an item and a list made).
 
@@ -103,4 +107,5 @@ so Shapes adds an item, a task or a list in any format that can make one, withou
 
 - **Dragging a category** (its menu moves it up and down) and an item to another map.
 - **Keys** for moving an item between categories (⌥⌘↑/↓ move a block in many editors).
+  *Done in [1136](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md).*
 - **The Concepts page** could show a map's categories as well as its claims; it shows its claims, as before.

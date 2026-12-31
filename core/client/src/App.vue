@@ -40,6 +40,7 @@ import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { fedBy } from './feedSays.js';
 import { useNotificationList, useWhileLooking, waitingOf } from './notificationList.js';
+import { useOwnWindows } from './ownWindows.js';
 import { useRenames } from './renames.js';
 import { RecentFiles } from './recentFiles.js';
 import { notYoursOf } from './notYours.js';
@@ -1364,6 +1365,17 @@ const { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab,
     const was = document.activeElement;
     if (was instanceof HTMLElement && !pane?.contains(was)) was.blur();
   }),
+});
+// Windows of their own opened again as the desktop app starts (1136, ownWindows.ts).
+useOwnWindows({
+  shell: props.shell,
+  own: ownWindow,
+  workspaces: () => (hubKnown.value ? (hub.value ?? []).map((w) => w.id) : null),
+  shown: () => {
+    const t = ready.value ? tabOf(layout.value.active) : null;
+    if (!t || t.kind === 'making' || (t.kind === 'file' && drafts.value.has(t.path))) return null;
+    return { ...(chosen.value ? { workspace: chosen.value } : {}), shows: L.targetOf(t) as unknown as Json };
+  },
 });
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.

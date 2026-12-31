@@ -1,7 +1,7 @@
 // A Scrivener project (2 or 3) made into a folder (0116). Its binder is its
 // structure: folders and documents in the binder's order; a document with
-// documents under it a folder, its own text first, untitled (the folder's name
-// is its heading in a book). Each document's synopsis, label, status and
+// documents under it a folder, its own text the folder's (0147, where that is on;
+// else first in it, untitled: the folder's name is its heading in a book). Each document's synopsis, label, status and
 // keywords go in its header (0094); whether it is in the Draft's compile, in
 // Compile's settings, as do the project's title, author and word target
 // (0093, 0106). Research's PDFs and images come as files; notes, into a Notes
@@ -275,7 +275,7 @@ export interface ScrivenerPlan {
  * The folder a project makes, its documents' texts converted by `convert`
  * (pandoc, a few at a time). `files`: the project's files by their paths in it.
  */
-export async function planScrivener(project: ScrivenerProject, name: string, files: Map<string, Uint8Array>, convert: (name: string, bytes: Uint8Array) => Promise<ConvertedFile>, o: { snapshots?: boolean; progress?: (done: number, total: number) => void } = {}): Promise<ScrivenerPlan> {
+export async function planScrivener(project: ScrivenerProject, name: string, files: Map<string, Uint8Array>, convert: (name: string, bytes: Uint8Array) => Promise<ConvertedFile>, o: { snapshots?: boolean; folderTexts?: boolean; progress?: (done: number, total: number) => void } = {}): Promise<ScrivenerPlan> {
   const all = [...files.keys()];
   const has = (p: string) => files.has(p);
   const left: string[] = [];
@@ -354,8 +354,13 @@ export async function planScrivener(project: ScrivenerProject, name: string, fil
     }
     if (FOLDERS.has(it.type) || it.children.length) {
       const folder: PlannedFolder = { kind: 'folder', title, items: [], ...(it.include ? {} : { leftOut: true }) };
-      // Its own text first, without a title of its own: the folder's name is its heading.
-      if (content?.body || content?.comments.length) folder.items.push({ kind: 'document', title: null, name: title, details, body: content.body, media: content.media, comments: content.comments });
+      // Its own text: the folder's, its title the folder's heading (0147); where folders have none here, first in it,
+      // without a title of its own, as the folder's name is its heading.
+      if (content?.body || content?.comments.length) {
+        const own: PlannedDocument = { kind: 'document', title: o.folderTexts ? title : null, name: title, details, body: content.body, media: content.media, comments: content.comments };
+        if (o.folderTexts) folder.text = own;
+        else folder.items.push(own);
+      }
       for (const c of it.children) {
         const p = plan(c);
         if (p) folder.items.push(p);

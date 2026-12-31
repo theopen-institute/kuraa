@@ -4,6 +4,10 @@ area: research
 ---
 # 0214 · Reading PDFs: where you were, and their comments in the panel
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1136](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md).
+<!-- /made -->
+
 **Status: built.** Two things for reading a PDF in the workspace for long. It opens where you left it in its tab, at
 its page and zoom, as a document opens where you left it (0192). And the Comments panel, beside a PDF, lists its
 comments and highlights, each taking you to its passage with its thread open. Both follow
@@ -44,5 +48,6 @@ says when it has brought a place into view (it may return a promise), both at 1.
 ## Not decided
 
 - **Where you were in a PDF on another device.** As a document's place, it is kept in this browser only.
+  *Decided against in [1136](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md): a document's place is this device's too.*
 - **A PDF's comments in Recent comments' order, and replying from the panel.** The panel lists; the thread, opened
   from it, is where to reply.

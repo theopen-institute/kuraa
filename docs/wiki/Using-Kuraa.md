@@ -478,7 +478,7 @@ section), its comments as comments on the words they were on, with their replies
 that lays out a page (a CV's, a form's: cells joined, lists in cells) as the paragraphs and lists in it
 ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and back out: the Comments panel's **Export to Word with
 comments** saves a document as Word with its comments and their replies as Word's own threads, those resolved marked so, each on its words
-([0216](../decisions/0216-comments-exported-to-word.md)), and a book's Export its documents' ([0999](../decisions/0999-a-books-comments-in-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
+([0216](../decisions/0216-comments-exported-to-word.md)), and a book's Export its documents' ([0999](../decisions/0999-a-books-comments-in-word.md)); a Scrivener project its binder's folders and documents in order (a document with others in it, a folder with that text of its own, where **Documents in documents** is on), with each one's synopsis,
 label, status and keywords, what goes in its book and its title, author and target for its book, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on; those written in the line, on the word before them) and its footnotes, linked or in the line, as footnotes ([0116](../decisions/0116-importing.md), [1134](../decisions/1134-ten-more-open-questions-lists-chapters-and-openings.md)).
@@ -913,7 +913,8 @@ Each of a concept map's three sections is a list of items (locations, claims, st
 with nothing in it yet shows them too. Enter at the end of a section's or a category's heading begins its first item.
 Point at an item or a category for its handle (⋮⋮) at its side: drag an item's to move it, or click either for a menu —
 move an item to another category, out of its own, up or down, or delete it; move a category up or down, remove it
-keeping what it holds, or delete it with everything in it. It is all still Markdown: a category is a `###` heading, its
+keeping what it holds, or delete it with everything in it. With the cursor in an item, ⌃⌘↑ and ⌃⌘↓ (Alt+Shift+↑ and ↓
+away from a Mac) move it, past the end of its category into the next ([1136](../decisions/1136-ten-more-open-questions-windows-items-and-scrivener-folders.md)). It is all still Markdown: a category is a `###` heading, its
 items a list, Next steps' items tasks (`- [ ]`). Any shape can ask for the same (a section part whose content names a
 list of items and a part with `heading: {}`, each with a `label:`), and gets the same controls.
 

@@ -5,7 +5,7 @@ area: interface
 # 0375 · A set's fields under each document's title
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0553](0553-fields-under-the-title-in-the-documents-face.md).
+> Changed by [0553](0553-fields-under-the-title-in-the-documents-face.md) and [1136](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md).
 <!-- /made -->
 
 > Adds to [0142](0142-document-sets.md) (document sets), [0165](0165-finished-documents-in-a-set.md)
@@ -59,6 +59,6 @@ A new place for components, the line under the title, the core's:
 ## Not done
 
 - Other components' fields under the title (details' status and label are the obvious next ones):
-  the place is there for them.
+  the place is there for them. *Decided against in [1136](1136-ten-more-open-questions-windows-items-and-scrivener-folders.md): they are in the inspector.*
 - Moving between the title and the line with the keyboard: ↓ and Tab from the title go to the text,
   as before; the line is reached by Tab from the browser's order or by clicking.

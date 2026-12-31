@@ -45,7 +45,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 71 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 70 records
-- [The window](#the-window): 222 records, 4 replaced
+- [The window](#the-window): 223 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 165 records, 3 replaced
@@ -133,7 +133,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0904](0904-a-testers-fifth-round-the-editor-group.md) | A tester's fifth round: the editor group | done |
 | [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) | The cursor at the end on opening; folders a drag opened, shut again | done; changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [1006](1006-the-iphones-reports-of-21-december.md), [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0920](0920-a-testers-sixth-round.md) | A tester's sixth round: five fixes | done |
-| [0987](0987-codes-on-a-phone-as-comments-are.md) | Codes on a phone as comments are, and a selection that leaves the margin alone | done |
+| [0987](0987-codes-on-a-phone-as-comments-are.md) | Codes on a phone as comments are, and a selection that leaves the margin alone | done; changed by [1121](1121-nothing-moves-as-it-opens.md) |
 | [1016](1016-the-ways-of-opening-one-list.md) | The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed | done; changed by [1026](1026-the-reports-of-25-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) |
 | [1019](1019-documents-open-as-formatted-text-or-source.md) | Documents open as formatted text, or as source | done; changed by [1105](1105-small-open-items-the-page.md) |
 
@@ -346,7 +346,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0315](0315-a-formatting-bar-on-touch-screens.md) | A formatting bar on touch screens | done; changed by [0396](0396-a-formatting-bar-over-the-text.md), [0549](0549-no-indent-buttons.md), [0994](0994-the-drawers-button-at-the-pages-top.md) |
 | [0318](0318-a-fingers-targets.md) | A finger's targets | done; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1023](1023-a-testers-reports-of-24-december.md) |
 | [0342](0342-a-long-press-is-one-things.md) | A long press is one thing's, and the drawer swiped | done; changed by [0347](0347-held-then-moved-a-drag.md), [0992](0992-back-in-settings-by-a-swipe.md), [0994](0994-the-drawers-button-at-the-pages-top.md), [1024](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md) |
-| [0343](0343-small-screens-and-touch.md) | Small screens and touch: menus, tabs, a page that never scrolls sideways | done; changed by [0352](0352-the-tabs-plus-a-new-document.md), [0406](0406-no-tabs-for-one-on-a-phone.md), [0443](0443-one-pane-where-one-is-seen.md), [0791](0791-the-texts-right-click-menu.md), [0987](0987-codes-on-a-phone-as-comments-are.md) |
+| [0343](0343-small-screens-and-touch.md) | Small screens and touch: menus, tabs, a page that never scrolls sideways | done; changed by [0352](0352-the-tabs-plus-a-new-document.md), [0406](0406-no-tabs-for-one-on-a-phone.md), [0443](0443-one-pane-where-one-is-seen.md), [0791](0791-the-texts-right-click-menu.md), [0987](0987-codes-on-a-phone-as-comments-are.md), [1121](1121-nothing-moves-as-it-opens.md) |
 | [0345](0345-sheets-pinches-and-what-hover-showed.md) | Sheets drawn down, a pinch of a view's own, and what hovering showed | done; changed by [0879](0879-settings-on-a-phone-a-list-then-a-section.md) |
 | [0347](0347-held-then-moved-a-drag.md) | Held and then moved, a drag | done; changed by [1017](1017-the-iphones-own-menus.md) |
 | [0348](0348-two-cards-a-row-on-a-narrow-pane.md) | Two cards a row on a narrow pane | done |
@@ -416,7 +416,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0561](0561-recursive-drafting-mono-and-a-faces-axes.md) | Recursive and Drafting Mono, and a face's axes set by a theme | done |
 | [0563](0563-the-theme-editor-opens-in-the-pages-scheme.md) | The theme editor opens in the page's scheme | done |
 | [0564](0564-the-row-only-with-tabs.md) | The window's row only with tabs | done; changed by [0565](0565-the-workspace-at-the-top.md) |
-| [0565](0565-the-workspace-at-the-top.md) | The workspace at the top, the sidebar's tools in its bar | done; changed by [0568](0568-one-line-one-menu-one-button.md), [0706](0706-the-sidebars-button-beside-the-windows.md) |
+| [0565](0565-the-workspace-at-the-top.md) | The workspace at the top, the sidebar's tools in its bar | done; changed by [0568](0568-one-line-one-menu-one-button.md), [0706](0706-the-sidebars-button-beside-the-windows.md), [1121](1121-nothing-moves-as-it-opens.md) |
 | [0566](0566-a-theme-based-on-another.md) | A theme based on another | done |
 | [0567](0567-kuraa-default-in-recursive-and-literata.md) | Kuraa Default in Recursive and Literata | done |
 | [0568](0568-one-line-one-menu-one-button.md) | One line, one menu, one button | done |
@@ -471,14 +471,14 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done; changed by [1010](1010-an-identity-retired-without-a-new-rule.md), [1015](1015-the-iphones-reports-of-23-december.md), [1016](1016-the-ways-of-opening-one-list.md) |
 | [1007](1007-a-components-settings-on-its-page.md) | A component's settings on its page: You, Workspace and Host the core's alone; every group folds; a × on a phone | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md), [1009](1009-components-settings-by-topic.md), [1086](1086-connections-a-line-each.md) |
 | [1008](1008-the-main-panels-drawn-by-the-core.md) | You, Document, Workspace and Host are drawn by the core; components give them choices and fields | done; changed by [1086](1086-connections-a-line-each.md) |
-| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | done; changed by [1019](1019-documents-open-as-formatted-text-or-source.md), [1027](1027-a-components-settings-on-its-page-too.md), [1086](1086-connections-a-line-each.md), [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) |
+| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | done; changed by [1019](1019-documents-open-as-formatted-text-or-source.md), [1027](1027-a-components-settings-on-its-page-too.md), [1086](1086-connections-a-line-each.md), [1113](1113-notifications-kept-by-the-core-said-by-a-component.md), [1121](1121-nothing-moves-as-it-opens.md) |
 | [1014](1014-a-line-earns-its-place.md) | A line on screen earns its place: no text that repeats its label, describes the usual, or warns ahead of a confirmation | done |
 | [1022](1022-a-testers-reports-of-23-december.md) | A tester's reports of 23 December: a card opened wherever it is clicked, a move undone to its place, a look for updates shown, who can edit documents | done |
 | [1023](1023-a-testers-reports-of-24-december.md) | A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place | done |
 | [1026](1026-the-reports-of-25-december.md) | The reports of 25 December: a workspace's primary device, a peek's head on its document's line, where reports may go | done; changed by [1044](1044-a-primary-device-left-behind-by-a-sign-in.md), [1087](1087-a-sets-file-merged-by-its-settings.md) |
 | [1027](1027-a-components-settings-on-its-page-too.md) | A component's settings on its page too, and whose each card is | done |
 | [1028](1028-a-choice-looks-like-a-choice.md) | A choice looks like a choice, not a button | done |
-| [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) | The iPhone's page kept as its host starts again, and a new document written in at once | done |
+| [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) | The iPhone's page kept as its host starts again, and a new document written in at once | done; changed by [1121](1121-nothing-moves-as-it-opens.md) |
 | [1080](1080-the-workspace-list-held-to-its-card.md) | The list of your workspaces held to its card | done |
 | [1085](1085-once-each-and-said-plainly.md) | A computer listed once, a site never linked over a workspace's writing, and Settings said plainly | done |
 | [1086](1086-connections-a-line-each.md) | Connections a line each, a workspace's own links with the workspace, Tablets, and a site given a workspace | done; changed by [1106](1106-small-open-items-the-easy-ones.md) |
@@ -496,6 +496,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) | Ten more open questions, on finding, pictures, sets and books' chapters | done; changed by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) |
 | [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) | Ten more open questions, on choosing, searching and moving by the keyboard | done |
 | [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) | Ten more open questions, on colours, columns and marks | done |
+| [1121](1121-nothing-moves-as-it-opens.md) | Nothing moves as it opens: the margin's room, Settings, and what the window's buttons cover | done |
 
 ## Rendering, export and publishing
 

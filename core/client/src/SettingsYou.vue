@@ -64,7 +64,7 @@ const emit = defineEmits<{
 }>();
 
 /** Where else your workspaces are (1025), as the hub has it with those not here: one answer for all that show it. */
-const { now: yours } = useYoursNow(() => props.hub ?? null);
+const { now: yours, known: yoursKnown } = useYoursNow(() => props.hub ?? null);
 
 /** A subpanel of your keys open (Add a device…), or a server's own view (0647): the rest of You hidden meanwhile, not gone. */
 const keysSub = ref(false);
@@ -101,7 +101,7 @@ defineExpose({ pending });
     </section>
     <!-- Your workspaces (0484): their order and keys (0394, 0463), and, beneath, those on your other devices and not here
          (0376): the one place they are offered (0880). -->
-    <section v-show="!sub" class="settings-part">
+    <section v-show="!sub" class="settings-part" :data-waiting="hub && !yoursKnown ? 'whole' : undefined">
       <WorkspaceKeysSetting :here="here ?? null" :where="yours?.where ?? null">
         <template v-if="hub && canAdd" #default>
           <YourWorkspacesSetting :hub="hub" @copy="(w) => emit('openYours', w)" />

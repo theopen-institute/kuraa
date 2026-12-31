@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-226 not decided and 364 left for later, in 316 records.
+227 not decided and 367 left for later, in 317 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 26
 - [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 92
+- [The window](#the-window): 96
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
@@ -903,6 +903,18 @@ not listed. See the [index](README.md) for the records themselves.
 - Several events about one document said as one line of words (Mateo and Ana commented), the words the raising component's; they are folded under their count meanwhile.
 - A component drawing its own row in the list.
 - Something put off until later (Remind me tomorrow).
+
+### [1121](1121-nothing-moves-as-it-opens.md) Nothing moves as it opens: the margin's room, Settings, and what the window's buttons cover
+
+*Not decided* ([Not decided](1121-nothing-moves-as-it-opens.md#not-decided)):
+
+- "Then the editor header appears, which forces everything down": not reproduced, with an icon or a cover, its component slow to load, or nothing kept from before.
+
+*Later* ([Later](1121-nothing-moves-as-it-opens.md#later)):
+
+- What a component draws in its own card in Settings (a site's links, tablets) says nothing of waiting: it may still grow as it is answered.
+- On a computer, the formatting bar comes with the live editor and moves the text 44px down from where the preview had it.
+- Edit › Select All chosen from the menu with the mouse, in a title, is still the browser's.
 
 ## Rendering, export and publishing
 

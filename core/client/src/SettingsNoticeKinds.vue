@@ -17,8 +17,10 @@ const props = defineProps<{
 
 const yours = inject(YOUR_SETTINGS, null);
 const groups = shallowRef<NoticeKindGroup[]>([]);
+/** Not yet answered: what is beneath waits for these to have their place (1121). */
+const waiting = shallowRef(true);
 onMounted(() => {
-  props.hub.notifications.kinds().then((g) => (groups.value = g), () => undefined);
+  props.hub.notifications.kinds().then((g) => (groups.value = g), () => undefined).finally(() => (waiting.value = false));
 });
 const shown = computed(() => {
   const { feature } = props;
@@ -32,6 +34,7 @@ const set = (id: string, to: boolean) => yours?.set({ noticeKinds: { ...yours.va
 </script>
 
 <template>
+  <span v-if="waiting" hidden data-waiting />
   <section v-for="g in shown" :key="g.component ?? ''" class="settings-part pref-group" :data-testid="feature === undefined ? 'notice-kinds' : 'component-notice-kinds'">
     <h4>{{ g.name }}</h4>
     <label v-for="k in g.kinds" :key="k.id" class="pref-check">

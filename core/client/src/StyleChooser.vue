@@ -13,6 +13,8 @@ const props = defineProps<{ api: HostApi }>();
 const offered = shallowRef<NamedStyle[]>([]);
 const chosen = ref(chosenStyle());
 const problem = ref<string | null>(null);
+/** Not yet answered: whether there is anything here to choose (1121). */
+const waiting = ref(true);
 
 onMounted(async () => {
   try {
@@ -20,6 +22,7 @@ onMounted(async () => {
   } catch {
     offered.value = [];
   }
+  waiting.value = false;
 });
 
 const description = computed(() => offered.value.find((s) => s.id === chosen.value?.id)?.description ?? null);
@@ -43,6 +46,7 @@ async function choose(id: string): Promise<void> {
 </script>
 
 <template>
+  <span v-if="waiting" hidden data-waiting />
   <fieldset v-if="offered.length || chosen" class="pref-group" data-testid="settings-style">
     <legend>{{ S.style.legend }}<HelpTip :text="S.style.about" :about="S.style.legend" /></legend>
     <label class="style-choice">

@@ -204,6 +204,8 @@ watch(() => props.asked, () => {
 });
 /** The topics that have something in them here (1009; SettingsComponents says), and the card asked for in the one shown. */
 const topics = ref<SettingsTopic[]>([]);
+/** Whether all of them are known yet: Running code only once it is known whether code can run here. */
+const topicsKnown = ref(false);
 const topicAt = shallowRef<{ id: string } | null>(null);
 const topic = computed(() => topicOf(section.value));
 /** A component's settings asked for that a topic has: there, at its card. */
@@ -406,9 +408,10 @@ function onEscape() {
           <!-- Three groups, kept apart (1009): the core's, what components bring, and at the foot what Kuraa is built on. -->
           <template v-for="g in nav" :key="g.id">
             <div class="settings-nav-group" :data-testid="`settings-group-${g.id}`">
+              <template v-for="n in g.sections" :key="n.id">
+              <!-- What a topic still to come would move down waits for it (1121). -->
+              <span v-if="n.id === 'components' && !topicsKnown" hidden data-waiting />
               <button
-                v-for="n in g.sections"
-                :key="n.id"
                 type="button"
                 :class="['settings-tab', { active: section === n.id, idle: n.idle }]"
                 :aria-current="section === n.id ? 'page' : undefined"
@@ -420,6 +423,7 @@ function onEscape() {
                 <span v-if="n.about" class="settings-tab-about">{{ n.about }}</span>
                 <span v-else :class="['settings-tab-about', { pending: n.pending }]" aria-hidden="true">&nbsp;</span>
               </button>
+              </template>
             </div>
           </template>
           <!-- Another workspace, the window staying open on it (0552): on a phone here, as the bar at the foot is not shown there. -->
@@ -538,7 +542,7 @@ function onEscape() {
             @editing="(id, on) => emit('editing', id, on)"
             @available="(a) => (available = a)"
             @listed="(l) => (componentsListed = l)"
-            @topics="(t) => (topics = t)"
+            @topics="(t, known) => { topics = t; topicsKnown = known; }"
             @topic="showTopic"
             @list="section = 'components'"
             @you="show('you')"

@@ -108,7 +108,7 @@ const folder = useFolderChoice(props.form, () => props.shell, 'workspaces');
         </fieldset>
         <template v-if="canChangeSettings">
           <ErrorBanner v-if="loadError" :error="loadError" inline />
-          <p v-if="!view && !loadError" class="muted">{{ S.common.loading }}</p>
+          <p v-if="!view && !loadError" class="muted" data-waiting>{{ S.common.loading }}</p>
         </template>
         <!-- What this device saves (0389): kept at once by its hub, apart from the settings that open workspaces again. -->
         <fieldset v-if="budget.choices()" class="settings-part pref-group" data-testid="pref-battery-data">

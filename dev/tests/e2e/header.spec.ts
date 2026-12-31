@@ -275,6 +275,15 @@ test('the title is typed in the page: only the header’s title changes', async 
     await page.keyboard.type(' "zero words"');
     await expect(title).toHaveText('Old title: revised! “zero words”');
 
+    // Select all, in the title, is the title (1121): what is typed takes its place, and none of it goes in the text.
+    const body = readFileSync(join(dir, 'paper.md'), 'utf8').split('\n---\n')[1];
+    await page.keyboard.press(KEYS.selectAll);
+    await expect(title).toBeFocused();
+    expect(await page.evaluate(() => getSelection()!.toString())).toBe('Old title: revised! “zero words”');
+    await page.keyboard.type('Anew');
+    await expect(title).toHaveText('Anew');
+    await expect.poll(() => onDisk(dir, 'paper.md')().split('\n---\n')).toEqual([expect.stringMatching(/title: "?Anew"?\n/), body]);
+
     // A document with no header: an empty title to type in, which makes the header.
     await page.getByTestId('file:plain.md').click();
     const empty = editor.locator('h1.editor-title');

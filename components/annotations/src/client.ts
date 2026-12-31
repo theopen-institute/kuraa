@@ -21,7 +21,7 @@ import STYLES from './styles.css?inline';
 export const annotationsPage = definePage('annotations', (ctx) => ({
   contributes: [
     // Each open document: the base's context for it is its own and the document's.
-    contribute(EDITOR_PLUGINS, { open: (document) => editor({ ...ctx, ...document }) }),
+    contribute(EDITOR_PLUGINS, { open: (document) => editor({ ...ctx, ...document }), marksMargin: true }),
     // The row above its title (0530): each type's action there (Comment, Code), beside Add icon. Nothing drawn in the
     // band over the title.
     contribute(EDITOR_OVER_TITLE, { id: 'document', mount: (_element, document) => overTitle(document) }),

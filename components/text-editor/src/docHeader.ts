@@ -162,6 +162,12 @@ function focusEnd(el: HTMLElement): void {
   sel?.addRange(range);
 }
 
+/** Select all, as this system's keys have it: ⌘A on a Mac (where Ctrl+A is the line's start), Ctrl+A elsewhere. */
+const isSelectAll = (e: KeyboardEvent): boolean => {
+  const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+  return e.key.toLowerCase() === 'a' && !e.shiftKey && !e.altKey && (mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey);
+};
+
 /**
  * The page's title heading, if it shows one: not where it is hidden (an editor with no title line, as a document's
  * notes have it, 0210, and a reference note, 0239), where the caret put in it would take what is typed out of sight.
@@ -307,6 +313,13 @@ function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: bool
   });
   h1.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
+    // The title alone (1121). Left to the browser, it selects the whole editor the title is drawn in, which the header's
+    // guard makes the end of the text: what is typed next went there.
+    if (isSelectAll(e)) {
+      e.preventDefault();
+      window.getSelection()?.selectAllChildren(h1);
+      return;
+    }
     if (e.key === 'Enter' || e.key === 'Tab' || (e.key === 'ArrowDown' && !e.shiftKey)) {
       e.preventDefault();
       toText(view, block);

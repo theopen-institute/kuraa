@@ -2,7 +2,7 @@
 // says how to start, ⌘/ lists what can be typed and pressed, losing the
 // connection shows a banner with what is not yet sent, the file list is a tree
 // for the keyboard, and dialogs keep focus while open and give it back.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, KEYS } from './env.js';
@@ -647,4 +647,40 @@ test('a (?) in Settings shows its text on pointing, keeps it on a click, and Esc
   await expect(text).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
+});
+
+test('a banner in a Mac\'s window is clear of the window\'s buttons, and on their line (1121)', async ({ page }) => {
+  // The app's window, its title bar over the page: its buttons 16px in, 60px wide, on the row's 44px. On another's host:
+  // its own is given longer before it is said to be lost (1015).
+  await page.addInitScript(({ url, token }) => {
+    // A screen larger than the window: Playwright's is the window's size, so full screen, where a Mac draws no buttons.
+    Object.defineProperty(screen, 'height', { get: () => window.outerHeight + 200 });
+    (window as unknown as { kuraa: unknown }).kuraa = {
+      config: () => ({ hostUrl: url, token, name: 'Ada', email: '', managesHost: false }),
+      openFolder: async () => undefined, leave: async () => undefined, home: async () => undefined,
+      frame: 'overlay',
+    };
+  }, { url: E2E.url, token: E2E.token });
+  let offline = false;
+  const sockets = new Set<WebSocketRoute>();
+  await page.routeWebSocket(/\/collab/, (ws) => {
+    if (offline) return void ws.close();
+    ws.connectToServer();
+    sockets.add(ws);
+  });
+  await page.goto('/');
+  await page.getByTestId('file:notes.md').click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  offline = true;
+  for (const ws of sockets) await ws.close();
+  const banner = page.getByTestId('offline-banner');
+  await expect(banner).toBeVisible({ timeout: 10_000 });
+  const words = await banner.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return { left: Math.min(...[...range.getClientRects()].filter((r) => r.width).map((r) => r.left)), top: el.getBoundingClientRect().top, height: el.getBoundingClientRect().height };
+  });
+  expect(words.top).toBe(0);
+  expect(words.left).toBeGreaterThanOrEqual(16 + 60);
+  expect(words.height).toBeGreaterThanOrEqual(44);
 });

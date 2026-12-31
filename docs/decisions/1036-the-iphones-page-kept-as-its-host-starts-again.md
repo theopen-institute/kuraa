@@ -5,6 +5,10 @@ changes: [0653, 0984, 1016]
 ---
 # 1036 · The iPhone's page kept as its host starts again, and a new document written in at once
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1121](1121-nothing-moves-as-it-opens.md).
+<!-- /made -->
+
 **Status: built (2026-12-25).** From App Testing's reports. The iPhone's part is compiled, not tried on one.
 
 ## Decided

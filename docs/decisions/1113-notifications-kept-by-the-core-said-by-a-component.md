@@ -284,7 +284,7 @@ read state checked in the extension, and other providers than Apple's until ther
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under
    the Notifications topic and on each component's page. Its list waits for the UI record. *Of this, built: the list
    (1114's step 3), the component's through `shell.notifications` and `kuraa.page.notifications`. The switches of the kinds, from the manifests, one of your settings
-   and the core's to keep and draw, and a kind turned off none at all (1114's step 6). The device's one switch too. Left: `kuraa.notices` 2.0.*
+   and the core's to keep and draw, and a kind turned off none at all (1114's step 6). The device's one switch too. `kuraa.notices` stays at 1.x (1.2): the `sync` event is told no more and `over` is new, which a listener of before takes without change, so no 2.0 was needed.*
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.
    *Built, of 1114's table: deletions made outside the app held for an answer (0821) and this device's history
    damaged (0826), raised by the workspace's host itself as the core's (`host-conditions.ts`), of a kind of the

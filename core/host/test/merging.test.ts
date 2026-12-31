@@ -382,6 +382,37 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     expect(r.conflicts).toEqual([{ path: 'notes.md', count: 1 }]);
   });
 
+  it('merges a document both sides gave the same new name from what it was before, not as two that say the same (1141)', async () => {
+    const dir = repo();
+    const text = 'My grandmother said the water came at night.';
+    const named = (more: string) => `---\ntitle: The north wall\n---\n\n${more}\n`;
+    // As a host does: the move said, with what was written.
+    const renamed = async (name: string, body: string) => {
+      const made = await repositoryAt(dir).commitFiles({ base: git(dir, 'rev-parse', 'main'), changes: [{ path: 'untitled.md', content: null }, { path: 'north.md', content: named(body) }], message: `${name}\n\n${movedTrailer('untitled.md', 'north.md')}\n` });
+      return made!.commit;
+    };
+    writeFileSync(join(dir, 'untitled.md'), named(text));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Untitled');
+    const merged = async (x: string, y: string) => {
+      const r = await mergeCommits(repositoryAt(dir), x, y, opts);
+      expect((await mergeCommits(repositoryAt(dir), y, x, opts)).commit).toBe(r.commit);
+      return { ...r, text: show(dir, `${r.commit}:north.md`), files: git(dir, 'ls-tree', '--name-only', r.commit).split('\n') };
+    };
+    // Written apart, in two places: both, and what they share once.
+    const ada = await renamed('ada', `${text}\n\nThe council remembered it differently.`);
+    const bo = await renamed('bo', `Nobody agreed about the date.\n\n${text}`);
+    const both = await merged(ada, bo);
+    expect(both.conflicts).toEqual([]);
+    expect(both.text).toBe(named(`Nobody agreed about the date.\n\n${text}\n\nThe council remembered it differently.`).trimEnd());
+    expect(both.files).not.toContain('untitled.md');
+    // One only renamed it: the other's text.
+    expect((await merged(ada, await renamed('cy', text))).text).toBe(show(dir, `${ada}:north.md`));
+    // At one place: two versions to choose from, said so.
+    const clash = await merged(await renamed('ada', `**${text} So said the council.**`), await renamed('bo', `**${text} Nobody agreed.**`));
+    expect(clash.conflicts).toEqual([{ path: 'north.md', count: 1 }]);
+  });
+
   it('says nothing of which git merges, which stores the objects only (0222)', () => {
     expect(mergeSignature([])).toBe(`merge@${MERGE_VERSION}`);
   });

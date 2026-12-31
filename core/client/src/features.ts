@@ -147,6 +147,9 @@ export interface FeatureApp {
   folderText(folder: string, names: readonly string[]): string | null;
   /** Navigation's order and place, and ＋'s new document, for every feature (0147). */
   order(folder: string): string[] | null;
+  /** A folder's own icon (1131), and it set. */
+  folderIcon?(folder: string): string | null;
+  setFolderIcon?(folder: string, icon: string | null): Promise<void>;
   place(path: string, folder: string, names: string[]): Promise<boolean>;
   newFile(folder?: string): Promise<string | null>;
   /** Files from outside added to a folder as they are, as a drop on the file list adds them (0297, 0571): their paths. */
@@ -735,6 +738,8 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       mayMakeIn: async (folder) => (await app.mayMakeIn?.(folder)) ?? true,
       typeOf: (path) => app.typeOf(path),
       order: (folder) => app.order(folder),
+      folderIcon: (folder) => app.folderIcon?.(folder) ?? null,
+      setFolderIcon: gated('workspace.edit', 'sets a folder’s icon', async (folder: string, icon: string | null) => app.setFolderIcon?.(folder, icon)),
       folderText: (folder, names) => app.folderText(folder, names),
       elsewhere: () => app.elsewhere?.() ?? null,
       open: (path, at, o) => app.openFile(path, at, o),

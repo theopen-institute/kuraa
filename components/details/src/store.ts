@@ -2,7 +2,7 @@
 // asked of the host half as it comes into use, and again when that says one
 // changed; for the file tree's marks and the panel's suggestions.
 import { shallowRef } from 'vue';
-import type { FeatureSettings, PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, type FeatureSettings, type PageContext } from '@kuraa-writer/page-kit';
 import type { Property } from '@kuraa-writer/sets/contract';
 import type { DetailsFields } from './contract.js';
 import { colourOf, DEFAULT_STATUSES, readColours, type Details } from './details.js';
@@ -34,6 +34,22 @@ export function forget(): void {
 export function remember(ctx: PageContext, path: string, d: Details): void {
   known.value = { ...known.value, [path]: d };
   ctx.files.marksChanged();
+}
+
+/**
+ * A keyword given to documents, open or not (1131), after those each has, as the host has them now; how many had it not.
+ * One that cannot be written stops the rest, and is said by the caller.
+ */
+export async function giveKeyword(ctx: PageContext, keyword: string, paths: readonly string[]): Promise<number> {
+  const { documents } = await ctx.route(DOCUMENTS);
+  const to = paths.filter((p) => !documents[p]?.keywords.includes(keyword));
+  for (const p of to) {
+    const had = documents[p] ?? { synopsis: null, label: null, status: null, keywords: [] };
+    const keywords = [...had.keywords, keyword];
+    await ctx.service(KURAA_DOCUMENTS).setHeader(p, { keywords });
+    remember(ctx, p, { ...had, keywords });
+  }
+  return to.length;
 }
 
 /** Values used in the workspace, most used first: for suggestions. */

@@ -179,6 +179,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
   let syncState = o.syncState ?? null;
   let files = [...(o.files ?? [])];
   const order = { ...o.order };
+  const folderIcons = new Map<string, string>();
   let alone = false;
   let part: PagePart | void;
   /** The services its part offers while it runs, read as the page reads them (`ownServices`). */
@@ -336,6 +337,12 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       onChange: (fn) => sub(told.files.add(fn)),
       typeOf: (path) => o.typeOf?.(path),
       order: (folder) => order[folder] ?? null,
+      folderIcon: (folder) => folderIcons.get(folder) ?? null,
+      setFolderIcon: gated('workspace.edit', 'sets a folder’s icon', async (folder: string, icon: string | null) => {
+        if (icon === null) folderIcons.delete(folder);
+        else folderIcons.set(folder, icon);
+        told.files.tell();
+      }),
       folderText: (folder, names) => o.folderText?.(folder, names) ?? null,
       elsewhere: () => o.elsewhere ?? null,
       recent: () => [...(o.recent ?? [])],

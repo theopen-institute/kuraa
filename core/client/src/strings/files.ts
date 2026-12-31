@@ -170,6 +170,10 @@ export const filesStrings = {
     inDefault: 'Open in its default app',
     /** Windows' own Open with dialog. */
     chooser: 'Choose another app…',
+    /** An app the computer does not list for this kind (1131), and the search over those installed. */
+    other: 'Other app…',
+    search: 'Search apps',
+    none: 'No app by that name.',
     failed: (why: string) => `Could not open it in another app: ${why}`,
   }, 'openIn'),
 

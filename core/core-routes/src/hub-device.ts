@@ -35,11 +35,20 @@ export interface LeftHistory extends DiskTaken {
   last: number | null;
 }
 
+/** A workspace deleted, or taken off with its folder, kept a while where there is no Trash (0545): its folder's name before, and the day (1131). */
+export interface KeptWorkspace extends DiskTaken {
+  id: string;
+  name: string;
+  day: string;
+}
+
 /** What the workspaces here take on the disk, and what is free on the disk new ones go to (0742). */
 export interface DiskUse {
   workspaces: WorkspaceDiskUse[];
   /** What is kept of workspaces deleted or taken off, where there is no Trash (a phone): thirty days (0900). */
   kept?: DiskTaken | null;
+  /** The workspaces among it, each put back from there (1131). */
+  deleted?: KeptWorkspace[];
   /** Histories whose folder is gone (1066). */
   left?: LeftHistory[];
   /** The packages and tools Kuraa fetched, with its caches. */
@@ -110,6 +119,8 @@ export const HUB_DEVICE = {
    * list already. 409 where something has it, or it is not whole.
    */
   putBackHistory: coreRoute({ method: 'POST', path: '/hub/api/disk/put-back-history', body: wire<{ id: string; into?: string }>(), reply: wire<{ workspace: HubWorkspace; own: boolean }>() }),
+  /** A workspace deleted here put back in `into` (default: where new workspaces go), and opened (1131); `own` as for a history put back. */
+  putBackDeleted: coreRoute({ method: 'POST', path: '/hub/api/disk/put-back-deleted', body: wire<{ id: string; into?: string }>(), reply: wire<{ workspace: HubWorkspace; own: boolean }>() }),
   /** Past versions of large files here (0756). */
   pastVersions: coreRoute({ method: 'GET', path: '/hub/api/past-versions', reply: wire<PastVersions>() }),
   /** Fetched when opened, or kept on this device (0756): kept at once. */

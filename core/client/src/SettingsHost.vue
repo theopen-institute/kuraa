@@ -72,16 +72,16 @@ const emit = defineEmits<{
   listed: [];
 }>();
 
-/** Where a history whose folder is gone is put back (1068), asked in the page's picker: from where it was, till answered. */
+/** Where a history whose folder is gone (1068), or a workspace deleted (1131), is put back, asked in the page's picker: from where it was, if known, till answered. */
 const placing = shallowRef<{ name: string; start: string; answer: (path: string | null) => void } | null>(null);
-async function choosePlace(name: string, was: string): Promise<string | null | undefined> {
+async function choosePlace(name: string, was: string | null): Promise<string | null | undefined> {
   // Kept in one place here (a phone's): put there.
   if (view.value?.workspacesFixed) return undefined;
   const folder = props.shell.platform?.get('pick')?.folder;
   if (folder) return folder('workspaces');
   return new Promise((resolve) => {
     placing.value = {
-      name, start: was.replace(/[\\/][^\\/]*$/, ''),
+      name, start: (was ?? '').replace(/[\\/][^\\/]*$/, ''),
       answer: (path) => {
         placing.value = null;
         resolve(path);

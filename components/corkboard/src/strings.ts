@@ -31,6 +31,8 @@ export const S = {
   words: (x: number, target: number | null) => (target ? `${n(x)} / ${n(target)} words` : `${n(x)} ${x === 1 ? 'word' : 'words'}`),
   columns: { title: 'Title', synopsis: 'Synopsis', label: 'Label', status: 'Status', keywords: 'Keywords', words: 'Words', target: 'Target' },
   chooseColumns: 'Columns',
+  /** The edge after a heading, dragged or moved with ← and → (1131). */
+  edge: (name: string) => `Width of ${name}`,
   sortHeader: (name: string) => `Sort by ${name}`,
   open: (title: string) => `Open ${title}`,
   openFolder: (name: string) => `Show ${name}`,

@@ -257,6 +257,8 @@ export class HostApi {
   /** A document's header fields set, open or not (0096). */
   setHeader(path: string, fields: Record<string, unknown>, by: Asker) { return this.call(FILES.header, { body: { path, fields, by } }); }
   setOrder(folder: string, names: string[]) { return this.call(FILES.order, { body: { folder, names } }); }
+  /** A folder's icon (1131); null: none. */
+  setFolderIcon(folder: string, icon: string | null) { return this.call(FILES.folderIcon, { body: { folder, icon } }); }
   /** A file's fields wherever it keeps them (0766): its header's, its own properties, or beside it; as YAML. */
   fields(path: string) { return this.call(FILES.fields, { query: { path } }); }
   /** A file's fields set (`text`: YAML, null for none), every one it had replaced, where it keeps them (not a header's). */
@@ -339,9 +341,11 @@ export class HostApi {
   openFile(path: string) { return this.call(OPENING.open, { query: { path } }); }
   /**
    * Open in… (0527): how it would be opened, and the apps on this computer that open it, the default first; `chooser`
-   * where the system shows its own instead (Windows).
+   * where the system shows its own instead (Windows), `others` where the other apps installed can be listed.
    */
   openWithApps(path: string) { return this.call(OPENING.how, { query: { path, apps: '1' } }); }
+  /** Every app installed on this computer (1131: Other app…). */
+  allApps(path: string) { return this.call(OPENING.how, { query: { path, apps: 'all' } }).then((r) => r.apps ?? []); }
   /** The file opened in one of those apps (its id), or `chooser`, the system's own Open with dialog (0527). */
   openFileWith(path: string, app: string) { return this.call(OPENING.open, { query: { path, app } }); }
   /** A text open here written to its file now, before the file is handed to another app (0527). */

@@ -17,6 +17,8 @@ export const S = {
   notKept: (path: string) => `Your change to the details of ${path} could not be saved.`,
   /** A file's mark in words: its label and its status, each by what it is called here. */
   mark: (names: { label: string; status: string }, label: string | null, status: string | null) => [label && `${names.label}: ${label}`, status && `${names.status}: ${status}`].filter(Boolean).join(' · '),
+  /** A keyword dropped on documents (1131): to how many it was given, or that they all have it. */
+  given: (keyword: string, n: number) => (n ? `“${keyword}” added to ${n === 1 ? 'the document' : `${n.toLocaleString()} documents`}.` : `“${keyword}” is there already.`),
   synopsisSection: 'Synopsis',
   detailsSection: 'Details',
   fieldsSection: 'Fields',

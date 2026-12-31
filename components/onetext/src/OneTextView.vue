@@ -8,7 +8,8 @@
 // files and folders chosen together in the file tree (0150), in its order. At the
 // seam between one document and the next, what components offer to do there
 // (`onetext.seams`, 0192: Join), shown as it is pointed at. Each editor is given the documents shown (`together`, 1115),
-// so that find finds in them all, its bar at the top of the view, by its keys wherever the focus is (1116).
+// so that find finds in them all, its bar at the top of the view, by its keys wherever the focus is (1116). With the page
+// alone (composition mode, 1131), its head is seen only as it is pointed at.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_EMBED, type DocumentsTogether, type EmbeddedEditor } from '@kuraa-writer/editor/contract';
@@ -170,8 +171,13 @@ function onFocus(e: FocusEvent) {
   last = (e.target as HTMLElement).closest<HTMLElement>('[data-onetext]')?.dataset.path ?? last;
 }
 
+/** Whether the page is alone (0120): the text and no more. */
+const alone = ref(ctx.window.pageAlone());
+const stopAlone = ctx.window.onPageAlone((on) => (alone.value = on));
+
 onBeforeUnmount(() => {
   stopChange();
+  stopAlone();
   observer?.disconnect();
   for (const e of editors.values()) e.destroy();
   editors.clear();
@@ -215,7 +221,7 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="root" class="onetext-view" data-testid="one-text" @keydown.capture="onKey" @focusin="onFocus">
+  <div ref="root" :class="['onetext-view', { 'onetext-alone': alone }]" data-testid="one-text" @keydown.capture="onKey" @focusin="onFocus">
     <div ref="over" class="onetext-over" />
     <header class="onetext-head">
       <nav class="onetext-crumbs" :aria-label="S.crumbs">

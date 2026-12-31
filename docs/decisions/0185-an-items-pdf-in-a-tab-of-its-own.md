@@ -6,7 +6,7 @@ changes: [0179]
 # 0185 · An item's PDF in a tab of its own, fetched only when asked for
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0192](0192-one-page-tabs-and-beside.md).
+> Changed by [0192](0192-one-page-tabs-and-beside.md) and [1131](1131-ten-more-open-questions-built-or-closed.md).
 <!-- /made -->
 
 **Status: built** (revised by [0192](0192-one-page-tabs-and-beside.md): the PDF opens in the item's place, Back going back to it; in a tab of its own by ⌘-click). Revises [0179](0179-an-item-whole-in-the-main-area.md). An item's page shows its bibliographic
@@ -67,4 +67,4 @@ waiting at most 30 seconds for the answer, and as long between one piece and the
 - A PDF's tab restored after a reload fetches it again: from this computer, where it is kept, and from Zotero only
   where it is not (it changed there meanwhile, or the copy's files were cleared).
   *Answered in the item itself, and built so (FilePage.vue).*
-- Opening a PDF from the Library's list without the item's page.
+- Opening a PDF from the Library's list without the item's page. *Done in [1131](1131-ten-more-open-questions-built-or-closed.md).*

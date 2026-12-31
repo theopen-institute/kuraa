@@ -22,6 +22,35 @@ const readIn = (p: string) => {
 const by = { name: 'Writer', email: 'w@example.org', color: '#336699' };
 const detailsSettings = (settings: unknown) => api('/api/features/details', { method: 'PATCH', body: JSON.stringify({ settings, by }) });
 
+test('a keyword dragged from the inspector onto documents in the tree and on the corkboard is given to them (1131)', async ({ page }) => {
+  const folder = `keywords-${Date.now().toString(36)}`;
+  const make = (name: string, header = '') => api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/${name}.md`, content: `---\ntitle: ${name}\n${header}---\n\nText.\n` }) });
+  expect((await make('a', 'keywords: [storm, sea]\n')).status).toBe(201);
+  expect((await make('b', 'keywords: [boats]\n')).status).toBe(201);
+  expect((await make('c')).status).toBe(201);
+  expect((await make('d')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`file:${folder}/a.md`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-inspector').click();
+  const storm = page.getByTestId('details-keywords-tag').filter({ hasText: 'storm' });
+  // After those it has; one that has none.
+  await storm.dragTo(page.getByTestId(`file:${folder}/b.md`));
+  await expect.poll(() => readIn(`${folder}/b.md`)).toMatch(/keywords:\s*(\[boats, storm\]|- boats\s+- storm)\n/);
+  // On the corkboard in the pane beside, several cards chosen together: all of them, but for one that has it.
+  await page.getByTestId(`folder:${folder}`).click({ modifiers: ['Alt'] });
+  const card = (name: string) => page.getByTestId(`card:${folder}/${name}.md`);
+  await card('b').click({ modifiers: ['Shift'] });
+  await card('d').click({ modifiers: ['Shift'] });
+  // The document's pane the one in use again, for its inspector.
+  await page.getByTestId('editor').getByText('Text.').click();
+  await storm.dragTo(card('d'));
+  await expect.poll(() => readIn(`${folder}/c.md`)).toContain('storm');
+  await expect.poll(() => readIn(`${folder}/d.md`)).toContain('storm');
+  expect(readIn(`${folder}/b.md`).match(/storm/g)).toHaveLength(1);
+});
+
 test('the inspector beside the document: fields, notes, a bookmark, its history, the workspace’s notes; open until closed', async ({ page }) => {
   const folder = `inspector-${Date.now().toString(36)}`;
   const a = `${folder}/a.md`;

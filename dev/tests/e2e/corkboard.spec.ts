@@ -458,6 +458,18 @@ test('labels and keywords in the workspace’s colours, the label by its own nam
     await expect.poll(() => readIn(`${folder}/c.md`)).toMatch(/keywords:\s*(\[storm, wind\]|- storm\s+- wind)\n/);
     await expect(page.getByTestId(`row-field:keywords:${folder}/c.md-tag`)).toHaveText(['storm×', 'wind×']);
 
+    // A column's edge dragged (1131): it is wider, the next narrower; a double click, as they were.
+    const width = async () => (await page.getByRole('columnheader', { name: 'POV' }).boundingBox())!.width;
+    const was = await width();
+    const edge = (await page.getByTestId('cork-edge:label').boundingBox())!;
+    await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(edge.x + edge.width / 2 + 30, edge.y + edge.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(width).toBeGreaterThan(was + 20);
+    await page.getByTestId('cork-edge:label').dblclick();
+    await expect.poll(async () => Math.abs((await width()) - was)).toBeLessThan(2);
+
     // Sorted by a heading: up, down, back to the folder's order; those without a value last.
     await expect.poll(rows).toBe('coast a.md b.md c.md');
     await page.getByTestId('cork-head:label').click();

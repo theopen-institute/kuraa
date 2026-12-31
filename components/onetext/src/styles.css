@@ -1,6 +1,11 @@
 /* One text's look (0148, 0192; 0426 §3): its own, returned as its page part's `styles`, every class it draws starting
    "onetext-". */
 .onetext-view { padding: var(--sp-14) 0 30vh; }
+/* The page alone (1131): its head as quiet as the core's bars are then; room below for the last line to be written half way up. */
+.onetext-alone { padding-bottom: 55vh; }
+.onetext-alone > .onetext-head { opacity: 0; transition: opacity 0.2s; }
+.onetext-alone > .onetext-head:is(:hover, :focus-within) { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .onetext-alone > .onetext-head { transition: none; } }
 /* What goes over the text (find's bar, 1115): no room of its own, at the top of what is shown as the text is scrolled. */
 .onetext-over { position: sticky; top: 0; z-index: 20; height: 0; }
 .onetext-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin: 0 20px 18px; }

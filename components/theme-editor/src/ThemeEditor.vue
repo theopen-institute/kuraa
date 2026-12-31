@@ -463,7 +463,9 @@ async function keep(): Promise<void> {
     const base = baseKey.value;
     const r = await props.ctx.save(t, fonts, base);
     if ('problem' in r) {
-      saveProblem.value = r.problem;
+      // Changed back meanwhile to what is kept: nothing is unsaved, whatever this was refused for.
+      saveProblem.value = wanted() ? r.problem : null;
+      if (!saveProblem.value) return;
       // Not the check's word (which a change answers): the store not reached, say. Tried again while open.
       if (r.problem !== themeProblem(t) && !left) retry = setTimeout(() => ((retry = null), settle()), RETRY_MS);
       return;
@@ -484,6 +486,8 @@ function settle() {
   retry = null;
   if (!wanted()) {
     pending.value = !!running;
+    // A change refused, and taken back (1131): as it is kept again, so nothing is unsaved.
+    if (!running) saveProblem.value = null;
     return;
   }
   pending.value = true;

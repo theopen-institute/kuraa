@@ -156,13 +156,9 @@ export async function writeOrders(host: OrderHost, orders: ReadonlyMap<string, r
   if (o.check && host.peers) {
     for (const f of asked) if (!(await host.peers.access(f.path)).canWrite) throw new NotAllowed(`You may not change the order of ${f.folder ? `${f.folder}/` : 'the top level'}`);
   }
-  // Made in a folder fewer read: into their space (0069), as a new file is.
-  const spaces = new Map<string, string | null>();
-  const files: { folder: string; path: string; text: string | null }[] = [];
+  const files: FolderFile[] = [];
   for (const f of asked) {
-    const there = await exists(host.resolvePath(f.path));
-    const space = there ? host.spaceOf(f.path) : host.peers ? await host.peers.spaceForNew(f.path) : null;
-    spaces.set(f.path, there ? null : space);
+    const { there, space } = await spaceForFolderFile(host, f.path);
     // Naming no file read by other people than the order is (0938, step 1b): a private file's name is never in a
     // folder's order everyone reads. What it does not name comes first, as the views sort it.
     const names = f.names.filter((n) => {
@@ -171,8 +167,27 @@ export async function writeOrders(host: OrderHost, orders: ReadonlyMap<string, r
     });
     const text = formatOrder(names);
     if (there && text === (await host.workspaceFiles.read(f.path).then((b) => b.toString('utf8'), () => null))) continue;
-    files.push({ folder: f.folder, path: f.path, text });
+    files.push({ path: f.path, text, there, space });
   }
+  return writeFolderFiles(host, files, message);
+}
+
+/** A file about its folder (its order; its icon, 1131) to be written: its text (null: removed), whether it is there, and the space it is in, or is made in. */
+export interface FolderFile {
+  path: string;
+  text: string | null;
+  there: boolean;
+  space: string | null;
+}
+
+/** Whether a folder's file is there, and its space: made in a folder fewer read, theirs (0069), as a new file's is. */
+export async function spaceForFolderFile(host: OrderHost, path: string): Promise<Pick<FolderFile, 'there' | 'space'>> {
+  const there = await exists(host.resolvePath(path));
+  return { there, space: there ? host.spaceOf(path) : host.peers ? await host.peers.spaceForNew(path) : null };
+}
+
+/** Files about their folders written, or removed, and committed, each into its space. */
+export async function writeFolderFiles(host: OrderHost, files: readonly FolderFile[], message: string): Promise<string | null> {
   if (!files.length) return null;
   return host.serial(async (turn) => {
     await host.requireWritable();
@@ -186,8 +201,7 @@ export async function writeOrders(host: OrderHost, orders: ReadonlyMap<string, r
         await mkdir(dirname(abs), { recursive: true });
         await writeAtomic(abs, f.text);
       }
-      const space = spaces.get(f.path);
-      if (space && f.text !== null) commit = (await host.commitIntoSpace(turn, space, [f.path], message)) ?? commit;
+      if (f.space && !f.there && f.text !== null) commit = (await host.commitIntoSpace(turn, f.space, [f.path], message)) ?? commit;
       else rest.push(f.path);
     }
     if (rest.length) commit = (await host.commitPaths(turn, rest, message)) ?? commit;

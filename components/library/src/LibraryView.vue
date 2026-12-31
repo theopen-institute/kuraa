@@ -4,7 +4,8 @@
 // switched on), searched as you type, its collections as a tree to narrow it to
 // one, its items in pages in the order chosen, each marked where the workspace
 // cites it. An item chosen opens below itself: its details, Cite (in the
-// document last written in, at its cursor, as typing @ does) and Open in Zotero.
+// document last written in, at its cursor, as typing @ does) and Open in Zotero;
+// its PDF is opened from its row too (1131).
 // Cited entries that differ from the library now are counted at the foot, with
 // Update: never on their own, as a changed entry changes the rendered documents.
 // The person's (0429): what was chosen in it (the library, the collection, what is
@@ -18,6 +19,7 @@ import type { PageContext, ViewNavigation } from '@kuraa-writer/page-kit';
 import { REFERENCE_DRAG_TYPE } from './contract.js';
 import NoteList from './NoteList.vue';
 import SettingsNote from './SettingsNote.vue';
+import { fileShown } from './files.js';
 import { lastDocument, lastShown } from './store.js';
 import { S } from './strings.js';
 import type { CitedEntryView, ReferenceCollectionView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService } from './contract.js';
@@ -237,12 +239,18 @@ function choose(id: string, title?: string | null, e?: MouseEvent) {
   if (props.ctx.window.showPage('item', title ? { id, title } : { id }, { in: e ? openIn(e) : 'here' })) selected.value = id;
 }
 
-/** The item whose page is shown, marked in the list; the Markdown document open, kept as the last one (0179). */
+/** Its PDF, without its page first (1131): fetched there, as from its page (0185). */
+function openPdf(it: ReferenceListItem, e: MouseEvent) {
+  if (it.pdf) props.ctx.window.showPage('file', fileShown({ id: it.id, title: it.title || S.untitled, from: shown.value?.source.label ?? '' }, it.pdf), { in: openIn(e) });
+}
+
+/** The item whose page, or whose file, is shown, marked in the list; the Markdown document open, kept as the last one (0179). */
 const follow = () => {
   const opened = props.nav.selected();
   if (opened && /\.(md|markdown)$/i.test(opened)) lastDocument.value = opened;
   const page = props.ctx.window.shownPage();
-  selected.value = page?.page === 'item' ? String((page.arg as { id?: string } | null)?.id ?? '') || null : null;
+  const arg = page?.arg as { id?: string; item?: string } | null | undefined;
+  selected.value = (page?.page === 'item' ? arg?.id : page?.page === 'file' ? arg?.item : null) || null;
 };
 follow();
 const offSelected = props.nav.onChange(follow);
@@ -415,6 +423,7 @@ function who(names: string[]): string {
               <span class="library-title">{{ it.title || S.untitled }}</span>
               <span v-if="it.cited" class="library-cited" :title="S.cited(it.cited, nav.workspaceName())" data-testid="library-cited">@{{ it.cited }}</span>
             </button>
+            <button v-if="it.pdf" type="button" class="library-pdf" :title="S.openPdf" :aria-label="S.openPdf" data-testid="library-pdf" @click="openPdf(it, $event)">{{ S.pdf }}</button>
           </li>
           <li v-if="!items.length && !loading && copy?.updated" class="library-note">{{ text || collection ? S.nothingFound : S.nothing }}</li>
           <!-- The next page asked for as this comes into view (and More, where that does not come about). -->

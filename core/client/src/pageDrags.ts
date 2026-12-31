@@ -23,11 +23,14 @@ import { S } from './strings.js';
 
 /** Where an item's component and its own data are kept in a drag's data (in the page). */
 const ITEM = Symbol('kuraa-item');
+/** Where what an item does with the workspace's files is kept (`DragItem.onFiles`, 1131). */
+const ON_FILES = Symbol('kuraa-on-files');
 /** Where a target's place for the drag now is kept in its record's data. */
 const PLACE = Symbol('kuraa-drop-place');
 const NOWHERE: DropPlace = Object.freeze({ edge: null, instruction: null });
 
 type Data = Record<string | symbol, unknown>;
+type OnFiles = NonNullable<DragItem['onFiles']>;
 /** Where a drag is, as Pragmatic tells its targets and monitors: the targets taking it, the innermost first, and the pointer. */
 type Location = { current: { dropTargets: { element: Element; data: Data }[]; input: Input } };
 
@@ -84,9 +87,9 @@ export function pageDrag(owner: string): PageDrag {
       const carried = (): Data | null => {
         const data = typeof item.data === 'function' ? (item.data as () => unknown)() : item.data;
         const file = typeof item.file === 'function' ? item.file() : item.file ?? null;
-        if (data === undefined && file === null) return null;
+        if (data === undefined && file === null && !item.onFiles) return null;
         const together = file === null ? undefined : item.together?.();
-        return { ...(data === undefined ? {} : { [ITEM]: { owner, data } }), ...(file === null ? {} : { kind: FILE_DRAG, path: file }), ...(together ? { together } : {}) };
+        return { ...(data === undefined ? {} : { [ITEM]: { owner, data } }), ...(file === null ? {} : { kind: FILE_DRAG, path: file }), ...(together ? { together } : {}), ...(item.onFiles ? { [ON_FILES]: item.onFiles } : {}) };
       };
       return draggable({
         element,
@@ -109,24 +112,45 @@ export function pageDrag(owner: string): PageDrag {
         shown = where;
         target.over?.(where, d);
       };
+      /** The files it shows that this drag does something with, and what, where it does (1131). */
+      const givenTo = (data: Data): { does: OnFiles; paths: readonly string[] } | null => {
+        const does = data[ON_FILES] as OnFiles | undefined;
+        const paths = does ? (target.files?.() ?? []).filter((p) => does.takes(p)) : [];
+        return does && paths.length ? { does, paths } : null;
+      };
+      /** Marked by the page itself while such a drag is over it (style.css). */
+      const mark = (on: boolean) => element.toggleAttribute('data-drop-on-files', on);
+      const seen = (source: { data: Data }, location: Location) => {
+        const where = innermost(location);
+        const given = where && givenTo(source.data);
+        mark(!!given);
+        show(given ? null : where, draggedOf(owner, source.data, location.current.input));
+      };
       const innermost = (location: Location) => (location.current.dropTargets[0]?.element === element ? (location.current.dropTargets[0].data[PLACE] as DropPlace) : null);
       const parts = [
         dropTargetForElements({
           element,
           canDrop: ({ source, input }) => {
+            if (givenTo(source.data)) return true;
             const d = draggedOf(owner, source.data, input);
             return readable(d) && accepts(d, placeOf(target.hitbox, element, input));
           },
           getData: ({ input }) => ({ [PLACE]: placeOf(target.hitbox, element, input) }),
           getIsSticky: () => !!target.sticky,
-          getDropEffect: () => target.effect ?? 'move',
-          onDrag: ({ source, location }) => show(innermost(location), draggedOf(owner, source.data, location.current.input)),
-          onDropTargetChange: ({ source, location }) => show(innermost(location), draggedOf(owner, source.data, location.current.input)),
-          onDragLeave: () => show(null, null),
+          getDropEffect: ({ source }) => (givenTo(source.data) ? 'copy' : target.effect ?? 'move'),
+          onDrag: ({ source, location }) => seen(source, location),
+          onDropTargetChange: ({ source, location }) => seen(source, location),
+          onDragLeave: () => {
+            mark(false);
+            show(null, null);
+          },
           onDrop: ({ source, location }) => {
             const where = innermost(location);
+            mark(false);
             show(null, null);
-            if (where) target.drop(draggedOf(owner, source.data, location.current.input), where);
+            const given = where && givenTo(source.data);
+            if (given) given.does.drop(given.paths);
+            else if (where) target.drop(draggedOf(owner, source.data, location.current.input), where);
           },
         }),
       ];
@@ -152,6 +176,7 @@ export function pageDrag(owner: string): PageDrag {
       }
       const stop = combine(...parts);
       return () => {
+        mark(false);
         show(null, null);
         stop();
       };

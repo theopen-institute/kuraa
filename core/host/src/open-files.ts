@@ -7,7 +7,8 @@
 // workspace from other people's devices, and a click on Open is not a choice to run what one of them sent.
 //
 //   GET  /api/open-file?path=   how it would be opened: { how: 'app' | 'folder' }; 404 where the host opens no files.
-//                               With `apps=1`, the apps that open it too (0527: Open in…): { how, apps, chooser }
+//                               With `apps=1`, the apps that open it too (0527: Open in…): { how, apps, chooser, others };
+//                               with `apps=all`, every app installed (1131: Other app…)
 //   POST /api/open-file?path=   opened so; with `app=`, in that one of the apps listed (or `chooser`, the system's
 //                               own Open with dialog, where `chooser` was said). A text open here is written first
 //   POST /api/write-open?path=  a text open here written to its file now (0527): before its file is handed to another
@@ -28,7 +29,7 @@ import { SENT, servedBy, type Context, type Route } from './http-core.js';
 import { OPENING, type OpenHow } from '@kuraa-writer/core-routes';
 import type { HostPorts } from './host-ports.js';
 import { given, query } from './input.js';
-import { appsFor, openWith } from './open-with.js';
+import { appsFor, installedApps, openWith } from './open-with.js';
 import { runProgram } from './programs.js';
 import { workspaceFile } from './writing.js';
 
@@ -80,8 +81,9 @@ const served = servedBy<HostPorts>();
 export const openFileRoutes: Route[] = [
   served(OPENING.how, async (c) => {
     const { abs, how } = await howToOpen(c);
-    const listed = how === 'app' && c.q.get('apps') === '1' ? await appsFor(abs) : null;
-    return listed ? { how, ...listed } : { how };
+    const asked = how === 'app' ? c.q.get('apps') : null;
+    if (asked === 'all') return { how, apps: await installedApps() };
+    return asked === '1' ? { how, ...(await appsFor(abs)) } : { how };
   }),
   served(OPENING.open, async (c) => {
     const { abs, rel, how } = await howToOpen(c);
@@ -90,7 +92,7 @@ export const openFileRoutes: Route[] = [
     if (how === 'app') await c.host.writeOpen(rel);
     if (app && how === 'app') {
       await openWith(abs, app).catch((err: Error) => {
-        throw err.message === 'No such app' ? new HttpError(400, 'That app does not open this file.') : new HttpError(500, `The file could not be opened: ${err.message}`);
+        throw err.message === 'No such app' ? new HttpError(400, 'That app is not on this computer.') : new HttpError(500, `The file could not be opened: ${err.message}`);
       });
       return { how };
     }

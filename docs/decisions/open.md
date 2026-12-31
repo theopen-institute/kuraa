@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-227 not decided and 376 left for later, in 320 records.
+223 not decided and 373 left for later, in 317 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
-- [Formats and files](#formats-and-files): 26
+- [Formats and files](#formats-and-files): 25
 - [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 96
+- [The window](#the-window): 90
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 95
@@ -139,12 +139,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Scrivener's inline annotations and inline footnotes (kept in the text itself, as coloured or marked text), which come as their words.
 - Collections (saved searches and lists), custom metadata, and document targets.
-
-### [0185](0185-an-items-pdf-in-a-tab-of-its-own.md) An item's PDF in a tab of its own, fetched only when asked for
-
-*Not decided* ([Not decided](0185-an-items-pdf-in-a-tab-of-its-own.md#not-decided)):
-
-- Opening a PDF from the Library's list without the item's page.
 
 ### [0194](0194-importing-from-notion.md) Importing from Notion
 
@@ -628,9 +622,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0210-the-inspector.md#not-yet)):
 
-- Comments, footnotes and past versions (snapshots) as sections of the inspector: they are still the side panel's and the history's.
 - A floating inspector in composition mode.
-- Keywords' colours on the corkboard's cards and in the outline; a keyword dragged onto documents.
 
 ### [0232](0232-the-views-under-the-files-name.md) The sidebar's views under the files' name
 
@@ -670,7 +662,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - An uploaded picture as an icon (Notion's Custom): asked about and left out for now.
 - Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.
-- Icons for folders without text, and for files that are not documents.
 
 ### [0414](0414-header-art.md) Header art
 
@@ -722,7 +713,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0527-open-in-another-app.md#not-decided)):
 
-- Other app…: on a Mac and Linux (an app the system does not list for the kind, chosen from Applications).
 - The desktop app at a server's workspace: the file is not on this computer.
 - Office documents (0219: a Word file, a spreadsheet, edited by LibreOffice in the host): no button yet.
 - A library item's PDF (shown inside a component): the component could offer it with a service of its own.
@@ -740,18 +730,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not done](0540-a-changed-row-stays-put.md#not-done)):
 
 - The set read again for each change, its Modified read from the whole history each time: slow on a long history, but not what moved the rows.
-
-### [0545](0545-a-workspace-deleted.md) A workspace deleted, and a folder put in the Trash
-
-*Not decided* ([Not decided here](0545-a-workspace-deleted.md#not-decided-here)):
-
-- Taking one back from Kuraa's own kept folder: is by hand (move it back, Open a folder…).
-
-### [0593](0593-search-by-regular-expressions-kept-live.md) Search by regular expressions, and what it finds kept live
-
-*Not decided* ([Not decided](0593-search-by-regular-expressions-kept-live.md#not-decided)):
-
-- Replacing across files by a pattern.
 
 ### [0608](0608-a-folder-of-a-kind-offered-its-way-back.md) A folder of a kind is offered only its way back
 

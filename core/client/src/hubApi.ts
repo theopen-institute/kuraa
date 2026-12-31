@@ -12,7 +12,7 @@ export type { HubSettings, SettingsView, ComponentInfo } from './hubHostSettings
 import { HubYourSettings } from './hubYourSettings.js';
 export type { SetBy, YourWorkspace, YoursNow } from './hubYourSettings.js';
 import { HubDevice } from './hubDevice.js';
-export type { DiskTaken, WorkspaceDiskUse, DiskUse, LeftHistory, PastVersions, UpdateLooks } from './hubDevice.js';
+export type { DiskTaken, WorkspaceDiskUse, DiskUse, KeptWorkspace, LeftHistory, PastVersions, UpdateLooks } from './hubDevice.js';
 import { HubNotifications } from './hubNotifications.js';
 import { HubPeople } from './hubPeople.js';
 export type { PersonHere, KeysHere, PeopleHere, PersonPage, OnlyHere } from './hubPeople.js';

@@ -6,7 +6,7 @@
 // offered where the document may not be changed too, as they do not change it). Add icon sets an icon
 // by chance (0419), and the icon, clicked, opens the picker for one chosen, in a dialog of the window's
 // (`ctx.window.dialog`, 0423 step 4). Where the document may not be changed, the icon is shown and only what changes nothing is offered.
-import { computed, createApp, onBeforeUnmount, reactive, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, watch } from 'vue';
 import { type OverTitleDocument, type OverTitleOffer, type OverTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import type { OpenDocumentHeader, WorkspaceFiles } from '@kuraa-writer/format-kit';
@@ -14,7 +14,7 @@ import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/format-kit';
 import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
 import type { Contributed, PageContext, WindowTransient } from '@kuraa-writer/page-kit';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
-import IconPicker from './IconPicker.vue';
+import { pickIcon } from './pickIcon.js';
 import { randomIcon } from './randomIcon.js';
 import { S } from './strings.js';
 
@@ -83,11 +83,7 @@ function runOffer(o: { run: (el: HTMLElement) => void; changes: boolean }, el: H
 }
 function pick() {
   picker?.close();
-  const t = props.dialog((element, transient) => {
-    const app = createApp(IconPicker, { has: !!icon.value, onChosen: (value: string | null) => choose(value), onClose: () => transient.close() });
-    app.mount(element);
-    return () => app.unmount();
-  }, { label: S.overTitle.pickerTitle, testid: 'icon-picker', className: 'modal editor-icon-picker', away: true });
+  const t = pickIcon(props.dialog, !!icon.value, choose);
   picker = t;
   void t.closed.then(() => {
     if (picker === t) picker = null;

@@ -16,6 +16,11 @@ export function webLinkOf(f: { url?: string | null }): string | null {
   return /^https?:\/\//i.test(url) ? url : null;
 }
 
+/** What the `file` page is shown by (0185): a file of an item, with what the item is called and where it is from. */
+export const fileShown = (item: { id: string; title: string; from: string }, f: { key: string; title: string; type: string; name: string | null }) => ({
+  item: item.id, key: f.key, title: f.name ?? f.title, type: f.type, name: f.name, itemTitle: item.title, from: item.from,
+});
+
 /** A size, for people: 340 KB, 12.4 MB. */
 export function sizeOf(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

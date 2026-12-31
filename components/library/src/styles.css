@@ -24,6 +24,11 @@
 .library-sort { display: flex; align-items: baseline; gap: var(--sp-4); white-space: nowrap; }
 .library-sort select { font-size: var(--fs-12); }
 .library-items { list-style: none; margin: 0; padding: var(--sp-4) var(--sp-6) var(--sp-12); overflow: auto; flex: 1; }
+.library-item { display: flex; align-items: center; gap: var(--sp-2); }
+.library-item > .library-row { flex: 1; min-width: 0; }
+.library-pdf { flex: none; border: 0; border-radius: var(--r-5); padding: var(--sp-3) var(--sp-6); background: none; color: var(--muted); font-size: var(--fs-11); cursor: pointer; }
+.library-pdf:hover, .library-pdf:focus-visible { background: var(--selected); color: var(--text); }
+@media (hover: none) { .library-pdf { min-height: 44px; min-width: 44px; } }
 .library-row { display: grid; grid-template-columns: 1fr auto; column-gap: var(--sp-6); width: 100%; text-align: left; border: 0; border-radius: var(--r-5); padding: var(--sp-3) var(--sp-6); background: none; }
 .library-row:hover, .library-row:focus-visible, .library-item.library-item-open > .library-row { background: var(--selected); }
 .library-who { font-weight: 600; font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

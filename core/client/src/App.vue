@@ -234,6 +234,8 @@ const fileByPath = computed(() => byPath(files.value));
 const folderMarks = shallowRef<{ path: string; readers?: string; writers?: string }[]>([]);
 /** Folders' orders, as people arranged them (0093), by folder ('' the top). */
 const orders = shallowRef<Record<string, string[]>>({});
+/** Folders' own icons (1131), by folder. */
+const folderIcons = shallowRef<Record<string, string>>({});
 /** Features said their marks on files changed (0093): asked again. */
 const marksAsked = ref(0);
 const historyKey = ref(0);
@@ -486,6 +488,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   shownAt: (p) => shownAt(p),
   historyKey,
   marksAsked,
+  folderIcons: () => folderIcons.value,
   docMenu,
   navHidden: () => navHidden.value,
   setNavHidden: (hidden) => setNavHidden(hidden),
@@ -522,13 +525,13 @@ const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;
 
-// The page alone (0120): asked by a component (composition mode); left by Escape, by leaving full screen, or when no
-// document is open (pageAlone.ts).
+// The page alone (0120): asked by a component (composition mode); left by Escape, by leaving full screen, or when there
+// is nothing to write in (pageAlone.ts).
 const { pageAlone } = usePageAlone({
   pageAlone: fh.pageAlone,
   setPageAlone: (on) => fh.setPageAlone(on),
   view: () => activeDoc.value?.view(),
-  shown: () => !!path.value && !!type.value,
+  shown: () => (!!path.value && !!type.value) || !!folderEditor(),
 });
 
 // Navigation's column, put away (0168), and it, the inspector's and a side peek as wide as dragged (0186) (navColumn.ts).
@@ -1013,6 +1016,7 @@ function openDocumentSettings(next: string) {
 const { refreshTree } = useWorkspaceTree({
   folderMarks,
   orders,
+  folderIcons,
   openPaths: () => openPaths(),
   shownAt: (p) => shownAt(p),
   shownMissing: (p) => void followMissing(p),
@@ -1764,7 +1768,7 @@ const paneApp = makePaneApp(shellState, {
 // one, and of the workspace (its name, its id: 0379). The files as listed, not as typed in an open document: that is
 // told of its file alone (0835, `edited` above).
 watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, fileOps.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, navWindowButtons], () => navEvents.layout.tell());
-watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.filesComing(), () => navApp.workspace().id], () => navEvents.files.tell());
+watch([treeListed, folderMarks, orders, folderIcons, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.filesComing(), () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
 <template>

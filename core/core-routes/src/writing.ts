@@ -53,12 +53,12 @@ export const WRITING = {
 } as const;
 
 export const OPENING = {
-  /** How a file would be opened (404 where the host opens no files); with `apps`, the apps that open it too (0527). */
+  /** How a file would be opened (404 where the host opens no files); with `apps`, the apps that open it too (0527), or every app installed (`all`, 1131). */
   how: coreRoute({
     method: 'GET',
     path: '/api/open-file',
-    query: wire<{ path: string; apps?: '1' }>(),
-    reply: wire<{ how: OpenHow; apps?: { id: string; name: string; default: boolean }[]; chooser?: boolean }>(),
+    query: wire<{ path: string; apps?: '1' | 'all' }>(),
+    reply: wire<{ how: OpenHow; apps?: { id: string; name: string; default: boolean }[]; chooser?: boolean; others?: boolean }>(),
   }),
   /** A file opened so; with `app`, in that one of the apps listed (or `chooser`, the system's own Open with dialog). */
   open: coreRoute({ method: 'POST', path: '/api/open-file', query: wire<{ path: string; app?: string }>(), reply: wire<{ how: OpenHow }>() }),

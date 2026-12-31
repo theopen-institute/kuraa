@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// A document's icon chosen (0413): an emoji (emoji-picker-element, its data in the app, so it works offline), one of
+// A document's icon chosen (0413), or a folder's (1131): an emoji (emoji-picker-element, its data in the app, so it works
+// offline, found by the words of the page's language: emojiWords.ts), one of
 // the app's icons (Lucide's, searched by name), or none. Says what was chosen, as the header writes it, or null for
 // none; closing it says nothing. Drawn in a dialog of the window's (`ctx.window.dialog`, 0423 step 4: its box the
-// `.modal.icon-picker`), which OverTitle.vue opens, closed by Escape, a press around it, or Close.
+// `.modal.icon-picker`), which pickIcon.ts opens, closed by Escape, a press around it, or Close.
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
-import emojiData from 'emoji-picker-element-data/en/emojibase/data.json?url';
 import { icons, loadIcons, type NamedIcon } from '@kuraa-writer/feature-ui/icons';
+import { emojiWords } from './emojiWords.js';
 import { S } from './strings.js';
 
 defineProps<{ has: boolean }>();
@@ -23,9 +24,9 @@ const onEmoji = (e: Event) => {
   if (unicode) emit('chosen', unicode);
 };
 onMounted(async () => {
-  const { Picker } = await import('emoji-picker-element');
+  const [{ Picker }, words] = await Promise.all([import('emoji-picker-element'), emojiWords(document.documentElement.lang || 'en')]);
   if (!emojiHost.value) return;
-  picker = new Picker({ dataSource: emojiData, locale: 'en' }) as unknown as HTMLElement;
+  picker = new Picker(words) as unknown as HTMLElement;
   picker.classList.add('editor-icon-picker-emoji');
   picker.addEventListener('emoji-click', onEmoji);
   emojiHost.value.append(picker);

@@ -3,14 +3,15 @@
 // or its label, status and keywords (another), as its header has them; each saved
 // to the header as it is left (Enter, or choosing), as one edit everyone sees and
 // that can be undone. Keywords are tags, each in its colour (the workspace's
-// choice, else always the same one for its name), added and taken away at once.
+// choice, else always the same one for its name), added and taken away at once, and
+// each dragged onto documents, in the file tree or on a card, to give it to them (1131).
 // Suggestions: the labels and keywords the workspace already uses, and its statuses.
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { KURAA_DOCUMENTS, type PageContext } from '@kuraa-writer/page-kit';
 import type { InspectorHere } from '@kuraa-writer/inspector/contract';
 import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
-import { COLOURS, colourOf, detailsOf, type Details } from './details.js';
-import { keywordColours, namesOf, remember, statusesOf, used } from './store.js';
+import { COLOURS, colourOf, detailsOf, hasDetails, type Details } from './details.js';
+import { giveKeyword, keywordColours, namesOf, remember, statusesOf, used } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; here: InspectorHere; part: 'synopsis' | 'details' }>();
@@ -104,6 +105,12 @@ const statuses = computed(() => {
 });
 const labels = computed(() => used((d) => [d.label]));
 const knownKeywords = computed(() => used((d) => d.keywords));
+const dragKeyword = (el: HTMLElement, keyword: string) => ctx.drag.item(el, {
+  onFiles: {
+    takes: (p) => hasDetails(ctx.files.typeOf(p)),
+    drop: (paths) => void giveKeyword(ctx, keyword, paths).then((n) => ctx.notify(S.given(keyword, n)), (e: unknown) => ctx.notify(ctx.explain(e).text, 'warn')),
+  },
+});
 const keywordColour = (k: string) => colourOf(k, keywordColours(ctx));
 /** What the label and the status are called here (1118). */
 const names = computed(() => namesOf(ctx));
@@ -157,6 +164,7 @@ async function colour(c: string | null) {
         :placeholder="S.keywordsPlaceholder"
         :suggestions="knownKeywords"
         :colour-of="keywordColour"
+        :drag-tag="dragKeyword"
         testid="details-keywords"
         @set="setKeywords"
         @colour="chooseColour"

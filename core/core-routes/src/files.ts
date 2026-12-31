@@ -51,6 +51,8 @@ export interface Tree {
   folders?: TreeFolder[];
   /** Each arranged folder's names in their order (0093), by folder ('' the top level). */
   orders?: Record<string, string[]>;
+  /** Each folder's own icon (1131), where it has one, as a document's header has it. */
+  folderIcons?: Record<string, string>;
 }
 
 /** A file's fields wherever it keeps them (0766), for Document settings (the host's file-fields.ts). */
@@ -107,6 +109,8 @@ export const FILES = {
     body: wire<{ folder: string; names: string[] }>(),
     reply: wire<{ folder: string; names: string[]; commit: string | null }>(),
   }),
+  /** A folder's icon set (1131): an emoji, or one of the app's icons by name; null: none. */
+  folderIcon: coreRoute({ method: 'POST', path: '/api/folder-icon', body: wire<{ folder: string; icon: string | null }>(), reply: wire<{ commit: string | null }>() }),
   /**
    * A file's text, as it is on the disk; refused (404) where there is no such file, or with `if-any`, said as nothing
    * there (204).

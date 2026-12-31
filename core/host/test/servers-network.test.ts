@@ -985,6 +985,40 @@ describe('a server in a workspace (0099)', () => {
     });
   }, 180_000);
 
+  it('has what was done last on a device that is closed at once, sealed or not: the last words typed, and the key in a link made a moment before (1132)', async () => {
+    const { ada, adaKey, a, dirA, s, dirS } = await withServer();
+    const device = a.host.peers!.node.myKey;
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
+    await until(() => read(dirS, 'notes.md') === NOTES, 20_000, 'the server’s copy');
+
+    // Not sealed: written, and closed at once.
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'last.md', content: '# Last\n\nWritten as Kuraa closed.\n' }) })).status).toBe(201);
+    await stop(a);
+    expect(git(dirA, 'log', '-1', '--format=%s', '--', 'last.md')).not.toBe('');
+    await until(() => read(dirS, 'last.md') !== null, 2_000, 'what was written last, on the server');
+
+    // Sealed: the same, with a link made a moment before.
+    const again = await start(dirA, ada, adaKey);
+    await until(async () => (await again.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online again');
+    await again.host.peers!.seal();
+    await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
+    const everyone = (await again.host.peers!.node.identity.policy()).everyone;
+    await until(() => chainOf(dirA, device, everyone) !== '' && chainOf(dirS, device, everyone) === chainOf(dirA, device, everyone), 30_000, 'Ada’s chain on the server');
+    const before = git(dirA, 'rev-parse', 'HEAD');
+    const chain = chainOf(dirA, device, everyone);
+    expect((await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'later.md', content: '# Later\n\nWritten once sealed.\n' }) })).status).toBe(201);
+    const link = await again.host.peers!.inviteLink({ hours: 24, once: true });
+    const forLink = lockboxFor(xwingPublicOf(Buffer.from(decodeLink(link).historyKey!, 'hex')).toString('hex'));
+    const began = Date.now();
+    await stop(again);
+    // Gone as soon as the server has it, not at the end of the wait.
+    expect(Date.now() - began).toBeLessThan(4_500 * SLOW);
+    expect(git(dirA, 'rev-parse', 'HEAD')).not.toBe(before);
+    expect(chainOf(dirA, device, everyone)).not.toBe(chain);
+    expect(chainOf(dirS, device, everyone)).toBe(chainOf(dirA, device, everyone));
+    expect((await s.host.peers!.node.spaceKeys.records(everyone)).some((r) => r.kind === 'lockbox' && r.for === forLink)).toBe(true);
+  }, 120_000);
+
   it('in a sealed workspace, by its chains, lets go of the plain history it held before, once a member’s chain it carries holds it (0868; the trial, 2026-12-18)', async () => {
     const { a, dirA, s, dirS } = await withServer();
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');

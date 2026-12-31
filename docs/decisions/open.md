@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-223 not decided and 373 left for later, in 317 records.
+224 not decided and 373 left for later, in 318 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 25
@@ -16,7 +16,7 @@ not listed. See the [index](README.md) for the records themselves.
 - [The window](#the-window): 90
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
-- [Sync, history and backups](#sync-history-and-backups): 95
+- [Sync, history and backups](#sync-history-and-backups): 96
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 55
@@ -1357,6 +1357,12 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md#later)):
 
 - Two sessions of a document meeting though people in both go on typing: neither gives way until one pauses (0077), so they go by commits meanwhile, and a conflict can be kept that a shared session would not have had.
+
+### [1132](1132-what-was-done-last-given-to-a-server-on-closing.md) What was done last is given to a server before Kuraa closes
+
+*Not decided* ([Not decided](1132-what-was-done-last-given-to-a-server-on-closing.md#not-decided)):
+
+- A computer shut or put to sleep with no word to Kuraa gives nothing: what was not committed yet waits for it.
 
 ## Identity, keys and permissions
 

@@ -6,7 +6,6 @@ import type { Page } from '@kuraa-writer/page-kit';
 import type { SyncState } from '@kuraa-writer/page-kit';
 import type { ConnectionStatus, Peer } from '@kuraa-writer/session/client';
 import type { NotKeptFile, RoomInfo } from './api.js';
-import type { CopiesNews } from './claims.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import type { SyncHealth } from './syncTrouble.js';
@@ -83,8 +82,6 @@ export interface WorkspaceLink {
   health?: SyncHealth | null;
   /** Files with changes of yours that were not kept lately (1084): said over the page until seen. */
   notKept?: NotKeptFile[];
-  /** Claims of ownership made in it, and that it goes on as two copies (1074): said over the page until dismissed. */
-  copies?: CopiesNews[];
   /** A copy of a workspace that is backed up, itself with no backup (1077): of which kind, and where the other's is. */
   backupWanted?: { kind: string; url: string; another?: true } | null;
 }

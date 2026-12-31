@@ -39,7 +39,7 @@ import { DeviceShelves } from './deviceData.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { DeviceWork } from './device-work.js';
 import type { NotKeptLate } from './not-kept.js';
-import { type GateResult, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RoomsAcross, type RoomsHost } from './peers/index.js';
+import { type GateResult, PastVersionsSetting, type PeerOptions, type Peers, type PeersStatus, personFile, PersonKeys, type RoomsAcross, type RoomsHost } from './peers/index.js';
 import type { WorkRun } from './run-work.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
@@ -92,6 +92,8 @@ import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js'
 import { RUNS_SERVICE, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostNotifications, HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
 import { HostConditions } from './host-conditions.js';
+import { copiesSaid } from './copies-said.js';
+import { shownBackup } from './sites.js';
 import type { Backups, BackupStore } from './backups.js';
 import { BackupsKept } from './backups-kept.js';
 import { inState, makeStateFolders, stateDirIn } from './base/stateFolder.js';
@@ -841,7 +843,7 @@ export class Host implements HostPorts, HostServed {
   /** Its requests, rooms and change feed served (by its port, or by its hub), the folder watched and git looked at. */
   private async startServing(): Promise<void> {
     const handler = createRequestHandler(this);
-    this.changes = new ChangeFeed({ allowed: (token) => sameToken(token, this.token) });
+    this.changes = new ChangeFeed({ allowed: (token) => sameToken(token, this.token), told: (what) => void ((what === 'peers' || what === 'backups') && this.lookAtCopies()) });
     this.relay = new Relay({
       authenticate: (token, params, _room, authorization) => {
         // The access code in the room's messages; or, from a server's web side (0170), in the upgrade request's
@@ -980,6 +982,7 @@ export class Host implements HostPorts, HostServed {
     // What it raises itself (1113 §5): its buttons answered from now, and what the last check of its history left.
     await this.deletedElsewhere.load();
     this.stopConditions = this.conditions.listen();
+    this.lookAtCopies();
     void lastChecked(this.git)
       .then((checked) => this.closed || this.conditions.historyNow(checked?.problem ?? null))
       .catch(() => undefined);
@@ -2219,6 +2222,38 @@ export class Host implements HostPorts, HostServed {
   /** What the host raises itself, as the core (host-conditions.ts). */
   private readonly conditions = new HostConditions({ notifications: this.notifications, answerHeld: (answer) => this.answerHeldDeletions(answer), putBack: (id) => this.putBackDeletedElsewhere(id) });
   private stopConditions: () => void = () => undefined;
+  private lookingAtCopies: Promise<void> | null = null;
+  private copiesAgain = false;
+
+  /**
+   * What is said of this workspace's copies, and the backup a copy is still to be given (1074, 1077), worked out as its
+   * devices, people or backups change (and as it opens) and raised as the core's conditions. One look at a time: a
+   * change meanwhile is looked at once more after it.
+   */
+  /** What its peers were just asked and said (a page's question): what is said of its copies, from that. A claim reaches a device with no word that its devices or people changed, and a page that shows it asks often. */
+  copiesSeen(status: PeersStatus): void {
+    if (!this.closed) this.conditions.copiesNow(copiesSaid(status));
+  }
+
+  private lookAtCopies(): void {
+    if (this.closed) return;
+    if (this.lookingAtCopies) return void (this.copiesAgain = true);
+    this.lookingAtCopies = (async () => {
+      do {
+        this.copiesAgain = false;
+        try {
+          const status = this.peers ? await this.peers.status() : null;
+          const b = this.backups;
+          const wanted = b?.kept() ? await b.wanted() : null;
+          if (this.closed) return;
+          this.conditions.copiesNow(status ? copiesSaid(status) : []);
+          this.conditions.backupNow(wanted ? { ...wanted, url: shownBackup(wanted.url) } : null);
+        } catch (e) {
+          this.log(`could not look at this workspace's copies: ${(e as Error).message}`);
+        }
+      } while (this.copiesAgain && !this.closed);
+    })().finally(() => (this.lookingAtCopies = null));
+  }
 
   private notifying(run: () => void): void {
     try {

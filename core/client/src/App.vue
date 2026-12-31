@@ -22,7 +22,7 @@ import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
 import { seen, unseenOf } from './notKept.js';
-import { useDismissed, type CopiesNews } from './claims.js';
+import { CLAIMS_SEEN, useDismissed } from './claims.js';
 import { useBackupWanted } from './backupWanted.js';
 import { useNavColumn } from './navColumn.js';
 import { ONE_PANE_QUERY, useNarrow } from './widths.js';
@@ -100,7 +100,7 @@ import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, withException, withoutExceptions } from './features.js';
 import { contributedTo, providersFor } from './pointsInUse.js';
-import { CORE_RECOVERY, CORE_SERVER_NEWER, backupEntry, copiesEntry, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
+import { CORE_BACKUP, CORE_COPIES, CORE_RECOVERY, CORE_SERVER_NEWER, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
@@ -1244,13 +1244,16 @@ function closeNotKept(open?: string) {
   notKeptShown.value = null;
   if (open) void select(open);
 }
-// What is to be seen of the workspace's copies (1074), until dismissed here or in People. One gone on as two is dismissed
-// by the workspace it is said of; a claim by its own ID, the same wherever it is said.
-const { isDismissed: isCopiesDismissed, dismiss: dismissCopies } = useDismissed();
-const copiesKey = (n: CopiesNews) => (n.key.startsWith('two:') ? `${chosen.value ?? ''}|${n.key}` : n.key);
-const copiesNow = computed(() => link.value?.copies ?? []);
+// A claim of ownership dismissed (1074), as People asks it: the device's list's answer where the workspace's host
+// raised it there (dismissed on all your devices), else this browser's own, as before the list said it.
+const claimsHere = useDismissed();
+const claimKey = (fork: string) => `core:${chosen.value ?? ''}:${CORE_COPIES}${fork}`;
+provide(CLAIMS_SEEN, {
+  isDismissed: (fork) => notifications.listed.value.find((n) => n.key === claimKey(fork))?.dismissed ?? claimsHere.isDismissed(fork),
+  dismiss: (fork) => (notifications.listed.value.some((n) => n.key === claimKey(fork)) ? void notifications.dismiss(claimKey(fork)) : claimsHere.dismiss(fork)),
+});
 // A copy of a workspace that is backed up, itself with no backup yet (1077; backupWanted.ts).
-const { backupWanted, backupDismissed, addWantedBackup, dismissWantedBackup } = useBackupWanted({ link, loadLink });
+const { addWantedBackup } = useBackupWanted({ link, loadLink });
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
 const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value, own: () => props.shell.managesHost });
@@ -1449,16 +1452,18 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
 const ownNotifications = useOwnNotifications(() => {
   const update = updateWaiting.value;
   const notKept = notKeptToSay.value;
-  const backup = backupWanted.value;
   return [
     ...(update ? [updateEntry(update, () => (notice.value = update.notice))] : []),
     ...(notKept.length ? [notKeptEntry(notKept.length, () => (notKeptShown.value = notKept), () => seeNotKept(notKept))] : []),
-    // Of the open workspace's copies (1074), and its backup where it is a copy with none (1077): in the mark.
-    ...copiesNow.value.map((n) => copiesEntry(n, { dismissed: isCopiesDismissed(copiesKey(n)), see: () => openSettings('workspace'), dismiss: () => dismissCopies(copiesKey(n)) })),
-    ...(backup ? [backupEntry(backup.another ? S.copies.lacksBackup(backup.url) : S.copies.noBackup(backup.url), { dismissed: backupDismissed.value, add: () => void addWantedBackup(), dismiss: dismissWantedBackup })] : []),
   ];
 });
-const allNotifications = computed(() => [...ownNotifications.listed.value, ...notifications.listed.value]);
+// The window's own first, then what is of the workspace open in it, then the rest (of no workspace, of another): the
+// mark says first what is about where you are.
+const allNotifications = computed(() => {
+  const here = (n: NotificationListed) => !!chosen.value && n.about?.workspace === chosen.value;
+  const listed = notifications.listed.value;
+  return [...ownNotifications.listed.value, ...listed.filter(here), ...listed.filter((n) => !here(n))];
+});
 /**
  * One of the device's notifications opened (1114 §1, §2): the window's own as the window shows it; another seen, and
  * its document opened, in its workspace, where it is about one. About nothing that opens: false, and from the mark
@@ -1472,6 +1477,12 @@ function windowAnswers(key: string): Record<string, () => void> | undefined {
   if (key === CORE_RECOVERY) return { save: () => void openSettingsAt({ section: 'you', open: 'save-recovery' }) };
   // A server you run that could be updated (0951): its own view, where Update… is.
   if (key.startsWith(CORE_SERVER_NEWER)) return { see: () => openYourServer(key.slice(CORE_SERVER_NEWER.length)) };
+  // What a workspace's host says of its copies (1074) and of the backup it is still to be given (1077): People, and
+  // the address asked for, in that workspace, gone to first where it is another.
+  const [, ws, fact] = /^core:([^:]+):(.+)$/.exec(key) ?? [];
+  const there = (run: () => void) => () => void (ws === chosen.value ? run() : void openInWorkspace(ws!).then((opened) => opened && run()));
+  if (fact?.startsWith(CORE_COPIES)) return { see: there(() => openSettings('workspace')) };
+  if (fact === CORE_BACKUP) return { add: there(() => void addWantedBackup()) };
   return undefined;
 }
 function openNotification(n: NotificationListed, from: 'mark' | 'list' = 'mark'): boolean {

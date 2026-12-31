@@ -107,6 +107,16 @@ test('a claim’s link opened by someone who has a copy: joined beside it, both 
     contexts.push(context);
     const ada = await context.newPage();
     await ada.goto(`${a.url}/?token=${a.token}&name=Ada`);
+    // Bo's claim, said by her workspace's host in the device's list (1114): first in the window's mark, as it is of
+    // the workspace open; dismissed in the list, out of the mark.
+    const mark = ada.getByTestId('window-waiting');
+    await expect(mark).toContainText('Ownership claimed', { timeout: 30_000 });
+    await mark.click();
+    const claimed = ada.getByTestId('notification-row').filter({ hasText: 'Ownership claimed' });
+    await expect(claimed).toContainText('Bo claims ownership of this workspace, in place of Ada.');
+    await claimed.getByTestId('notification-dismiss').click();
+    await ada.keyboard.press('Escape');
+    await expect(mark.filter({ hasText: 'Ownership claimed' })).toHaveCount(0);
     // Word of Bo's claim may come as the menu opens, its banner moving the page, which closes the menu: opened again.
     const add = ada.getByTestId('workspace-add');
     await expect(async () => {

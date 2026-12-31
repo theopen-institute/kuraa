@@ -1,7 +1,8 @@
 // Claims of ownership in words (0753): each by its claimant, reclaiming the owner's place (they say they are the owner,
 // under a new identity), starting it anew (the owner themselves), or contesting it; and who has joined it. And what is
-// said of them and of a workspace that goes on as two (1050) until it is dismissed, over the page and in People (1074).
-import { shallowRef } from 'vue';
+// said of them in People until it is dismissed (1074); the workspace's host says them, and a workspace that goes on as
+// two (1050), in the device's list (core/host/src/copies-said.ts).
+import { shallowRef, type InjectionKey } from 'vue';
 import type { ClaimShown, Named } from '@kuraa-writer/core-routes';
 import { browserStorage } from '@kuraa-writer/page-kit';
 import type { PeersInfo } from './api.js';
@@ -33,28 +34,17 @@ export function otherCopyWords(p: Extract<PeersInfo, { enabled: true }>): string
   return S.health.otherCopy([...owners].join(', '), copies.some((c) => c.handed) ? 'handed' : 'other');
 }
 
-/** Something about copies of the open workspace that whoever is in it is to see, wherever they are in the app (1074). */
-export interface CopiesNews {
-  /** What it is dismissed by: a claim's fork; for a workspace gone on as two, the owners of the others. */
-  key: string;
-  text: string;
-}
-
-/** What is to be seen of a workspace's copies: each claim of ownership made in it, and that it goes on as two. */
-export function copiesNews(p: PeersInfo): CopiesNews[] {
-  if (!p.enabled) return [];
-  const two = p.removed ? null : otherCopyWords(p);
-  return [
-    ...(two ? [{ key: `two:${(p.settling?.copies ?? []).map((c) => c.owner ?? '').sort().join(',')}`, text: two }] : []),
-    ...(p.people?.claims ?? []).map((c) => ({ key: c.fork, text: claimWords(c) })),
-  ];
-}
-
 /** What was dismissed, in this browser, for you (0173): what you have read, not what the workspace keeps. */
 const DISMISSED = 'kuraa.claimsDismissed';
 const dismissed = shallowRef<string[] | null>(null);
 
-/** What of `copiesNews` was dismissed, one answer for the page and People. */
+/**
+ * Which claims were dismissed, as People asks it: the device's list's answer where the workspace's host raised the
+ * claim there (1114: dismissed on all your devices), which App.vue provides; else this browser's own.
+ */
+export const CLAIMS_SEEN: InjectionKey<{ isDismissed(fork: string): boolean; dismiss(fork: string): void }> = Symbol('claims seen');
+
+/** What was dismissed in this browser. */
 export function useDismissed() {
   dismissed.value ??= (() => {
     try {

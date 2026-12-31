@@ -256,7 +256,7 @@ the workspace it was in, so one no one lets in stays where it was ([1065](../dec
 places are given back ([0688](../decisions/0688-a-workspace-founded-again.md)): by the claimant's computer, or by any other
 admin there who may give each, as they accept it under People (**Accept…**), admins by the owner. The claimant's People
 says who is still in the workspace before, to send links to. Those who stay see each claim under People (and **Ownership claimed** among what waits for them in the window's row), by whom, in
-whose place, and who has joined it, until they join one or **Dismiss** it (it stays in *Separate copies of
+whose place, and who has joined it, until they join one or **Dismiss** it (there or in the list of what waits, for all their devices; it stays in *Separate copies of
 this workspace*); several claims are several offers, none of them *the* workspace. A claim stays sealed if the workspace
 was: a sealed space opens to its new owner once one of its readers who joins agrees
 ([0740](../decisions/0740-lost-identity-tidied.md)), and each reader's notice says which of their spaces wait for them. Someone else who lost their identity is invited back by an admin

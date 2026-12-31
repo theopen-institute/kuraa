@@ -1,10 +1,8 @@
-// A copy of a workspace that was backed up, itself backed up nowhere yet (1077): one of the window's own that wait
-// (the mark and the list, 1114 §1; ownNotifications.ts), with a button that asks for the address of a repository for
-// it, until one is added; dismissed here, out of the mark. Which backup is asked for
-// comes with how the workspace syncs (its link).
+// A copy of a workspace that was backed up, itself backed up nowhere yet (1077): its host raises it in the device's
+// list (1114 §3), and its button, the window's to do, asks for the address of a repository for it, until one is
+// added. Which backup is asked for comes with how the workspace syncs (its link), else is asked of its host.
 import { computed, type Ref } from 'vue';
 import { askText } from './ask.js';
-import { useDismissed } from './claims.js';
 import { useShellState } from './shellState.js';
 import { S } from './strings.js';
 import type { WorkspaceLink } from './types.js';
@@ -16,15 +14,13 @@ export interface BackupWantedContext {
 }
 
 export function useBackupWanted({ link, loadLink }: BackupWantedContext) {
-  const { api, chosen } = useShellState();
-  const { isDismissed, dismiss } = useDismissed();
-  const key = () => `backup:${chosen.value ?? ''}`;
+  const { api } = useShellState();
   const backupWanted = computed(() => link.value?.backupWanted ?? null);
-  const backupDismissed = computed(() => isDismissed(key()));
 
   async function addWantedBackup() {
-    const { value: wanted } = backupWanted;
     const { value: host } = api;
+    // As the link has it; not read yet (the workspace just gone to for this), as its host says.
+    const wanted = backupWanted.value ?? (await host.backups().catch(() => null))?.wanted ?? null;
     let [asked, address] = [S.copies.backupAddress, ''];
     // Asked again with why, what was typed kept, where it was refused (another workspace's, say).
     while (wanted) {
@@ -39,5 +35,5 @@ export function useBackupWanted({ link, loadLink }: BackupWantedContext) {
       }
     }
   }
-  return { backupWanted, backupDismissed, addWantedBackup, dismissWantedBackup: () => dismiss(key()) };
+  return { backupWanted, addWantedBackup };
 }

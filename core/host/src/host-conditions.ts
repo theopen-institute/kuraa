@@ -6,6 +6,8 @@
 // (0824). A new one is a key and its words, raised where its fact changes.
 import type { NotificationGiven } from '@kuraa-writer/feature-kit';
 import type { HostNotifications } from './host-ports.js';
+import type { BackupWanted } from './copyBackups.js';
+import type { CopiesSaid } from './copies-said.js';
 import type { DeletedElsewhere } from './incoming-deletions.js';
 
 /** The core's kind for what asks the person something only they can answer, or says work of theirs is at risk. */
@@ -24,6 +26,25 @@ export function serverNewerCondition(server: { key: string; name: string }, newe
     title: `${server.name} can be updated`,
     body: `Kuraa ${newer} is out. Update it from its view in Settings.`,
     actions: [{ id: 'see', label: 'See it…' }],
+  };
+}
+/** Something said of the workspace's copies (1074), by its fact: See People is the window's. */
+export const COPIES = 'copies/';
+export function copiesCondition(n: CopiesSaid): NotificationGiven {
+  return { key: `${COPIES}${n.key}`, kind: NEEDS_KIND, nature: 'condition', title: n.claim ? 'Ownership claimed' : 'Separate copies', body: n.text, actions: [{ id: 'see', label: 'See People' }] };
+}
+/** A copy of a workspace that is backed up, itself with no backup, or with one fewer (1077): Add a backup… is the window's. */
+export const BACKUP_KEY = 'backup';
+export function backupCondition(w: BackupWanted): NotificationGiven {
+  return {
+    key: BACKUP_KEY,
+    kind: NEEDS_KIND,
+    nature: 'condition',
+    title: 'No backup',
+    body: w.another
+      ? `The workspace this copy came from is also backed up at ${w.url}, and this copy isn’t yet backed up in a second place.`
+      : `This copy has no backup. The workspace it came from is backed up at ${w.url}.`,
+    actions: [{ id: 'add', label: 'Add a backup…' }],
   };
 }
 /** The core's kind for files deleted on another device. */
@@ -115,6 +136,8 @@ export class HostConditions {
   /** Those held as last said, and when the last of them went. */
   private held = new Set<string>();
   private heldAt = 0;
+  /** What is said of its copies, by key. */
+  private copies = new Set<string>();
 
   constructor(private readonly o: HostConditionsOptions) {}
 
@@ -152,6 +175,20 @@ export class HostConditions {
     if (!paths.length) return void this.o.notifications.withdraw('core', HELD_KEY);
     if (more) this.heldAt = (this.o.now ?? Date.now)();
     this.o.notifications.raise('core', heldCondition(paths, this.heldAt));
+  }
+
+  /** What is said of the workspace's copies now: each raised, and those said before and no longer so withdrawn. */
+  copiesNow(said: readonly CopiesSaid[]): void {
+    const now = new Set(said.map((n) => n.key));
+    for (const key of this.copies) if (!now.has(key)) this.o.notifications.withdraw('core', `${COPIES}${key}`);
+    this.copies = now;
+    for (const n of said) this.o.notifications.raise('core', copiesCondition(n));
+  }
+
+  /** The backup this copy is still to be given an address for, or null. */
+  backupNow(wanted: BackupWanted | null): void {
+    if (wanted) this.o.notifications.raise('core', backupCondition(wanted));
+    else this.o.notifications.withdraw('core', BACKUP_KEY);
   }
 
   /** What the last check of this device's history could not mend, or null. */

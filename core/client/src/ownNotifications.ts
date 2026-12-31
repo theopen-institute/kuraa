@@ -22,9 +22,9 @@ export const CORE_RECOVERY = 'core::recovery';
 /** A server you run that could be updated, as the hub raises it: its key in your list after this. */
 export const CORE_SERVER_NEWER = 'core::server-newer/';
 export const OWN_NOT_KEPT = `${OWN}notkept`;
-export const OWN_BACKUP = `${OWN}backup`;
-/** One for each thing said of the workspace's copies, by what it is dismissed by. */
-export const ownCopies = (key: string): string => `${OWN}copies/${key}`;
+/** What a workspace's host raises of its copies and of a backup it is still to be given (1074, 1077), in a list key after its workspace: their buttons are the window's. */
+export const CORE_COPIES = 'copies/';
+export const CORE_BACKUP = 'backup';
 
 /** One of the window's own that waits. */
 export interface OwnEntry {
@@ -62,19 +62,6 @@ export function updateEntry(w: UpdateWaiting, say: () => void): OwnEntry {
 /** Changes of yours that were not kept, in `files` files not yet seen here (1084): work of yours at risk, so urgent; See them…; dismissed, they are seen. */
 export function notKeptEntry(files: number, see: () => void, seen: () => void): OwnEntry {
   return { key: OWN_NOT_KEPT, kind: 'needs', urgent: true, title: S.notKept.title(files), actions: [{ id: 'see', label: S.notKept.see, run: see }], dismiss: seen };
-}
-
-/**
- * Something said of the open workspace's copies (1074): a claim of ownership made in it, or that it goes on as two.
- * `text`, the sentence; See People; dismissed in this browser, as People has it too.
- */
-export function copiesEntry(n: { key: string; text: string }, o: { dismissed: boolean; see: () => void; dismiss: () => void }): OwnEntry {
-  return { key: ownCopies(n.key), kind: 'copies', title: n.key.startsWith('two:') ? S.copies.signTwo : S.copies.signClaim, body: n.text, actions: [{ id: 'see', label: S.copies.see, run: o.see }], dismiss: o.dismiss, dismissed: o.dismissed };
-}
-
-/** A copy of a workspace that is backed up, itself with no backup (1077): Add a backup…; dismissed in this browser. */
-export function backupEntry(text: string, o: { dismissed: boolean; add: () => void; dismiss: () => void }): OwnEntry {
-  return { key: OWN_BACKUP, kind: 'backup', title: S.copies.signBackup, body: text, actions: [{ id: 'add', label: S.copies.addBackup, run: o.add }], dismiss: o.dismiss, dismissed: o.dismissed };
 }
 
 /** The window's own that wait: as listed, opened, dismissed. */

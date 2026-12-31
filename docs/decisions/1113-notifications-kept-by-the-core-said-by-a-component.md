@@ -306,8 +306,8 @@ read state checked in the extension, and other providers than Apple's until ther
    one answer with the document's own bar, and See them… is a dialog of the window's; urgent, so in the bar, with
    See them… and Dismiss as before, and not said of the document open. The rule that comes of it: who knows the
    fact and answers its buttons raises it, a workspace's host or the window, and the person sees one list either
-   way. Separate copies, a claim of ownership and a backup wanted are in the mark, as the window's own
-   (1114's step 2). Sync trouble that has lasted an hour is the core's condition, raised by the hub as it looks
+   way. Separate copies, a claim of ownership and a backup wanted are the workspace's host's, as the
+   core's conditions (1114's step 2): it knows them with no page open, and only their buttons are the window's. Sync trouble that has lasted an hour is the core's condition, raised by the hub as it looks
    (1114's step 2). Your recovery key on this device only is the hub's condition (owner, 2026-12-30), of no
    workspace (`core::recovery`, of the kind that needs you): raised and withdrawn wherever the hub reads who you
    are (at its start, as the window asks, as the key is saved), so dismissed it stays dismissed and the system says

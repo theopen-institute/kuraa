@@ -140,6 +140,8 @@ export class Watch {
     const was = this.findings.get(key);
     if (was) {
       was.times++;
+      // Each time it is met is kept, with what is particular to it: the first may be the sim's mistake, and a later one not.
+      appendFileSync(join(this.out, 'again.jsonl'), `${JSON.stringify({ n: was.n, t: new Date().toISOString(), day, kind, who, what: what.slice(0, 500), more })}\n`);
       return null;
     }
     const f: Finding = { n: this.findings.size + 1, kind, who, what, day, t: new Date().toISOString(), times: 1, more };
@@ -290,12 +292,12 @@ export class Watch {
     return got;
   }
 
-  someMark(r: Rng, kept: Kept[]): { mark: string; who: string } | null {
+  someMark(r: Rng, kept: Kept[]): { mark: string; who: string; workspace: string } | null {
     const ls = [...this.lines.values()].filter((l) => l.state === 'written' && l.workspace && !l.told && !/jsonld/.test(l.path ?? '') && Date.now() - l.at > 60_000);
     if (!ls.length) return null;
     const l = pick(r, ls);
     // Only a device whose page is at that workspace would find it: its writer's, most often.
-    return kept.some((k) => k.who === l.who && k.name === l.workspace) ? { mark: l.mark, who: l.who } : null;
+    return kept.some((k) => k.who === l.who && k.name === l.workspace) ? { mark: l.mark, who: l.who, workspace: l.workspace! } : null;
   }
 
   /** Whether a sentence is anywhere in these copies. */

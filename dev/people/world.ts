@@ -425,7 +425,12 @@ async function befall(b: Body, what: Mishap, ms: number): Promise<void> {
       watch.crashed(b.p.name);
       host.signal('SIGKILL');
       await host.exited(5_000);
-    } else await host.stop(20_000);
+    } else {
+      // Quit as an app is: its window first, once what its person was doing in it is done.
+      while (b.busy) await sleep(200);
+      await call(b.socket, '/act', { act: 'closeApp', args: {} }, 30_000).catch(() => undefined);
+      await host.stop(20_000);
+    }
     while (b.busy) await sleep(200);
     await sleep(ms);
     await startHost(b);
@@ -492,7 +497,10 @@ async function evening(): Promise<void> {
   // What is in the files is found by a search, on someone's page.
   const m = watch.someMark(r, kept);
   const b = m && body(m.who);
-  if (b && b.well && !b.taken) await act(b, 'search', { word: m.mark });
+  if (b && b.well && !b.taken) {
+    await act(b, 'switchWorkspace', { to: m.workspace });
+    await act(b, 'search', { word: m.mark });
+  }
   watch.report({ seed: SEED, day, until: new Date(END).toISOString(), bodies: bodies.map((x) => `${x.p.name} (${x.p.engine}, ${x.p.size}) on ${x.at}`) });
 }
 

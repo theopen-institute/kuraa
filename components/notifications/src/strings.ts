@@ -20,10 +20,4 @@ export const S = {
   more: (n: number) => `${n} more`,
   nothing: 'Nothing new',
   dismiss: 'Dismiss',
-  // What the host half says (0628), of a render or a run that ended, and of sync trouble that lasted.
-  rendered: (name: string, format: string) => `${name} (${format}) is ready`,
-  renderFailed: (name: string, format: string) => `Rendering ${name} (${format}) failed`,
-  ran: (name: string) => `The run in ${name} is done`,
-  runFailed: (name: string) => `The run in ${name} failed`,
-  after: (name: string, seconds: number) => `${name}, after ${seconds} s`,
 };

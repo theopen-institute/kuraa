@@ -4,11 +4,12 @@
 // which major (0403, 0434 §4), what its own points are contributed (0146, 0427 §5), its downloads and credentials where
 // its manifest names their points (0434 §5), the network as its manifest says (0417 §9), notices only where it may
 // (0391), and the device's budget and memory (0389, 0401), clocks and queues.
-import { contributionsAsNewest, contributionsTo, givenAs, servedHere, serviceMajorProblem, serviceName, versionParts, type Budget, type Notice, type NotificationGiven, type PointVersion, type ServicePoint } from '@kuraa-writer/feature-kit';
+import { contributionsAsNewest, contributionsTo, givenAs, servedHere, serviceMajorProblem, serviceName, versionParts, type Budget, type NotificationGiven, type PointVersion, type ServicePoint } from '@kuraa-writer/feature-kit';
 import type { BaseContext, Contribution, Download, Extending, GivenCredential, GivenDownload, HostFeature, MemoryLevel, PersonContext } from '@kuraa-writer/host-kit';
 import { NotAllowed } from './base/errors.js';
 import type { HostFeatures } from './features.js';
 import { checkedFetch, hostOfKept } from './network.js';
+import { saidOnce } from './notificationList.js';
 import type { PartLife } from './part-lifetime.js';
 
 /** The points that left `kuraa.host` at 6.0 (0434 §5), each given only to a feature whose manifest names it. */
@@ -27,8 +28,6 @@ export interface ComponentPort {
   budget(): Budget;
   onBudget(fn: (b: Budget) => void): () => void;
   onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
-  /** The person told something (0391), the manifest's "may" checked already. */
-  notice(n: Notice): void;
   /**
    * The device's list of notifications (1113), the manifest's "may" and the kind checked already: a feature's, of the
    * workspace its part is for or of none. `over`: its part closed, the conditions it raised there no longer true.
@@ -150,7 +149,9 @@ export function componentBase(f: HostFeature, port: ComponentPort, life: PartLif
     notice: (n) => {
       life.live();
       maySay((n as { kind?: unknown } | null)?.kind);
-      port.notice(n);
+      // Said once through the device's list (1113 §2: a passing notification), as everything said is.
+      const given = saidOnce(n);
+      if (given) port.notifications.raise(f.id, given);
     },
     notifications: {
       raise: (given) => {

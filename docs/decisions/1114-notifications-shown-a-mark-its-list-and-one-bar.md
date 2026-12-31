@@ -185,7 +185,8 @@ this device* is on.
    list is opened, as opening is seeing. The Mac's app sets it on its Dock icon where the system has it (macOS 13),
    the iPhone's on its icon; both ask for the badge with the notifications' permission, so where notifications were
    allowed before this, the system may show none until they are allowed again. Not in a browser, not on Windows
-   or Linux, not on Android. Several people signed in on one device: the number is the last hub's that said one.*
+   or Linux, not on Android. Several people signed in on one device: the icon is one, so the number is that of the person whose window is in
+   front, and theirs again as another's comes in front (2026-12-31; before, the last hub's that said one).*
 
 ## Later
 

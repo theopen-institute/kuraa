@@ -474,6 +474,11 @@ export class Hub implements HubServed, HubParts {
     return this.services.answerNotification(key, action);
   }
 
+  /** Whose window is in front changed, on a device several people use (0479): the number on the app's icon counted again. */
+  frontChanged(): void {
+    this.services.countNew();
+  }
+
   /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
   notice(n: unknown): void {
     this.services.notice(n);
@@ -1273,7 +1278,6 @@ export class Hub implements HubServed, HubParts {
         ...hostOptions, dir: e.dir, init, label: e.name,
         ...(hostOptions.invites ? { invites: { ...hostOptions.invites, peers: { ...hostOptions.invites.peers, ...chosen } } } : {}),
         // What the person may want to hear of while Kuraa is not in front (0391, 0628), of this workspace.
-        notice: (event) => void this.notices.tell({ ...event, workspace: e.id }).catch((err: Error) => this.log(`[${e.id}] a notice could not be said: ${err.message}`)),
         // What its parts raise, kept in the device's list as this workspace's (1113).
         notifications: this.services.notificationsOf(e.id),
         // A server's (0099): nothing edits its folders.

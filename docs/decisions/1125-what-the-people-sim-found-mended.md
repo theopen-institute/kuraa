@@ -78,3 +78,5 @@ changes: [0077, 1119]
 - Words caught half typed by a commit (*counted few* for *counted fewer*) are not known for the same as the whole ones, where
   two devices apart both commit what one of them typed: a stray half sentence stays beside the whole. It is the merge's to
   mend, which is every device's alike, so it goes with the next merge version, as 1087's change does.
+- A document deleted within a second of the app opening: the notice with Undo went as the workspace's files came, before
+  it could be pressed. Seen once in the third run.

@@ -42,7 +42,9 @@ export const POINTS = Object.freeze({
   // the form is the core's for every format, and `FormatPage.headerForm` is no longer drawn.
   // kuraa.format 4.15 (1109): a format's service has its component's options (`FormatServiceContext.options`).
   // kuraa.format 4.16 (1111): a file of any kind kept with a document (`WorkspaceFiles.uploadFile`).
-  'kuraa.format': '4.16', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
+  // kuraa.format 4.17 (1087): a type's merge told when each side last changed the file (`DocumentType.mergeByTime`,
+  // `MergeSide.changed`).
+  'kuraa.format': '4.17', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
   // A block renderer: a drawing made of a code block's text (Mermaid's).
   // kuraa.block 1.2 (0475): what it needs fetched first (`needs`, given as `downloads`), and the block changed from its
   // drawing (`edit`).

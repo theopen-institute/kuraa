@@ -102,10 +102,10 @@ test('a document’s column (0274): about 66 characters in each face (0558), at 
       // fewer, as lines break between
       // words, and as this document's code is set apart. The face measured once it has loaded: the column settles.
       const p90 = (counts: number[]) => [...counts].sort((a, b) => a - b)[Math.floor(counts.length * 0.9)]!;
-      await expect.poll(async () => p90(await lineLengths(page)), { message: `${face} at ${px}px` }).toBeGreaterThanOrEqual(58);
-      const counts = await lineLengths(page);
+      // One reading for all that follows: the page may be drawn again between two, and hold no line for a moment.
+      let counts: number[] = [];
+      await expect.poll(async () => ((counts = await lineLengths(page)).length > 20 ? p90(counts) : 0), { message: `${face} at ${px}px` }).toBeGreaterThanOrEqual(58);
       expect(counts, `${face} at ${px}px: a line begins with a space`).not.toContain(-1);
-      expect(counts.length, `${face} at ${px}px`).toBeGreaterThan(20);
       expect(p90(counts), `${face} at ${px}px`).toBeLessThanOrEqual(70);
       // The longest a line or two more on Linux, which lays a face out a little narrower than it measures (Plex Serif
       // at 28px held 76 there).

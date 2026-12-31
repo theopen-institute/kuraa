@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { isShownType, TypeRegistry, type DocumentType } from '@kuraa-writer/kernel';
+import { isShownType, TypeRegistry, type DocumentType, type MergeSide } from '@kuraa-writer/kernel';
+import { createTextType } from '@kuraa-writer/text-type';
 import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { Git } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
@@ -411,6 +412,32 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     // At one place: two versions to choose from, said so.
     const clash = await merged(await renamed('ada', `**${text} So said the council.**`), await renamed('bo', `**${text} Nobody agreed.**`));
     expect(clash.conflicts).toEqual([{ path: 'north.md', count: 1 }]);
+  });
+
+  it('tells a type that asks when each side last changed the file, whatever else it changed since, or was moved (1087)', async () => {
+    const dir = repo();
+    const told: (number | undefined)[][] = [];
+    const type: DocumentType = { ...createTextType({ id: 'settings', label: 'Settings', files: [{ extensions: ['.settings'] }], version: 1 }), mergeByTime: true, merge: (_: string, a: string, b: string, sides: [MergeSide, MergeSide]) => {
+      told.push(sides.map((s) => s.changed));
+      return { text: (sides[1].changed ?? 0) > (sides[0].changed ?? 0) ? b : a, conflicts: 0 };
+    } };
+    const at = async (base: string, path: string, content: string, time: number, message = path) => {
+      const who = { name: 'Ada', email: 'ada@example.org', time, zone: '+0000' };
+      return (await repositoryAt(dir).commitFiles({ base, changes: [{ path, content }], message, author: who, committer: who }))!.commit;
+    };
+    const start = await at(git(dir, 'rev-parse', 'main'), 'a.settings', 'sort: none\n', 1_000);
+    // The older choice on the side with the newer commit.
+    const older = await at(await at(start, 'a.settings', 'sort: done\n', 2_000), 'other.md', 'Ticked.\n', 9_000);
+    const newer = await at(start, 'a.settings', 'sort: modified\n', 3_000);
+    const merge = async (x: string, y: string, path = 'a.settings') => show(dir, `${(await mergeCommits(repositoryAt(dir), x, y, { typeFor: () => type })).commit}:${path}`);
+    expect(await merge(older, newer)).toBe('sort: modified');
+    expect(told.pop()!.sort()).toEqual([2_000, 3_000]);
+    expect(await merge(newer, older)).toBe('sort: modified');
+    // Moved on one side: the other's change of it, under its old name, is still that side's last.
+    const who = { name: 'Bo', email: 'bo@example.org', time: 1_500, zone: '+0000' };
+    const moved = (await repositoryAt(dir).commitFiles({ base: start, changes: [{ path: 'a.settings', content: null }, { path: 'b.settings', content: 'sort: title\n' }], message: `Moved\n\n${movedTrailer('a.settings', 'b.settings')}\n`, author: who, committer: who }))!.commit;
+    expect(await merge(moved, older, 'b.settings')).toBe('sort: done');
+    expect(told.pop()!.sort()).toEqual([1_500, 2_000]);
   });
 
   it('says nothing of which git merges, which stores the objects only (0222)', () => {

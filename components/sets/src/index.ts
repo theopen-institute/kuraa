@@ -10,10 +10,12 @@
 //   its routes   GET sets, set?folder=(&items=no); POST set, item; DELETE set?folder=: ./routes.ts
 //   it writes    files named .kuraa-set.yml (`names`), in their folders; new documents (`create`)
 //   it reads     the workspace's history, for a set showing a column from it (./history.ts, 0166)
-import { routeError, type RouteArgs } from '@kuraa-writer/feature-kit';
+import { routeError, type DocumentType, type RouteArgs } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type WorkspaceContext, type Person } from '@kuraa-writer/host-kit';
+import { createTextType } from '@kuraa-writer/text-type';
 import { filesFolderOf, pathForTitle, relativeTarget } from '@kuraa-writer/feature-kit/workspace';
 import { emptySet, isInnate, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
+import { mergeSet } from './merge.js';
 import { Histories } from './history.js';
 import { newFields, type SetItem } from './values.js';
 import { readerStart, readsStart, shorten, type Start } from './reading.js';
@@ -170,8 +172,17 @@ function extensionFor(paths: readonly string[]): string {
   return best ?? '.md';
 }
 
+/** A set's file: YAML text, merged by its settings (1087), whether or not the workspace has sets on. */
+const setType: DocumentType = {
+  ...createTextType({ id: 'document-set', label: 'Document set', description: 'How a folder’s documents are listed', files: [{ extensions: ['.yml'], language: 'yaml' }], priority: 4, version: 1 }),
+  match: (path) => setFolder(path) !== null,
+  merge: mergeSet,
+  mergeByTime: true,
+};
+
 export const setsFeature = defineHost({
   id: 'sets',
+  types: [setType],
   names: [SET_FILE],
   contributes: [contribute(COMMIT_LINE, { line: ({ path, before, after }) => {
     const folder = setFolder(path);

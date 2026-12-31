@@ -102,8 +102,9 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
    * The file list asked for again. `features`: whether which features are on may have changed with the files, so they
    * are asked again too (a merge, a sync, files brought in); not where nothing in `.kuraa/` changed, nor on the list's
    * first asking, when they are asked for beside it (0911: the features asked three times as a workspace opened).
+   * `keepError`: what was just said to be wrong stays said (1118), where a list read well otherwise takes it away.
    */
-  async function refreshTree(selectPath?: string | null, o: { features?: boolean } = {}) {
+  async function refreshTree(selectPath?: string | null, o: { features?: boolean; keepError?: boolean } = {}) {
     const asked = api.value;
     const from = state.path.value;
     const n = ++treeAsked;
@@ -118,7 +119,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         startMark('files');
         folderMarks.value = tree.folders ?? [];
         orders.value = tree.orders ?? {};
-        state.error.value = null;
+        if (!o.keepError) state.error.value = null;
         state.settleCutOff(new Set(tree.files.map((f) => f.path)), new Set(openPaths()));
         // From the list as the page last had it (1100), no tab is closed: the host's says what is gone, a moment later;
         // one that says the same is not taken again (onOtherwise, below), so its tabs are closed as it says so.
@@ -222,23 +223,30 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   }, { immediate: true });
 
   /**
-   * A file or folder moved, or a folder arranged, shown at once (0093): the file
+   * A file or folder moved (or several, 1118), or a folder arranged, shown at once (0093): the file
    * list and the folders' orders as they will be, while the host moves it,
    * commits it and keeps the order; then the host's own list, as after any
    * change (refreshTree). Where it fails, the list as the host has it again, and
    * why (FileActions says). Not where the open document moves with it: the
-   * editor follows it once the host has moved it, as before.
+   * editor follows it once the host has moved it, as before. Nor where it would
+   * give two files one path (1118), which the host refuses: a row would be drawn twice.
    */
-  async function movedAtOnce(from: string, folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined): Promise<boolean> {
-    from = from.replace(/\/+$/, '');
+  async function movedAtOnce(from: readonly string[], folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined): Promise<boolean> {
+    from = from.map((f) => f.replace(/\/+$/, ''));
     folder = folder.replace(/\/+$/, '');
     // Begun before it is shown: what undoes it takes the files and the orders as they were (fileOps.ts), and taken once
     // the move was shown, they were the moved ones: undone, it came back at the top, or an arranging was not undone.
     const asked = done();
-    if (!openPaths().some((open) => open === from || open.startsWith(`${from}/`))) showMoved(from, folder, names);
+    if (!openPaths().some((open) => from.some((f) => open === f || open.startsWith(`${f}/`))) && !clash(from, folder)) for (const f of from) showMoved(f, folder, names);
     const ok = (await asked) ?? false;
-    if (!ok) await refreshTree();
+    if (!ok) await refreshTree(undefined, { keepError: true });
     return ok;
+  }
+  /** Whether two would have one path in the folder: two moved there, or one moved and one there already. */
+  function clash(from: readonly string[], folder: string): boolean {
+    const at = folder ? `${folder}/` : '';
+    const to = from.filter((f) => f.slice(0, f.lastIndexOf('/') + 1) !== at).map((f) => at + f.slice(f.lastIndexOf('/') + 1));
+    return new Set(to).size < to.length || files.value.some((f) => to.some((p) => f.path === p || f.path.startsWith(`${p}/`)));
   }
   function showMoved(from: string, folder: string, names: string[] | null) {
     const name = from.slice(from.lastIndexOf('/') + 1);
@@ -257,7 +265,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     for (const [k, v] of Object.entries(orders.value)) next[to !== from ? moved(k) : k] = v;
     if (fromDir !== folder && next[fromDir]) next[fromDir] = next[fromDir].filter((n) => n !== name);
     if (names) next[folder] = names;
-    else if (next[folder] && !next[folder].includes(name)) next[folder] = [name, ...next[folder]];
+    else if (to !== from && next[folder] && !next[folder].includes(name)) next[folder] = [name, ...next[folder]];
     orders.value = next;
     // Shown as the newest: refreshes asked before it are passed over when they answer (above refreshTree).
     treeShown = ++treeAsked;

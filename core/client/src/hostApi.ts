@@ -561,7 +561,7 @@ export class HostApi {
    * Render a document (or join its render under way); a failure to start comes back as a failed state. `author`: the
    * name its file gives as its author where the document names none (0458); none, none given.
    */
-  async render(path: string, format: RenderFormat, by: { name: string; email: string; color: string }, compile?: Json, comments?: SentComment[], author?: string | null): Promise<RenderState> {
+  async render(path: string, format: RenderFormat, by: { name: string; email: string; color: string }, compile?: Json, comments?: SentComment[] | 'everyone' | 'mine', author?: string | null): Promise<RenderState> {
     try {
       return await this.call(RENDERS.render, { body: { path, format, by, ...(compile !== undefined ? { compile } : {}), ...(comments?.length ? { comments } : {}), ...(author ? { author } : {}) } });
     } catch (e) {

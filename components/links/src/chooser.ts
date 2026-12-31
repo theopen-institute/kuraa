@@ -82,7 +82,7 @@ export function chooseDocument(view: EditorView, ctx: LinkEditor, deps: PickerDe
       list.append(el);
     } else {
       items.forEach((o, i) => {
-        const el = optionElement(o);
+        const el = optionElement(o, ctx.typeIcon);
         el.addEventListener('mousedown', (e) => e.preventDefault());
         el.addEventListener('click', () => void choose(i));
         el.addEventListener('mousemove', () => highlight(i));

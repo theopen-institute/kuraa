@@ -144,8 +144,8 @@ const referenceDoc = ref('');
 const cover = ref('');
 /** The book's export style (0471): '' the workspace's default, `none`, or a style's id. */
 const style = ref('');
-/** A Word book with its documents' comments (0999): asked each time, not kept for the folder. */
-const withComments = ref(false);
+/** A Word book with its documents' comments (0999), everyone's or only yours (1118): asked each time, not kept for the folder. */
+const comments = ref<'none' | 'everyone' | 'mine'>('none');
 /** Whether the documents directly in the folder compiled have their titles as headings. */
 const topTitles = computed(() => (folder.value === null ? true : settingsOf(folder.value)?.titles ?? true));
 /**
@@ -345,7 +345,7 @@ async function compile() {
       ...(style.value ? { style: style.value } : {}),
       ...(referenceDoc.value ? { referenceDoc: referenceDoc.value } : {}),
       ...(cover.value ? { cover: cover.value } : {}),
-      ...(format.value === 'docx' && withComments.value ? { comments: true } : {}),
+      ...(format.value === 'docx' && comments.value !== 'none' ? { comments: comments.value } : {}),
     };
     const compiled = format.value;
     state.value = await ctx.service(KURAA_RENDERS).render(p, compiled, request as unknown as Json);
@@ -436,9 +436,11 @@ onBeforeUnmount(() => {
               <option v-for="t in withKept(choices.templates, referenceDoc)" :key="t" :value="t">{{ t }}</option>
             </select>
           </label>
-          <label v-if="format === 'docx'" class="compile-check" :title="S.commentsTitle">
-            <input v-model="withComments" type="checkbox" :disabled="busy" data-testid="compile-comments" />
-            {{ S.comments }}
+          <label v-if="format === 'docx'" class="compile-field" :title="S.commentsTitle">
+            <span>{{ S.comments }}</span>
+            <select v-model="comments" :disabled="busy" data-testid="compile-comments">
+              <option v-for="(name, w) in S.whoseComments" :key="w" :value="w">{{ name }}</option>
+            </select>
           </label>
           <label v-if="format === 'epub'" class="compile-field">
             <span>{{ S.cover }}</span>

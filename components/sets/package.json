@@ -28,6 +28,7 @@
       "shell.tabs": "2.0"
     },
     "uses": {
+      "details.fields": "1.0",
       "kuraa.commit-line": "1.0",
       "kuraa.documents": "1.0",
       "kuraa.file-marks": "1.0",
@@ -60,6 +61,7 @@
     "build": "tsup && node ../../dev/scripts/contract-types.mjs sets"
   },
   "dependencies": {
+    "@kuraa-writer/details": "workspace:*",
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",

@@ -18,13 +18,13 @@
       "kuraa.rendered": "1.0",
       "kuraa.document-types": "1.0",
       "kuraa.workspaces": "1.0",
-      "kuraa.compile-folder": "1.1",
+      "kuraa.compile-folder": "1.2",
       "kuraa.new-document": "1.0",
       "kuraa.send-back": "1.0",
       "kuraa.moved-in": "1.0",
       "kuraa.draft-text": "1.1",
       "kuraa.render-links": "1.0",
-      "kuraa.document-comments": "1.0",
+      "kuraa.document-comments": "1.1",
       "kuraa.outside-links": "1.0",
       "kuraa.folder-text": "1.0",
       "kuraa.commit-line": "1.0",
@@ -40,19 +40,19 @@
   "page-kit": {
     "points": {
       "kuraa.page": "6.2",
-      "kuraa.page.files": "1.11",
+      "kuraa.page.files": "1.12",
       "kuraa.page.window": "1.5",
-      "kuraa.drag": "1.0",
-      "shell.surfaces": "2.9",
+      "kuraa.drag": "1.1",
+      "shell.surfaces": "2.10",
       "editor.footer": "1.0",
       "shown.places": "1.0",
-      "shown.view": "1.4",
+      "shown.view": "1.5",
       "kuraa.file-marks": "1.1",
       "shell.menus": "2.3",
       "shell.settings": "1.3",
-      "shell.tabs": "2.5",
+      "shell.tabs": "2.6",
       "shell.document-surface": "1.1",
-      "shell.views": "1.5",
+      "shell.views": "1.6",
       "shell.popup-menus": "1.0",
       "shell.citing": "1.0",
       "shell.search": "1.2",
@@ -61,7 +61,7 @@
       "shell.theme-editor": "1.3",
       "shell.notifications": "1.0",
       "kuraa.documents": "1.1",
-      "kuraa.renders": "1.1",
+      "kuraa.renders": "1.2",
       "kuraa.tools": "1.0",
       "kuraa.code": "2.0",
       "kuraa.running": "1.0",
@@ -198,7 +198,9 @@
     "served": {}
   },
   "details": {
-    "points": {},
+    "points": {
+      "details.fields": "1.0"
+    },
     "served": {}
   },
   "devices": {
@@ -270,14 +272,14 @@
   },
   "references": {
     "points": {
-      "references.sources": "1.0",
+      "references.sources": "1.1",
       "references.libraries": "1.0"
     },
     "served": {}
   },
   "search": {
     "points": {
-      "search.properties": "1.0"
+      "search.properties": "1.1"
     },
     "served": {}
   },

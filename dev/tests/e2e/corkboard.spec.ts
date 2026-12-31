@@ -5,7 +5,9 @@
 // changed in its row; a document opened from it, in place of the view; a row moved
 // twice quickly, a file list asked for before the second move answering after it;
 // a status changed twice quickly, the cards asked for before the second answering after it; files chosen in the file
-// tree shown as cards and rows; several cards chosen, and moved, asked for a menu and undone together (1117).
+// tree shown as cards and rows; several cards chosen, and moved, asked for a menu and undone together (1117). And labels
+// and keywords in the workspace's colours, a field by the workspace's name for it, the outline's columns chosen and
+// sorted by (1118).
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -328,6 +330,14 @@ test('files and folders chosen in the file tree are shown as cards and as rows, 
   await page.getByTestId(`row-status:${folder}/a.md`).press('Enter');
   await expect.poll(() => readIn(`${folder}/a.md`)).toContain('status: Revised draft\n');
   expect(readIn(`${folder}/.kuraa-order`)).toBe('');
+  // Sorted by a column too (1118), and back to the tree's order.
+  const rows = async () => (await page.locator('[data-testid^="row:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
+  await page.getByTestId('cork-head:title').click();
+  await expect.poll(rows).toBe('a.md coast');
+  await page.getByTestId('cork-head:title').click();
+  await expect.poll(rows).toBe('coast a.md');
+  await page.getByTestId('cork-head:title').click();
+  await expect(page.getByRole('columnheader', { name: 'Title' })).not.toHaveAttribute('aria-sort', /./);
   await page.getByTestId(`row-open:${folder}/coast`).click();
   await expect(page.getByTestId('cork-title')).toHaveText('coast');
   await expect(page.getByTestId(`row:${folder}/coast/d.md`)).toBeVisible();
@@ -361,10 +371,9 @@ test('several cards chosen: dragged, moved by the keys and undone together, thei
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(orderOf(folder)).toBe('a.md b.md d.md c.md e.md');
   await expect(page.getByTestId(`card-open:${folder}/b.md`)).toBeFocused();
-  await expect(async () => {
-    await page.keyboard.press('ControlOrMeta+z');
-    await expect(page.getByTestId('notice')).toContainText(/Undone: arrange/, { timeout: 1000 });
-  }).toPass();
+  // (Asked for while the host may still be writing it: that one, 1118.)
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('notice')).toContainText(/Undone: arrange/);
   await expect.poll(orderOf(folder)).toBe('b.md d.md a.md c.md e.md');
 
   // The menu of one of them is for both; of another card, for that one.
@@ -404,4 +413,101 @@ test('several rows of the outline chosen: moved by the keys together, and delete
   await expect(page.getByTestId('notice')).toContainText('Deleted 2 items.');
   await expect(page.locator('[data-testid^="row:"]')).toHaveCount(1);
   await expect(page.getByTestId(`row:${folder}/a.md`)).toBeVisible();
+});
+
+test('labels and keywords in the workspace’s colours, the label by its own name; the outline’s columns chosen, and sorted by', async ({ page }) => {
+  const folder = `columns-${Date.now().toString(36)}`;
+  const by = { name: 'Writer', email: 'w@example.org', color: '#336699' };
+  const detailsSettings = (settings: unknown) => api('/api/features/details', { method: 'PATCH', body: JSON.stringify({ settings, by }) });
+  expect((await doc(`${folder}/a.md`, 'title: Arrival\nlabel: Tomas\nkeywords: [harbour, night]', 'We came by sea.')).status).toBe(201);
+  expect((await doc(`${folder}/b.md`, 'title: Boats\nlabel: Mara\ntone: calm', 'Little boats in the harbour.')).status).toBe(201);
+  expect((await doc(`${folder}/c.md`, 'title: Cliffs', 'High.')).status).toBe(201);
+  expect((await doc(`${folder}/coast/d.md`, 'title: Dunes', 'Low and wide.')).status).toBe(201);
+  expect((await detailsSettings({
+    names: { label: 'POV' },
+    labelColours: { Tomas: '#27ae60' },
+    keywordColours: { harbour: '#8e44ad' },
+    fields: [{ key: 'tone', name: 'Tone', type: 'select', options: ['calm', 'tense'] }],
+  })).ok).toBe(true);
+  const rows = async () => (await page.locator('[data-testid^="row:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
+
+  try {
+    await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+    await page.evaluate(() => {
+      localStorage.removeItem('kuraa:folder-view');
+      localStorage.removeItem('kuraa:outline');
+    });
+    await page.getByTestId(`folder:${folder}`).click();
+
+    // The cards: the label's edge and the keywords' dots as the workspace chose; the keywords only shown.
+    await expect(page.getByTestId(`card:${folder}/a.md`)).toHaveCSS('border-top-color', 'rgb(39, 174, 96)');
+    const shown = page.getByTestId(`card-keywords:${folder}/a.md`);
+    await expect(page.getByTestId(`card-keywords:${folder}/a.md-tag`)).toHaveText(['harbour', 'night']);
+    await expect(shown.locator('.field-input-tag-dot').first()).toHaveCSS('background-color', 'rgb(142, 68, 173)');
+    await expect(shown.locator('button, input')).toHaveCount(0);
+    await expect(page.getByTestId(`card-keywords:${folder}/c.md`)).toHaveCount(0);
+
+    // The outline: the label's column by its name here; the keywords edited in their row, into the header.
+    await page.getByTestId('cork-view:corkboard:outline').click();
+    await expect(page.getByTestId('cork-head:label')).toHaveText('POV');
+    await expect(page.getByTestId(`row-label:${folder}/b.md`)).toHaveAccessibleName('POV');
+    await expect(page.getByTestId(`row-field:keywords:${folder}/a.md`).locator('.field-input-tag-dot').first()).toHaveCSS('background-color', 'rgb(142, 68, 173)');
+    const keywords = page.getByTestId(`row-field:keywords:${folder}/c.md`).locator('input');
+    await keywords.fill('storm, wind');
+    await keywords.press('Enter');
+    await expect.poll(() => readIn(`${folder}/c.md`)).toMatch(/keywords:\s*(\[storm, wind\]|- storm\s+- wind)\n/);
+    await expect(page.getByTestId(`row-field:keywords:${folder}/c.md-tag`)).toHaveText(['storm×', 'wind×']);
+
+    // Sorted by a heading: up, down, back to the folder's order; those without a value last.
+    await expect.poll(rows).toBe('coast a.md b.md c.md');
+    await page.getByTestId('cork-head:label').click();
+    await expect.poll(rows).toBe('b.md a.md coast c.md');
+    await expect(page.getByRole('columnheader', { name: 'POV' })).toHaveAttribute('aria-sort', 'ascending');
+    // Not arranged by hand meanwhile: neither the keys nor a drag say an order, of one row or of several chosen (a range as shown).
+    await page.getByTestId(`row-open:${folder}/b.md`).focus();
+    await page.keyboard.press('Alt+ArrowDown');
+    await page.getByTestId(`row-open:${folder}/b.md`).click({ modifiers: ['Shift'] });
+    await page.getByTestId(`row:${folder}/coast`).click({ modifiers: ['Shift'], position: { x: 4, y: 4 } });
+    await expect(page.locator('.corkboard-chosen')).toHaveCount(3);
+    await page.keyboard.press('Alt+ArrowDown');
+    await page.getByTestId(`row:${folder}/b.md`).dragTo(page.getByTestId(`row:${folder}/c.md`), { sourcePosition: { x: 4, y: 4 }, targetPosition: { x: 4, y: 4 } });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.corkboard-chosen')).toHaveCount(0);
+    await page.getByTestId(`row:${folder}/a.md`).dragTo(page.getByTestId(`row:${folder}/b.md`), { sourcePosition: { x: 4, y: 4 }, targetPosition: { x: 4, y: 4 } });
+    await expect.poll(rows).toBe('b.md a.md coast c.md');
+    // A row changed stays where it is while you are in the rows, and takes its place after.
+    await page.getByTestId(`row-label:${folder}/b.md`).fill('Zeno');
+    await page.getByTestId(`row-label:${folder}/b.md`).press('Enter');
+    await expect.poll(() => readIn(`${folder}/b.md`)).toContain('label: Zeno\n');
+    expect(await rows()).toBe('b.md a.md coast c.md');
+    await page.getByTestId('cork-title').click();
+    await expect.poll(rows).toBe('a.md b.md coast c.md');
+    await page.getByTestId('cork-head:label').click();
+    await expect.poll(rows).toBe('b.md a.md coast c.md');
+    await page.getByTestId('cork-head:label').click();
+    await expect.poll(rows).toBe('coast a.md b.md c.md');
+    expect(orderOf(folder)()).toBe('');
+
+    // Columns chosen: the status hidden, the workspace's own field shown and set; kept after a reload, with the sort.
+    await page.getByTestId('cork-columns').click();
+    await page.getByTestId('cork-column:status').click();
+    await expect(page.getByTestId('cork-head:status')).toHaveCount(0);
+    await page.getByTestId('cork-columns').click();
+    await page.getByTestId('cork-column:tone').click();
+    await expect(page.getByTestId('cork-head:tone')).toHaveText('Tone');
+    await expect(page.getByTestId(`row-field:tone:${folder}/b.md`).locator('select')).toHaveValue('calm');
+    await page.getByTestId(`row-field:tone:${folder}/a.md`).locator('select').selectOption('tense');
+    await expect.poll(() => readIn(`${folder}/a.md`)).toContain('tone: tense\n');
+    await page.getByTestId('cork-head:file.words').click();
+    await page.getByTestId('cork-head:file.words').click();
+    // (A folder by its words, among the documents.)
+    await expect.poll(rows).toBe('b.md a.md coast c.md');
+    await page.reload();
+    await page.getByTestId(`folder:${folder}`).click();
+    await expect(page.getByTestId('cork-head:tone')).toBeVisible();
+    await expect(page.getByTestId('cork-head:status')).toHaveCount(0);
+    await expect.poll(rows).toBe('b.md a.md coast c.md');
+  } finally {
+    await detailsSettings({});
+  }
 });

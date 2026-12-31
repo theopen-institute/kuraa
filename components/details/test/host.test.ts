@@ -86,6 +86,19 @@ describe('what the host knows of documents’ details', () => {
     expect(w.told).toHaveLength(1);
   });
 
+  it('follows a commit: a document made with its details, or its header changed without its room (1118)', async () => {
+    const { w, documents } = await start();
+    await documents();
+    w.files.set('novel/new.md', '%label=Scene\n');
+    w.emit('commit', { commit: 'x', paths: ['novel/new.md'] });
+    await settled();
+    expect(await documents()).toMatchObject({ 'novel/new.md': { label: 'Scene' } });
+    // One that changed no document's details (its text saved before): nothing told.
+    w.emit('commit', { commit: 'y', paths: ['novel/new.md'] });
+    await settled();
+    expect(w.told).toEqual([{ changed: '' }]);
+  });
+
   it('follows a rename (a folder’s too) and a deletion without reading anything else', async () => {
     const { w, documents } = await start();
     await documents();

@@ -98,6 +98,13 @@ const sourceOf = (ctx: PersonContext): ReferenceSource => ({
           })(),
         };
       },
+      // What is marked on it there (1118): its first word highlighted, with a comment, and a note beside.
+      async annotations(key) {
+        return key !== 'PDF00001' ? [] : [
+          { id: 'MARK0001', version: 1, kind: 'highlight' as const, page: 0, colour: '#5fb236', comment: 'Said twice.', text: 'Hello', rects: [[40, 95, 100, 120]] as [number, number, number, number][] },
+          { id: 'MARK0002', version: 1, kind: 'note' as const, page: 0, colour: '#ffd400', comment: 'Compare with Okafor.', rects: [[300, 150, 320, 170]] as [number, number, number, number][] },
+        ];
+      },
       async collections() { return library === 'lib/1' ? [{ id: 'C1', name: 'Borderlands', parent: null, size: 1 }] : []; },
       async items(q) {
         const t = (q.text ?? '').toLowerCase();
@@ -567,6 +574,17 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await expect(pdf.getByTestId('pdf-page:1').locator('canvas')).toBeVisible();
   await expect(pdf.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('Hello from the PDF');
   await expect(page.getByTestId('tab-strip')).toBeHidden();
+  // What is marked on it at its library, over it (1118): the highlight on its word, a comment opened by its button.
+  const mark = pdf.getByTestId('file-mark:MARK0001');
+  await expect(mark).toBeVisible();
+  const [onPage, box] = [(await pdf.getByTestId('pdf-page:1').locator('canvas').boundingBox())!, (await mark.boundingBox())!];
+  expect((box.x - onPage.x) / onPage.width).toBeCloseTo(0.1, 1);
+  expect((box.y - onPage.y) / onPage.height).toBeCloseTo(0.4, 1);
+  await expect(pdf.getByTestId('file-mark:MARK0002')).toHaveCount(0);
+  await pdf.getByTestId('file-mark-comment:MARK0002').click();
+  await expect(page.getByTestId('file-mark-said')).toHaveText('Compare with Okafor.');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('file-mark-said')).toHaveCount(0);
 
   // Back: the item again.
   await page.getByTestId('pane-back').click();

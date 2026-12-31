@@ -103,8 +103,8 @@ export function useFolderViews(ctx: FolderViewsContext) {
     keepMount(pageMounts, id, { entry: entry.page, mount });
     return mount;
   }
-  function showFolder(folder: string, key?: string, how?: OpenIn): boolean {
-    folder = folder.replace(/\/+$/, '');
+  /** The view a folder opens in, asked for or not, and whether it is the folder's own choice. */
+  function viewFor(folder: string, key?: string) {
     // Those offered for this folder (0142: a set's list only for a set), the one asked for, else one that is first for
     // it (a set in its list), else the one last shown, else the first.
     const views = offeredViews(folder);
@@ -118,9 +118,19 @@ export function useFolderViews(ctx: FolderViewsContext) {
       }
     });
     const found = asked ?? first ?? views.find((v) => v.key === last) ?? views[0];
+    return found && { key: found.key, own: !!first };
+  }
+  /** A folder as a tab shows it, in the view it opens in: for one dropped on a pane (1118). */
+  function folderTarget(folder: string): L.TabTarget | null {
+    const found = viewFor(folder);
+    return found ? { kind: 'folder', view: found.key, folder } : null;
+  }
+  function showFolder(folder: string, key?: string, how?: OpenIn): boolean {
+    folder = folder.replace(/\/+$/, '');
+    const found = viewFor(folder, key);
     if (!found) return false;
     // What was chosen is remembered, not what the folder chose for itself: a set's list is no folder's view but a set's.
-    if (!first) browserStorage().local.set(LAST_FOLDER_VIEW, found.key);
+    if (!found.own) browserStorage().local.set(LAST_FOLDER_VIEW, found.key);
     openFolderTab({ kind: 'folder', view: found.key, folder }, how);
     return true;
   }
@@ -174,9 +184,10 @@ export function useFolderViews(ctx: FolderViewsContext) {
   /**
    * The way back from a document (0167, 0574): the folders above it, from the workspace down, the workspace itself left
    * out (it is navigation's). A folder with text of its own (0147: a document with documents in it) is named by its
-   * text's title and opens it; one without is shown in its view. Only for a document in a set (0167) or in another
-   * document (0574: a folder above it has text of its own); none for a document in any other folder. A folder's own
-   * text is that folder, as a document: its way back starts above it.
+   * text's title and opens it; one without is shown in its view. Only for a document in a set (0167), in a folder of
+   * one too (1118: the file tree opens no set to show it), or in another document (0574: a folder above it has text of
+   * its own); none for a document in any other folder. A folder's own text is that folder, as a document: its way back
+   * starts above it.
    */
   function crumbsOf(p: string | null): Crumb[] {
     if (!p || p.lastIndexOf('/') < 0) return [];
@@ -211,7 +222,7 @@ export function useFolderViews(ctx: FolderViewsContext) {
       const icon = fileAt(text)?.icon;
       return { path, name: nameOf(text), opens: text, ...(icon ? { icon } : {}) };
     });
-    return crumbs.some((c) => c.opens) || ownView(folder) ? crumbs : [];
+    return crumbs.some((c) => c.opens || ownView(c.path)) ? crumbs : [];
   }
   /** A crumb clicked (0574): the document it names opened, else its folder shown. */
   function followCrumb(c: Crumb): void {
@@ -260,5 +271,5 @@ export function useFolderViews(ctx: FolderViewsContext) {
     return mount;
   }
 
-  return { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor };
+  return { mainView, mainPage, showPage, pageMountOf, showFolder, folderTarget, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor };
 }

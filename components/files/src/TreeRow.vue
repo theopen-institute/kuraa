@@ -41,7 +41,7 @@ const lineClass = computed(() => (lineHere.value ? `files-drop-${lineHere.value.
 const lineAt = computed(() => (lineHere.value ? { '--drop-indent': `calc(var(--files-tree-start) + ${(lineHere.value.level - 1) * 14}px)` } : undefined));
 /** In a folder: a drop into it shows on what is in it too, and what is dragged fades with all that is in it. */
 const inside = (folder: string | null) => !!folder && row.value.path.startsWith(`${folder}/`);
-const around = computed(() => ({ 'files-drop-inside': inside(over.value), 'files-dragging': dragging.value === row.value.path || inside(dragging.value) }));
+const around = computed(() => ({ 'files-drop-inside': inside(over.value), 'files-dragging': dragging.value.some((p) => p === row.value.path || inside(p)) }));
 
 /** A folder's own permissions, in words (0069), if it has any. */
 const markOf = (path: string) => t.folderMarks.value.get(path) ?? {};
@@ -68,6 +68,8 @@ const marksAfter = computed(() => marks.value.filter((m) => !m.whole && m !== se
 const folderIcon = (f: Folder) => (f.text ? PAGES : collapsed.value.has(f.path) ? FOLDER : FOLDER_OPEN);
 /** Marked as the open file is: its text open (0147), or (a whole folder, not opened here) a document in it. */
 const holdsOpen = (f: Folder) => (wholeMark.value ? t.wholeFolderOf(selected.value) === f.path : !!f.text && selected.value === f.text.path);
+/** Its folder shown in the main area; or, of a whole folder, one in it (1118), which has no row here. */
+const shownHere = computed(() => t.shownFolder.value === row.value.path || (!!wholeMark.value && t.wholeFolderOf(t.shownFolder.value) === row.value.path));
 /** What a folder's row is called: its text's title, where it has text of its own (0147); else its name. */
 const folderName = (f: Folder) => (f.text ? shownName(f.text) : f.name);
 /**
@@ -162,7 +164,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: folderOf(f.path), row: { pat
       :data-path="row.path"
       :style="lineAt"
       :aria-current="holdsOpen(row.folder) ? 'page' : undefined"
-      :class="['files-tree-dir', lineClass, around, { 'files-chosen': chosen.has(row.key), 'files-with-text': !!row.folder.text && !wholeMark, 'files-whole': !!wholeMark, 'files-section': !!sectionMark, 'files-after-section': t.afterSection(row.path), 'files-selected': holdsOpen(row.folder), 'files-untitled': !!row.folder.text && !wholeMark && untitled(row.folder.text), 'files-shown': t.shownFolder.value === row.path, 'files-drop-target': over === row.path, 'files-beside-gone': !!goneDoc, muted: marks.some((m) => m.muted) }]"
+      :class="['files-tree-dir', lineClass, around, { 'files-chosen': chosen.has(row.key), 'files-with-text': !!row.folder.text && !wholeMark, 'files-whole': !!wholeMark, 'files-section': !!sectionMark, 'files-after-section': t.afterSection(row.path), 'files-selected': holdsOpen(row.folder), 'files-untitled': !!row.folder.text && !wholeMark && untitled(row.folder.text), 'files-shown': shownHere, 'files-drop-target': over === row.path, 'files-beside-gone': !!goneDoc, muted: marks.some((m) => m.muted) }]"
       @focus.self="t.focused(row.path)"
       @keydown="t.key"
     >

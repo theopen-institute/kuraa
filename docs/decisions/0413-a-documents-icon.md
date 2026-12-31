@@ -5,7 +5,7 @@ area: interface
 # 0413 · A document's icon
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1105](1105-small-open-items-the-page.md).
+> Changed by [1105](1105-small-open-items-the-page.md) and [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).
 <!-- /made -->
 
 > Extends [0023](0023-file-icons.md) (file icons), [0055](0055-title-in-the-page.md) (the title in the
@@ -60,7 +60,7 @@ of it. A document's header keeps it, so Source shows it.
 ## Not done
 
 - An uploaded picture as an icon (Notion's *Custom*): asked about and left out for now.
-- The icon elsewhere a document is named: the links picker. (In the breadcrumbs since [1105](1105-small-open-items-the-page.md).)
+- The icon elsewhere a document is named: the links picker. (In the breadcrumbs since [1105](1105-small-open-items-the-page.md).) *Done in [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).*
 - Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone
   is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.
 - Icons for folders without text, and for files that are not documents.

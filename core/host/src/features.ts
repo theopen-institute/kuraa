@@ -401,13 +401,13 @@ export class HostFeatures {
 
   /**
    * Documents' comments as they are sent out with them (0999: a book's, in its Word render), as every feature in use
-   * that gives them does, put together by document; names by identity ID. One that fails gives none (and is logged).
+   * that gives them does, put together by document; names by identity ID; `of`, only that person's. One that fails gives none (and is logged).
    */
-  async documentComments(paths: readonly string[], names: { readonly [person: string]: string }): Promise<Map<string, SentComment[]>> {
+  async documentComments(paths: readonly string[], names: { readonly [person: string]: string }, of?: string): Promise<Map<string, SentComment[]>> {
     const out = new Map<string, SentComment[]>();
     for (const { from, value } of this.toCore(DOCUMENT_COMMENTS)) {
       try {
-        const got = await value.comments(paths, names);
+        const got = await value.comments(paths, names, of);
         for (const p of paths) if (Array.isArray(got[p]) && got[p].length) out.set(p, [...(out.get(p) ?? []), ...got[p]]);
       } catch (e) {
         this.port.log(`${from}: documents' comments for a render: ${(e as Error).message}`);

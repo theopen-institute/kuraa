@@ -88,7 +88,7 @@ export interface ShellLate {
    * a delete shown in it at once while the host makes it, and each shown file's drawing by path (workspaceTree.ts).
    */
   treeSoon: (paths?: string[] | null) => void;
-  movedAtOnce: (from: string, folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined) => Promise<boolean>;
+  movedAtOnce: (from: readonly string[], folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined) => Promise<boolean>;
   removedAtOnce: (path: string) => void;
   shownDrawn: () => ReadonlyMap<string, number>;
   /** A file opened, in the active pane or a tab of its own (paneCommands.ts). */

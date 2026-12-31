@@ -13,8 +13,8 @@ it('a device whose records were damaged takes nothing by "no policy", and catche
   const records = join(git(dirB, 'rev-parse', '--absolute-git-dir'), 'kuraa/shared/records.json');
   expect(existsSync(records)).toBe(true);
   writeFileSync(records, '{ not whole');
-  // No one to reach at first: what it says of itself while it has none.
-  const alone = await start(dirB, { timings: FAST, bootstrap: [] });
+  // No one to reach at first, on the local network neither: what it says of itself while it has none.
+  const alone = await start(dirB, { timings: FAST, bootstrap: [], net: { lan: false } });
   const id = alone.host.peers!.node.identity;
   const policy = await id.policy();
   expect([policy.founded, policy.awaits]).toEqual([false, await id.pin()]);

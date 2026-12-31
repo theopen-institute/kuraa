@@ -19,7 +19,8 @@ import { coerce, guessType, parseInput, shown, usedValues, type SetItem } from '
 import { S } from './strings.js';
 import { vTyped } from './typed.js';
 
-const props = defineProps<{ set: DocumentSet; items: readonly SetItem[]; drag: PageDrag }>();
+/** `nameOf`: what Document details calls a header field here (1118), for a column made of it; null: nothing of its own. */
+const props = defineProps<{ set: DocumentSet; items: readonly SetItem[]; drag: PageDrag; nameOf: (key: string) => string | null }>();
 const emit = defineEmits<{ update: [patch: { properties?: Property[]; titleAt?: number; body?: boolean }] }>();
 
 const properties = computed(() => props.set.properties);
@@ -122,7 +123,7 @@ const found = computed(() => {
   return [...by].map(([key, values]) => ({ key, count: values.length, type: guessType(values) })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
 });
 function addFound(key: string, type: PropertyType) {
-  put([...properties.value, { key, name: nameFor(key), type, default: null, options: [], finishes: false }]);
+  put([...properties.value, { key, name: props.nameOf(key) ?? nameFor(key), type, default: null, options: [], finishes: false }]);
 }
 
 /** The innate columns (0166) the set does not show: to add, as the title is, from the document's own history. */
@@ -216,7 +217,7 @@ function setOptions(at: number, text: string) {
       </form>
       <div v-if="found.length" class="sets-found">
         <span class="sets-found-head">{{ S.found }}</span>
-        <button v-for="f in found" :key="f.key" type="button" class="sets-chip" :title="S.types[f.type]" :data-testid="`set-found:${f.key}`" @click="addFound(f.key, f.type)">＋ {{ S.foundIn(f.key, f.count) }}</button>
+        <button v-for="f in found" :key="f.key" type="button" class="sets-chip" :title="S.types[f.type]" :data-testid="`set-found:${f.key}`" @click="addFound(f.key, f.type)">＋ {{ S.foundIn(nameOf(f.key) ?? f.key, f.count) }}</button>
       </div>
       <div v-if="innateMissing.length" class="sets-found">
         <span class="sets-found-head">{{ S.innateFound }}</span>

@@ -10,8 +10,9 @@
 // set, and is written `2026-12-09 14:30`, or the day alone where no time is given.
 // An empty date is drawn empty, its placeholder in it: WebKit (the desktop app's
 // engine) would draw today's date there, faint, as though it were set.
+// Tags are shown as they are, not edited, where `plain`: their chips alone, each with its colour.
 // `inputId` names its first box, so that a label beside it, pressed, goes to it.
-import { computed, ref, watch } from 'vue';
+import { computed, getCurrentInstance, ref, watch } from 'vue';
 
 type Kind = 'checkbox' | 'text' | 'number' | 'date' | 'select' | 'tags';
 type Value = boolean | number | string | string[] | null;
@@ -31,8 +32,10 @@ const props = defineProps<{
   disabled?: boolean;
   /** A date: a time of day may follow the day. */
   time?: boolean;
-  /** A tag's colour (CSS), or null for none. */
+  /** A tag's colour (CSS), or null for none: its dot, to be pressed where `colour` is listened for. */
   colourOf?: (tag: string) => string | null;
+  /** Tags: only shown, without their box, their × and what is typed in. */
+  plain?: boolean;
   testid?: string;
   /** Its first box's id, for a `<label for>` beside it: a press on the field's name goes to it. */
   inputId?: string;
@@ -44,10 +47,13 @@ const emit = defineEmits<{
   colour: [tag: string, at: HTMLElement];
 }>();
 
+/** Whether a press on a tag's dot does anything: `colour` listened for. Else the dot is a dot, not a button. */
+const chooses = !!getCurrentInstance()?.vnode.props?.onColour;
 const listId = `field-${Math.random().toString(36).slice(2, 9)}`;
 const text = ref('');
 const asText = (v: Value) => (v === null ? '' : Array.isArray(v) ? '' : String(v));
-watch(() => props.value, (v) => (text.value = asText(v)), { immediate: true });
+// (A tag being typed is not the value: kept as the tags, or a new list of the same ones, are given.)
+watch(() => (props.kind === 'tags' ? null : props.value), (v) => (text.value = asText(v)), { immediate: true });
 
 /** A date's day and time of day, as written (`2026-12-09 14:30`, `2026-12-09T14:30:00`). */
 const dayTime = computed(() => {
@@ -116,7 +122,7 @@ function tagKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div :class="['field-input', `field-input-${kind}`, { 'field-input-imputed': imputed }]" :data-testid="testid">
+  <div :class="['field-input', `field-input-${kind}`, { 'field-input-imputed': imputed, 'field-input-plain': plain }]" :data-testid="testid">
     <label v-if="kind === 'checkbox'" class="field-input-check">
       <input :id="inputId" type="checkbox" :checked="value === true" :disabled="disabled" :aria-label="label" @change="emit('set', ($event.target as HTMLInputElement).checked)" />
     </label>
@@ -125,10 +131,16 @@ function tagKey(e: KeyboardEvent) {
       <option value="">{{ imputed && typeof value === 'string' && value ? value : '—' }}</option>
       <option v-for="o in choices" :key="o" :value="o">{{ o }}</option>
     </select>
+    <template v-else-if="kind === 'tags' && plain">
+      <span v-for="t in tags" :key="t" class="field-input-tag" :data-testid="testid ? `${testid}-tag` : undefined">
+        <span v-if="colourOf" class="field-input-tag-dot" :style="{ backgroundColor: colourOf(t) ?? 'var(--muted)' }" />
+        <span class="field-input-tag-name">{{ t }}</span>
+      </span>
+    </template>
     <div v-else-if="kind === 'tags'" class="field-input-tags" @click.self="($event.currentTarget as HTMLElement).querySelector('input')?.focus()">
       <span v-for="t in tags" :key="t" class="field-input-tag" :data-testid="testid ? `${testid}-tag` : undefined">
         <button
-          v-if="colourOf"
+          v-if="colourOf && chooses"
           type="button"
           class="field-input-tag-dot"
           :style="{ backgroundColor: colourOf(t) ?? 'var(--muted)' }"
@@ -137,7 +149,8 @@ function tagKey(e: KeyboardEvent) {
           :disabled="disabled"
           @click="emit('colour', t, $event.currentTarget as HTMLElement)"
         />
-        <span>{{ t }}</span>
+        <span v-else-if="colourOf" class="field-input-tag-dot" :style="{ backgroundColor: colourOf(t) ?? 'var(--muted)' }" />
+        <span class="field-input-tag-name">{{ t }}</span>
         <button v-if="!imputed && !disabled" type="button" class="field-input-tag-x" :aria-label="`Remove ${t}`" :title="`Remove ${t}`" @click="removeTag(t)">×</button>
       </span>
       <input
@@ -196,7 +209,7 @@ function tagKey(e: KeyboardEvent) {
       />
       <datalist v-if="kind === 'text' && suggestions?.length" :id="listId"><option v-for="s in suggestions" :key="s" :value="s" /></datalist>
     </template>
-    <button v-if="isSet && kind !== 'tags' && !disabled" type="button" class="field-input-clear" :title="`Clear ${label}`" :aria-label="`Clear ${label}`" @click="emit('set', null)">×</button>
+    <button v-if="isSet && !plain && kind !== 'tags' && !disabled" type="button" class="field-input-clear" :title="`Clear ${label}`" :aria-label="`Clear ${label}`" @click="emit('set', null)">×</button>
   </div>
 </template>
 
@@ -216,9 +229,11 @@ input:focus + .field-input-date-placeholder { display: none; }
 /* Where the engine draws its own empty date (Firefox's dd/mm/yyyy), that alone. */
 @supports not selector(::-webkit-datetime-edit) { .field-input-date-placeholder { display: none; } }
 .field-input-check { display: flex; align-items: center; min-height: 24px; }
+.field-input-plain { flex-wrap: wrap; }
 .field-input-clear { flex: none; border: 0; background: none; color: var(--muted); padding: 0 var(--sp-4); font-size: var(--fs-14); line-height: 1; }
 .field-input-clear:hover { color: var(--text); }
-.field-input-tags {
+/* The tags' box: the one inside, not the field itself, whose class by its kind is the same. */
+:where(.field-input) > .field-input-tags {
   flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--border); border-radius: var(--r-6); background: var(--bg); cursor: text;
 }
@@ -227,8 +242,9 @@ input:focus + .field-input-date-placeholder { display: none; }
   display: inline-flex; align-items: center; gap: var(--sp-4); max-width: 100%; padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-6);
   border-radius: 999px; background: var(--selected); font-size: var(--fs-12); line-height: 1.5;
 }
-.field-input-tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.field-input-tag-dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; flex: none; cursor: pointer; }
+.field-input-tag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field-input-tag-dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; flex: none; }
+button.field-input-tag-dot { cursor: pointer; }
 .field-input-tag-x { border: 0; background: none; padding: 0 var(--sp-2); color: var(--muted); font-size: var(--fs-13); line-height: 1; }
 .field-input-tag-x:hover { color: var(--text); }
 </style>

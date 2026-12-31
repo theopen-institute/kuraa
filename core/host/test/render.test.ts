@@ -212,7 +212,7 @@ describe.skipIf(!pandocWasm())('a book exported to Word with its documents’ co
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
     running = await startHost({ dir, port: 0, run: { engines: [] }, ...withCode([PANDOC], { features: [annotationsFeature, commentsFeature, compileFeature], manifests: standardManifests }), timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 } });
-    const asked = await api('/api/renders', { method: 'POST', body: JSON.stringify({ path: 'novel/', format: 'docx', compile: { comments: true }, by: ADA }) });
+    const asked = await api('/api/renders', { method: 'POST', body: JSON.stringify({ path: 'novel/', format: 'docx', compile: { comments: 'everyone' }, by: ADA }) });
     expect(asked.status).toBe(202);
     let state: RenderState | undefined;
     for (let i = 0; i < 500 && state?.state !== 'done' && state?.state !== 'failed'; i++) {

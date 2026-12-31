@@ -7,7 +7,7 @@
 // tree, 0512: its rows one list, TreeRow.vue), Enter to open, F2 to rename, Delete
 // to delete, Shift+F10 for the menu (tree.ts, treeKey). Drag a file or folder onto
 // a folder (or the space below the files) to move it there; onto a document,
-// it is the components' that take it (`files.rows`, 0146). A folder with text
+// it is the components' that take it (`files.rows`, 0146); a row chosen with others takes them all (1118). A folder with text
 // of its own (0147) is one row: its text's title, opening its text. Rows are
 // chosen together (0150, 0192): ⇧⌘-click (Shift+Ctrl-click elsewhere) one at a
 // time, Shift-click a range, Shift+↑/↓ from the keyboard; two or more are shown
@@ -19,7 +19,7 @@
 import { computed, h, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch, type FunctionalComponent } from 'vue';
 import { TreeRoot } from 'reka-ui';
 import { droppedItems, droppedTree, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type FileMark, type NavigationFile, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
-import { buildTree, chooseRows, nudgeName, placeName, type ChooseMode } from '@kuraa-writer/feature-kit/workspace';
+import { buildTree, chooseRows, chosenIn, nudgeName, placeName, type ChooseMode } from '@kuraa-writer/feature-kit/workspace';
 import { afterLastRow, afterSections, folderOf, lineOf, openFolders, placeKept, ROWS, rowsOf, sectionsAbove, TREE, treeKey, visibleItems, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
 import { S } from './strings.js';
 import { firstShown, folderSeen, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
@@ -275,11 +275,20 @@ onBeforeUnmount(() => {
 // it there (in that folder, moved if it was elsewhere), onto a folder to put
 // it in at the end, or onto the space below the files for the top level.
 // A move is a rename; a place, the folder's order (both saved, as everything is).
+// A row chosen with others is dragged with them all (1118), a file in a folder
+// among them with its folder; they land together, in the order they have here.
 // The drag itself is the page's (`ctx.drag`, 0426 H4): each row an item carrying
 // its file's drag (so the panes, the editor's ⌥-drop and every file target take
 // it too) and a target whose tree-item hitbox says where a row would land; the
 // rows are attached as they are drawn (TreeRow's `v-drag`).
-const dragging = ref<string | null>(null);
+const dragging = shallowRef<readonly string[]>([]);
+const bare = (key: string) => key.replace(/\/$/, '');
+/** What a drag carries: the file or folder dragged, or all those chosen with it; none where it is no file's. */
+const carried = (d: Dragged): readonly string[] => (d.together ?? (d.file === null ? [] : [d.file])).map(bare);
+/** Those chosen that go with a row, by key, in the tree's order (chosenIn): none where it is not one of them. */
+function goingWith(key: string): string[] | undefined {
+  return chosen.value.has(key) ? chosenIn(tree.value, [...chosen.value]).map((c) => (c.folder ? `${c.folder.path}/` : c.file.path)) : undefined;
+}
 const over = ref<string | null>(null);
 const beside = ref<{ path: string; side: 'before' | 'after' } | null>(null);
 /** A document's row it would be dropped onto, for a component to take (0146). */
@@ -304,11 +313,13 @@ function shutOpenedByDrag() {
   openedByDrag.clear();
 }
 /**
- * Whether what is dragged may go into a folder: not into itself, nor (unless `here`) the folder it is in; and not a
- * folder into a whole one (0149: a set), where nothing shows a folder (its list has documents only).
+ * Whether what is dragged may go into a folder: none of it into itself, nor (unless `here`) all of it in that folder
+ * already; and not a folder into a whole one (0149: a set), which is of documents.
  */
-const canDrop = (from: string | null, folder: string, here = false) =>
-  !!from && from !== folder && !folder.startsWith(`${from}/`) && (here || folderOf(from) !== folder) && !(isWhole(folder) && folderAt(from));
+const canDrop = (from: readonly string[], folder: string, here = false) =>
+  from.length > 0
+  && !from.some((f) => f === folder || folder.startsWith(`${f}/`) || (isWhole(folder) && folderAt(f)))
+  && (here || from.some((f) => folderOf(f) !== folder));
 /** A row's indent, per level (TreeRow's): where a line starts, and how far left a row is dragged to come out of its folder. */
 const INDENT = 14;
 /** Whether a row is the last in its folder. */
@@ -317,28 +328,30 @@ const lastIn = (path: string) => folderAt(folderOf(path))?.children.at(-1)?.name
 /** Where a drop would land: in a folder, beside a row (or at the folder's end), onto a document for a component to take, or nowhere. */
 type Landing = { folder: string; beside: { path: string; side: 'before' | 'after' } | null; onto?: string };
 /**
- * Where a drop would land on a row, or the space below the rows. A row that would not take it (what is dragged itself,
- * or a row in it) passes it to the folders it is in, the innermost that would take it, at its end: as each open folder's
- * rows were drawn inside it, a target of its own, before the rows were one list (0512).
+ * Where a drop would land on a row, or the space below the rows: on what is dragged itself, or a row in it, nowhere
+ * (it stays where it is). Another row that would not take it passes it to the folders it is in, the innermost that
+ * would take it, at its end: as each open folder's rows were drawn inside it, a target of its own, before the rows
+ * were one list (0512).
  */
-function landing(from: string | null, at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
+function landing(from: readonly string[], at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
   const on = landingOn(from, at, where, pointerY, el);
-  if (on || !at.row) return on;
-  for (let folder = folderOf(at.row.path); ; folder = folderOf(folder)) {
+  const row = at.row;
+  if (on || !row || from.some((f) => row.path === f || row.path.startsWith(`${f}/`))) return on;
+  for (let folder = folderOf(row.path); ; folder = folderOf(folder)) {
     if (canDrop(from, folder)) return { folder, beside: null };
     if (!folder) return null;
   }
 }
-function landingOn(from: string | null, at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
+function landingOn(from: readonly string[], at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
   const { folder, row } = at;
   if (!row) {
     // The space below the rows (0780): after the last of them (afterLastRow), not at the top as a folder's row takes it.
-    const after = from ? afterLastRow(namesIn(folder), folder, from, !!nav.order(folder)) : null;
+    const after = afterLastRow(namesIn(folder), folder, from, !!nav.order(folder));
     if (after && canDrop(from, folder, true)) return { folder, beside: { path: after, side: 'after' } };
     return canDrop(from, folder) ? { folder, beside: null } : null;
   }
   // Nowhere in what is dragged.
-  if (from && row.path.startsWith(`${from}/`)) return null;
+  if (from.some((f) => row.path.startsWith(`${f}/`))) return null;
   // The tree-item hitbox (`hitboxOf`): a quarter at the top above the row, a quarter at the bottom below it, the middle
   // into it; an open folder's below it into it too (its first row is below it); the last row in a folder, dragged left
   // of its indent in its lower half, out of the folder, after it (or after the folder that holds it, further left).
@@ -357,12 +370,12 @@ function landingOn(from: string | null, at: DropAt, where: DropPlace, pointerY: 
       }
       const after = parts.slice(0, level + 1).join('/');
       const into = folderOf(after);
-      return after !== from && canDrop(from, into, true) ? { folder: into, beside: { path: after, side: 'after' } } : null;
+      return !from.includes(after) && canDrop(from, into, true) ? { folder: into, beside: { path: after, side: 'after' } } : null;
     }
     case 'make-child':
-      if (row.folder) return row.path !== from && canDrop(from, row.path) ? { folder: row.path, beside: null } : null;
-      // A document's middle: onto it, where a component takes such a drop (0146); else above or below it, by halves.
-      if (from && row.path !== from && rowExtensions().some((x) => x.canDrop?.(from, row.path) === true)) return { folder: folderOf(row.path), beside: null, onto: row.path };
+      if (row.folder) return canDrop(from, row.path) ? { folder: row.path, beside: null } : null;
+      // A document's middle: onto it, where a component takes such a drop (0146), of one alone; else above or below it, by halves.
+      if (from.length === 1 && row.path !== from[0] && rowExtensions().some((x) => x.canDrop?.(from[0]!, row.path) === true)) return { folder: folderOf(row.path), beside: null, onto: row.path };
       {
         const box = el.getBoundingClientRect();
         side = pointerY < box.top + box.height / 2 ? 'before' : 'after';
@@ -372,7 +385,7 @@ function landingOn(from: string | null, at: DropAt, where: DropPlace, pointerY: 
     default:
       side = 'after';
   }
-  if (row.path === from) return null;
+  if (from.includes(row.path)) return null;
   const into = folderOf(row.path);
   return canDrop(from, into, true) ? { folder: into, beside: { path: row.path, side } } : null;
 }
@@ -397,12 +410,13 @@ let current: { el: HTMLElement; get: () => DropAt; where: DropPlace } | null = n
  * files taken into its folder (0209).
  */
 function attachRow(el: HTMLElement, get: () => DropAt): () => void {
-  const at = (d: Dragged, where: DropPlace) => landing(d.file, get(), where, d.y, el);
+  const at = (d: Dragged, where: DropPlace) => landing(carried(d), get(), where, d.y, el);
   const stops = [
     ctx.drag.target(el, {
       ...(get().row ? { hitbox: () => hitboxOf(get()) } : {}),
       outside: true,
-      accepts: (d, where) => d.outside || !!at(d, where),
+      // A row takes any file, and one that may not go there lands nowhere (1118): refused, the list below would take it, to the top level's end.
+      accepts: (d, where) => d.outside || (get().row ? carried(d).length > 0 : !!at(d, where)),
       over: (where, d) => {
         if (where && d) {
           current = { el, get, where };
@@ -426,11 +440,11 @@ function attachRow(el: HTMLElement, get: () => DropAt): () => void {
         const landed = at(d, where);
         droppedIn = landed?.folder ?? null;
         dragEnd();
-        if (d.file && landed) dropped(d.file, landed);
+        if (landed) dropped(carried(d), landed);
       },
     }),
   ];
-  if (get().drag) stops.push(ctx.drag.item(el, { file: () => get().drag ?? null }));
+  if (get().drag) stops.push(ctx.drag.item(el, { file: () => get().drag ?? null, together: () => goingWith(keyOf(get().drag!, !!get().row?.folder)) }));
   return () => stops.forEach((stop) => stop());
 }
 
@@ -440,7 +454,7 @@ function stopOpening() {
 }
 
 function dragEnd() {
-  dragging.value = null;
+  dragging.value = [];
   over.value = null;
   beside.value = null;
   onto.value = null;
@@ -477,29 +491,30 @@ function shown(at: Landing | null) {
 }
 
 /** A drop, where it landed: onto a document (a component's), else placed in its folder or moved there. */
-function dropped(from: string, at: Landing) {
+function dropped(from: readonly string[], at: Landing) {
   // Set down in its place: a moment a person may feel (0369, step 4: haptics).
   ctx.moment('dropped');
   if (at.onto) {
-    void dropOnto(from, at.onto);
+    void dropOnto(from[0]!, at.onto);
     return;
   }
   const folder = at.folder;
   if (folder) expand(folder);
-  const name = nameOf(from);
-  if (lastFocused.value === from) lastFocused.value = `${folder ? `${folder}/` : ''}${name}`;
-  glideFrom(from, folder);
+  // Into a folder some of them are in already, those stay where they are.
+  const going = at.beside ? from : from.filter((f) => folderOf(f) !== folder);
+  const names = going.map(nameOf);
+  if (lastFocused.value && going.includes(lastFocused.value)) lastFocused.value = `${folder ? `${folder}/` : ''}${nameOf(lastFocused.value)}`;
+  glideFrom(going, folder);
+  const rest = namesIn(folder).filter((n) => !names.includes(n));
   if (at.beside) {
     // Before a row, or before the one after it (none: at the end).
-    const rest = namesIn(folder).filter((n) => n !== name);
     const by = nameOf(at.beside.path);
     const before = at.beside.side === 'before' ? by : rest[rest.indexOf(by) + 1] ?? null;
-    void nav.place(from, folder, placeName(rest, name, before));
+    void nav.place(going[0]!, folder, placeName(rest, names, before), going);
   } else if (nav.order(folder)) {
     // Onto an arranged folder: at its top, as anything new there is (0306).
-    const rest = namesIn(folder).filter((n) => n !== name);
-    void nav.place(from, folder, placeName(rest, name, rest[0] ?? null));
-  } else nav.move(from, folder);
+    void nav.place(going[0]!, folder, placeName(rest, names, rest[0] ?? null), going);
+  } else nav.move(going[0]!, folder, going);
 }
 
 const scroller = useTemplateRef<HTMLElement>('scroller');
@@ -508,9 +523,9 @@ onMounted(() => {
   const stops = [
     // A drag of a file: the row it is shown on faded; where it would land worked out again as the pointer moves.
     ctx.drag.onDrag(({ phase, dragged }) => {
-      if (phase === 'start') dragging.value = dragged.file;
+      if (phase === 'start') dragging.value = carried(dragged);
       else if (phase === 'move') {
-        if (current && !dragged.outside) shown(landing(dragged.file, current.get(), current.where, dragged.y, current.el));
+        if (current && !dragged.outside) shown(landing(carried(dragged), current.get(), current.where, dragged.y, current.el));
       } else {
         current = null;
         dragEnd();
@@ -548,15 +563,19 @@ function droppedOutside(folder: string, items: readonly DroppedItem[]) {
 /**
  * Files and folders of the computer pasted on the tree (0481), copied in the Finder or File Explorer: taken as a drop
  * there is, into a folder's row; on a file's row, its folder; below the rows, the top. A paste of text is not the tree's.
+ * Heard from the whole page, as a copy is (below): Firefox says a paste where no text is typed at the page, or where text was last chosen,
+ * not at the row, which has the focus.
  */
 function pasted(e: ClipboardEvent) {
-  if (e.defaultPrevented || !e.clipboardData || (e.target instanceof Element && e.target.closest('input, textarea'))) return;
+  const on = (at: unknown): at is Element => at instanceof Element && !!scroller.value?.contains(at);
+  const at = on(e.target) ? e.target : document.activeElement;
+  if (e.defaultPrevented || !e.clipboardData || !on(at) || at.closest('input, textarea')) return;
   // Taken now: a pasted item says whether it is a folder only while the paste goes on, as a dropped one does.
   const items = droppedItems(e.clipboardData.items);
   const copied = e.clipboardData.getData(COPIED);
   if (!items.length && !copied) return;
   e.preventDefault();
-  const row = rowOf(e.target);
+  const row = rowOf(at);
   const path = row?.dataset.path;
   const folder = path === undefined ? '' : isDir(row!) ? path : folderOf(path);
   if (copied) pasteCopied(copied, folder);
@@ -587,9 +606,11 @@ function copying(e: ClipboardEvent) {
 }
 onMounted(() => {
   for (const type of ['beforecopy', 'copy']) document.addEventListener(type, copying as EventListener);
+  document.addEventListener('paste', pasted);
 });
 onBeforeUnmount(() => {
   for (const type of ['beforecopy', 'copy']) document.removeEventListener(type, copying as EventListener);
+  document.removeEventListener('paste', pasted);
 });
 /** Rows copied, pasted in a folder ('' the top); on the folder copied itself, or a whole folder (0149), beside it. */
 function pasteCopied(data: string, folder: string) {
@@ -613,12 +634,16 @@ async function dropOnto(from: string, target: string) {
   }
 }
 
-/** Alt+↑ or Alt+↓ on a row: up or down a place in its folder, which keeps that order from then on. */
+/**
+ * Alt+↑ or Alt+↓ on a row: up or down a place in its folder, which keeps that order from then on; those chosen with it
+ * in that folder too (1118).
+ */
 function nudge(path: string, by: -1 | 1) {
   const folder = folderOf(path);
-  const names = nudgeName(namesIn(folder), nameOf(path), by);
+  const moving = (goingWith(path) ?? goingWith(`${path}/`) ?? [path]).map(bare).filter((p) => folderOf(p) === folder);
+  const names = nudgeName(namesIn(folder), moving.map(nameOf), by);
   if (!names) return;
-  glideFrom(path, folder);
+  glideFrom(moving, folder);
   void nav.place(path, folder, names).then(() => focusRow(path));
 }
 
@@ -642,11 +667,13 @@ function rowsInSight(): Map<string, { el: HTMLElement; top: number }> {
   return rows;
 }
 /** Before a move into a folder: where each row is, by the path it will have. */
-function glideFrom(from: string, folder: string) {
+function glideFrom(from: readonly string[], folder: string) {
   glide = null;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const to = `${folder ? `${folder}/` : ''}${nameOf(from)}`;
-  const renamed = (p: string) => (p === from ? to : p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
+  const renamed = (p: string) => {
+    const f = from.find((x) => p === x || p.startsWith(`${x}/`));
+    return f === undefined ? p : `${folder ? `${folder}/` : ''}${nameOf(f)}${p.slice(f.length)}`;
+  };
   const tops = new Map<string, number>();
   for (const [p, { top }] of rowsInSight()) tops.set(renamed(p), top);
   glide = { tops, after: changes.value, until: performance.now() + 1000 };
@@ -920,7 +947,6 @@ if (!firstShown()) revealFolderOf(selected.value);
     ref="scroller"
     :class="['files-tree-scroll', { 'files-drop-target': over === '' }]"
     @contextmenu="contextMenu($event, '', 'top')"
-    @paste="pasted"
   >
     <!-- reka-ui's tree (0512): the rows of the folders open, one list, each at its level; the folds and the rows chosen
          are the tree's own, told to it (`expanded`, `model-value`). -->

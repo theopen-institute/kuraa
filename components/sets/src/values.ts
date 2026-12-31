@@ -297,6 +297,9 @@ export function newFields(filters: readonly Filter[], properties: readonly Prope
   return fields;
 }
 
+/** The sort a column's heading pressed asks for: by it, then the other way, then none (the folder's order again). */
+export const nextSort = (sort: Sort | null, key: string): Sort | null => (sort?.key !== key ? { key, descending: false } : sort.descending ? null : { key, descending: true });
+
 /** In a sort's order (those without a value last, whichever way; a box not checked is unchecked), else as they came (the folder's order). */
 export function sorted(items: readonly SetItem[], sort: Sort | null, properties: readonly Property[], titleOf: (item: SetItem) => string): SetItem[] {
   if (!sort) return [...items];

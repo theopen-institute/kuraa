@@ -61,6 +61,8 @@ export const filesStrings = {
     addFilesMenu: (where: string) => `Add files${where}…`,
     /** Moved into a folder chosen from a list (0312): as a drag does, for a finger or the keyboard. */
     moveTo: 'Move to…',
+    /** Beside the pointer, while several are dragged at once (1118). */
+    dragged: (n: number) => count(n, 'item', 'items'),
     /** On a row chosen with others (0150): all of them moved. */
     moveSeveralTo: (n: number) => `Move ${count(n, 'item', 'items')} to…`,
     /** On a row chosen with others (0989): all of them deleted. */

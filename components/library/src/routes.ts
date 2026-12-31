@@ -156,6 +156,25 @@ export const FILE = defineRoute({
   reply: BYTES,
 });
 
+/** The annotations on one of an item's files at its library, to be drawn over it (1118; references' PdfAnnotation): none where the library keeps none. */
+export const ANNOTATIONS = defineRoute({
+  method: 'GET',
+  path: 'annotations',
+  query: z.object({ item: z.string(), key: z.string() }),
+  reply: z.object({
+    annotations: z.array(z.object({
+      id: z.string(),
+      kind: z.enum(['highlight', 'underline', 'ink', 'note', 'text', 'image', 'other']),
+      page: z.number(),
+      colour: z.string(),
+      comment: z.string(),
+      rects: z.array(z.tuple([z.number(), z.number(), z.number(), z.number()])).optional(),
+      paths: z.array(z.array(z.number())).optional(),
+      width: z.number().optional(),
+    })),
+  }),
+});
+
 /** The entries the workspace's CSL JSON files cite from a library, and whether each says other than the item does now. */
 export const CITED = defineRoute({
   method: 'GET',

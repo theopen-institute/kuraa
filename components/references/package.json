@@ -34,7 +34,7 @@
       "shell.settings": "1.2"
     },
     "provides": {
-      "references.sources": "1.0",
+      "references.sources": "1.1",
       "references.libraries": "1.0"
     }
   },

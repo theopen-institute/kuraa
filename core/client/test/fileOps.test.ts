@@ -44,6 +44,7 @@ function twoWorkspaces() {
   const api = shallowRef(a.host);
   const chosen = ref<string | null>('a');
   const chosenRows = ref<string[] | null>(null);
+  const orders = ref<Record<string, string[]>>({});
   const files: TreeFile[] = [{ path: 'x.md', type: null }, { path: 'y.md', type: null }, { path: 'f/z.md', type: null }, { path: 'g/w.md', type: null }];
   const refreshTree = vi.fn(async () => undefined);
   const state = testShellState({ api, chosen, refreshTree });
@@ -59,7 +60,7 @@ function twoWorkspaces() {
     youAdmin: () => true,
     sealed: () => null,
     privateSealed: () => false,
-    orders: () => ({}),
+    orders: () => orders.value,
     ways: () => [],
     reveals: () => false,
     isWhole: (folder: string) => folder === 'f',
@@ -81,7 +82,7 @@ function twoWorkspaces() {
     api.value = id === 'a' ? a.host : b.host;
     await nextTick();
   };
-  return { a, b, state, d, ops, open, files, chosenRows, refreshTree, stop: () => scope.stop() };
+  return { a, b, state, d, ops, open, files, chosenRows, orders, refreshTree, stop: () => scope.stop() };
 }
 
 describe('Move to…', () => {
@@ -203,23 +204,35 @@ it('a view’s own rows chosen: its menu is for those it names, whatever navigat
   w.stop();
 });
 
-it('a drag takes the rows chosen with the one dragged, and none in a folder chosen twice (1115)', () => {
-  const w = twoWorkspaces();
-  expect(w.ops.draggedWith('x.md')).toEqual(['x.md']);
-  w.chosenRows.value = ['f/', 'f/z.md', 'x.md'];
-  expect(w.ops.draggedWith('x.md')).toEqual(['f', 'x.md']);
-  expect(w.ops.draggedWith('f')).toEqual(['f', 'x.md']);
-  expect(w.ops.draggedWith('y.md')).toEqual(['y.md']);
-  w.stop();
-});
+describe('several moved at once, to a place in a folder (1118)', () => {
+  it('each moved, then the folder’s order made; undone together, the orders put back once all are back, and done again', async () => {
+    const w = twoWorkspaces();
+    w.orders.value = { f: ['z.md'] };
+    expect(await w.ops.moveAll(['x.md', 'g'], 'f', ['x.md', 'g', 'z.md'])).toBe(true);
+    expect(w.a.calls.splice(0)).toEqual(['move x.md f/x.md', 'move g f/g', 'order f: x.md g z.md']);
+    w.orders.value = { f: ['x.md', 'g', 'z.md'] };
+    expect(w.ops.undo()).toBe(true);
+    await vi.waitFor(() => expect(w.a.calls).toEqual(['move f/g g', 'move f/x.md x.md', 'order f: z.md']));
+    w.a.calls.splice(0);
+    w.orders.value = { f: ['z.md'] };
+    await vi.waitFor(() => expect(w.ops.undo(true)).toBe(true));
+    await vi.waitFor(() => expect(w.a.calls).toEqual(['move g f/g', 'move x.md f/x.md', 'order f: x.md g z.md']));
+    w.stop();
+  });
 
-it('a file’s fields changed are undone, and done again (1115)', async () => {
-  const w = twoWorkspaces();
-  w.ops.fieldsSet('x.pdf', null);
-  expect(w.ops.undo()).toBe(true);
-  await vi.waitFor(() => expect(w.a.calls).toEqual(['fields x.pdf', 'set x.pdf null']));
-  await vi.waitFor(() => expect(w.state.notice.value?.text).toContain('fields of “x.pdf”'));
-  expect(w.ops.undo(true)).toBe(true);
-  await vi.waitFor(() => expect(w.a.calls.slice(2)).toEqual(['fields x.pdf', 'set x.pdf status: Read']));
-  w.stop();
+  it('those there already are only put where the order given has them', async () => {
+    const w = twoWorkspaces();
+    expect(await w.ops.moveAll(['f/z.md', 'y.md'], 'f', ['y.md', 'z.md'])).toBe(true);
+    expect(w.a.calls).toEqual(['move y.md f/y.md', 'order f: y.md z.md']);
+    w.stop();
+  });
+
+  it('a name taken there, or two of one name, moves none', async () => {
+    const w = twoWorkspaces();
+    w.files.push({ path: 'g/x.md', type: null }, { path: 'f/y.md', type: null });
+    expect(await w.ops.moveAll(['x.md', 'g/x.md'], 'f', ['x.md', 'x.md'])).toBe(false);
+    expect(await w.ops.moveAll(['x.md', 'y.md'], 'f')).toBe(false);
+    expect(w.a.calls).toEqual([]);
+    w.stop();
+  });
 });

@@ -69,15 +69,15 @@ function shownBookmark(b: string): ShownBookmark {
   const kind = bookmarkKind(b);
   if (kind === 'web') return { text: webText(b), path: null, href: b, missing: false };
   if (kind === 'doc') {
-    const s = shown(b.slice(DOC_PREFIX.length));
+    const to = documentLinkOf(b)!;
+    const s = shown(to.id, to.anchor);
     if (s.state === 'not-yours') return { text: S.notYours, path: null, href: null, missing: true };
-    return { text: s.state === 'missing' ? S.missingBookmark(b) : s.text, path: s.path, href: null, missing: s.state === 'missing' };
+    return { text: s.state === 'missing' ? S.missingBookmark(b) : s.text, path: s.path, href: null, missing: s.state === 'missing', ...(s.heading?.line ? { heading: { text: s.heading.text, line: s.heading.line } } : {}) };
   }
   const f = active?.files.list().find((x) => x.path === b);
   if (!f && active?.files.notYours(b)) return { text: S.notYours, path: null, href: null, missing: true };
   return { text: f ? f.title || b.slice(b.lastIndexOf('/') + 1) : S.missingBookmark(b), path: f ? b : null, href: null, missing: !f };
 }
-const DOC_PREFIX = documentHref('');
 
 /** The id a document carries, as the host half last said; null where it said none. */
 const knownId = (path: string): string | null => {
@@ -103,6 +103,7 @@ const bookmarksMount = (ctx: PageContext, forDocument: boolean) => (element: HTM
     ctx,
     here: forDocument ? here : null,
     resolve: shownBookmark,
+    headings: async (path: string) => (await ctx.route(HEADINGS, { query: { path } })).headings,
     onRedraw: (fn: () => void) => {
       drawn.add(fn);
       return () => drawn.delete(fn);
@@ -278,6 +279,7 @@ const linkEditor = (ctx: PageContext, document: EditorDocument): LinkEditor => (
   path: document.path,
   readOnly: document.readOnly,
   files: () => ctx.files.list(),
+  typeIcon: (path) => ctx.files.typeOf(path)?.icon?.(path),
   elsewhere: () => ctx.files.elsewhere(),
   filesChanged: () => ctx.files.changed(),
   setHeader: setHeader(ctx),

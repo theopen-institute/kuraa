@@ -2,7 +2,7 @@
 // offered on a folder's menu, and for files and folders chosen together in the file tree (0150, 1117); each switches to
 // the other.
 //
-// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, details' contract, Vue) and
+// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, details' and sets' contracts, Vue) and
 // its own files; its look is its own (`styles`, from styles.css, every class it draws starting "corkboard-"). Its cards
 // and rows are dragged with the page's drags (`ctx.drag`: items carrying the board's own data, sticky targets by their
 // edges, `onDrag` to show what is dragged), never a copy of Pragmatic drag and drop of its own.
@@ -22,7 +22,7 @@ const mountAs = (page: PageContext, mode: 'cards' | 'rows') => (element: HTMLEle
 };
 
 export const corkboardPage = definePage('corkboard', (ctx) => ({
-  // Editing a document's synopsis, label, status or target in place: its header, open or not.
+  // Editing a document's synopsis, label, status, keywords, target or fields in place: its header, open or not.
   contributes: [
     contribute(SHELL_TABS_2, { shows: 'folder', id: 'corkboard', label: S.corkboard, selection: true, mount: mountAs(ctx, 'cards') }),
     contribute(SHELL_TABS_2, { shows: 'folder', id: 'outline', label: S.outline, selection: true, mount: mountAs(ctx, 'rows') }),

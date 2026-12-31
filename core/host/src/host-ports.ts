@@ -2,7 +2,7 @@
 // members it touches (Pick<HostPorts, …>), and none of them imports host.ts, so they are no longer one type cycle with
 // it. Host implements HostPorts (host.ts): what each member does is said there, where it is built.
 import type { WorkspaceParameters } from '@kuraa-writer/core-routes';
-import type { DocumentType, ShownType, TypeRegistry } from '@kuraa-writer/kernel';
+import type { DocumentType, SentComment, ShownType, TypeRegistry } from '@kuraa-writer/kernel';
 import type { Budget, Notice, NotificationGiven, PersonChoices } from '@kuraa-writer/feature-kit';
 import type { DraftBy } from '@kuraa-writer/host-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
@@ -302,6 +302,7 @@ export interface HostFiles {
   createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   placeNew(paths: readonly string[]): Promise<void>;
   madeFromZip(made: MadeFrom, name: string): Promise<Buffer>;
+  commentsOf(path: string, whose: 'everyone' | 'mine'): Promise<SentComment[]>;
   makeFiles<T>(turn: Turn, files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T>;
   readonly deleted: DeletedFiles;
   readonly workspaceFiles: WorkspaceFiles;

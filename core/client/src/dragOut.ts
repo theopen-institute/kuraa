@@ -2,9 +2,9 @@
 // let go in the Finder, on the desktop or in a mail being written, copies the file there. Where the app around the page
 // can give a drag files (`platform.dragOut`: the desktop app on a Mac) and the files are on this computer (the host
 // opens files here, `opensFiles`): as the drag starts, the host is asked where the file is (writing its open text
-// first), and the app is told; as it ends, told so. One of several chosen together takes them all (1115). Within the page the drag is the page's own, as before.
+// first), and the app is told; as it ends, told so. One of several chosen together takes them all (1115, 1118). Within the page the drag is the page's own, as before.
 import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
-import { FILE_DRAG } from '@kuraa-writer/page-kit';
+import { filesDragged } from './pageDrags.js';
 import type { DragOutService } from '@kuraa-writer/platform-kit';
 
 export interface DragsOut {
@@ -12,8 +12,6 @@ export interface DragsOut {
   service(): DragOutService | null;
   /** Where a workspace file (or folder) is on this computer. */
   where(path: string): Promise<string>;
-  /** What goes with a file or folder dragged, itself among them: the others chosen with it (0150, 1115). */
-  draggedWith(path: string): string[];
 }
 
 /** Drags of workspace files followed for as long as the page is: returns how to stop. */
@@ -23,12 +21,12 @@ export function followDragsOut(o: DragsOut): () => void {
   let told: DragOutService | null = null;
   return monitorForElements({
     onDragStart: ({ source }) => {
-      const path = source.data.kind === FILE_DRAG && typeof source.data.path === 'string' ? source.data.path : null;
-      const out = path === null ? null : o.service();
-      if (!out || path === null) return;
+      const paths = filesDragged(source.data);
+      const out = paths.length ? o.service() : null;
+      if (!out) return;
       const n = ++drag;
       // Told only while it is still this drag: never after its end, which would leave the files with the next one.
-      void Promise.all(o.draggedWith(path).map((p) => o.where(p))).then(
+      void Promise.all(paths.map((p) => o.where(p.replace(/\/+$/, '')))).then(
         (all) => {
           if (drag !== n) return;
           out.carry(all);

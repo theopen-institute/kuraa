@@ -5,7 +5,7 @@ area: interface
 # 0150 · Files chosen together, as one text
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0192](0192-one-page-tabs-and-beside.md), [0989](0989-several-deleted-together.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) and [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).
+> Changed by [0192](0192-one-page-tabs-and-beside.md), [0989](0989-several-deleted-together.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) and [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).
 <!-- /made -->
 
 **Status: built** (one at a time now by ⇧⌘-click, ⌘-click opening a tab: [0192](0192-one-page-tabs-and-beside.md)). Rows of the file tree are chosen together as file lists choose them, and two or more
@@ -46,7 +46,7 @@ headed by how many were chosen (*4 chosen*).
 
 - Dragging or deleting the rows chosen together (each is done one at a time). Moving them together by Move to… is
   built: [0542](0542-several-moved-together.md).
-  *Done in [0989](0989-several-deleted-together.md) for deleting; dragging them together is still one at a time.*
+  *Done in [0989](0989-several-deleted-together.md) for deleting; and in [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) for dragging.*
 - The corkboard and outline offering selections. *Done in [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).*
 - Choosing in other navigation views, or from a search's results.
   *Partly built in [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), a search's results opened together; left: choosing in other navigation views.*

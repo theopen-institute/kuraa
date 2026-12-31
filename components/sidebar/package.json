@@ -18,10 +18,10 @@
     },
     "requires": {
       "kuraa.page": "6.0",
-      "kuraa.page.files": "1.0",
+      "kuraa.page.files": "1.12",
       "kuraa.page.window": "1.0",
       "shell.search": "1.2",
-      "shell.surfaces": "2.9"
+      "shell.surfaces": "2.10"
     }
   },
   "exports": {

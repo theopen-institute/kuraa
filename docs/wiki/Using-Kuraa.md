@@ -117,7 +117,7 @@ or Roman numerals in a file (`a)`, `(ii)`, `B.  `, `#.`) are lists in the editor
 numbering; a paragraph you type starting `a) ` stays a paragraph, and is saved so that Pandoc reads it as one too
 ([decision 0522](../decisions/0522-lettered-lists-as-pandoc-reads-them.md)).
 
-**Links between documents**: type `[[` and a title, or **Link to document…** (⇧⌘L) with words selected. A link
+**Links between documents**: type `[[` and a title (each document listed with its icon), or **Link to document…** (⇧⌘L) with words selected. A link
 names the document by an id in its header (`[words](doc:k7f3q2)`), so it still works after the document is renamed or
 moved ([decision 0182](../decisions/0182-links-between-documents.md)). Every document made in Kuraa is given its id as
 it is made, Links on or off (`kuraa-document-id:` in its header), and a copy one of its own, made in Kuraa or outside it
@@ -457,9 +457,10 @@ menu (or the top level's: ▾ at the view's name, after **Import…**) makes one
 where code runs): folders' names and documents' titles become headings, one level deeper for each folder
 down ([0529](../decisions/0529-compile-is-export.md)). It opens as a dialog over the page, closed once the book is made ([0816](../decisions/0816-export-is-a-dialog.md)): the book's settings at the left, and at the right the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. Tick a document's **Front matter** (a dedication, an epigraph) to put it after the title page and before the contents, on a page of its own, without its title ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)). The book has a subtitle and author for its title page, a table of contents, lists of its numbered figures and tables, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …; chapters' numbers in words, *Chapter One*, or on a line of their own above the title; with either, **Figures numbered by chapter**, *Figure 2.3*, tables and equations too), **Top folders as parts** (*Part I*, *Part II*, each on a page of its own, the chapters numbered on through them, [1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
 a `.kuraa-compile.yml` in each folder ([0093](../decisions/0093-order-and-compile-over-folders.md), [0106](../decisions/0106-a-books-own-settings-and-epub.md)).
-A Word book can carry its documents' comments: tick **With comments** (asked each time, not kept), and everyone's comments
+A Word book can carry its documents' comments: choose **Comments**, *Everyone's* or *Only yours* (asked each time, not kept), and those
 on them are Word's own, each on its words in its own document; one whose words are not in the book (its document left
-out, or its words changed) is left out, and the export says how many ([0999](../decisions/0999-a-books-comments-in-word.md)).
+out, or its words changed) is left out, and the export says how many ([0999](../decisions/0999-a-books-comments-in-word.md)). A document's
+Export has the same choice, **Comments in Word** ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)).
 
 ## Importing
 
@@ -473,7 +474,7 @@ section), its comments as comments on the words they were on, with their replies
 that lays out a page (a CV's, a form's: cells joined, lists in cells) as the paragraphs and lists in it
 ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and back out: the Comments panel's **Export to Word with
 comments** saves a document as Word with its comments and their replies as Word's own threads, those resolved marked so, each on its words
-([0216](../decisions/0216-comments-exported-to-word.md)), and a book's Export **With comments** its documents' ([0999](../decisions/0999-a-books-comments-in-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
+([0216](../decisions/0216-comments-exported-to-word.md)), and a book's Export its documents' ([0999](../decisions/0999-a-books-comments-in-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
 label, status and keywords, what goes in its book and its title, author and target for its book, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on) and its linked footnotes as footnotes ([0116](../decisions/0116-importing.md)).
@@ -555,11 +556,12 @@ book's total, and a target for the book ([0094](../decisions/0094-word-counts-an
 The **inspector** (**Inspector** in the ⋯ menu, or ⌥⇧⌘I) is a column beside the document that stays open as
 documents are opened, and after a reload, until it is closed. Its sections come from components: a
 **synopsis**, **label**, **status** and **keywords** (tags, each in its colour), kept in the document's header
-(`synopsis`, `label`, `status`, `keywords`), a label's colour by the document in the file tree; the
+(`synopsis`, `label`, `status`, `keywords`), a label's colour by the document in the file tree; Label and Status called
+what you like and a label's or keyword's colour chosen in Settings › Components › Document details ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)); the
 workspace's own **fields** (a checkbox, text, number, date, choice or tags, set in Settings › Components ›
 Document details, a default shown faint until set); a set's columns, for a document in a set; its **words**
 and target; **notes**, a document of their own kept with it (`chapter.md.files/notes.md`), edited there by
-everyone at once; **bookmarks** to documents (by their id: they never break; drag one there from the file list) and web pages, the document's in
+everyone at once; **bookmarks** to documents (by their id: they never break; drag one there from the file list), to a heading in one (type `#` and the heading after its title, [1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)) and web pages, the document's in
 its header and the workspace's in `.kuraa-bookmarks.yml`; when it was made and last changed; and the
 workspace's notes (`.kuraa-notes.md`) ([0210](../decisions/0210-the-inspector.md)).
 
@@ -613,6 +615,7 @@ next, ↑ from a title back into the one before, and ↗ opens one on its own ([
 Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
 or one less) and two or more show together as one text, a folder chosen with all in it ([0150](../decisions/0150-files-chosen-together.md)), or as cards or rows by **Corkboard** and **Outline** above it ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)). **Open together**,
 above what a search finds and on a saved search's list, shows the documents found so too ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)).
+One of them dragged takes them all ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)).
 The menu of a row chosen with others acts on all of them: **Move N items to…**
 ([0542](../decisions/0542-several-moved-together.md)) and **Delete N items**, as the Delete key does; asked first where a
 folder is among them or they are more than ten, and undone together
@@ -669,14 +672,17 @@ screen: draw its top down to close it ([1016](../decisions/1016-the-ways-of-open
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it, as does a double click on its row ([0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md)) (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
-tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows
-(the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status or target in a row,
+tree's order, as index cards (each document's title, synopsis, label, status, keywords and words) or as rows
+(the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status, keywords or target in a row,
 and it goes into the document's header, open or not; drag a card or a row to arrange the folder, or
 press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). Choose several as in the file tree (⇧⌘-click, Shift+Ctrl-click elsewhere, for one more or one less, Shift-click for a range, Escape for none) to arrange, move or delete them together ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)). A folder's card names the first few things
 in it, in the tree's order, and how many more there are ([0908](../decisions/0908-a-folders-card-names-what-is-in-it.md)); it opens that folder; a click on a document's card, anywhere but its synopsis, opens the document
 ([0096](../decisions/0096-corkboard-and-outline.md), [1022](../decisions/1022-a-testers-reports-of-23-december.md)). Files or folders dropped on it from the computer are added to the
 folder, as a drop on its row in the file tree adds them; and the line beside its name counts its documents, their words
 and its other files (PDFs, pictures) ([0853](../decisions/0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md)).
+
+In the outline, **Columns** chooses what each row shows (the workspace's own fields too), and a heading pressed sorts by
+it, up, then down, then back to the folder's own order ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)).
 
 ## The graph
 
@@ -722,7 +728,7 @@ document set**, or choose **Create document set…** on ＋'s menu for a new one
 for each of its documents, with its title, its text below (an image by its description, and the images it has said
 first, as *2 images*; a - where there is nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
-without it. A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
+without it. The folders in it are above the rows, each opened by a press ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)). A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
 whose default is unchecked). A default is shown faint and never written; a value is written into the document's
 header only when someone sets it in the list (× clears it, back to the default). **Columns** lists them:
 drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn its switch off to hide it from the list
@@ -1060,7 +1066,8 @@ click there offering what a coding's tag offers in a document ([decision 0511](.
 words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long
 passage a block quote); the PDF's reference is the one its name says (`smith2020.pdf`), else the one chosen the first time,
 kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.md)). A PDF opened from the **Library** is quoted
-the same way, its reference known ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)). An image (PNG, JPEG, GIF, WebP, AVIF, SVG) opens
+the same way, its reference known ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)), and shows what is marked on it in Zotero, its
+highlights, underlines, ink and notes, a comment opened by its button ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)): to read here, and change there. An image (PNG, JPEG, GIF, WebP, AVIF, SVG) opens
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch), an SVG's code shown by **Source** on its **⋯** menu, to be edited ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a

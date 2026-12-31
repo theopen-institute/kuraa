@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-225 not decided and 370 left for later, in 318 records.
+223 not decided and 364 left for later, in 315 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 26
-- [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 97
+- [Reading and research](#reading-and-research): 85
+- [The window](#the-window): 92
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
@@ -258,7 +258,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0179-an-item-whole-in-the-main-area.md#not-decided)):
 
-- Zotero's annotations on a PDF (its highlights and notes, items of their own): not shown over it.
 - Snapshots (web pages kept as HTML): saved, not shown, as anything else not a PDF or an image.
 - A page for a note on its own (not an item's): such notes are read in the sidebar as before.
 
@@ -296,12 +295,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Where you were in a PDF on another device: As a document's place, it is kept in this browser only.
 - A PDF's comments in Recent comments' order, and replying from the panel: The panel lists; the thread, opened from it, is where to reply.
-
-### [0216](0216-comments-exported-to-word.md) Comments exported to Word
-
-*Later* ([Not yet](0216-comments-exported-to-word.md#not-yet)):
-
-- An option in Export for it, beside the panel's button.
 
 ### [0233](0233-the-devices-view-is-for-browsing.md) The Devices view is for browsing; copy or link from there; handwriting where it was written
 
@@ -531,12 +524,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A comprehensive review of the `.kuraa-link` architecture, settling in one design what this record only closed.
 
-### [0999](0999-a-books-comments-in-word.md) A book's comments in Word
-
-*Later* ([Later](0999-a-books-comments-in-word.md#later)):
-
-- A book's comments by one person only (Only yours).
-
 ## The window
 
 ### [0096](0096-corkboard-and-outline.md) The corkboard and the outline
@@ -565,7 +552,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0149-a-set-is-one-row.md#not-yet)):
 
 - A set's documents reached in the tree some other way (searching finds them; the list opens them).
-- Folders inside a set (not in its list, 0142) are now out of sight in the tree too: reached by moving them out, or Stop being a document set….
 
 ### [0150](0150-files-chosen-together.md) Files chosen together, as one text
 
@@ -636,15 +622,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Comments, footnotes and past versions (snapshots) as sections of the inspector: they are still the side panel's and the history's.
 - A floating inspector in composition mode.
-- Renaming the Label and Status fields themselves ("POV" for Label), and labels' colours chosen by hand.
 - Keywords' colours on the corkboard's cards and in the outline; a keyword dragged onto documents.
-- Bookmarks dragged in from the file tree; a bookmark to a heading.
-
-### [0220](0220-saved-searches.md) Saved searches
-
-*Not decided* ([Not decided](0220-saved-searches.md#not-decided)):
-
-- Saved searches in the file list, beside the folders, as a set's folder is.
 
 ### [0232](0232-the-views-under-the-files-name.md) The sidebar's views under the files' name
 
@@ -683,7 +661,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not done](0413-a-documents-icon.md#not-done)):
 
 - An uploaded picture as an icon (Notion's Custom): asked about and left out for now.
-- The icon elsewhere a document is named: the links picker.
 - Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.
 - Icons for folders without text, and for files that are not documents.
 

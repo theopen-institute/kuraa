@@ -951,7 +951,7 @@ useAppKeys({
 
 // What the main area shows in a document's place: a folder in a component's view (0096), files chosen together
 // (0150), a component's page (0179); the way back from a document in a set (0167) or in a document (0574) (folderViews.ts).
-const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor } = useFolderViews({
+const { mainView, mainPage, showPage, pageMountOf, showFolder, folderTarget, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor } = useFolderViews({
   fh,
   openTarget: (target, o) => openTarget(target, o),
   openFolderTab: (target, how) => openFolderTab(target, how),
@@ -1325,6 +1325,7 @@ const panesArea = useTemplateRef<HTMLElement>('panesArea');
 const { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, goToPane, movePane, moveTab, closeTab, stillThere, goTab, splitPane, splitWindow, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
   pages: () => fh.pages.value,
   folderViews: () => fh.folderViews.value,
+  folderTarget: (path) => (listed.value.some((f) => f.path.startsWith(`${path}/`)) ? folderTarget(path) : null),
   coreMenu,
   narrow: () => oneAtATime.value,
   room: () => room(),

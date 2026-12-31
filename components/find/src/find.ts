@@ -135,7 +135,8 @@ export function reveal(view: EditorView): void {
 
 /**
  * The selected match kept in sight as the page is laid out anew around it (the editors of the documents before it, made
- * as they come near: 1115), until the person scrolls or presses somewhere, or it is stopped.
+ * as they come near: 1115), until the person scrolls or presses somewhere, or it is stopped. The browser's own keeping
+ * of the place (`overflow-anchor`) is off meanwhile: it moved by what was drawn once more after this had, past the match.
  */
 export function keepInSight(view: EditorView): () => void {
   const box = typeof ResizeObserver === 'function' ? scroller(view.dom) : null;
@@ -145,8 +146,11 @@ export function keepInSight(view: EditorView): () => void {
   const resized = new ResizeObserver(() => {
     if (!view.isDestroyed) reveal(view);
   });
+  const { overflowAnchor } = box.style;
+  box.style.overflowAnchor = 'none';
   const stop = () => {
     resized.disconnect();
+    box.style.overflowAnchor = overflowAnchor;
     for (const e of theirs) box.removeEventListener(e, stop);
   };
   resized.observe(text);

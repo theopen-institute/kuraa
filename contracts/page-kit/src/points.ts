@@ -34,7 +34,8 @@ export const POINTS = Object.freeze({
   // (`openWhenMade`, 1016). 1.8: when a file last changed, where the newest are listed first (`NavigationFile.modified`, 1108).
   // 1.9: a delete answers what puts it back (`delete`, 1109). 1.10: the title given a file that is no document
   // (`NavigationFile.called`, 1112). 1.11: whether the person may make a file in a folder (`mayMakeIn`, 1116).
-  'kuraa.page.files': '1.11', // service point
+  // 1.12: a drag of several files at once (`FileDrag.together`, 1118).
+  'kuraa.page.files': '1.12', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
   // kuraa.page.window 1.1: a menu item that is one of the system's own edits (`edit`, 0791). 1.2: a command listed but
@@ -46,7 +47,8 @@ export const POINTS = Object.freeze({
   // The page's drags (0426 H4: `ctx.drag`, Pragmatic drag and drop's shapes), apart from `kuraa.page` since 0434 §5, so
   // that a break in a third-party library's shape majors this point alone. Its members are marked `@since kuraa.drag 1.n`,
   // its .0 ones too, so that `check` sees their use; the page gives `ctx.drag` only to a part whose manifest names it.
-  'kuraa.drag': '1.0', // service point
+  // kuraa.drag 1.1: several files chosen together dragged at once (`DragItem.together`, `Dragged.together`, 1118).
+  'kuraa.drag': '1.1', // service point
   // The shell's (0417 §1, 0418 §4): a surface, in a region of the window or in its layer (0417 §2). Its members are
   // marked `@since shell.surfaces 2.n`.
   // shell.surfaces 1.1: navigation told of a workspace chosen from the core's menu of them (`workspaceMenu`'s
@@ -61,16 +63,17 @@ export const POINTS = Object.freeze({
   // workspaces' menu without its Settings (`workspaceMenu`'s `o.settings`, 0770). 2.6: where the open workspace has its
   // search, a view or built in (`workspace().search`, 0877, 0878). 2.7: the open workspace not all here yet, and what it
   // waits for (`ConnectionInfo.waiting`, 0868's trial). 2.8: how far it has come, a bar (`ConnectionInfo.waiting.bar`, 0927).
-  // 2.9: a document made by its title (`NavigationRegion.newNamed`, 1108).
-  'shell.surfaces': '2.9', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
+  // 2.9: a document made by its title (`NavigationRegion.newNamed`, 1108). 2.10: several files moved at once
+  // (`NavigationRegion.move`'s `together`, 1118).
+  'shell.surfaces': '2.10', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
   // The ⋯ menu's foot and the views of shown files' (0417 §1), offered by the core and declared in
   // @kuraa-writer/editor/contract until they are the shell's (0423 §1): their members are marked
   // `@since editor.footer 1.n` and so on. The editor's own points (`editor.plugins`, the bands over and under the title,
   // `editor.embed`) are its component's (0423 step 4), provided by text-editor's manifest, their versions in the
   // contract's own `POINTS`; these three are the core's, which no manifest provides (0434 §1).
   'editor.footer': '1.0', 'shown.places': '1.0', // contribution point
-  // A file shown by its format's view, a service a page part asks for by its token (0417 §3, 0468: `ctx.service(SHOWN_VIEW)`); 1.1, a layer over each page (0426 H9); 1.2, Open in… for a file in its own tab (`FormatViewContext.openIn`, 0527); 1.3, the pane's top band for its bar (`FormatViewContext.top`, 0764); 1.4, what can be done with a passage selected in it (`ShownViewOptions.selectionActions`, 1117).
-  'shown.view': '1.4', // service point
+  // A file shown by its format's view, a service a page part asks for by its token (0417 §3, 0468: `ctx.service(SHOWN_VIEW)`); 1.1, a layer over each page (0426 H9); 1.2, Open in… for a file in its own tab (`FormatViewContext.openIn`, 0527); 1.3, the pane's top band for its bar (`FormatViewContext.top`, 0764); 1.4, what can be done with a passage selected in it (`ShownViewOptions.selectionActions`, 1117); 1.5, a point of a page's own space placed in its layer (`PageLayer.place`, 1118).
+  'shown.view': '1.5', // service point
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`; 1.1, a folder that
   // is a section of what is beside it (`section`, 0685), drawn as a heading over what is in it.
   'kuraa.file-marks': '1.1', // contribution point, passed on by the tab's frame (TabNavigation.marks())
@@ -97,8 +100,9 @@ export const POINTS = Object.freeze({
   // their way as a workspace opens (`TabNavigation.filesComing`, 0911), as shell.views 1.3. 2.3: files and folders
   // copied within the workspace (`TabNavigation.copyInto`, 1111), as shell.views 1.4. 2.4: an editor's commands done in a
   // folder view's own editors (`FolderTabFrame.editorCommands`, 1116). 2.5: a file's menu for those chosen in the view
-  // itself (`TabNavigation.fileMenu`'s `together`, 1117), as shell.views 1.5.
-  'shell.tabs': '2.5', // contribution point, passed on by the folder tab's frame (FolderTabFrame.folderViews()) and kuraa.page.window (showFolder)
+  // itself (`TabNavigation.fileMenu`'s `together`, 1117), as shell.views 1.5. 2.6: several files moved and placed at once
+  // (`TabNavigation.move`'s and `place`'s `together`, 1118), as shell.views 1.6.
+  'shell.tabs': '2.6', // contribution point, passed on by the folder tab's frame (FolderTabFrame.folderViews()) and kuraa.page.window (showFolder)
   // What draws a document in its tab (0434 §5, split out of `shell.tabs`): the surface (`SHELL_DOCUMENT_SURFACE`), the
   // frame the shell gives it, the open document it gives back (`OpenDocument`) and a past version drawn in its place.
   // Its members are marked `@since shell.document-surface 1.n`, its .0 ones too; the page reads a surface only from a
@@ -109,8 +113,9 @@ export const POINTS = Object.freeze({
   // (`ViewNavigation.onChange`'s `file`, 0835), as shell.tabs 2.1. 1.3: the files on their way as a workspace opens
   // (`ViewNavigation.filesComing`, 0911), as shell.tabs 2.2. 1.4: files and folders copied within the workspace
   // (`ViewNavigation.copyInto`, 1111), as shell.tabs 2.3. 1.5: a file's menu for those chosen in the view itself
-  // (`ViewNavigation.fileMenu`'s `together`, 1117), as shell.tabs 2.5.
-  'shell.views': '1.5', // contribution point, passed on by the navigation frame (NavigationRegion.views())
+  // (`ViewNavigation.fileMenu`'s `together`, 1117), as shell.tabs 2.5. 1.6: several files moved and placed at once
+  // (`ViewNavigation.move`'s and `place`'s `together`, 1118), as shell.tabs 2.6.
+  'shell.views': '1.6', // contribution point, passed on by the navigation frame (NavigationRegion.views())
   'shell.popup-menus': '1.0', // contribution point
   'shell.citing': '1.0', // contribution point, passed on by kuraa.page (provider('citing'))
   // shell.search 1.1: the field told whether anything was found (`SearchField.found`, 1108). 1.2: the field says which
@@ -124,9 +129,10 @@ export const POINTS = Object.freeze({
   // The core's services to page halves (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
   // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2). kuraa.renders 1.1: your name in the files
   // you export, shown and changed where you export (`nameInFiles`, 0484). kuraa.documents 1.1: the parts a save
-  // changed, a field (`DocumentVersion.parts`, 1000 K10), not read from its message by pattern.
+  // changed, a field (`DocumentVersion.parts`, 1000 K10), not read from its message by pattern. kuraa.renders 1.2: a document's comments put
+  // in as the workspace holds them, everyone's or only yours (`render`'s `comments`, 1118).
   'kuraa.documents': '1.1', // service point
-  'kuraa.renders': '1.1', // service point
+  'kuraa.renders': '1.2', // service point
   'kuraa.tools': '1.0', // service point
   // kuraa.code 1.2: a session's state named by the chunks' keys, and what is out of date run (0842). 2.0 (1000 M2): the
   // open document's session alone, without a document's runner and what draws its chunks (`runner`, `drawChunks`), now

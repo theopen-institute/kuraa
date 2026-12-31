@@ -16,17 +16,21 @@
 // (1108): its name, or the title it was given, which opens it, and the fields it was given (1115), changed in its settings.
 // A set with a choice among its properties can be shown as a board instead (1116: SetBoard.vue), the same documents, order
 // and fields in columns by that choice's values; one with a date, as a calendar (1117: SetCalendar.vue), on its days.
+// The folders in its folder, which the file tree does not open a set to show (0149), are above them all (1118), each to
+// go to: no documents of the set's, so without fields, and neither filtered nor sorted among them.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
-import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
+import { buildTree, placeName, shownName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
+import { DETAILS_FIELDS } from '@kuraa-writer/details/contract';
+import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
 import { openChoiceOf, openChoices } from './opens.js';
 import { arranged, columnsOf, moved, useArranging } from './arrange.js';
 import { boardColumns, boardOf, groupers } from './board.js';
 import { calendarOf, datesOf } from './calendar.js';
 import { chipsOf, innateText, type Chip } from './chips.js';
 import { isInnate, type DocumentSet, type Filter, type Property, type Value } from './set.js';
-import { filtered, isFinished, newFields, parseInput, shown, sorted, usedValues, valueOf, asWritten, type FilterKind, type SetItem } from './values.js';
+import { filtered, isFinished, newFields, nextSort, parseInput, shown, sorted, usedValues, valueOf, asWritten, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import SetFields from './SetFields.vue';
@@ -138,13 +142,25 @@ function flush() {
   });
 }
 
-/** The order of the folder's files and folders, as the file tree has it. */
-const names = computed(() => {
+/** What is in the folder, in its order, as the file tree has it. */
+const inside = computed(() => {
   void changes.value;
   let dir: Folder<NavigationFile> | undefined = buildTree(files.value, (f) => nav.order(f));
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
-  return (dir?.children ?? []).map((c) => c.name);
+  return dir?.children ?? [];
 });
+/** The names of its files and folders, in that order. */
+const names = computed(() => inside.value.map((c) => c.name));
+/** A folder's icon, as the file tree draws it. */
+const FOLDER = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h7.25v7.5z'] };
+/** The folders in it (1118), by name; one with text of its own (0147), by its text's title. Not those hidden, of other programs. */
+const folders = computed(() => inside.value.flatMap((c) => {
+  if (!c.folder || c.name.startsWith('.')) return [];
+  const { path, files: own, folders: within } = c.folder;
+  const text = ctx.files.folderText(path, [...within.keys(), ...own.map((f) => nameOf(f.path))]);
+  const file = text === null ? undefined : own.find((f) => nameOf(f.path) === text);
+  return [{ path, name: file ? shownName(file) : c.name }];
+}));
 const navTitle = computed(() => new Map(files.value.map((f) => [f.path, f.title ?? null])));
 /** A document's title: its header's, else as navigation has it, else its file's name without its extension. */
 /**
@@ -524,6 +540,8 @@ function updateColumns(p: { properties?: Property[]; titleAt?: number; body?: bo
   const as = { ...(gone(s.board) ? { board: null } : {}), ...(gone(s.calendar) ? { calendar: null } : {}) };
   change({ ...(p.properties ? { properties: p.properties } : {}), ...as, list });
 }
+/** What Document details calls a header's field here (1118), for a column made of one: `label` added as POV, where that is its name. */
+const nameOfField = (key: string) => ctx.service(DETAILS_FIELDS)?.names()[key] ?? null;
 const sortName = computed(() => {
   const s = set.value?.list.sort;
   if (!s) return null;
@@ -531,8 +549,7 @@ const sortName = computed(() => {
 });
 /** A column's heading clicked: sorted by it, the other way, then the folder's order again. */
 function sortBy(key: string) {
-  const s = set.value?.list.sort;
-  change({ list: { sort: s?.key !== key ? { key, descending: false } : !s.descending ? { key, descending: true } : null } });
+  change({ list: { sort: nextSort(set.value?.list.sort ?? null, key) } });
 }
 const sortMark = (key: string) => (set.value?.list.sort?.key === key ? (set.value.list.sort.descending ? ' ▼' : ' ▲') : '');
 const ariaSort = (key: string) => (set.value?.list.sort?.key === key ? (set.value.list.sort.descending ? 'descending' : 'ascending') : undefined);
@@ -969,9 +986,19 @@ function renameTitle(e: MouseEvent) {
         <!-- Where a document clicked opens (0490, 0541): as a page, in a peek over it, as Notion's databases offer; a tab; a pane. -->
         <button ref="openButton" type="button" aria-haspopup="menu" :aria-expanded="choosingOpen" :title="S.openAsHelp" data-testid="set-open-as" @click="openMenu">{{ S.openAs(openChoiceOf(openWays, set.list.open)?.name ?? '') }}</button>
       </div>
+      <nav v-if="folders.length" class="sets-folders" :aria-label="S.folders" data-testid="set-folders">
+        <button
+          v-for="f in folders"
+          :key="f.path"
+          type="button"
+          :data-testid="`set-folder:${f.path}`"
+          @click="nav.showFolder(f.path, undefined, { in: openIn($event) })"
+          @contextmenu.prevent="nav.fileMenu(`${f.path}/`, { x: $event.clientX, y: $event.clientY })"
+        ><FileIcon :icon="FOLDER" /><span>{{ f.name }}</span></button>
+      </nav>
       <Teleport v-if="dropTarget" :to="dropTarget">
         <SetFilters v-if="dropped === 'filters'" :set="set" :items="items" @update="updateFilters" />
-        <SetColumns v-else-if="dropped === 'columns'" :set="set" :items="items" :drag="ctx.drag" @update="updateColumns" />
+        <SetColumns v-else-if="dropped === 'columns'" :set="set" :items="items" :drag="ctx.drag" :name-of="nameOfField" @update="updateColumns" />
         <SetFields
           v-else-if="dropped === 'fields' && fieldsItem"
           :key="fieldsItem.path"

@@ -235,8 +235,17 @@ describe('the device’s list of notifications (1113)', () => {
     after.clock.now += EVENTS_KEPT_MS + 1;
     expect(after.l.readState()).toEqual({});
     expect(after.l.raise('comments', 'w1', { key: 'c1', kind: 'comments', title: 'Ana replied', at: 1_000_000 })).toBeNull();
-    // A time to come is taken as now.
-    expect(after.l.raise('comments', 'w1', { key: 'c9', kind: 'comments', title: 'From a clock ahead', at: after.clock.now + 99_000 })?.at).toBe(after.clock.now);
+    // A time a little to come (its maker's clock ahead of this one) is kept as given: the same on every device of
+    // the person's, so that one dismissed here is dismissed there, where it is worked out a moment later. Dismissed,
+    // it is so from its own time on. One far to come is taken as now.
+    const ahead = after.clock.now + 99_000;
+    expect(after.l.raise('comments', 'w1', { key: 'c9', kind: 'comments', title: 'From a clock ahead', at: ahead })?.at).toBe(ahead);
+    after.l.dismiss('comments:w1:c9');
+    expect(after.l.readState()['comments:w1:c9']).toEqual({ seen: ahead, dismissed: ahead });
+    const other = list({ at: after.clock.now + 30_000 });
+    other.l.takeRead(after.l.readState());
+    expect(other.l.raise('comments', 'w1', { key: 'c9', kind: 'comments', title: 'From a clock ahead', at: ahead })).toBeNull();
+    expect(after.l.raise('comments', 'w1', { key: 'c8', kind: 'comments', title: 'From a clock far ahead', at: after.clock.now + 3_600_000 })?.at).toBe(after.clock.now);
     // Another fact, a key of its own: said.
     expect(after.l.raise('comments', 'w1', { key: 'c2', kind: 'comments', title: 'Ana replied' })?.key).toBe('comments:w1:c2');
   });

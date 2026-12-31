@@ -166,6 +166,9 @@ export class DeviceServices {
     }
   }
 
+  /** The workspaces whose sync was found well once since the hub started: what the system showed of trouble before is taken away then, not at every look. */
+  private readonly syncCleared = new Set<string>();
+
   /** Since when each open workspace's sync trouble has been seen. */
   private readonly syncLasting = new SyncLasting();
 
@@ -191,8 +194,9 @@ export class DeviceServices {
       if (trouble && this.syncLasting.look(id, trouble, now)) list.raise('core', id, syncCondition(names.get(id) ?? '', trouble));
       else if (!trouble) {
         this.syncLasting.look(id, null, now);
-        // None raised here: one the system showed before the hub last started is taken away all the same.
-        if (!list.withdraw('core', id, SYNC_KEY)) this.newsOver({ key: notificationKey('core', id, SYNC_KEY), about: { workspace: id } });
+        // None raised here: one the system showed before the hub last started is taken away all the same, once.
+        if (!list.withdraw('core', id, SYNC_KEY) && !this.syncCleared.has(id)) this.newsOver({ key: notificationKey('core', id, SYNC_KEY), about: { workspace: id } });
+        this.syncCleared.add(id);
       }
     }
     this.syncLasting.keepOnly(new Set(this.p.hosts.keys()));

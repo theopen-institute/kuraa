@@ -61,6 +61,8 @@ export interface NotificationListOptions {
 }
 
 const IMPORTANCE = { urgent: 0, normal: 1, passing: 2 } as const;
+/** How far ahead of this device's clock a time given may be and still be taken as it is: clocks differ by a minute or two. */
+const AHEAD_MS = 10 * 60 * 1000;
 
 /** What is said of one, apart from when: raised again the same, nothing has changed. */
 const said = (n: NotificationKept): string => JSON.stringify({ ...n, at: 0 });
@@ -147,14 +149,19 @@ export class NotificationList {
       nature,
       importance: g.importance ?? 'normal',
       ...(workspace || about ? { about: { ...(workspace ? { workspace } : {}), ...about } } : {}),
-      at: Math.min(g.at ?? (nature === 'condition' ? ((was?.nature === 'condition' ? was.at : undefined) ?? this.since.get(key)) : undefined) ?? this.now(), this.now()),
+      // An event's time is its fact's, the same on every device of its person's (what they made of it there is told
+      // by it): as given, though its maker's clock run a little ahead of this one. A condition's is this device's.
+      at: nature === 'event' && g.at !== undefined ? this.notFarAhead(g.at) : Math.min(g.at ?? (nature === 'condition' ? ((was?.nature === 'condition' ? was.at : undefined) ?? this.since.get(key)) : undefined) ?? this.now(), this.now()),
     };
     // News again: none of its key was there, or its fact is a later one. Not a condition known to be true since
     // before (its part closed and opened again, the hub started again): the one it was.
     const fresh = was ? nature === 'event' && n.at > was.at : !(nature === 'condition' && g.at === undefined && this.since.has(key));
     if (n.importance === 'passing') {
       // Told, not kept; one kept under its key before goes.
-      if (was) this.kept.delete(key);
+      if (was) {
+        this.kept.delete(key);
+        this.tell({ kind: 'withdrawn', notification: was });
+      }
       this.tell({ kind: 'raised', notification: n, fresh: !was });
       if (was?.nature === 'event') this.write();
       return n;
@@ -174,6 +181,8 @@ export class NotificationList {
     if (nature === 'condition' && g.at === undefined) this.since.set(key, n.at);
     else this.since.delete(key);
     this.prune();
+    // Older than the most kept: let go of as it came, and not said.
+    if (!this.kept.has(key)) return null;
     this.tell({ kind: 'raised', notification: n, fresh });
     if (nature === 'event' || was?.nature === 'event' || this.since.get(key) !== sinceWas) this.write();
     return n;
@@ -234,13 +243,14 @@ export class NotificationList {
    * Returns those that were.
    */
   seen(keys: readonly string[]): string[] {
-    const at = this.now();
+    const now_ = this.now();
     const now: string[] = [];
     for (const key of new Set(keys)) {
       const was = this.read.get(key);
       const n = this.kept.get(key);
       if (n?.nature !== 'event' || atOrAfter(was?.seen, n.at)) continue;
-      this.read.set(key, { ...was, seen: at });
+      // Never before its fact, whose time may be a little ahead of this clock.
+      this.read.set(key, { ...was, seen: Math.max(now_, n.at) });
       now.push(key);
     }
     if (now.length) this.readChanged(now, 'seen');
@@ -255,7 +265,7 @@ export class NotificationList {
   dismiss(key: string): boolean {
     const n = this.kept.get(key);
     if (!n) return false;
-    const at = this.now();
+    const at = Math.max(this.now(), n.at);
     const was = this.read.get(key);
     this.read.set(key, n.nature === 'event' ? { seen: was?.seen ?? at, dismissed: at } : { ...was, dismissed: at });
     if (n.nature === 'event') {
@@ -329,15 +339,15 @@ export class NotificationList {
   }
 
   /**
-   * Entries taken into what is remembered, the later of each, those not yet thirty days old, none later than now
-   * (another device's clock may run ahead, and a time to come would dismiss what is not yet true); an event here
+   * Entries taken into what is remembered, the later of each, those not yet thirty days old, none far ahead of now
+   * (a time long to come would dismiss what is not yet true; a clock a little ahead is another device's); an event here
    * that they say was dismissed goes. Returns the keys changed; writes and tells nothing of them itself.
    */
   private mergeRead(entries: unknown): string[] {
     if (!entries || typeof entries !== 'object' || Array.isArray(entries)) return [];
     const now = this.now();
     const since = now - EVENTS_KEPT_MS;
-    const notAfterNow = (t: number | undefined) => (t === undefined ? undefined : Math.min(t, now));
+    const notAfterNow = (t: number | undefined) => (t === undefined ? undefined : this.notFarAhead(t));
     const changed: string[] = [];
     for (const [key, given] of Object.entries(entries as Record<string, unknown>)) {
       const e = (given ?? {}) as ReadEntry;
@@ -356,6 +366,12 @@ export class NotificationList {
       }
     }
     return changed;
+  }
+
+  /** A time as given, unless more than ten minutes ahead of this device's clock: then now. */
+  private notFarAhead(t: number): number {
+    const now = this.now();
+    return t > now + AHEAD_MS ? now : t;
   }
 
   /**

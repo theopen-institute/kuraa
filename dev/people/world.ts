@@ -309,8 +309,8 @@ class Place {
   }
   async start(): Promise<void> {
     if (this.run && this.run.code === undefined) return;
-    const web = this.s.web ? ['--web-domain', 'localhost', '--behind-proxy', '--trust-proxy', '11.0.0.0/8', '--web-host', '0.0.0.0', '--web-port', String(WEB_PORT), '--static', join(ROOT, 'apps/web/dist'), '--accounts', '--mail-from', 'server@sim.invalid'] : [];
-    this.run = node(this.machine, 'server', 'apps/kuraa/src/main.ts', ['--public-address', this.s.address, ...BOOTSTRAP, '--name', this.s.label, ...web], { KURAA_SMTP: 'smtp://127.0.0.1:2525' });
+    const web = this.s.web ? ['--name', this.s.label, '--web-domain', 'localhost', '--behind-proxy', '--trust-proxy', '11.0.0.0/8', '--web-host', '0.0.0.0', '--web-port', String(WEB_PORT), '--static', join(ROOT, 'apps/web/dist'), '--accounts', '--mail-from', 'server@sim.invalid'] : [];
+    this.run = node(this.machine, 'server', 'apps/kuraa/src/main.ts', ['--public-address', this.s.address, ...BOOTSTRAP, ...web], { KURAA_SMTP: 'smtp://127.0.0.1:2525' });
     if (!(await this.run.waitFor(/bring a workspace here/, 120_000))) throw new Error(`${this.s.label} did not start: ${this.run.lines.slice(-3).join(' / ')}`);
     this.away = false;
   }

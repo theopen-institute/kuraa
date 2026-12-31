@@ -41,7 +41,7 @@ export interface Shared {
 }
 export interface Server {
   name: string;
-  /** What it calls itself. */
+  /** What it calls itself; with no web side, by its computer's name. */
   label: string;
   address: string;
   /** With accounts, mail and the app on its web side, for whoever has a browser alone. */
@@ -50,7 +50,7 @@ export interface Server {
 
 export const servers: Server[] = [
   { name: 'server', label: 'Field server', address: '11.0.0.20', web: true },
-  { name: 'archive', label: 'Archive server', address: '11.0.0.21' },
+  { name: 'archive', label: 'archive', address: '11.0.0.21' },
 ];
 
 export const workspaces: Shared[] = [

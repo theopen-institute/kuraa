@@ -1,0 +1,29 @@
+Kuraa-Release: v0.39.7
+
+Kuraa 0.39.7
+
+Notifications in one place: what needs you, comments on your documents, and what has changed, in one list for all your workspaces.
+
+This version syncs with 0.39.0 to 0.39.6.
+
+## New
+
+- **One list of notifications, for all your workspaces** (1113, 1114). A word at the window's lower right says what needs you or how much is new, and is there only while something is. Press it to open the list: **Needs you**, then **New**, then what you have already seen, for thirty days.
+- **Comments for you** (1113). Someone's comment on a document of yours, or their reply to a comment of yours, is in the list. Press it to open the document at the words commented on.
+- **A dot in the file list** beside a document something new is about, until you open it (1114).
+- **Dismissed once, dismissed everywhere** (1113). What you dismiss on one of your computers or phones goes from the others too. On a touch screen, swipe a row away.
+- **A number on Kuraa's icon** on a Mac and an iPhone, for what is new (1114). If you allowed notifications before this version, your system may ask you to allow them again before it shows the number.
+- **Choose which notifications you want** in Settings › Notifications (1114), for all your devices at once. **Notifications on this device** stops one computer or phone from interrupting you, and keeps the list.
+
+## Changed
+
+- **One bar over the page instead of several** (1114). It shows only what is urgent, such as changes of yours that were not kept, and says how many more there are.
+- **An update, a recovery key to save, a missing backup and separate copies** are now in the list, not in bars or signs of their own (1114).
+- **Files deleted on another device** are in the list, with **Put back** (1113).
+- **Syncing that has failed for an hour** is in the list, whichever workspace is open, and goes as soon as it syncs again (1114).
+- **While Kuraa is in front**, something new is a short note in the corner, not one of the system's notifications (1114).
+- **System notifications** is now called **Notifications**, and is on for you on all your devices (1114). The kinds you had turned off stay off.
+
+## For makers of components
+
+- **Raise notifications into the list** with `ctx.notifications`, and declare kinds of your own in the manifest (1113). The wiki's page on making components says how.

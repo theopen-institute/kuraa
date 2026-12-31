@@ -30,7 +30,7 @@ export class BackupsKept {
   private stopTokens: (() => void) | undefined;
 
   constructor(
-    private readonly host: Pick<HostPorts, 'git' | 'options' | 'features' | 'keys' | 'timings' | 'log' | 'serial' | 'budget' | 'device' | 'changes' | 'peers' | 'onRefsChanged'>,
+    private readonly host: Pick<HostPorts, 'git' | 'options' | 'features' | 'keys' | 'timings' | 'log' | 'serial' | 'budget' | 'device' | 'linkChanged' | 'peers' | 'onRefsChanged'>,
     private readonly port: BackupsKeptPort,
   ) {}
 
@@ -66,7 +66,7 @@ export class BackupsKept {
         // the person's own (not a server device's, on a server).
         ...(this.host.options.managePerson ? { siteToken: (site: string) => siteSignIn(this.host, `https://${site.replace(/_(\d+)$/, ':$1')}/`) } : {}),
         // Said on the change feed (0622), for a page showing them to read them again.
-        standing: () => this.host.changes?.told('backups'),
+        standing: () => this.host.linkChanged('backups'),
         savingData: () => this.host.budget.budget().data === 'save',
         // Asked for by a copy of a workspace that was backed up (1077).
         wanted: { read: (has) => backupWanted(this.host.git, has), met: () => askForBackup(this.host.git, null) },

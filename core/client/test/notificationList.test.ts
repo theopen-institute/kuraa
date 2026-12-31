@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import { lookedAt, waitingOf } from '../src/notificationList.js';
 
-const event = (key: string, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: key, at: 1000, unseen: true, ...more });
-const condition = (key: string, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', title: key, at: 1000, ...more });
+const event = (key: string, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, id: key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: key, at: 1000, unseen: true, ...more });
+const condition = (key: string, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, id: key, source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', title: key, at: 1000, ...more });
 const keys = (list: readonly NotificationListed[]) => list.map((n) => n.key);
 
 describe('the device’s notifications, as the page reads them (1114)', () => {

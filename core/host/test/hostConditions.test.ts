@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { NotificationGiven } from '@kuraa-writer/feature-kit';
 import { HostConditions, recoveryCondition, serverNewerCondition } from '../src/host-conditions.js';
+import { NotificationList } from '../src/notificationList.js';
 import type { NotificationAnswer } from '../src/host-ports.js';
 import { SettingsStore, startHub } from './kuraa-host.js';
 
@@ -29,11 +30,45 @@ describe('what the hub raises of no workspace (1113 §5)', () => {
 });
 
 describe('what a workspace’s host raises itself (1113 §5)', () => {
+  it('deletions held and dismissed are not asked again as the device starts again; more gone meanwhile in one run, they are', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-held-'));
+    temps.push(dir);
+    const file = join(dir, 'notifications.json');
+    const start = async () => {
+      const list = new NotificationList({ file, log: () => undefined });
+      await list.load();
+      const fresh: boolean[] = [];
+      list.onChange((c) => void (c.kind === 'raised' && fresh.push(c.fresh)));
+      const conditions = new HostConditions({
+        notifications: { raise: (source, given) => void list.raise(source, 'w1', given), withdraw: (source, key) => void list.withdraw(source, 'w1', key), over: () => undefined, onAction: () => () => undefined },
+        answerHeld: async () => undefined,
+        putBack: async () => undefined,
+      });
+      return { list, conditions, fresh, held: () => list.listed().find((n) => n.key === 'core:w1:held') };
+    };
+    const first = await start();
+    first.conditions.heldNow(['a.md', 'b.md']);
+    expect(first.fresh).toEqual([true]);
+    first.list.dismiss('core:w1:held');
+    expect(first.held()).toMatchObject({ dismissed: true });
+    await first.list.flush();
+    // Started again, the same held: the one it was, dismissed still, and not news.
+    const again = await start();
+    again.conditions.heldNow(['a.md', 'b.md']);
+    expect(again.fresh).toEqual([false]);
+    expect(again.held()).toMatchObject({ dismissed: true, at: first.held()!.at });
+    // More gone: asked anew.
+    await new Promise((r) => setTimeout(r, 5));
+    again.conditions.heldNow(['a.md', 'b.md', 'c.md']);
+    expect(again.fresh).toEqual([false, true]);
+    expect(again.held()!.dismissed).toBeUndefined();
+    await again.list.flush();
+  });
+
   it('says the deletions held as one urgent condition, a later fact as more go; the history’s damage while it lasts', async () => {
     const said: string[] = [];
     const answered: string[] = [];
     let answer: NotificationAnswer | null = null;
-    let now = 1000;
     const conditions = new HostConditions({
       notifications: {
         raise: (source, given: NotificationGiven) => void said.push(`${source} ${given.key} ${given.importance} ${given.nature} at ${given.at ?? '-'}: ${given.title} | ${given.body} | ${(given.actions ?? []).map((a) => a.id).join(',')}`),
@@ -50,17 +85,15 @@ describe('what a workspace’s host raises itself (1113 §5)', () => {
         if (id === 'busy') throw new Error('Not now');
         answered.push(`back ${id}`);
       },
-      now: () => now,
     });
     const stop = conditions.listen();
     conditions.heldNow(['a/1.md', 'a/2.md']);
-    expect(said.splice(0)).toEqual(['core held urgent condition at 1000: 2 files deleted outside Kuraa | 1.md, 2.md. Others still have them, in case it was a mistake. | delete,restore']);
+    expect(said.splice(0)).toEqual(['core held urgent condition at -: 2 files deleted outside Kuraa | 1.md, 2.md. Others still have them, in case it was a mistake. | delete,restore']);
     // One back: the same question about fewer. More gone: a later fact, asked again though dismissed.
-    now = 2000;
     conditions.heldNow(['a/2.md']);
-    expect(said.splice(0)).toEqual([expect.stringMatching(/^core held urgent condition at 1000: 1 file deleted outside Kuraa \| 2\.md\. /)]);
+    expect(said.splice(0)).toEqual([expect.stringMatching(/^core held urgent condition at -: 1 file deleted outside Kuraa \| 2\.md\. /)]);
     conditions.heldNow(['a/2.md', 'a/3.md', 'a/4.md', 'a/5.md']);
-    expect(said.splice(0)).toEqual([expect.stringMatching(/^core held urgent condition at 2000: 4 files deleted outside Kuraa \| 2\.md, 3\.md, 4\.md and 1 more\. /)]);
+    expect(said.splice(0)).toEqual(['core held withdrawn', expect.stringMatching(/^core held urgent condition at -: 4 files deleted outside Kuraa \| 2\.md, 3\.md, 4\.md and 1 more\. /)]);
     // Its buttons answered here; another's key, or a button it has not, is not its to answer.
     await answer!('held', 'restore');
     await answer!('held', 'other');

@@ -33,7 +33,7 @@ export class Syncing {
   peerRooms: RoomsAcross | null = null;
 
   constructor(
-    private readonly host: SyncHost & Pick<HostPorts, 'options' | 'changes' | 'peers'>,
+    private readonly host: SyncHost & Pick<HostPorts, 'options' | 'linkChanged' | 'peers'>,
     private readonly port: SyncingPort,
   ) {}
 
@@ -65,7 +65,7 @@ export class Syncing {
         work: this.port.work(),
       });
       // Its devices and people as they change, said on the change feed (0622).
-      peers.onStatus = () => this.host.changes?.told('peers');
+      peers.onStatus = () => this.host.linkChanged('peers');
       // Its live editing the host's before the node starts (1000 A12): a device let in as it starts is told the rooms
       // open then (Rooms.connected), and one opened meanwhile was told to none, its session apart from theirs.
       this.peerRooms = rooms;
@@ -88,7 +88,7 @@ export class Syncing {
       const { node: _given, ...again } = options;
       this.peerOptions = again;
       // Syncing on: /api/peers says so.
-      this.host.changes?.told('peers');
+      this.host.linkChanged('peers');
       return peers;
     })();
     try {

@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { nextTick, ref } from 'vue';
 import type { UpdateWaiting } from '../src/appKeys.js';
 import { waitingOf } from '../src/notificationList.js';
-import { notKeptEntry, OWN_BACKUP, OWN_NOT_KEPT, OWN_UPDATE, updateEntry, useOwnNotifications, type OwnEntry } from '../src/ownNotifications.js';
+const OWN_BACKUP = 'page::backup';
+import { notKeptEntry, OWN_NOT_KEPT, OWN_UPDATE, updateEntry, useOwnNotifications, type OwnEntry } from '../src/ownNotifications.js';
 
 describe('the window’s own that wait (1114)', () => {
   it('are entries of the one list: an update and a backup wanted in the mark, changes not kept in the bar; their buttons done by the window', async () => {

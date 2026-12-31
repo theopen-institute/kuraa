@@ -236,16 +236,26 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     part!.notifications.raise({ key: 'published/2', kind: 'sites.published', title: 'Published again', at: Date.now() });
     await new Promise((r) => setTimeout(r, 50));
     expect(await given()).toEqual([`sites:${ws}:unpublished`, `sites:${ws}:published/2`]);
-    // The number on the app's icon: the events not yet seen, said as it changes; a condition is not counted. None
-    // once they are seen, and none while the device does not interrupt its person.
-    await expect.poll(() => badges).toEqual([1]);
+    // The number on the app's icon: the events not yet seen, said as it changes (none at first: one a run before
+    // left is taken away); a condition is not counted. None once they are seen, and none while the device does not
+    // interrupt its person.
+    await expect.poll(() => badges).toEqual([0, 1]);
     part!.notifications.raise({ key: 'published/3', kind: 'sites.published', title: 'Published once more', at: Date.now() });
-    await expect.poll(() => badges).toEqual([1, 2]);
+    await expect.poll(() => badges).toEqual([0, 1, 2]);
     expect(await hereAt(false)).toEqual([200, false]);
-    await expect.poll(() => badges).toEqual([1, 2, 0]);
+    await expect.poll(() => badges).toEqual([0, 1, 2, 0]);
     expect(await hereAt(true)).toEqual([200, true]);
-    await expect.poll(() => badges).toEqual([1, 2, 0, 2]);
+    await expect.poll(() => badges).toEqual([0, 1, 2, 0, 2]);
     await fetch(`${h.url}/hub/api/notifications/seen`, { method: 'POST', body: JSON.stringify({ keys: [`sites:${ws}:published/2`, `sites:${ws}:published/3`] }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
-    await expect.poll(() => badges).toEqual([1, 2, 0, 2, 0]);
+    await expect.poll(() => badges).toEqual([0, 1, 2, 0, 2, 0]);
+    // The kind turned off with events of it kept and not seen: they are none at once, and the number goes with them;
+    // on again, none of them is back.
+    part!.notifications.raise({ key: 'published/4', kind: 'sites.published', title: 'Published a fourth time', at: Date.now() });
+    await expect.poll(() => badges).toEqual([0, 1, 2, 0, 2, 0, 1]);
+    await kinds({ sites: true, 'sites.published': false });
+    await expect.poll(kept).toEqual([`sites:${ws}:unpublished`]);
+    await expect.poll(() => badges).toEqual([0, 1, 2, 0, 2, 0, 1, 0]);
+    await kinds({ sites: true, 'sites.published': true });
+    expect(await given()).toEqual([`sites:${ws}:unpublished`]);
   });
 });

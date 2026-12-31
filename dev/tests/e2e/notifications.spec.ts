@@ -204,8 +204,8 @@ test('while you are looking: something new is a note in the corner, with Open; a
   const made = await fetch(`${E2E.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content: NOTES }) });
   expect(made.status).toBe(201);
   const urgent = (key: string, title: string): Listed => ({ key, source: 'core', kind: 'needs', nature: 'condition', importance: 'urgent', title, at: NOW - 1000 });
-  const comment = (key: string, title: string): Listed => ({ key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title, about: { path }, at: Date.now(), unseen: true });
-  const list = { now: [urgent('core::a', 'First held'), urgent('core::b', 'Second held')] };
+  const comment = (key: string, title: string): Listed => ({ key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title, body: 'Check the tide tables first.', about: { path }, at: Date.now(), unseen: true });
+  const list = { now: [urgent('core::a', 'First held'), urgent('core::b', 'Second held'), UNPUBLISHED] };
   const { seen } = await answer(page, list);
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
   await page.bringToFront();
@@ -215,6 +215,11 @@ test('while you are looking: something new is a note in the corner, with Open; a
   list.now = [...list.now, comment('comments::n1', 'Ana replied to your comment')];
   await page.getByTestId('notification-bar-dismiss').click();
   await expect(page.getByTestId('notice')).toContainText('Ana replied to your comment');
+  // With its own words beneath, and over the window's mark, not on it.
+  await expect(page.getByTestId('notice-detail')).toHaveText('Check the tide tables first.');
+  const note = (await page.getByTestId('notice').boundingBox())!;
+  const sign = (await page.getByTestId('window-waiting').boundingBox())!;
+  expect(note.y + note.height).toBeLessThanOrEqual(sign.y);
   await page.getByTestId('notification-open').click();
   await expect(page.getByTestId('editor')).toContainText('The tide was already on the turn');
   await expect.poll(() => seen).toEqual([['comments::n1']]);
@@ -224,7 +229,7 @@ test('while you are looking: something new is a note in the corner, with Open; a
   await page.getByTestId('notification-bar-dismiss').click();
   await expect.poll(() => seen).toEqual([['comments::n1'], ['comments::n2']]);
   await expect(page.getByText('Ben commented')).toHaveCount(0);
-  await expect(page.getByTestId('window-waiting')).toHaveCount(0);
+  await expect(page.getByTestId('window-waiting')).toHaveText('2 pages not published');
 });
 
 test('a dot in the file list beside a document something new is about, until it is seen (1114)', async ({ page }) => {

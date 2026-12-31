@@ -740,6 +740,8 @@ export class Hub implements HubServed, HubParts {
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
           // What you made of your notifications on your other devices (1113 §3), taken in; this device's written.
           this.services.carryRead();
+          // Which kinds of notification you want (1114 §7): the list and the icon's number as they are now.
+          void this.services.kindsChanged().catch(() => undefined);
           // Only read here (0582): what follows changes things, which the process keeping your settings does.
           if (!this.you?.host) return;
           // A lost identity's place taken on this device (0752): what is yours carried over from it, once.
@@ -1868,7 +1870,7 @@ export class Hub implements HubServed, HubParts {
       });
       if (!wanted) return;
       await askForBackup(repositoryAt(at.dir), wanted);
-      this.hosts.get(at.id)?.host.changes?.told('backups');
+      this.hosts.get(at.id)?.host.linkChanged('backups');
     } catch (e) {
       this.log(`[${at.id}] not backed up as the workspace it came of is: ${(e as Error).message}. Add a backup in Settings`);
     }

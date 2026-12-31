@@ -112,10 +112,19 @@ this device* is on.
    first, with its own buttons, answered by the component that raised it, and Dismiss; "and 1 more" in words, until
    there is a list for it to open (step 3); what is in the bar is not said in the mark too; one of another workspace
    says its name. Deletions held, the history damaged and changes of yours not kept are in it, and files deleted on
-   another device are an event in the list (1113's step 4). Separate copies, a claim of ownership and a backup wanted are in the mark, as the window's own that wait
+   another device are an event in the list (1113's step 4). Separate copies, a claim of ownership and a backup wanted are in the mark
    (*Separate copies*, *Ownership claimed*, *No backup*: my words, the sentence each bar said beneath in the
-   list, with See People or Add a backup…); dismissed in this browser as before, out of the mark, in the list
-   while true. Their bars are gone. Sync trouble that lasts is the core's condition (owner, 2026-12-30): each
+   list, with See People or Add a backup…), raised by the workspace's host as the core's conditions (owner,
+   2026-12-31; they were the window's own at first, each browser's alone): worked out as its devices, people or
+   backups change and as it opens (`core/host/src/copies-said.ts`), so said by the system where Kuraa is not in
+   front, of every workspace open on the device and not the one in the window alone, and dismissed on all your
+   devices at once; their buttons the window's to do, in that workspace, gone to first where it is another. A claim
+   dismissed in People is dismissed in the list, and the other way (one dismissed in a browser before is still
+   hidden in People there). Whatever changes a workspace's devices, people or backups says so to its host by one method
+   (`linkChanged`), which tells the pages and looks at the copies again. The mark
+   says first the window's own, then what is of the workspace open in it, then the rest, so a claim made in the
+   workspace in front is not behind an older thing of none (*Save recovery key +1*). A workspace's host served
+   alone, by no hub (tests), has no list, and says these in People only. Their bars are gone. Sync trouble that lasts is the core's condition (owner, 2026-12-30): each
    time the hub looks at its open workspaces' sync (every ten minutes), trouble seen for an hour is raised as that
    workspace's (`core`, `sync`: *Notes is not syncing*, and the light's line), in the mark, and withdrawn as soon
    as it syncs again. The hour's rule was the Notifications component's; it is the core's now (`syncNotices.ts`),

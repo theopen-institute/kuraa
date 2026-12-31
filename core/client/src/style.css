@@ -506,6 +506,8 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
   position: fixed; right: 16px; bottom: calc(16px + var(--keyboard, 0px)); width: min(420px, 80vw); z-index: 20;
   display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-8); margin: 0; padding: 0; list-style: none; outline: none; pointer-events: none;
 }
+/* Over the window's mark (1114), not on it: what waits stays in sight while something new is said. */
+:root:has(.window-corner) .notice-viewport { bottom: calc(16px + 24px + var(--sp-12) + var(--keyboard, 0px)); }
 .notice-toast {
   pointer-events: auto;
   display: flex; flex-wrap: wrap; gap: var(--sp-8) var(--sp-10); align-items: flex-start; padding: var(--sp-10) var(--sp-12); border-radius: var(--r-8);
@@ -1174,7 +1176,8 @@ button.device-tag:disabled { cursor: progress; }
 
 /* Notes with something to do (an outside edit to open or compare, an update to restart for): the buttons on a
    line below the words, the first at the left and the last (the one to do) at the right. */
-.notice-text { flex: 1; }
+.notice-text { flex: 1; min-width: 0; }
+.notice-detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: var(--sp-2); font-size: var(--fs-12); }
 .notice-actions { display: flex; gap: var(--sp-6); flex: 1 0 100%; justify-content: flex-end; }
 .notice-actions button:first-child:not(:last-child) { margin-right: auto; }
 .notice-actions button { font-size: var(--fs-12); }

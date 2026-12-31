@@ -322,6 +322,8 @@ export interface HostServices {
   readonly drawings: Drawings;
   readonly downloads: Downloads;
   readonly changes: ChangeFeed | null;
+  /** Its devices and people, or its backups, changed: said on the change feed (0622), and what the host itself works out from them looked at again (what is said of its copies, 1114). */
+  linkChanged(what: 'peers' | 'backups'): void;
   readonly budget: DeviceBudget;
   readonly coreServices: Map<string, () => object | null>;
   notice(n: Notice): void;

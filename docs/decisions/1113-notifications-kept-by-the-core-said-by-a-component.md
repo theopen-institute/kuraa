@@ -110,8 +110,18 @@ the two (`comments:field-notes:c_81f2`; of no workspace, `core::update`): a docu
   made of it was forgotten. A condition that says no time is true since this device first raised it, which the list
   remembers past the part that raised it, until its source withdraws it: closed and raised again (the hub restarted,
   the workspace opened again, the component turned off and on) it is the one that was true, dismissed still; withdrawn
-  and true again, another. What another device says it made of something at a time to come (its clock ahead) is
-  taken as made now.
+  and true again, another. An event's time is kept as its maker gave it, even a little ahead of this device's clock (up to ten
+  minutes: clocks apart), and what is made of it is recorded from that time on, so that every device of the person's
+  compares the same two numbers; as first built a time to come was taken as now, each device's own, and a comment
+  from a clock running fast, dismissed on one device, came back on another that worked it out a moment later. Only a
+  time further ahead, of an event or of what another device made of something, is taken as now.
+
+  **Mended after a review (2026-12-31).** Which kinds are wanted is answered at once from the settings last read
+  (`Notices.wants`), read again as they change, when the list and the icon's number are made again; an event of a
+  kind not wanted is not taken into the list at all. The switch of before 1114 counts only where nothing was said
+  for the kind since. A kept notification carries its key as given (`id`) beside its source and workspace, so
+  nobody takes a list key apart. The deletions held are remembered by the list across a start, not asked anew.
+  Tellings of the system go one after another, so *over* never overtakes *said*.
 
   Dismissed on one device, so on all: each device withdraws its system notification of that key as the read state
   reaches it. **Kept in a file of its own in Yours** (0429), so it reaches a device through a server whichever of the
@@ -306,8 +316,8 @@ read state checked in the extension, and other providers than Apple's until ther
    one answer with the document's own bar, and See them… is a dialog of the window's; urgent, so in the bar, with
    See them… and Dismiss as before, and not said of the document open. The rule that comes of it: who knows the
    fact and answers its buttons raises it, a workspace's host or the window, and the person sees one list either
-   way. Separate copies, a claim of ownership and a backup wanted are in the mark, as the window's own
-   (1114's step 2). Sync trouble that has lasted an hour is the core's condition, raised by the hub as it looks
+   way. Separate copies, a claim of ownership and a backup wanted are the workspace's host's, as the
+   core's conditions (1114's step 2): it knows them with no page open, and only their buttons are the window's. Sync trouble that has lasted an hour is the core's condition, raised by the hub as it looks
    (1114's step 2). Your recovery key on this device only is the hub's condition (owner, 2026-12-30), of no
    workspace (`core::recovery`, of the kind that needs you): raised and withdrawn wherever the hub reads who you
    are (at its start, as the window asks, as the key is saved), so dismissed it stays dismissed and the system says

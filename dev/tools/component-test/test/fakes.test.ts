@@ -258,7 +258,7 @@ describe('a page part’s fake context', () => {
   });
 
   it('gives the device’s notifications (kuraa.page.notifications): seen and dismissed as the hub does, those listening told, what was made of them recorded', async () => {
-    const listed = (key: string, nature: 'event' | 'condition', more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'comments', kind: 'comments', nature, importance: 'normal', title: key, at: 1000, ...more });
+    const listed = (key: string, nature: 'event' | 'condition', more: Partial<NotificationListed> = {}): NotificationListed => ({ key, id: key, source: 'comments', kind: 'comments', nature, importance: 'normal', title: key, at: 1000, ...more });
     const fake = fakePageNotifications([listed('c', 'condition'), listed('e', 'event', { unseen: true, about: { path: 'a.md' } }), listed('f', 'event')], { e: 'Field notes' });
     // Given to a part by its point's name, as any service its manifest names.
     expect(fakePageContext({ services: { 'kuraa.page.notifications': fake } }).service(KURAA_PAGE_NOTIFICATIONS).now()).toHaveLength(3);

@@ -30,3 +30,16 @@ export const HUB_NOTIFICATIONS = {
    */
   act: coreRoute({ method: 'POST', path: '/hub/api/notifications/act', body: wire<{ key: string; action: string }>(), reply: wire<NotificationsView>() }),
 };
+
+/**
+ * The keys of what a workspace's host says of its copies in the device's list (1074; 1114 §3), as the core's: that it
+ * goes on as two, and each claim of ownership by its fork. One making, for the host that raises them and the page
+ * that asks whether one was dismissed: a fork's letters where they are a key's, else each as its number.
+ */
+export const COPIES_KEY = 'copies/';
+export const TWO_COPIES_KEY = `${COPIES_KEY}two`;
+export const BACKUP_WANTED_KEY = 'backup';
+export function claimKey(fork: string): string {
+  const safe = /^[A-Za-z0-9._@-]{1,120}$/.test(fork) ? fork : [...fork].map((c) => c.codePointAt(0)!.toString(16)).join('-').slice(0, 150);
+  return `${COPIES_KEY}claim.${safe}`;
+}

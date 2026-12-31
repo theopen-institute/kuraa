@@ -6,8 +6,8 @@ import { folded, freshPaths, grouped, nameOf, partsOf, RECENT_MS, swipedAway, wh
 
 const NOW = Date.UTC(2026, 11, 30, 12);
 const DAY = 24 * 60 * 60 * 1000;
-const event = (key: string, at: number, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: key, at, ...more });
-const condition = (key: string, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', title: key, at: NOW - DAY, ...more });
+const event = (key: string, at: number, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, id: key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: key, at, ...more });
+const condition = (key: string, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, id: key, source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', title: key, at: NOW - DAY, ...more });
 const keys = (gs: { path: string | null; entries: NotificationListed[] }[]) => gs.map((g) => [g.path, ...g.entries.map((n) => n.key)]);
 
 describe('a row swiped away (1114 §6)', () => {

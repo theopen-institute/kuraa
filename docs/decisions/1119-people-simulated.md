@@ -68,6 +68,14 @@ What it found that is Kuraa's:
   `GET /api/peers` failing three times; an identity recovered over a hotspot finding no device, two times of three. *Not
   looked into.*
 
+And a quarter of an hour the morning after, its own mistakes mended, found these, all Kuraa's:
+
+- Words lost for good (two times): typed in a document whose session another device leads, that device just gone, and the
+  document then renamed, or deleted and put back, before the leader had them. *Not mended.*
+- On a touch screen, comments near each other on the page: a tap on one is its neighbour's (two times; 26 taps of the
+  night's 128). *Not mended.*
+- A comment made a moment before its document is deleted, left behind. *Done in [1120](1120-others-comments-go-with-their-document.md).*
+
 What it said that was its own mistake, mended since: a deleted document's comments counted as lost; a device used before
 its page was open again after a quit or a crash; a notice shown twice taken for one that stayed; a search for a comment's
 words; one document's copies said pair by pair. Two devices meeting by words at the café, which lets no UDP through, find

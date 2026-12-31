@@ -93,8 +93,9 @@ export function keepRelayKey(pair: SecretPair | null): void {
  * The process's relay on the DHT node for these bootstrap servers (useDht),
  * started on first use and closed when the last user lets go of it. Rejects if
  * it cannot be started (this network does not allow it); a later call tries again.
+ * Let go of as the app quits, its notices on the DHT are left to expire (0774, 1132).
  */
-export async function useRelay(bootstrap: unknown[] | undefined, o: { port?: number; ephemeral?: boolean } = {}): Promise<{ relay: Relay; release(): Promise<void> }> {
+export async function useRelay(bootstrap: unknown[] | undefined, o: { port?: number; ephemeral?: boolean } = {}): Promise<{ relay: Relay; release(quitting: boolean): Promise<void> }> {
   const id = bootstrap ? JSON.stringify(bootstrap) : 'public';
   let e = shared.get(id);
   if (!e) {
@@ -124,11 +125,12 @@ export async function useRelay(bootstrap: unknown[] | undefined, o: { port?: num
   let released = false;
   return {
     relay,
-    release: async () => {
+    release: async (quitting) => {
       if (released) return;
       released = true;
       if (--entry.users > 0) return;
       if (shared.get(id) === entry) shared.delete(id);
+      if (quitting) return void (await entry.dht.destroy({ force: true }));
       await relay.close();
       await entry.dht.destroy();
     },

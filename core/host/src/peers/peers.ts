@@ -63,6 +63,8 @@ const DATA_ANNOUNCE_MS = 20;
  * once where they hold it, or where none is connected.
  */
 const REACH_MS = 15_000;
+/** How long a host stopping waits for a server connected to it to have what was done last (1132): far less where all is well. */
+const HAND_OVER_MS = 5_000;
 
 export interface PeerOptions {
   /** What this device is called, as its person named it (0332): taken by the workspace as it starts, if it differs. */
@@ -117,6 +119,8 @@ export interface PeerOptions {
   dialThisComputer?: boolean;
   /** Where the device's one key is kept (NodeOptions.deviceKeyFrom, 1040): its hub's. */
   deviceKeyFrom?: string;
+  /** Told as this device reads itself as out of the workspace (NodeOptions.deviceKeyOut, 1135): its hub's. */
+  deviceKeyOut?: (workspace: string) => void;
   /** A server's web side (0170: `https://<domain>`), where its pages published are (0268): said to the members. */
   webOrigin?: string;
   /** false: never serve the public DHT. */
@@ -549,6 +553,7 @@ export class Peers {
       branch: async () => (await this.host.branchName()) ?? 'HEAD',
       log: (m: string) => this.host.log(m),
       merges: this.host.mergeSignature,
+      ...(this.opts.deviceKeyOut ? { deviceKeyOut: this.opts.deviceKeyOut } : {}),
       awaitingHistory: () => !!this.host.awaitingHistory,
       // What it was given of live editing and of components' data: none, none said or read (0601).
       rooms: this.roomsGiven,
@@ -1333,6 +1338,10 @@ export class Peers {
     this.sync.stop();
     this.stopRefs?.();
     this.data?.close();
+    // What was done last, to a server connected now, which is there when the others are not (1132).
+    const from = Date.now();
+    await this.node.handOver(HAND_OVER_MS).catch((e: Error) => this.host.log(`peers: not handed over to a server: ${e.message}`));
+    o.took?.('giving a server its last changes', Date.now() - from);
     // Let fetches under way finish, but not hold closing up for long.
     let timer: NodeJS.Timeout | undefined;
     const since = Date.now();

@@ -7,7 +7,7 @@
 // (0093, 0106). Research's PDFs and images come as files; notes, into a Notes
 // folder, with the project's notes (Scrivener 2's). Its comments become Kuraa's
 // comments on the words they were on (0082), its linked footnotes footnotes in
-// the text. The Trash and snapshots are left, and said so.
+// the text; its inline annotations and footnotes (1134) likewise. The Trash and snapshots are left, and said so.
 //
 //   Scrivener 3: <Project>.scrivx, Files/Data/<UUID>/content.rtf, synopsis.txt, notes.rtf, content.<ext>,
 //                content.comments (comments and linked footnotes)
@@ -19,6 +19,10 @@
 // comments file: Scrivener 2's <Links><CommentsAndFootnotes><Comment ID
 // IsFootnote><RTF>; Scrivener 3's <Comments><Comment ID Footnote Author Date>
 // with the RTF as its text (read leniently: either name, either place).
+//
+// An inline one is in the document's RTF where it stands, between marks that are
+// plain text there: {\Scrv_fn=…\end_Scrv_fn}, {\Scrv_annot \color={…} \text=…\end_Scrv_annot};
+// {\Scrv_ps=…\end_Scrv_ps} is a passage whose formatting Compile keeps.
 import { DOMParser, type Element } from '@xmldom/xmldom';
 import type { ConvertedFile } from '@kuraa-writer/host-kit';
 import { splitHeader as headerOf } from './word.js';
@@ -135,6 +139,62 @@ export function readProjectNotes(xml: string): { id: string; title: string }[] {
   return [...doc.getElementsByTagName('Note')].map((n) => ({ id: n.getAttribute('ID') ?? '', title: text(kid(n, 'Title')) })).filter((n) => n.id);
 }
 
+type Note = { footnote: boolean; body: string; author: string | null; date: string | null };
+
+/** An inline note's marks as pandoc is given them: a character each that no text has, which it passes on as it is. */
+const FOOTNOTE = '\uE000', ANNOTATION = '\uE001', NOTE_END = '\uE002';
+const inRtf = (mark: string) => `{\\uc1\\u${mark.charCodeAt(0) - 0x10000}?}`;
+
+/** A document's RTF with the marks of its inline notes as those characters, and without those of kept formatting. */
+export function markInline(rtf: Uint8Array): Uint8Array {
+  const text = Array.from({ length: Math.ceil(rtf.length / 8192) }, (_, i) => String.fromCharCode(...rtf.subarray(i * 8192, (i + 1) * 8192))).join('');
+  if (!text.includes('Scrv_')) return rtf;
+  const marked = text
+    .replace(/\\\{\\\\Scrv_fn=/g, inRtf(FOOTNOTE))
+    .replace(/\\\{\\\\Scrv_annot(?: *\\\\color=\\\{[^{}\n]*\\\})? *\\\\text=/g, inRtf(ANNOTATION))
+    .replace(/\\\\end_Scrv_(?:fn|annot)\\\}/g, inRtf(NOTE_END))
+    .replace(/\\\{\\\\Scrv_ps=|\\\\end_Scrv_ps\\\}/g, '');
+  return Uint8Array.from(marked, (c) => c.charCodeAt(0));
+}
+
+/** The word an inline annotation comes after, in its paragraph, and what is between them. */
+const WORD_BEFORE = /([\p{L}\p{N}][\p{L}\p{N}'’-]*)([ .,;:!?…"“”‘’*_]*)$/u;
+
+/**
+ * A text's inline notes as linked ones (`anchorNotes`): each taken out, an annotation on the word before it, a footnote
+ * where it stood. One never closed is left as words.
+ */
+export function linkInline(markdown: string, linked: ReadonlyMap<string, Note>): { markdown: string; notes: Map<string, Note> } {
+  const notes = new Map(linked);
+  if (!/[\uE000-\uE002]/.test(markdown)) return { markdown, notes };
+  let out = '';
+  let open: { footnote: boolean; body: string } | null = null;
+  const close = () => {
+    const body = open!.body.replace(LINK, '$1').trim().replace(/\\$/, '').trim();
+    const { footnote } = open!;
+    open = null;
+    if (!body) return;
+    const id = `inline-${notes.size + 1}`;
+    notes.set(id, { footnote, body, author: null, date: null });
+    if (footnote) out += `[](scrivcmt://${id})`;
+    else out = out.replace(WORD_BEFORE, (_, word: string, rest: string) => `[${word}](scrivcmt://${id})${rest}`);
+  };
+  for (const piece of markdown.split(/([\uE000-\uE002])/)) {
+    if (piece === FOOTNOTE || piece === ANNOTATION) {
+      if (open) close();
+      open = { footnote: piece === FOOTNOTE, body: '' };
+    } else if (piece === NOTE_END) {
+      if (open) close();
+    } else if (open) (open as { body: string }).body += piece;
+    else out += / $/.test(out) ? piece.replace(/^ /, '') : piece;
+  }
+  if (open) out += (open as { body: string }).body;
+  return { markdown: out.replace(/\n{3,}/g, '\n\n').trim(), notes };
+}
+
+/** An anchor: a link to a note, on the words it is about. */
+const LINK = /\[((?:[^\]\\]|\\.)*)\]\(scrivcmt:\/\/([^)\s]*)\)(\{[^}]*\})?/g;
+
 /** A converted note's text, for a comment (as it is) or a footnote (its paragraphs after the first indented). */
 const footnoteText = (md: string) => md.split('\n').map((l, i) => (i === 0 || !l ? l : `    ${l}`)).join('\n');
 
@@ -144,10 +204,9 @@ const footnoteText = (md: string) => md.split('\n').map((l, i) => (i === 0 || !l
  * them); a footnote's, its words and a footnote ([^s1]) defined at the end.
  * Notes whose anchor is not in the text are comments on the whole document.
  */
-export function anchorNotes(markdown: string, notes: Map<string, { footnote: boolean; body: string; author: string | null; date: string | null }>): { text: string; comments: ImportedComment[] } {
+export function anchorNotes(markdown: string, notes: ReadonlyMap<string, Note>): { text: string; comments: ImportedComment[] } {
   const comments: ImportedComment[] = [];
   const footnotes: string[] = [];
-  const LINK = /\[((?:[^\]\\]|\\.)*)\]\(scrivcmt:\/\/([^)\s]*)\)(\{[^}]*\})?/g;
   const idOf = (raw: string) => raw.replace(/\/+$/, '');
   // A note's anchor may come as several links, where its words change formatting: each note's last, for its footnote's place.
   const lastOf = new Map<string, number>();
@@ -239,8 +298,8 @@ export async function planScrivener(project: ScrivenerProject, name: string, fil
       }
       if (inTrash) continue;
       const f = itemFiles(it.id, has, all);
-      if (f.text) want(f.text, files.get(f.text));
-      if (f.notes) want(f.notes, files.get(f.notes));
+      if (f.text) want(f.text, markInline(files.get(f.text)!));
+      if (f.notes) want(f.notes, markInline(files.get(f.notes)!));
       if (f.comments) {
         const list = readNotes(new TextDecoder().decode(files.get(f.comments)));
         notesOf.set(it.id, list);
@@ -278,7 +337,8 @@ export async function planScrivener(project: ScrivenerProject, name: string, fil
     const list = notesOf.get(it.id) ?? [];
     const byId = new Map(list.map((n) => [n.id, { footnote: n.footnote, author: n.author, date: n.date, body: converted.get(`${f.comments}#${n.id}`)?.body ?? '' }]));
     if (!c && !byId.size) return undefined;
-    const anchored = anchorNotes(c?.body ?? '', byId);
+    const inline = linkInline(c?.body ?? '', byId);
+    const anchored = anchorNotes(inline.markdown, inline.notes);
     return { body: anchored.text, media: c?.media ?? [], comments: anchored.comments };
   };
   const plan = (it: ScrivenerItem): Planned | null => {
@@ -286,7 +346,12 @@ export async function planScrivener(project: ScrivenerProject, name: string, fil
     const content = contentOf(it, f);
     const title = it.title || 'Untitled';
     const details = { synopsis: decode(f.synopsis), label: it.label ?? undefined, status: it.status ?? undefined, keywords: it.keywords };
-    if (f.notes && converted.get(f.notes)?.body) notes.push({ kind: 'document', title, body: converted.get(f.notes)!.body, media: converted.get(f.notes)!.media });
+    const own = f.notes ? converted.get(f.notes) : undefined;
+    if (own?.body) {
+      const inline = linkInline(own.body, new Map());
+      const { text: body, comments } = anchorNotes(inline.markdown, inline.notes);
+      notes.push({ kind: 'document', title, body, media: own.media, comments });
+    }
     if (FOLDERS.has(it.type) || it.children.length) {
       const folder: PlannedFolder = { kind: 'folder', title, items: [], ...(it.include ? {} : { leftOut: true }) };
       // Its own text first, without a title of its own: the folder's name is its heading.

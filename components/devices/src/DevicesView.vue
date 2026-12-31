@@ -5,7 +5,7 @@
 // the workspace). Looked at again when the device syncs, when a pairing
 // changes, and when asked. While the person allows changing the device from
 // Kuraa (0390), a folder can be made at its top or in any folder, and a folder or
-// a document moved to its trash, asked first, never deleted for good; and PDFs
+// a document renamed, moved to another folder (1134) or to its trash, asked first, never deleted for good, and put back from there; and PDFs
 // and EPUBs of the computer dropped on a folder, or on the device's name for its
 // top, are added there (0720). The person's (0429): the filter, the folders open and how far down are kept for
 // them, whichever workspace is open, and the view drawn again on a switch starts
@@ -283,6 +283,57 @@ async function toTrash(d: DeviceOverview, e: DeviceLibraryEntry) {
   }
 }
 
+/** Something changed on the device (1134), its library then listed again. */
+async function change(device: string, how: (s: DeviceService) => Promise<unknown>) {
+  if (!devices || busy.value.has(device)) return;
+  setBusy(device, true);
+  try {
+    await how(devices);
+    await loadLibrary(device);
+  } catch (err) {
+    props.ctx.notify(err instanceof Error ? err.message : String(err), 'warn');
+  } finally {
+    setBusy(device, false);
+  }
+}
+
+/** Renamed on the device, or moved to another of its folders (1134): from a row's menu. */
+function more(d: DeviceOverview, e: DeviceLibraryEntry, ev: MouseEvent) {
+  const at = ev.currentTarget as HTMLElement;
+  void props.ctx.window.menu(at, [
+    { label: S.rename, testid: 'devices-rename', run: () => void rename(d, e) },
+    { label: S.moveTo, testid: 'devices-move', run: () => void moveTo(d, e, at) },
+  ]);
+}
+
+async function rename(d: DeviceOverview, e: DeviceLibraryEntry) {
+  const name = (await props.ctx.window.ask(S.renameAsk(e.name), e.name, S.renameOk))?.trim();
+  if (name && name !== e.name) await change(d.id, (s) => s.rename(d.id, e.id, name));
+}
+
+/** The folder chosen among the device's, each by its path, all but itself and those in it; its own checked. */
+async function moveTo(d: DeviceOverview, e: DeviceLibraryEntry, at: HTMLElement) {
+  const folders = (libraries.value.get(d.id)?.entries ?? []).filter((x) => x.folder);
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  /** The folder and those it is in, from the top. */
+  const line = (f: DeviceLibraryEntry) => {
+    const up: DeviceLibraryEntry[] = [];
+    for (let x: DeviceLibraryEntry | undefined = f, n = 0; x && n < 64; x = byId.get(x.parent), n++) up.unshift(x);
+    return up;
+  };
+  const places = folders.map(line).filter((up) => !up.some((x) => x.id === e.id))
+    .map((up) => ({ value: up.at(-1)!.id, label: up.map((x) => x.name).join(' / ') }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+  const chosen = await props.ctx.window.choose(
+    [{ value: '', label: S.top(d.label) }, ...places].map((p) => ({ ...p, checked: p.value === e.parent, disabled: p.value === e.parent })),
+    { at },
+  );
+  if (chosen !== null) await change(d.id, (s) => s.move(d.id, [e.id], chosen));
+}
+
+/** What is in the device's trash, where it can be put back from here (1134); none while the names are filtered. */
+const inTrash = (device: string) => (filter.value.trim() ? [] : [...(libraries.value.get(device)?.trashed ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })));
+
 // Files of the computer dropped on a folder, or on the device's name for its top (0720), or chosen for it by its Add
 // files button: PDFs and EPUBs added there,
 // one after another, while changing the device from here is on. What it would not take is said, never sent.
@@ -445,12 +496,30 @@ const pairNote = computed(() => {
                   <button v-if="r.e.folder && linkedAt(d.id, r.e.id)" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.unlinkFolderTitle(linkedAt(d.id, r.e.id)!)" :aria-label="S.unlinkFolderTitle(linkedAt(d.id, r.e.id)!)" data-testid="devices-unlink-folder" @click="unlinkFolder(d, linkedAt(d.id, r.e.id)!)">{{ S.unlinkFolder }}</button>
                   <button v-if="r.e.folder && libraries.get(d.id)?.adds" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.addFilesTo(r.e.name)" :aria-label="S.addFilesTo(r.e.name)" data-testid="devices-add-files-in" @click="chooseFiles(d, r.e)"><AddFilesIcon /></button>
                   <button v-if="r.e.folder && libraries.get(d.id)?.changes" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.newFolderIn(r.e.name)" :aria-label="S.newFolderIn(r.e.name)" data-testid="devices-new-folder-in" @click="newFolder(d, r.e)">＋</button>
+                  <button v-if="libraries.get(d.id)?.moves" type="button" class="devices-row-action" aria-haspopup="menu" :disabled="busy.has(d.id)" :title="S.more(r.e.name)" :aria-label="S.more(r.e.name)" data-testid="devices-more" @click="more(d, r.e, $event)">⋯</button>
                   <button v-if="libraries.get(d.id)?.changes" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.trashTitle(d.label)" :aria-label="`${S.trash}: ${r.e.name}`" data-testid="devices-trash" @click="toTrash(d, r.e)">
                     <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5M6.8 7v4M9.2 7v4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </button>
                 </span>
               </li>
               <li v-if="!rowsOf(d.id).length" class="devices-note">{{ filter.trim() ? S.nothingFound : S.empty }}</li>
+              <!-- The device's trash, last (1134): what was put in it, each put back from here. -->
+              <template v-if="inTrash(d.id).length">
+                <li role="treeitem" class="devices-tree-item" :aria-expanded="expanded.has(`${d.id}:trash`)" data-testid="devices-trashed">
+                  <button type="button" class="devices-tree-row" :style="{ paddingLeft: '4px' }" @click="toggle(d.id, 'trash')">
+                    <span class="devices-caret" :class="{ 'devices-open': expanded.has(`${d.id}:trash`) }" aria-hidden="true">›</span>
+                    <span class="devices-row-name devices-muted">{{ S.trashed }}</span>
+                  </button>
+                </li>
+                <template v-if="expanded.has(`${d.id}:trash`)">
+                  <li v-for="e in inTrash(d.id)" :key="e.id" role="treeitem" class="devices-tree-item" :data-testid="`devices-trashed:${e.name}`">
+                    <span class="devices-tree-row" :style="{ paddingLeft: '28px' }"><span class="devices-row-name devices-muted">{{ e.name }}</span></span>
+                    <span class="devices-row-actions">
+                      <button type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.restoreTitle(d.label)" data-testid="devices-restore" @click="change(d.id, (s) => s.restore(d.id, [e.id]))">{{ S.restore }}</button>
+                    </span>
+                  </li>
+                </template>
+              </template>
             </ul>
             <p v-if="changesOff.has(d.id)" class="devices-note" data-testid="devices-changes-off">{{ S.changesOff(d.label) }}</p>
           </template>

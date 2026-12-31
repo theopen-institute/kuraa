@@ -10,7 +10,7 @@
 import type { EditorContext, FormatEditor, FormatMenuCommand, HelpItem, NodeLook } from '@kuraa-writer/prosemirror-kit';
 import { smartPunctuation } from './smartPunctuation.js';
 import type { Attrs, Mark, MarkType, NodeType, Schema } from 'prosemirror-model';
-import { Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state';
+import { Plugin, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import { findWrapping } from 'prosemirror-transform';
 import { chainCommands, createParagraphNear, exitCode, lift, liftEmptyBlock, newlineInCode, setBlockType, splitBlock, toggleMark, wrapIn } from 'prosemirror-commands';
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list';
@@ -20,6 +20,7 @@ import { footnotes } from './notes.js';
 import { cursorInOwnVersion, nextConflict } from './conflicts.js';
 import { columnBackspace, columnDelete, columnsOnEnter, columnsPlugin, divViews } from './columns.js';
 import { citationPlugins, citationRules, citationViews } from './citations.js';
+import { fenceKindsPlugin } from './fences.js';
 import { imagePlacement, imagePlugins, imageRules, imageViews, insertFile } from './images.js';
 import { imageCopy } from './imageCopy.js';
 import { insertTable, tableEnter, tableKeys, tablePlugins } from './tables.js';
@@ -200,17 +201,21 @@ function fenceBlock(info: string, schema: Schema, ext: PandocEditorExtension): {
   return ext.fence?.(info, schema) ?? { type: schema.nodes.code_block!, attrs: { info } };
 }
 
+/** The block of a fence in place of the line it is typed on, the cursor in it. */
+function fenceMade(state: EditorState, info: string, ext: PandocEditorExtension): Transaction {
+  const { $from } = state.selection;
+  const { type, attrs } = fenceBlock(info, state.schema, ext);
+  const tr = state.tr.replaceWith($from.before(), $from.after(), type.create(attrs));
+  return tr.setSelection(TextSelection.create(tr.doc, $from.before() + 1));
+}
+
 /** Enter on a line that is just a fence starts a code block (or what the extension makes of it). */
 const fenceOnEnter = (schema: Schema, ext: PandocEditorExtension): Command => (state, dispatch) => {
   const { $from, empty } = state.selection;
   if (!empty || $from.parent.type !== schema.nodes.paragraph || $from.parentOffset !== $from.parent.content.size) return false;
   const fence = /^```\s*(\{[^}]*\}|[^`\s{]*)\s*$/.exec($from.parent.textContent);
   if (!fence) return false;
-  const { type, attrs } = fenceBlock(fence[1]!, schema, ext);
-  if (dispatch) {
-    const tr = state.tr.replaceWith($from.before(), $from.after(), type.create(attrs));
-    dispatch(tr.setSelection(TextSelection.create(tr.doc, $from.before() + 1)).scrollIntoView());
-  }
+  dispatch?.(fenceMade(state, fence[1]!, ext).scrollIntoView());
   return true;
 };
 
@@ -436,6 +441,8 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
       return [
         pandocDoc(),
         ...citationPlugins(ctx),
+        // The kinds of block a fence may be, offered as it is typed (1134).
+        ...fenceKindsPlugin(ctx, (language) => !!ext.chunkFor?.(language, schema), (state, info) => fenceMade(state, info, ext)),
         inputRules({ rules: [...(ext.rules?.(schema) ?? []), ...notes.rules, ...imageRules(schema), ...citationRules(schema), ...markdownRules(schema, ext)] }),
         keymap(keys),
         ...tablePlugins(ctx),

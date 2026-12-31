@@ -59,7 +59,7 @@ describe('your settings, taken by your computers only from you (0673)', () => {
     const after = changeYou(before, { color: '#30a46c', shortcuts: { 'core:settings': 'Mod-,' } }, 2000);
     // As the server device builds it (youStore presentSigned): the hashes of what changed, signed by the browser's key.
     const e = readEntries(after);
-    const names = ['color', 'shortcuts'];
+    const names = ['color', 'item:shortcuts:core%3Asettings'];
     const hashes = names.map((n) => settingHash(n, e[n]!)!);
     const sig = crypto.sign(saidMessage(hex(browser), hashes), browser.secretKey).toString('hex');
     for (const n of names) e[n] = { ...e[n]!, by: hex(browser), sig, batch: hashes };

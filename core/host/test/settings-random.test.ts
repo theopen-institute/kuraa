@@ -1,9 +1,9 @@
 // What must always hold of your settings, played on random histories of a person's devices (settingsSim.ts):
 // R1. A device shows what was just set on it.
 // R2. Once every device has met, all show the same settings.
-// R3. What was set last at a place stands: a change gives way only to one made by someone who had it, or apart from it.
+// R3. What was set last at a place stands: a change gives way only to one made by someone who had it, or apart from it at
+//     the same place, one item of a list being a place of its own (1134).
 // R4. The devices come to rest: nothing is written back and forth.
-// Not held yet (1110), counted and not failed on: R3 for one place of a list set apart from another of it.
 // KURAA_TRIAL_RUNS histories of KURAA_TRIAL_STEPS steps from KURAA_TRIAL_SEED; KURAA_TRIAL_OUT, a file for the counts.
 import { appendFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -58,7 +58,7 @@ function history(seed: number, mix: Mix) {
   const at = w.settle();
   const canon = at.map((d) => { const s = d.read() as Record<string, unknown>; return JSON.stringify(Object.keys(s).sort().map((k) => [k, s[k]])); });
   if (new Set(canon).size > 1) bad.push(`R2 ${at.map((d, i) => `${d.name}: ${canon[i]}`).join('  |  ')}`);
-  for (const l of lostIn(w, at[0]!.read())) bad.push(`R3 (${l.kind}) ${l.place}: set to ${l.want.map((x) => `${JSON.stringify(x.value)} on ${x.by.name}`).join(', ')}; shows ${JSON.stringify(l.shows)}`);
+  for (const l of lostIn(w, at[0]!.read())) bad.push(`R3 ${l.place}: set to ${l.want.map((x) => `${JSON.stringify(x.value)} on ${x.by.name}`).join(', ')}; shows ${JSON.stringify(l.shows)}`);
   if (w.log.includes('NEVER AT REST')) bad.push('R4 never at rest');
   return { bad, log: w.log };
 }
@@ -75,7 +75,7 @@ describe.each<[string, Mix]>([
     const first = new Map<string, string>();
     for (let s = SEED; s < SEED + RUNS; s++) {
       const { bad, log } = history(s, mix);
-      for (const k of new Set(bad.map((b) => b.replace(/^(R\d(?: \([^)]*\))?).*/s, '$1')))) {
+      for (const k of new Set(bad.map((b) => b.slice(0, 2)))) {
         count.set(k, (count.get(k) ?? 0) + 1);
         const text = `seed ${s}: ${bad.filter((b) => b.startsWith(k)).join('\n    ')}\n    ${log.join('; ')}`;
         if (!first.has(k) || text.length < first.get(k)!.length) first.set(k, text);
@@ -83,6 +83,6 @@ describe.each<[string, Mix]>([
     }
     out(`== ${name}: ${RUNS} histories; ${[...count].map(([k, n]) => `${k} in ${n}`).join('; ') || 'all hold'}`);
     for (const [k, t] of first) out(`  ${k}, shortest: ${t}`);
-    expect([...count].filter(([k]) => k !== 'R3 (beside another in its list)')).toEqual([]);
+    expect([...count]).toEqual([]);
   });
 });

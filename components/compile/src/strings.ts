@@ -55,6 +55,9 @@ export const S = {
   empty: 'No documents in it yet.',
   inBook: 'In the book',
   outWithFolder: 'Left out with the folder it is in',
+  /** Only documents of the statuses ticked (1134). */
+  onlyStatus: 'Only with status',
+  outByStatus: 'Left out by its status',
   heading: 'Heading',
   headingTitle: 'Its name is a heading',
   titles: 'Titles',

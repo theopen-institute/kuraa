@@ -12,6 +12,7 @@ const FolderCompile = z.object({
   target: z.number().nullable(),
   format: z.enum(FORMATS).nullable(),
   exclude: z.array(z.string()),
+  statuses: z.array(z.string()),
   frontMatter: z.array(z.string()),
   titles: z.boolean(),
   subtitle: z.string().nullable(),
@@ -37,6 +38,7 @@ const BookContent = z.object({
   title: z.string(),
   depth: z.number(),
   words: z.number().optional(),
+  status: z.string().optional(),
 });
 
 const Folder = z.object({ folder: z.string() });
@@ -84,6 +86,7 @@ const Settings = z.object({
   chapterLine: z.boolean().optional(),
   figuresByChapter: z.boolean().optional(),
   parts: z.boolean().optional(),
+  statuses: z.array(z.string()).optional(),
   separator: z.string().nullable().optional(),
   style: z.string().nullable().optional(),
   referenceDoc: z.string().nullable().optional(),

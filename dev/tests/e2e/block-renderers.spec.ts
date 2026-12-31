@@ -160,6 +160,21 @@ test('a plain block’s cue to its kind: a misspelt kind put right, R shown made
     await expect(editor.locator('.editor-code-drawing svg')).toContainText('Start', { timeout: 20_000 });
     await expect.poll(() => readFileSync(join(w.path, 'notes.md'), 'utf8'), { timeout: 10_000 }).toContain('```mermaid\n');
 
+    // A fence as it is typed (1134): the kinds drawn offered after ```; a letter more, the languages too. Enter with none
+    // chosen makes the block of what was typed; an arrow and Enter, or Tab, the one offered.
+    await editor.locator('h1', { hasText: 'Notes' }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('```');
+    const kinds = page.getByTestId('fence-kinds');
+    await expect(kinds.getByTestId('fence-kind:mermaid')).toContainText('Diagram');
+    await page.keyboard.type('py');
+    await expect(kinds.getByTestId('fence-kind:python')).toBeVisible();
+    await expect(kinds.getByTestId('fence-kind:mermaid')).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    await expect(kinds).toBeHidden();
+    await expect.poll(() => readFileSync(join(w.path, 'notes.md'), 'utf8'), { timeout: 10_000 }).toContain('```python\n');
+
     await page.getByTestId('file:analysis.Rmd').click();
     const shown = editor.locator('.editor-code-node').nth(0);
     const numbered = editor.locator('.editor-code-node').nth(1);
@@ -173,6 +188,16 @@ test('a plain block’s cue to its kind: a misspelt kind put right, R shown made
     await expect(editor.locator('.editor-code-node-code_chunk .cm-content')).toContainText('x <- 1');
     await expect(editor.locator('.editor-code-node-code_chunk [data-testid="code-cue"]')).toHaveCount(0);
     await expect.poll(() => readFileSync(join(w.path, 'analysis.Rmd'), 'utf8'), { timeout: 10_000 }).toContain('```{r}\nx <- 1\n```');
+
+    // Here the chunks that run are offered first (1134).
+    await editor.locator('h1', { hasText: 'Analysis' }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('```');
+    await expect(kinds.getByTestId('fence-kind:{r}')).toContainText('Runs');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(editor.locator('.editor-code-node-code_chunk')).toHaveCount(2);
   } finally {
     await hub.close();
   }

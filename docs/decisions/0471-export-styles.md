@@ -4,6 +4,10 @@ area: render
 ---
 # 0471 · Export styles: how a document looks to its readers, in every format
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-07): *"Pandoc styling. We need a way to define styling choices for pandoc outputs of all
 > types. How should Kuraa handle this?"* Then: *"Users should have the option to chose among multiple styles, and
 > styles should also be sharable. […] Are kuraa components the right "unit" for sharing themes and export styles? Or
@@ -289,7 +293,7 @@ Tried by hand as well as tested: the file opened in LibreOffice is A5, in the st
 ## Not decided here
 
 - Whether an export with no style keeps pandoc's look or takes a Kuraa look of its own (IBM Plex): it keeps pandoc's
-  until the owner says otherwise; the starting styles (step 3) offer Kuraa's.
+  until the owner says otherwise; the starting styles (step 3) offer Kuraa's. *Decided against: [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md), it keeps pandoc's.*
 - Kuraa's bundled faces in a PDF: they are WOFF2 split by script, which Typst cannot read; a PDF takes them once they
   are fetched as OpenType, as Typst's own fonts are (0135).
 - R Markdown, rendered by R's own script (0041): styles reach it later.

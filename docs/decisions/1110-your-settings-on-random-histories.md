@@ -5,6 +5,10 @@ changes: [0752, 1093]
 ---
 # 1110 · Your settings on random histories, and what does not hold
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).
+<!-- /made -->
+
 **Status: audit asked for by the owner (2026-12-30), and the first three of its mends ("Yes, build the first three
 fixes"): built.** The fourth waits for the owner.
 
@@ -82,7 +86,7 @@ No new design: the file, its place in a workspace of yours and its sealed chain 
 
 - Each item of a list dated apart, as each of a component's settings is since 0379 (1): shortcuts, switches, formats,
   names of keys, what is set otherwise in a workspace. It changes the form of the file: a Kuraa from before reads such a
-  list as it last was whole. Worth that, or a known limit?
+  list as it last was whole. Worth that, or a known limit? *Done in [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).*
 
 ## Later
 

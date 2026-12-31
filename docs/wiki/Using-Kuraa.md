@@ -89,7 +89,8 @@ and on a server, **All licences**: the licence of everything it carries, in full
 ## Writing
 
 Type markdown (`**bold**`, `## `, ```` ```{r} ````, `[text](url)` and so on) and it is formatted as you type;
-Backspace straight afterwards undoes the conversion. The full list is in
+Backspace straight afterwards undoes the conversion. After ```` ``` ```` the diagrams and the chunks that run here are offered,
+and with a letter more the languages: Tab takes the first, the arrows another ([1134](../decisions/1134-ten-more-open-questions-lists-chapters-and-openings.md)). The full list is in
 [decision 0008](../decisions/0008-markdown-cues.md). To write the markdown itself, set **Open documents as** to
 **Markdown source** in Settings › Editor ([1019](../decisions/1019-documents-open-as-formatted-text-or-source.md)). Or use the **formatting bar** over the text, shown at first,
 each button's keys in its tooltip, and hidden or shown again from the document's ⋯ menu
@@ -97,7 +98,7 @@ each button's keys in its tooltip, and hidden or shown again from the document's
 move the pointer, select text or leave the text; **Fade the formatting bar while you type**, in Settings › Editor,
 turns that off ([decision 0525](../decisions/0525-a-quiet-formatting-bar.md)). Right-click the text for
 its menu: the spelling of the word (in the desktop app), **Cut**, **Copy** and **Paste**, then what can be done with
-the text selected (**Comment**, **Inline**, **Code**, **Read from here**), and in a table its rows and columns; hold ⇧
+the text selected (**Comment**, **Inline**, **Code**, **Read from here**), **Split here** (what follows goes into a new document, [1134](../decisions/1134-ten-more-open-questions-lists-chapters-and-openings.md)), and in a table its rows and columns; hold ⇧
 for the browser's own menu. With text selected, a ＋ bubble in the margin beside it comments on it too (⌥⌘M). On a
 touch screen what can be done with a selection is in the bar at the foot, and there is no ＋ bubble
 ([decision 0791](../decisions/0791-the-texts-right-click-menu.md), [decision 0987](../decisions/0987-codes-on-a-phone-as-comments-are.md)).
@@ -211,8 +212,8 @@ no longer part of it (its notebook stays linked on its own). The folder's row sa
 only the computer you linked it on keeps it in step, and the same for a notebook linked alone; your others, and anyone
 else's, leave it to that one ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md), [0967](../decisions/0967-a-link-kept-by-the-computer-it-was-made-on.md)). PDFs and EPUBs dragged from your
 computer onto a folder of the tablet there, or onto its name for the top, are added in that folder, named by their files
-([decision 0720](../decisions/0720-files-dropped-on-a-tablets-folder.md)); **Add files…** on either chooses them instead. Changing the tablet from Kuraa (writing on its pages, making
-folders, adding files, moving things to its trash, changing a linked folder) is off until you switch it on in Settings › Connections, under *Tablets*. In a browser signed in to a server, you pair it in
+([decision 0720](../decisions/0720-files-dropped-on-a-tablets-folder.md)); **Add files…** on either chooses them instead. **⋯** on a row there renames it or moves it to another folder, and **Trash**, last, lists what is in the tablet's trash, each with **Put back** ([1134](../decisions/1134-ten-more-open-questions-lists-chapters-and-openings.md)). Changing the tablet from Kuraa (writing on its pages, making
+folders, adding files, renaming and moving things, its trash, changing a linked folder) is off until you switch it on in Settings › Connections, under *Tablets*. In a browser signed in to a server, you pair it in
 your server device there, the pairing kept on the server, which can read it (a server's owner can turn this
 off, setting the reMarkable **Always off** for the people using it ([0950](../decisions/0950-who-uses-a-server-from-a-browser.md)); [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
 
@@ -291,7 +292,7 @@ that have none at first, such as **Close this pane**), every component's command
 (Bold, the headings, lists). Click a shortcut and press the keys you want; Backspace leaves it with none, Esc keeps it
 as it was. Keys something else has are offered to you to take from it. Keys kept for editing (copy, paste, undo), for
 the browser or for a workspace's key are refused, saying why. ↺ puts one back, **Put every shortcut back** all of them.
-Your shortcuts are a setting of yours, so they follow you to your other devices. Safari keeps ⌘, for its own Settings
+Your shortcuts are a setting of yours, so they follow you to your other devices; shortcuts changed on two of them while apart are both kept ([1134](../decisions/1134-ten-more-open-questions-lists-chapters-and-openings.md)). Safari keeps ⌘, for its own Settings
 before the page sees it, so in Safari Kuraa's Settings are ⌥⌘, (the desktop app has ⌘, as well)
 ([decision 0526](../decisions/0526-your-shortcuts.md)).
 
@@ -458,7 +459,7 @@ the order does not name is shown first, by name ([0306](../decisions/0306-whats-
 **Sort by name** on the folder's menu forgets the order. **Export…** on any folder's
 menu (or the top level's: ▾ at the view's name, after **Import…**) makes one book of its folders and documents, in that order (Word, PDF, HTML or EPUB, rendered as documents are,
 where code runs): folders' names and documents' titles become headings, one level deeper for each folder
-down ([0529](../decisions/0529-compile-is-export.md)). It opens as a dialog over the page, closed once the book is made ([0816](../decisions/0816-export-is-a-dialog.md)): the book's settings at the left, and at the right the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. Tick a document's **Front matter** (a dedication, an epigraph) to put it after the title page and before the contents, on a page of its own, without its title ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)). The book has a subtitle and author for its title page, a table of contents, lists of its numbered figures and tables, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …; chapters' numbers in words, *Chapter One*, or on a line of their own above the title; with either, **Figures numbered by chapter**, *Figure 2.3*, tables and equations too), **Top folders as parts** (*Part I*, *Part II*, each on a page of its own, the chapters numbered on through them, [1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
+down ([0529](../decisions/0529-compile-is-export.md)). It opens as a dialog over the page, closed once the book is made ([0816](../decisions/0816-export-is-a-dialog.md)): the book's settings at the left, and at the right the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. Tick a document's **Front matter** (a dedication, an epigraph) to put it after the title page and before the contents, on a page of its own, without its title ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)). Under **Only with status**, tick the statuses to keep to (*Final draft*, say): documents with another, or none, are left out ([1134](../decisions/1134-ten-more-open-questions-lists-chapters-and-openings.md)). The book has a subtitle and author for its title page, a table of contents, lists of its numbered figures and tables, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …; chapters' numbers in words, *Chapter One*, or on a line of their own above the title; with either, **Figures numbered by chapter**, *Figure 2.3*, tables and equations too), **Top folders as parts** (*Part I*, *Part II*, each on a page of its own, the chapters numbered on through them, [1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
 a `.kuraa-compile.yml` in each folder ([0093](../decisions/0093-order-and-compile-over-folders.md), [0106](../decisions/0106-a-books-own-settings-and-epub.md)).
 A Word book can carry its documents' comments: choose **Comments**, *Everyone's* or *Only yours* (asked each time, not kept), and those
 on them are Word's own, each on its words in its own document; one whose words are not in the book (its document left
@@ -480,7 +481,7 @@ comments** saves a document as Word with its comments and their replies as Word'
 ([0216](../decisions/0216-comments-exported-to-word.md)), and a book's Export its documents' ([0999](../decisions/0999-a-books-comments-in-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
 label, status and keywords, what goes in its book and its title, author and target for its book, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
-words they were on) and its linked footnotes as footnotes ([0116](../decisions/0116-importing.md)).
+words they were on; those written in the line, on the word before them) and its footnotes, linked or in the line, as footnotes ([0116](../decisions/0116-importing.md), [1134](../decisions/1134-ten-more-open-questions-lists-chapters-and-openings.md)).
 A Notion export (as HTML, or Markdown & CSV; its .zip or its folder) gets its pages as documents, a page with
 pages in it as a folder with its own text, each database as a document set whose columns are its
 properties (their kinds guessed from a Markdown & CSV export's values), the links between its pages kept, and a page's emoji its document's icon ([0194](../decisions/0194-importing-from-notion.md), [0200](../decisions/0200-notion-markdown-and-csv.md)).
@@ -576,7 +577,7 @@ A document can have **documents in it**, and a folder a text of its own: both ar
 `index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; a folder's Export
 heads the folder by that title, its text first. **New document inside** (a document's menu in the file tree) and
 dropping a document onto another's row put documents in it; **New document after…** puts one just below it ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)); **Add text to this folder** gives a folder its text. **Split
-at cursor** (⌥⇧⌘K) puts what follows the cursor in a new document after this one, titled by a selection or the heading
+at cursor** (⌥⇧⌘K, or **Split here** in the text's right-click menu) puts what follows the cursor in a new document after this one, titled by a selection or the heading
 it begins with, its footnotes, label, status and keywords with it, and copies of the pictures it uses; **Merge with next document** (a document's menu in the
 file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
 deletes it, and one Undo there gives both back ([1109](../decisions/1109-ten-more-open-questions-answered.md)); several documents chosen in the file
@@ -825,8 +826,8 @@ A line's name opens its own page. **Field**: New observation, the line's next st
 calendar of the observations, each on the day it was observed (its `khaani-date`, at its time of day where it says one):
 a **Month** (a day's first three, and *N more…*) or a **Week** (each day's in full, with where it was observed); ‹ and ›
 go a month or a week back or on, **Today** back to now, a day's number shows its week, and **＋** on a day (on a touch
-screen, in the week) makes an observation of that day by its title
-([0604](../decisions/0604-observations-by-day-and-a-field-memo-copied.md), [1108](../decisions/1108-ten-open-questions-answered.md)); under it **By day**, every observation as
+screen, in the week) makes an observation of that day by its title. Under a day's observations, fainter, are the field memos written from them
+([0604](../decisions/0604-observations-by-day-and-a-field-memo-copied.md), [1108](../decisions/1108-ten-open-questions-answered.md), [1134](../decisions/1134-ten-more-open-questions-lists-chapters-and-openings.md)); under it **By day**, every observation as
 the dashboard lists them, with where it was observed and **＋ field memo** where none is written from it. **Reading**:
 New reading response, the line's next steps, every reading response with what it reads and its literature memos (＋
 literature memo where none). **Concepts**: the line's next steps, the project's codes beside every concept map, with

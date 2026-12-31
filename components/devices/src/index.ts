@@ -45,7 +45,7 @@ import { join } from 'node:path';
 import { routeError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
 import { companionFolder, contribute, defineHost, OUTSIDE_LINKS, RENDERED_SERVICE, type RenderedService, type RouteCall } from '@kuraa-writer/host-kit';
 import { DEVICE_CONNECTIONS, type DeviceConnections, type PageEdit } from './contract.js';
-import { CAPTURES, DOCUMENT, EDIT, FOLDER_LINK, FOLDER_LINKS, FOLDER_UNLINK, LIBRARY, LIBRARY_FILE, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, SEND, TAKE } from './routes.js';
+import { CAPTURES, DOCUMENT, EDIT, FOLDER_LINK, FOLDER_LINKS, FOLDER_UNLINK, LIBRARY, LIBRARY_FILE, LIBRARY_FOLDER, LIBRARY_MOVE, LIBRARY_RENAME, LIBRARY_RESTORE, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, SEND, TAKE } from './routes.js';
 import { addedName, fileFormat } from './added-file.js';
 import { served as servedAs } from './served.js';
 import { SentMarks } from './marks.js';
@@ -276,7 +276,10 @@ export const devicesFeature = defineHost({
           for (const key of (await books.linksByNotebook()).keys()) if (key.startsWith(`${query.device}:`)) linked.push(key.slice(query.device.length + 1));
           // Its folders linked whole here (0465), and where, so that the view says so beside each.
           const folders = (await linkedFolders.views()).filter((l) => l.device.id === query.device).map((l) => ({ id: l.folder, path: l.path }));
-          return { ...listed, changes: !!(library.makeFolder && library.trash), linked, folders, adds: !!library.add };
+          return {
+            ...listed, changes: !!(library.makeFolder && library.trash), linked, folders, adds: !!library.add,
+            moves: !!(library.move && library.rename), trashed: library.restore ? listed.trashed : undefined,
+          };
         }),
 
         served(FOLDER_LINKS, async () => ({ links: await linkedFolders.views() })),
@@ -307,6 +310,23 @@ export const devicesFeature = defineHost({
           const { device, c } = await connected(s, body.device);
           if (!c.library?.trash) throw routeError('forbidden', offWords(device.label));
           return c.library.trash(body.ids);
+        }),
+
+        // Taken out of its trash again, moved to another folder, or renamed there (1134): as library/folder is allowed.
+        served(LIBRARY_RESTORE, async ({ body }, s) => {
+          const { device, c } = await connected(s, body.device);
+          if (!c.library?.restore) throw routeError('forbidden', offWords(device.label));
+          return c.library.restore(body.ids);
+        }),
+        served(LIBRARY_MOVE, async ({ body }, s) => {
+          const { device, c } = await connected(s, body.device);
+          if (!c.library?.move) throw routeError('forbidden', offWords(device.label));
+          return c.library.move(body.ids, body.parent);
+        }),
+        served(LIBRARY_RENAME, async ({ body }, s) => {
+          const { device, c } = await connected(s, body.device);
+          if (!c.library?.rename) throw routeError('forbidden', offWords(device.label));
+          return c.library.rename(body.id, body.name);
         }),
 
         // A file of the computer dropped on a folder of the device (0720): a PDF or an EPUB, told by its bytes, as the

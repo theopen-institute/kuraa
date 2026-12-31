@@ -503,6 +503,22 @@ describe('reMarkable, as a device (0181)', () => {
     await expect(c.library!.add!('Nowhere', PDF, 'pdf', 'no-such-folder')).rejects.toThrow(/no longer in your reMarkable’s library/);
   });
 
+  it('takes what is in the trash out of it, to the top (1134): a folder with all in it, nothing else moved', async () => {
+    const books = cloud.folder('Books');
+    const inBooks = cloud.pdf('A book', PDF, books);
+    const old = cloud.folder('Old', 'trash');
+    const inOld = cloud.pdf('An old book', PDF, old);
+    const c = await open();
+    expect((await c.library!.list()).trashed?.map((e) => e.id)).toEqual([old]);
+    // What is not in the trash itself is let be: a book in the library, one in the folder in the trash, one gone.
+    expect(await c.library!.restore!([old, inOld, inBooks, 'no-such-thing'])).toEqual({ restored: 1 });
+    const { entries, trashed } = await c.library!.list();
+    expect(trashed).toEqual([]);
+    expect(entries.find((e) => e.id === old)?.parent).toBe('');
+    expect(entries.find((e) => e.id === inOld)?.parent).toBe(old);
+    expect(entries.find((e) => e.id === inBooks)?.parent).toBe(books);
+  });
+
   it('moves to the trash again where the library changed while it was being written (0390)', async () => {
     const loose = cloud.pdf('Loose', PDF);
     const c = await open();

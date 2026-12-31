@@ -6,6 +6,32 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, MAC } from './env.js';
 
+// The text does not move down as the bar comes (1134): its room is there from the start, however late the format's own
+// part, which gives the buttons, is.
+test('the text stays where it is first drawn as the formatting bar comes', async ({ page }) => {
+  const path = `bar-room-${Date.now().toString(36)}.md`;
+  expect((await fetch(`${E2E.url}/api/files`, {
+    method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content: '# Tidewater\n\nRising.\n' }),
+  })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Bar%20Room&email=room%40example.org`);
+  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
+  // Where the text is in each frame, from the first it is drawn in.
+  await page.evaluate(() => {
+    const tops = ((window as unknown as { tops: number[] }).tops = []) as number[];
+    const see = () => {
+      const p = [...document.querySelectorAll('.editor-pane p')].find((x) => x.textContent === 'Rising.' && x.getClientRects().length > 0);
+      if (p) tops.push(Math.round(p.getBoundingClientRect().top));
+      requestAnimationFrame(see);
+    };
+    see();
+  });
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.locator('.ProseMirror[contenteditable="true"][data-testid="editor"], [data-testid="editor"] .ProseMirror[contenteditable="true"]').first()).toBeVisible();
+  await expect(page.getByTestId('format-bar-top')).toBeVisible();
+  await expect(page.getByTestId('format-bar-coming')).toHaveCount(0);
+  expect(await page.evaluate(() => [...new Set((window as unknown as { tops: number[] }).tops)])).toHaveLength(1);
+});
+
 test('the formatting bar over the text: bold and a heading level a click away, the markdown kept; hidden from the menu, and stays hidden', async ({ page }) => {
   const path = `format-bar-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {

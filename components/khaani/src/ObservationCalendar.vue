@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // A Khaani project's observations on a calendar, on its Field page (0604, 0606): each on the day it was
 // observed (`khaani-date`, 0598; else the day its header names), a month or a week at a time, a click
-// opening one, and ＋ on a day making one observed then (1108). The days are worked out in ./calendar.ts; weeks begin on the language's first day (feature-kit's days).
+// opening one, and ＋ on a day making one observed then (1108); under them, quieter, the field memos written from that
+// day's observations (1134). The days are worked out in ./calendar.ts; weeks begin on the language's first day (feature-kit's days).
 import { computed, ref } from 'vue';
 import { dayString, firstDayOfWeek, monthGrid, weekOf } from '@kuraa-writer/feature-kit';
-import { byDay, CALENDAR_VIEWS, span, step, type CalendarView, type Placed } from './calendar.js';
+import { byDay, CALENDAR_VIEWS, memosByDay, span, step, type CalendarView, type Placed } from './calendar.js';
 import type { KhaaniDocument } from './method.js';
 import type { ProjectView } from './project.js';
 import { S } from './strings.js';
@@ -22,6 +23,12 @@ const firstDay = firstDayOfWeek();
 
 const placed = computed(() => byDay(p.ofKind('observation')));
 const on = (day: string): Placed<KhaaniDocument>[] => placed.value.days.get(day) ?? [];
+const memos = computed(() => memosByDay(p.ofKind('field-memo'), (path) => (p.kindOf(path) === 'observation' ? p.byPath.value.get(path) : null)));
+const memosOn = (day: string): KhaaniDocument[] => memos.value.get(day) ?? [];
+/** How many memos a month's day has room for, after its observations. */
+const memosShown = (day: string) => memosOn(day).slice(0, Math.max(0, IN_A_DAY - on(day).length));
+/** How many of a day's a month leaves for its week. */
+const left = (day: string) => Math.max(0, on(day).length - IN_A_DAY) + memosOn(day).length - memosShown(day).length;
 
 const asDate = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
@@ -84,7 +91,8 @@ const entryTitle = (x: Placed<KhaaniDocument>) => [x.doc.title, x.time, x.doc.lo
           <button v-for="x in on(d).slice(0, IN_A_DAY)" :key="x.doc.path" type="button" class="khaani-entry" :title="entryTitle(x)" :data-testid="`khaani-calendar-entry:${x.doc.path}`" @click="p.open(x.doc.path, $event)">
             <span v-if="x.time" class="khaani-entry-time">{{ x.time }}</span>{{ x.doc.title }}
           </button>
-          <button v-if="on(d).length > IN_A_DAY" type="button" class="khaani-link khaani-entry-more" @click="showWeek(d)">{{ S.more(on(d).length - IN_A_DAY) }}</button>
+          <button v-for="m in memosShown(d)" :key="m.path" type="button" class="khaani-entry khaani-entry-memo" data-kind="field-memo" :title="S.calendarMemo(m.title)" :aria-label="S.calendarMemo(m.title)" :data-testid="`khaani-calendar-memo:${m.path}`" @click="p.open(m.path, $event)">{{ m.title }}</button>
+          <button v-if="left(d)" type="button" class="khaani-link khaani-entry-more" @click="showWeek(d)">{{ S.more(left(d)) }}</button>
         </div>
       </template>
     </div>
@@ -98,6 +106,7 @@ const entryTitle = (x: Placed<KhaaniDocument>) => [x.doc.title, x.time, x.doc.lo
           <span v-if="x.time" class="khaani-entry-time">{{ x.time }}</span>{{ x.doc.title }}
           <span v-if="x.doc.location" class="khaani-entry-place">{{ x.doc.location }}</span>
         </button>
+        <button v-for="m in memosOn(d)" :key="m.path" type="button" class="khaani-entry khaani-entry-memo" data-kind="field-memo" :title="S.calendarMemo(m.title)" :aria-label="S.calendarMemo(m.title)" :data-testid="`khaani-calendar-memo:${m.path}`" @click="p.open(m.path, $event)">{{ m.title }}</button>
       </div>
     </div>
 

@@ -849,6 +849,8 @@ export class PeerNode {
     for (const m of await this.identity.members()) this.dial(m.key);
     // How it merges, and the records, which the join's hello did not carry.
     await this.membersChanged();
+    // The key in the link it joined by, tried now as at a start (start): it may hear nothing new for a while.
+    void this.history.historyFromLink().catch((e: Error) => this.logUnlessClosing(e));
     for (const link of [...this.links.values()]) {
       if (link.accepted) this.sayLetIn(link);
       else {
@@ -1378,6 +1380,11 @@ export class PeerNode {
     return this.away.settle(deadline, quiet);
   }
 
+  /** Before it closes: what this device did last given to a server connected now (nodeHistory.ts, handOver: 1132). */
+  handOver(ms: number): Promise<void> {
+    return this.history.handOver(ms);
+  }
+
   /**
    * Close: once, a second call waiting for the first to be done (a join stopped by its signal closes its node, and
    * the join's own end closes it again, then takes its folder away: until then, the first close still writes there).
@@ -1429,7 +1436,7 @@ export class PeerNode {
     await timed('transfers ending', this.history.transfer.settled());
     // And records that had come: written, not after.
     await timed('records being kept', this.identity.written());
-    await timed('the relay', this.transport.net.release());
+    await timed('the relay', this.transport.net.release(this.quitting));
     await timed(this.quitting ? 'the DHT' : 'the DHT, its notices taken back', this.transport.closeSwarm());
   }
 }

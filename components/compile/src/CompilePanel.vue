@@ -10,8 +10,8 @@
 // book's own settings (0106: subtitle, author, a table of contents, numbering,
 // a separator, a Word template, a cover; whether a folder's documents' titles
 // are headings; 1115: figures numbered by chapter, a document as front matter;
-// 1116: how a chapter's number is written, its top folders as parts) are kept
-// as each is changed.
+// 1116: how a chapter's number is written, its top folders as parts; 1134: only
+// documents of some statuses) are kept as each is changed.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import type { Json } from '@kuraa-writer/feature-kit';
 import { KURAA_RENDERS, type PageContext, type RenderInfo, type RenderState, type SurfaceFrame } from '@kuraa-writer/page-kit';
@@ -47,6 +47,10 @@ async function loadContents() {
 /** Its top folders as parts (1116). */
 const parts = ref(false);
 
+/** Only documents of these statuses (1134); none: all. Offered: those its documents have, and those chosen. */
+const statuses = ref<string[]>([]);
+const statusChoices = computed(() => [...new Set([...contents.value.flatMap((c) => c.status ?? []), ...statuses.value])].sort((a, b) => a.localeCompare(b)));
+
 /** Each row of the outline: in the book or not (and why not), its heading's level (none for a folder with no heading). */
 const outline = computed(() => {
   const noHeading = new Set(noHeadingPaths(known.value));
@@ -65,7 +69,8 @@ const outline = computed(() => {
     const level = c.depth - above - (inPart ? 1 : 0);
     const part = parts.value && c.kind === 'folder' && headed && !inPart && level === 1;
     if (part) partPaths.push(c.path);
-    return { ...c, included: !by, byParent: !!by && by !== c.path, headed, front, part, titles: c.kind === 'folder' && !noTitles.has(c.path), level };
+    const byStatus = c.kind === 'document' && !by && statuses.value.length > 0 && !statuses.value.includes(c.status ?? '');
+    return { ...c, included: !by && !byStatus, byParent: !!by && by !== c.path, byStatus, headed, front, part, titles: c.kind === 'folder' && !noTitles.has(c.path), level };
   });
 });
 
@@ -243,6 +248,7 @@ function fill(all: boolean) {
   if (free('chapterLine')) chapterLine.value = s?.chapterLine ?? false;
   if (free('figuresByChapter')) figuresByChapter.value = s?.figuresByChapter ?? false;
   if (free('parts')) parts.value = s?.parts ?? false;
+  if (free('statuses')) statuses.value = [...(s?.statuses ?? [])];
   if (!edited.separator) separator.value = s?.separator ?? '';
   if (free('referenceDoc')) referenceDoc.value = s?.referenceDoc ?? '';
   if (free('cover')) cover.value = s?.cover ?? '';
@@ -327,6 +333,7 @@ async function compile() {
     const frontMatter = frontMatterPaths(known.value).filter(under);
     const request: CompileRequest = {
       exclude: leftOut.value,
+      ...(statuses.value.length ? { statuses: statuses.value } : {}),
       noHeading: noHeadingPaths(known.value).filter((x) => x !== f && under(x)),
       noTitles: noTitlesPaths(known.value).filter(under),
       ...(frontMatter.length ? { frontMatter } : {}),
@@ -496,6 +503,10 @@ onBeforeUnmount(() => {
             <span class="compile-total" data-testid="compile-total">{{ S.total(total, bookTarget) }}</span>
           </div>
           <div v-if="bookTarget" class="compile-progress"><span :style="{ width: `${Math.min(100, Math.round((total / bookTarget) * 100))}%` }" /></div>
+          <fieldset v-if="statusChoices.length" class="compile-formats" :disabled="busy">
+            <legend>{{ S.onlyStatus }}</legend>
+            <label v-for="s in statusChoices" :key="s"><input v-model="statuses" type="checkbox" :value="s" :data-testid="`compile-status:${s}`" @change="keep({ statuses })" /> {{ s }}</label>
+          </fieldset>
           <p v-if="!outline.length" class="compile-about">{{ S.empty }}</p>
           <ul v-else class="compile-outline" data-testid="compile-outline">
             <li
@@ -508,8 +519,8 @@ onBeforeUnmount(() => {
               <input
                 type="checkbox"
                 :checked="r.included"
-                :disabled="busy || r.byParent"
-                :title="r.byParent ? S.outWithFolder : S.inBook"
+                :disabled="busy || r.byParent || r.byStatus"
+                :title="r.byParent ? S.outWithFolder : r.byStatus ? S.outByStatus : S.inBook"
                 :aria-label="`${S.inBook}: ${r.title}`"
                 :data-testid="`compile-include:${r.path}`"
                 @change="setIncluded(r.path, ($event.target as HTMLInputElement).checked)"

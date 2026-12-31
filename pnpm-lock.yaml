@@ -539,6 +539,9 @@ importers:
 
   components/compile:
     dependencies:
+      '@kuraa-writer/details':
+        specifier: workspace:*
+        version: link:../details
       '@kuraa-writer/devices':
         specifier: workspace:*
         version: link:../devices

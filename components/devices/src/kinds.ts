@@ -168,8 +168,12 @@ export type OpenedDocument =
  * makes a folder there or moves something to its trash (0390), or changes a folder linked whole (0465, step 2).
  */
 export interface DeviceLibrary {
-  /** Every folder and document (none in the trash); `own`, the folder Kuraa keeps to, where there is one. */
-  list(): Promise<{ entries: LibraryEntry[]; own: string | null }>;
+  /**
+   * Every folder and document (none in the trash); `own`, the folder Kuraa keeps to, where there is one; `trashed`, what
+   * was put in the device's trash (a folder there for all that is in it), where `restore` can take it out (1134; since
+   * devices.kinds 1.3).
+   */
+  list(): Promise<{ entries: LibraryEntry[]; own: string | null; trashed?: LibraryEntry[] }>;
   /** A document, read now. Throws, in words, where it is gone or cannot be read. */
   open(id: string): Promise<OpenedDocument>;
   /**
@@ -185,6 +189,13 @@ export interface DeviceLibrary {
    */
   trash?(ids: string[]): Promise<{ trashed: number }>;
   /**
+   * What is in the device's trash, by `list`'s `trashed`, taken out of it to the top of the library, a folder with all
+   * that is in it; those no longer there let be. How many were taken out. Absent where the device cannot; given as
+   * `makeFolder` is (1134).
+   * @since devices.kinds 1.3
+   */
+  restore?(ids: string[]): Promise<{ restored: number }>;
+  /**
    * What each of the library's documents named is (0465: a folder linked whole brings a notebook in as a document, a
    * PDF or an EPUB as one naming it): by id, those gone or folders left out. Reads no more than it must: a document's
    * small file saying what it is, kept by its version where the device can.
@@ -193,13 +204,14 @@ export interface DeviceLibrary {
   formats?(ids: string[]): Promise<Record<string, 'pdf' | 'epub' | 'notebook'>>;
   /**
    * Folders and documents anywhere in the library moved into the folder `parent` ('' at the top), as the person moves
-   * them in a folder linked whole (0465, step 2): those gone already, or in the trash, let be; a folder never into one
+   * them in a folder linked whole (0465, step 2) or in the Devices view (1134): those gone already, or in the trash, let be; a folder never into one
    * in it. How many were moved. Absent where the device cannot; given as `makeFolder` is.
    * @since devices.kinds 1.1
    */
   move?(ids: string[], parent: string): Promise<{ moved: number }>;
   /**
-   * A folder or document renamed, as the person renames it in a folder linked whole (0465, step 2): it, as listed.
+   * A folder or document renamed, as the person renames it in a folder linked whole (0465, step 2) or in the Devices
+   * view (1134): it, as listed.
    * Throws, in words, where it is gone. Absent where the device cannot; given as `makeFolder` is.
    * @since devices.kinds 1.1
    */

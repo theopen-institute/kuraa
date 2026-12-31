@@ -33,7 +33,7 @@ const nothing = () => false;
 export function editorContext(
   type: DocumentType,
   ui: Questions,
-  live?: { history: History; isRemote: EditorContext['isRemote']; language?: () => string | null; path?: string; files?: EditorContext['files']; services?: { [name: string]: unknown }; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; textMenu?: EditorUi['textMenu']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile']; typing?: EditorContext['typing']; presence?: EditorContext['presence'] },
+  live?: { history: History; isRemote: EditorContext['isRemote']; language?: () => string | null; path?: string; files?: EditorContext['files']; services?: { [name: string]: unknown }; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; textMenu?: EditorUi['textMenu']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile']; typing?: EditorContext['typing']; codeKinds?: EditorContext['codeKinds']; presence?: EditorContext['presence'] },
   contributions?: EditorContext['contributions'],
 ): EditorContext {
   // What the editor hands an editor module by name (0428 §1: citing, the Library's `library.citing`): none for a past version.
@@ -42,7 +42,7 @@ export function editorContext(
   const service = ((asked: string | { readonly id: string }) => services[typeof asked === 'string' ? asked : asked.id] ?? null) as EditorContext['service'];
   const contributed = contributions ? { contributions } : {};
   return live
-    ? { ...contributed, schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ...(live.presence ? { presence: live.presence } : {}), ui: { ...ui, notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.textMenu ? { textMenu: live.textMenu } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, service, ...(live.language ? { language: live.language } : {}), ...(live.typing ? { typing: live.typing } : {}) }
+    ? { ...contributed, schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ...(live.presence ? { presence: live.presence } : {}), ui: { ...ui, notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.textMenu ? { textMenu: live.textMenu } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, service, ...(live.language ? { language: live.language } : {}), ...(live.typing ? { typing: live.typing } : {}), ...(live.codeKinds ? { codeKinds: live.codeKinds } : {}) }
     : { ...contributed, schema: type.schema, readOnly: true, history: { undo: nothing, redo: nothing }, isRemote: () => false, ui, service };
 }
 

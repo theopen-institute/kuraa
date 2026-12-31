@@ -6,7 +6,7 @@ changes: [0433, 0454, 0677, 0916, 1018, 1025, 1029, 1035]
 # 1040 · Joining, leaving and coming back on one set of rules
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1041](1041-a-persons-key-and-three-acts.md), [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) and [1056](1056-a-workspaces-secret-that-stays.md).
+> Changed by [1041](1041-a-persons-key-and-three-acts.md), [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md), [1056](1056-a-workspaces-secret-that-stays.md) and [1135](1135-back-by-a-new-link-and-a-link-s-key-used-at-once.md).
 <!-- /made -->
 
 **Status: in progress.** Step 1 built in part, step 2 but for recovery, step 3a, 3b, 3c. Asked for by the owner (2026-12-25) after an audit of every way a device, a

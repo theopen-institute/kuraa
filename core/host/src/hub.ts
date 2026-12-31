@@ -1057,7 +1057,7 @@ export class Hub implements HubServed, HubParts {
     // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
     // The device's one key (1040), for a workspace new here.
-    const oneKey = this.o.deviceKeyFile && !this.profile.isServer ? { deviceKeyFrom: this.o.deviceKeyFile } : {};
+    const oneKey = this.o.deviceKeyFile && !this.profile.isServer ? { deviceKeyFrom: this.o.deviceKeyFile, deviceKeyOut: (workspace: string) => void this.deviceKeyOut(workspace).catch((e: Error) => this.log(`this device's key not noted as out of ${workspace.slice(0, 8)}…: ${e.message}`)) } : {};
     const fromHub = { ...oneKey, wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)), whoseChanged: () => {
       void this.person.carryDevices();
       // Your settings' key too (settingsKeys.ts): a device recovered with nothing takes it with your backup key only once

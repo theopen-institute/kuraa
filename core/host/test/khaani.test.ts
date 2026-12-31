@@ -117,7 +117,7 @@ describe('Kuraa Khaani', () => {
     await post('project', { folder: 'study' });
     writeFileSync(join(dir, 'study/notes/dawn.md'), '---\ntitle: Dawn at the market\nkhaani-type: observation\nkhaani-date: 2026-12-09 05:40\nkhaani-location: Old market\n---\n\nThe stalls go up.\n\n## Later\n\nTea, then rain.\n');
     git(dir, 'commit', '-q', '-am', 'Dawn, dated');
-    expect(await json(`/api/features/khaani/written?path=${encodeURIComponent('study/notes/dawn.md')}`)).toEqual({ folder: 'study', written: [] });
+    expect(await json(`/api/features/khaani/written?path=${encodeURIComponent('study/notes/dawn.md')}`)).toEqual({ folder: 'study', favorite: false, written: [] });
 
     const { path } = await post('new', { folder: 'study', kind: 'field-memo', title: 'Dawn at the market, retold', from: 'study/notes/dawn.md', copy: true });
     const id = /kuraa-document-id: (\S+)/.exec(file('study/notes/dawn.md'))?.[1];
@@ -130,7 +130,7 @@ describe('Kuraa Khaani', () => {
     expect(memo).not.toContain('Old market');
     expect(git(dir, 'log', '-1', '--format=%s', '--', path)).toBe('Write field memo Dawn at the market, retold, copied from study/notes/dawn.md');
 
-    expect(await json(`/api/features/khaani/written?path=${encodeURIComponent('study/notes/dawn.md')}`)).toEqual({ folder: 'study', written: [{ path, title: 'Dawn at the market, retold', kind: 'field-memo' }] });
+    expect(await json(`/api/features/khaani/written?path=${encodeURIComponent('study/notes/dawn.md')}`)).toEqual({ folder: 'study', favorite: false, written: [{ path, title: 'Dawn at the market, retold', kind: 'field-memo' }] });
     expect(await json('/api/features/khaani/written?path=loose.md')).toEqual({ folder: null, written: [] });
     const p = await json('/api/features/khaani/project?folder=study');
     expect(p.documents.find((d: { path: string }) => d.path === 'study/notes/dawn.md')).toMatchObject({ dated: '2026-12-09 05:40', location: 'Old market', written: [path] });

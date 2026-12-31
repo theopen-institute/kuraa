@@ -1,0 +1,403 @@
+// The people sim (dev/people): a few people, each at a device of their own running Kuraa's host, on networks of their
+// own (dev/netsim's), using it through its page (hands.ts, acts.ts) for as long as asked. A day of theirs is some minutes:
+// they write, move and comment, their devices sleep, travel, lose the network and crash; then all is quiet, and what
+// must be true then is looked at (watch.ts). What is wrong goes to findings.jsonl, with pictures; report.md is made again
+// each evening. Someone outside may take a person over, tell them what to do next, or look (people.mjs).
+//
+//   node --import tsx dev/people/world.ts [--hours 8] [--day 20] [--seed N]
+import { execFile } from 'node:child_process';
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { Net, type Machine, type Router } from '../netsim/net.js';
+import { runIn, stopAll, type Run } from '../netsim/proc.js';
+import { people, type Mishap, type Person } from './cast.js';
+import { Watch, type Kept } from './watch.js';
+import { between, rngOf } from './words.js';
+
+const { values } = parseArgs({ options: { hours: { type: 'string', default: '8' }, day: { type: 'string', default: '20' }, seed: { type: 'string', default: '1' } } });
+const SEED = Number(values.seed);
+const DAY_MS = Number(values.day) * 60_000;
+const END = Date.now() + Number(values.hours) * 3_600_000;
+const OUT = '/out';
+const SIM = '/sim';
+const ROOT = process.cwd();
+const TOKEN = 'people-token';
+const PORT = 4321;
+const SERVER = '11.0.0.20';
+const DHT = ['11.0.0.11', '11.0.0.12', '11.0.0.13', '11.0.0.14', '11.0.0.15'].map((a) => `${a}:49737`);
+const BOOTSTRAP = DHT.slice(0, 2).flatMap((b) => ['--bootstrap', b]);
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const r = rngOf(SEED);
+
+interface Beat {
+  who: string;
+  act: string;
+  args?: Record<string, unknown>;
+}
+interface Said {
+  ok: boolean;
+  ms: number;
+  said?: string;
+  nothing?: boolean;
+  wrote?: string[];
+  removed?: string[];
+  unsure?: string[];
+  path?: string | null;
+  made?: string;
+}
+
+/** One person and their device. */
+class Body {
+  machine!: Machine;
+  host: Run | null = null;
+  hands: Run | null = null;
+  at: string;
+  plugged = true;
+  asleep = false;
+  /** Taken over from outside: the script leaves them be. */
+  taken = false;
+  busy = false;
+  told: Beat[] = [];
+  /** Since when their device has been running, awake and on a network. */
+  wellSince = 0;
+  readonly r;
+  readonly socket: string;
+  constructor(readonly p: Person, n: number) {
+    this.at = p.home;
+    this.r = rngOf(SEED * 1000 + n);
+    this.socket = join(SIM, `${p.name}.sock`);
+  }
+  get running() {
+    return !!this.host && this.host.code === undefined;
+  }
+  get well() {
+    return this.running && this.plugged && !this.asleep;
+  }
+}
+
+const net = (Net.clearLeftovers(), new Net());
+const networks: Record<string, Router> = {};
+const bodies = people.map((p, i) => new Body(p, i + 1));
+const body = (name: string) => {
+  const b = bodies.find((x) => x.p.name.toLowerCase() === name.toLowerCase());
+  if (!b) throw new Error(`No one called ${name}: ${bodies.map((x) => x.p.name).join(', ')}`);
+  return b;
+};
+let phase = 'setting up';
+let day = 0;
+const watch = new Watch(OUT);
+
+const log = (who: string, what: string, more: object = {}) => {
+  appendFileSync(join(OUT, 'diary.jsonl'), `${JSON.stringify({ t: new Date().toISOString(), day, who, what, ...more })}\n`);
+  console.log(`${new Date().toISOString().slice(11, 19)} ${who}: ${what}${'said' in more && more.said ? ` (${String(more.said).split('\n')[0]!.slice(0, 140)})` : ''}`);
+};
+
+function call<T>(socketPath: string, path: string, body: unknown, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const req = request({ socketPath, path, method: 'POST', timeout: ms }, (res) => {
+      let text = '';
+      res.on('data', (c: Buffer) => (text += c.toString()));
+      res.on('end', () => (res.statusCode === 200 ? resolve(JSON.parse(text) as T) : reject(new Error(text))));
+    });
+    req.on('timeout', () => req.destroy(new Error(`no answer within ${ms / 1000} s`)));
+    req.on('error', reject);
+    req.end(JSON.stringify(body));
+  });
+}
+
+function ask<T>(m: Machine, method: string, path: string): Promise<T> {
+  return new Promise((resolve, reject) => execFile('ip', ['netns', 'exec', m.ns, 'node', join(ROOT, 'dev/netsim/ask.mjs'), method, `http://127.0.0.1:${PORT}${path}`, TOKEN], { encoding: 'utf8', timeout: 20_000, killSignal: 'SIGKILL' }, (e, out, err) => (e ? reject(new Error(err.trim() || e.message)) : resolve(JSON.parse(out) as T))));
+}
+
+const inHome = (name: string) => {
+  const dir = join(SIM, name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, '.gitconfig'), `[user]\n\tname = ${name}\n\temail = ${name.toLowerCase()}@sim.invalid\n[init]\n\tdefaultBranch = main\n`);
+  return dir;
+};
+let started = 0;
+const node = (m: Machine, label: string, script: string, args: string[], env: Record<string, string> = {}) =>
+  runIn(m.ns, `${m.name} ${label}`, 'node', ['--import', 'tsx', join(ROOT, script), ...args], { env: { HOME: join(SIM, m.name), KURAA_TOKEN: TOKEN, KURAA_CATALOGUE_URL: 'off', ...env }, log: join(OUT, 'logs', `${m.name}-${label}-${++started}.log`), cwd: ROOT });
+
+async function startHost(b: Body): Promise<void> {
+  b.host = node(b.machine, 'host', 'apps/kuraa/src/host-cli.ts', ['--workspaces', join(SIM, b.p.name, 'Workspaces'), '--port', String(PORT), '--static', join(ROOT, 'apps/web/dist'), ...BOOTSTRAP]);
+  if (!(await b.host.waitFor(/ready:|open:/, 120_000))) throw new Error(`${b.p.name}'s host did not start: ${b.host.lines.slice(-4).join(' / ')}`);
+  b.wellSince = Date.now();
+}
+async function startHands(b: Body): Promise<void> {
+  b.hands = node(b.machine, 'hands', 'dev/people/hands.ts', [b.p.name, b.socket, `http://127.0.0.1:${PORT}`, b.p.engine, b.p.size, join(OUT, 'evidence'), String(SEED * 100 + bodies.indexOf(b))]);
+  if (!(await b.hands.waitFor(/^hands ready/, 60_000))) throw new Error(`${b.p.name}'s browser did not start: ${b.hands.lines.slice(-4).join(' / ')}`);
+}
+
+/** Pictures of what everyone sees, for a finding. */
+async function evidence(as: string): Promise<string[]> {
+  const got: string[] = [];
+  for (const b of bodies.filter((x) => x.hands && !x.asleep)) {
+    const file = `${as}-${b.p.name}`;
+    if (await call(b.socket, '/shot', { as: file }, 25_000).then(() => true, () => false)) got.push(`evidence/${file}.png`);
+  }
+  return got;
+}
+async function found(kind: string, who: string, what: string, more: Record<string, unknown> = {}): Promise<void> {
+  const f = watch.finding(kind, who, what, day, more);
+  if (!f) return;
+  log(who, `FOUND #${f.n} ${kind}: ${what}`);
+  watch.evidence(f, await evidence(String(f.n)), bodies.map((b) => ({ who: b.p.name, at: b.at, plugged: b.plugged, asleep: b.asleep, running: b.running, host: b.host?.lines.slice(-25) ?? [] })));
+}
+
+/** One act by one person, noted. */
+async function act(b: Body, what: string, args: Record<string, unknown> = {}): Promise<Said> {
+  b.busy = true;
+  const before = b.host;
+  try {
+    const s = await call<Said>(b.socket, '/act', { act: what, args }, 240_000).catch((e: Error): Said => ({ ok: false, ms: 0, said: `the browser did not answer: ${e.message}` }));
+    watch.did(b.p.name, what, s);
+    log(b.p.name, `${what}${s.nothing ? ': nothing to do' : s.ok ? '' : ': FAILED'}`, { ms: s.ms, said: s.said, path: s.path, wrote: s.wrote, removed: s.removed, args: Object.keys(args).length ? args : undefined });
+    // While their device was well throughout: a page whose host was stopped under it is not expected to do as told.
+    if (!s.ok && b.running && b.host === before && !b.asleep) await found('act-failed', b.p.name, `${what}: ${s.said ?? ''}`, { args });
+    return s;
+  } finally {
+    b.busy = false;
+  }
+}
+/** An act the sim cannot go on without. */
+async function must(b: Body, what: string, args: Record<string, unknown> = {}): Promise<Said> {
+  const s = await act(b, what, args);
+  if (!s.ok) throw new Error(`setting up, ${b.p.name} could not ${what}: ${s.said}`);
+  return s;
+}
+
+/** A device's workspaces: their names and folders. */
+async function foldersOf(b: Body): Promise<Kept[]> {
+  const list = await ask<{ workspaces?: { name: string; path: string }[] } | { name: string; path: string }[]>(b.machine, 'GET', '/hub/api/workspaces');
+  return (Array.isArray(list) ? list : (list.workspaces ?? [])).map((w) => ({ who: b.p.name, name: w.name, path: w.path }));
+}
+const kept: Kept[] = [];
+
+async function setUp(): Promise<void> {
+  mkdirSync(join(OUT, 'logs'), { recursive: true });
+  const dht = net.publicMachine('dht', DHT.map((d) => d.split(':')[0]!));
+  inHome('dht');
+  const nodes = node(dht, 'dht', 'dev/netsim/dht.ts', DHT);
+  if (!(await nodes.waitFor(/^dht ready/, 60_000))) throw new Error(`the DHT did not start: ${nodes.lines.slice(-3).join(' / ')}`);
+  const carrier = net.router('r-carrier', 'home', '11.0.1.9', '100.64.1');
+  networks['ana-home'] = net.router('r-ana', 'home', '11.0.1.1', '192.168.1');
+  networks['ben-home'] = net.router('r-ben', 'home', '100.64.1.20', '192.168.2', carrier);
+  networks.hotspot = net.router('r-hotspot', 'random', '11.0.1.3', '192.168.3');
+  networks.cafe = net.router('r-cafe', 'no-udp', '11.0.1.4', '192.168.4');
+  for (const b of bodies) {
+    b.machine = net.behind(b.p.name, networks[b.p.home]!, b.p.line);
+    inHome(b.p.name);
+  }
+  const serverAt = net.publicMachine('server', [SERVER]);
+  inHome('server');
+  const server = node(serverAt, 'server', 'apps/kuraa/src/main.ts', ['--public-address', SERVER, ...BOOTSTRAP]);
+  await Promise.all(bodies.map(async (b) => {
+    await startHost(b);
+    await startHands(b);
+  }));
+  if (!(await server.waitFor(/bring a workspace here/, 120_000))) throw new Error(`the server did not start: ${server.lines.slice(-3).join(' / ')}`);
+
+  const [ana, ben, carla] = bodies as [Body, Body, Body];
+  for (const b of bodies) await must(b, 'begin', { token: TOKEN, called: b.p.name });
+  const share = async (from: Body, name: string, to: Body[]) => {
+    await must(from, 'makeWorkspace', { called: name });
+    await must(from, 'newDocument', { titled: `Read me first, ${name}` });
+    const { made } = await must(from, 'invite', { server: true });
+    const joining = node(serverAt, 'join', 'apps/kuraa/src/main.ts', ['join', made!]);
+    if ((await joining.exited(180_000)) !== 0) throw new Error(`the server did not join ${name}: ${joining.lines.slice(-3).join(' / ')}`);
+    for (const t of to) {
+      const link = (await must(from, 'invite')).made!;
+      await must(t, 'join', { link });
+    }
+  };
+  await share(ana, 'Harbour book', [ben, carla]);
+  await share(ben, 'Grant proposal', [carla]);
+  for (const b of bodies) kept.push(...(await foldersOf(b)));
+  log('world', 'set up', { said: kept.map((k) => `${k.who}: ${k.name}`).join(', ') });
+}
+
+/** The lines a person takes: their next act, by habit. */
+function habit(b: Body): string {
+  const h = Object.entries(b.p.habits);
+  let at = b.r() * h.reduce((n, [, w]) => n + w, 0);
+  for (const [what, w] of h) if ((at -= w) < 0) return what;
+  return h[0]![0];
+}
+
+/** A person living their day, until it ends. */
+async function live(b: Body, until: number): Promise<void> {
+  await sleep(between(b.r, 0, 5_000));
+  while (Date.now() < until) {
+    if (b.taken || b.asleep || !b.running) {
+      await sleep(1_000);
+      continue;
+    }
+    const told = b.told.shift();
+    if (told) await act(b, told.act, told.args);
+    else await act(b, habit(b));
+    // In bursts, with a cup of tea now and then.
+    await sleep(b.r() < 0.12 ? between(b.r, 20_000, 60_000) : between(b.r, 1_000, 9_000));
+  }
+}
+
+/** What befalls a device, and its end. */
+async function befall(b: Body, what: Mishap, ms: number): Promise<void> {
+  if (b.taken || !b.running || b.asleep || !b.plugged) return;
+  log(b.p.name, `— ${what}, for ${Math.round(ms / 1000)} s`);
+  if (what === 'lid') {
+    b.asleep = true;
+    b.hands?.signal('SIGSTOP');
+    b.host?.signal('SIGSTOP');
+    net.plug(b.machine, false);
+    await sleep(ms);
+    net.plug(b.machine, true);
+    b.host?.signal('SIGCONT');
+    b.hands?.signal('SIGCONT');
+    b.asleep = false;
+  } else if (what === 'offline') {
+    net.plug(b.machine, false);
+    b.plugged = false;
+    await sleep(ms);
+    net.plug(b.machine, true);
+    b.plugged = true;
+  } else if (what === 'travel') {
+    b.at = b.at === b.p.home ? b.p.away : b.p.home;
+    net.move(b.machine, networks[b.at]!, b.p.line);
+  } else {
+    const host = b.host!;
+    if (what === 'crash') {
+      watch.crashed(b.p.name);
+      host.signal('SIGKILL');
+      await host.exited(5_000);
+    } else await host.stop(20_000);
+    b.host = null;
+    while (b.busy) await sleep(200);
+    await sleep(ms);
+    await startHost(b);
+    await act(b, 'openApp');
+  }
+  b.wellSince = Date.now();
+  log(b.p.name, `— ${what} over`, { said: `on ${b.at}` });
+}
+
+/** A look at each page and each host as the day goes. */
+async function look(): Promise<void> {
+  for (const b of bodies) {
+    // A host that ended with nobody ending it.
+    if (b.host && b.host.code !== undefined && b.host.code !== 0) {
+      await found('host-died', b.p.name, `its host exited by itself (${b.host.code ?? 'a signal'}): ${b.host.lines.slice(-3).join(' / ')}`);
+      await startHost(b).catch((e: Error) => log(b.p.name, 'its host does not start', { said: e.message }));
+    }
+    if (b.asleep || !b.hands) continue;
+    const g = await call<Parameters<Watch['glanced']>[1]>(b.socket, '/glance', {}, 15_000).catch(() => null);
+    if (g) for (const f of watch.glanced(b.p.name, g, kept, b.well ? Date.now() - b.wellSince : 0)) await found(f.kind, b.p.name, f.what, f.more);
+    for (const f of watch.hostSaid(b.p.name, b.host?.lines ?? [], b.host)) await found(f.kind, b.p.name, f.what);
+  }
+  for (const f of watch.kept(kept, (who) => body(who).running && !body(who).asleep)) await found(f.kind, f.who, f.what, f.more);
+}
+let looking = true;
+async function lookOut(): Promise<void> {
+  while (looking) {
+    if (phase !== 'setting up') await look().catch((e: Error) => log('world', 'could not look', { said: e.message }));
+    await sleep(5_000);
+  }
+}
+
+/** Evening: everyone puts down what they do, every device on and on a network; soon all have the same, and nothing is lost. */
+async function evening(): Promise<void> {
+  phase = 'evening';
+  const t0 = Date.now();
+  let differs: string[] = [];
+  // Two minutes for a poor line and a device just back, and the same twice, seconds apart: settled, not passing through.
+  let same = 0;
+  while (Date.now() - t0 < 180_000 && same < 2) {
+    await sleep(4_000);
+    differs = watch.differs(kept);
+    same = differs.length ? 0 : same + 1;
+  }
+  log('world', same >= 2 ? `all devices agree, ${Math.round((Date.now() - t0) / 1000)} s after the last act` : 'the devices do not agree', { said: differs.join('; ') });
+  watch.agreed(day, same >= 2 ? (Date.now() - t0) / 1000 : null);
+  if (differs.length) await found('devices-differ', 'world', `three minutes after the last act: ${differs.slice(0, 6).join('; ')}`, { differs });
+  for (const f of watch.reckon(kept)) await found(f.kind, f.who, f.what, f.more);
+  // What is in the files is found by a search, on someone's page.
+  const m = watch.someMark(r, kept);
+  const b = m && body(m.who);
+  if (b && b.well && !b.taken) await act(b, 'search', { word: m.mark });
+  watch.report({ seed: SEED, day, until: new Date(END).toISOString(), bodies: bodies.map((x) => `${x.p.name} (${x.p.engine}, ${x.p.size}) on ${x.at}`) });
+}
+
+async function days(): Promise<void> {
+  while (Date.now() < END) {
+    day++;
+    phase = 'day';
+    log('world', `day ${day}`);
+    const until = Date.now() + DAY_MS;
+    const mishaps = bodies.flatMap((b) => (Object.entries(b.p.mishaps) as [Mishap, number][]).filter(([, chance]) => r() < chance).map(([what]) => ({ b, what, at: between(r, 0.05, 0.75) * DAY_MS, ms: between(r, 0.03, 0.2) * DAY_MS })));
+    // One thing at a time for each device, in the order they fall.
+    const falls = bodies.map(async (b) => {
+      const t0 = Date.now();
+      for (const m of mishaps.filter((x) => x.b === b).sort((x, y) => x.at - y.at)) {
+        await sleep(Math.max(0, m.at - (Date.now() - t0)));
+        if (Date.now() < until - 10_000) await befall(b, m.what, Math.min(m.ms, until - Date.now()));
+      }
+    });
+    await Promise.all([...falls, ...bodies.map((b) => live(b, until))]);
+    await evening();
+  }
+}
+
+/** What someone outside asks (people.mjs). */
+function control(): void {
+  const path = join(SIM, 'world.sock');
+  const does: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
+    status: async () => ({ phase, day, until: new Date(END).toISOString(), people: bodies.map((b) => ({ name: b.p.name, at: b.at, running: b.running, asleep: b.asleep, plugged: b.plugged, taken: b.taken, busy: b.busy })), ...watch.summary() }),
+    take: async (a) => ((body(String(a.who)).taken = true), { taken: a.who }),
+    give: async (a) => ((body(String(a.who)).taken = false), { given: a.who }),
+    look: async (a) => ({ ...(await call<object>(body(String(a.who)).socket, '/shot', { as: `look-${String(a.who)}` }, 25_000)), ...(await call<object>(body(String(a.who)).socket, '/glance', {}, 15_000)) }),
+    do: async (a) => act(body(String(a.who)), String(a.act), (a.args as Record<string, unknown>) ?? {}),
+    // Beats for one or several people, done in their turn by the script.
+    tell: async (a) => {
+      for (const beat of a.beats as Beat[]) body(beat.who).told.push(beat);
+      return { told: (a.beats as Beat[]).length };
+    },
+    befall: async (a) => (void befall(body(String(a.who)), a.what as Mishap, Number(a.s ?? 30) * 1000), { begun: a.what }),
+    // A fault made on purpose, to see that the watch sees it.
+    plant: async (a) => watch.plant(String(a.what), kept),
+    evening: async () => (await evening(), watch.summary()),
+  };
+  rmSync(path, { force: true });
+  createServer((req, res) => {
+    let text = '';
+    req.on('data', (c: Buffer) => (text += c.toString()));
+    req.on('end', () => {
+      const fn = does[req.url!.slice(1)];
+      if (!fn) return void res.writeHead(404).end(JSON.stringify({ error: `one of: ${Object.keys(does).join(', ')}` }));
+      void fn(text ? (JSON.parse(text) as Record<string, unknown>) : {}).then((v) => res.end(JSON.stringify(v, null, 1)), (e: Error) => res.writeHead(500).end(JSON.stringify({ error: e.message })));
+    });
+  }).listen(path);
+}
+
+async function end(code: number): Promise<never> {
+  looking = false;
+  await stopAll();
+  net.destroy();
+  process.exit(code);
+}
+process.once('SIGTERM', () => void end(130));
+process.once('SIGINT', () => void end(130));
+
+control();
+try {
+  await setUp();
+  void lookOut();
+  await days();
+  log('world', 'the run is over');
+  await end(0);
+} catch (e) {
+  log('world', 'the run ended early', { said: (e as Error).stack });
+  await evidence('ended').catch(() => []);
+  await end(1);
+}

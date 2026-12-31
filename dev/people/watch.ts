@@ -1,0 +1,302 @@
+// What must be true of the people sim's world (dev/people), looked at from outside the app: in the files each device
+// keeps, on each page, and in what each host says. Every sentence typed has a mark of its own (words.ts), kept in a
+// ledger from the keys to the files: so work lost, doubled or never written is told from work taken out.
+import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { marksIn, pick, type Rng } from './words.js';
+
+/** A workspace as a device keeps it. */
+export interface Kept {
+  who: string;
+  name: string;
+  path: string;
+}
+interface Line {
+  mark: string;
+  who: string;
+  at: number;
+  path: string | null;
+  state: 'written' | 'removed' | 'unsure';
+  /** The workspace it is in: known once it is in the files of the device it was typed on. */
+  workspace?: string;
+  seen?: number;
+  /** Who took it out, and when. */
+  by?: string;
+  /** Said already. */
+  told?: boolean;
+}
+export interface Finding {
+  n: number;
+  kind: string;
+  who: string;
+  what: string;
+  day: number;
+  t: string;
+  times: number;
+  evidence?: string[];
+  more?: Record<string, unknown>;
+}
+interface Found {
+  kind: string;
+  who: string;
+  what: string;
+  more?: Record<string, unknown>;
+}
+interface Glance {
+  open: boolean;
+  frozen?: boolean;
+  status?: string | null;
+  workspace?: string | null;
+  path?: string | null;
+  alerts?: string[];
+  marks?: string[] | null;
+  errors: string[];
+  failed: string[];
+}
+interface Said {
+  ok: boolean;
+  ms: number;
+  nothing?: boolean;
+  wrote?: string[];
+  removed?: string[];
+  unsure?: string[];
+  path?: string | null;
+}
+
+/** A workspace's files, as people have them: not git's, nor Kuraa's own folder. */
+function filesOf(root: string): Map<string, string> {
+  const files = new Map<string, string>();
+  const walk = (dir: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === '.git' || e.name === '.kuraa' || /\.tmp$/.test(e.name)) continue;
+      const at = join(dir, e.name);
+      if (e.isDirectory()) walk(at);
+      else {
+        try {
+          files.set(relative(root, at), readFileSync(at, 'utf8'));
+        } catch {
+          // Moved as it was read.
+        }
+      }
+    }
+  };
+  if (existsSync(root)) walk(root);
+  return files;
+}
+const short = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 8);
+/** What was said, without what changes each time it is: two of one kind are one finding, counted. */
+const gist = (s: string) => s.replace(/[0-9a-f]{8,}/gi, '#').replace(/untitled-[^\s/]+/g, 'untitled').replace(/ref \S+/g, 'ref').replace(/“[^”]*”/g, '“”').replace(/[\w./ -]+\.(md|jsonld)\b/g, 'file').replace(/\d+/g, '0').slice(0, 220);
+
+export class Watch {
+  private readonly lines = new Map<string, Line>();
+  private readonly findings = new Map<string, Finding>();
+  private readonly acts = new Map<string, { done: number; nothing: number; failed: number; ms: number[] }>();
+  private readonly evenings: { day: number; seconds: number | null }[] = [];
+  private readonly crashes = new Map<string, number>();
+  /** Since when something has been so on someone's page, by what it is. */
+  private readonly since = new Map<string, number>();
+  private readonly read = new Map<object, number>();
+
+  constructor(private readonly out: string) {
+    mkdirSync(join(out, 'evidence'), { recursive: true });
+  }
+
+  did(who: string, what: string, s: Said): void {
+    const a = this.acts.get(`${who} ${what}`) ?? { done: 0, nothing: 0, failed: 0, ms: [] };
+    this.acts.set(`${who} ${what}`, a);
+    if (s.nothing) a.nothing++;
+    else if (s.ok) {
+      a.done++;
+      a.ms.push(s.ms);
+    } else a.failed++;
+    const now = Date.now();
+    for (const mark of s.wrote ?? []) this.lines.set(mark, { mark, who, at: now, path: s.path ?? null, state: 'written' });
+    for (const mark of s.unsure ?? []) this.lines.set(mark, { mark, who, at: now, path: s.path ?? null, state: 'unsure' });
+    for (const mark of s.removed ?? []) {
+      const l = this.lines.get(mark);
+      if (l) Object.assign(l, { state: 'removed', by: who });
+    }
+  }
+
+  /** A device gone with no warning: what was typed on it in the seconds before may not have been written. */
+  crashed(who: string): void {
+    this.crashes.set(who, Date.now());
+  }
+
+  /** A finding, or null where it was said before (counted then). */
+  finding(kind: string, who: string, what: string, day: number, more?: Record<string, unknown>): Finding | null {
+    const key = `${kind} ${gist(what)}`;
+    const was = this.findings.get(key);
+    if (was) {
+      was.times++;
+      return null;
+    }
+    const f: Finding = { n: this.findings.size + 1, kind, who, what, day, t: new Date().toISOString(), times: 1, more };
+    this.findings.set(key, f);
+    return f;
+  }
+  evidence(f: Finding, pictures: string[], world: unknown): void {
+    f.evidence = pictures;
+    appendFileSync(join(this.out, 'findings.jsonl'), `${JSON.stringify({ ...f, world })}\n`);
+  }
+
+  /** True once `key` has been so for `ms` without a break; said once, until it stops being so. */
+  private lasted(key: string, so: boolean, ms: number): boolean {
+    if (!so) {
+      this.since.delete(key);
+      return false;
+    }
+    const t = this.since.get(key) ?? Date.now();
+    this.since.set(key, t);
+    if (t === Infinity || Date.now() - t < ms) return false;
+    this.since.set(key, Infinity);
+    return true;
+  }
+
+  /** A page, looked at every few seconds: `wellFor` is how long its device has been on, awake and on a network. */
+  glanced(who: string, g: Glance, kept: Kept[], wellFor: number): Found[] {
+    const got: Found[] = [];
+    for (const e of g.errors) got.push({ kind: 'page-error', who, what: e });
+    for (const f of g.failed) got.push({ kind: 'server-error', who, what: f });
+    if (this.lasted(`${who} frozen`, !!g.frozen, 20_000)) got.push({ kind: 'page-frozen', who, what: 'its page has not answered for 20 seconds' });
+    if (!g.open || g.frozen) return got;
+    // Well for a minute, and the page still says otherwise.
+    const status = g.status ?? '';
+    if (this.lasted(`${who} status`, wellFor > 60_000 && !!status && !/^(Connected|Saved|Synced)/i.test(status), 60_000)) got.push({ kind: 'not-connected', who, what: `its device on and on a network for ${Math.round(wellFor / 1000)} s, its page says “${status}”` });
+    for (const a of g.alerts ?? []) if (this.lasted(`${who} alert ${gist(a)}`, wellFor > 30_000, 20_000)) got.push({ kind: 'alert', who, what: `its page has said for 20 seconds: “${a.slice(0, 300)}”` });
+    // The page against its own device's file: what is on one and not the other, for long.
+    const at = g.path && kept.find((k) => k.who === who && k.name === g.workspace);
+    if (at && g.marks) {
+      const file = join(at.path, g.path!);
+      if (existsSync(file)) {
+        const inFile = new Set(marksIn(readFileSync(file, 'utf8')));
+        const onPage = new Set(g.marks);
+        const missing = [...inFile].filter((m) => !onPage.has(m));
+        const extra = [...onPage].filter((m) => !inFile.has(m));
+        if (this.lasted(`${who} page`, wellFor > 30_000 && missing.length + extra.length > 0, 30_000)) got.push({ kind: 'page-differs', who, what: `${g.path} on its page and on its disk have differed for 30 seconds: ${missing.length} sentences missing from the page, ${extra.length} not in the file`, more: { missing, extra, workspace: g.workspace } });
+      }
+    }
+    return got;
+  }
+
+  /** What its host said that sounds like trouble, since last asked. */
+  hostSaid(who: string, lines: string[], run: object | null): Found[] {
+    if (!run) return [];
+    const from = this.read.get(run) ?? 0;
+    this.read.set(run, lines.length);
+    return lines.slice(from).filter((l) => /\b(uncaught|unhandled|TypeError|RangeError|ReferenceError|assert|corrupt|damaged|fatal|panic|ENOENT|EEXIST|out of memory)\b/i.test(l)).map((l) => ({ kind: 'host-said', who, what: l.slice(0, 400) }));
+  }
+
+  /** What was typed is in the files of the device it was typed on, before long. */
+  kept(kept: Kept[], on: (who: string) => boolean): Found[] {
+    const waiting = [...this.lines.values()].filter((l) => l.state === 'written' && !l.seen);
+    if (!waiting.length) return [];
+    const got: Found[] = [];
+    for (const who of new Set(waiting.map((l) => l.who))) {
+      if (!on(who)) continue;
+      const in_ = new Map<string, string>();
+      for (const k of kept.filter((x) => x.who === who)) for (const text of filesOf(k.path).values()) for (const m of marksIn(text)) in_.set(m, k.name);
+      for (const l of waiting.filter((x) => x.who === who)) {
+        const w = in_.get(l.mark);
+        if (w) Object.assign(l, { workspace: w, seen: Date.now() });
+        else if (Date.now() - l.at > 60_000 && !l.told) {
+          l.told = true;
+          const crash = this.crashes.get(who) ?? 0;
+          // Typed in the seconds before its device was gone: said apart, as how much a crash costs.
+          const near = crash >= l.at - 1_000 && crash - l.at < 10_000;
+          got.push({ kind: near ? 'lost-in-a-crash' : 'never-written', who, what: `a sentence typed ${near ? `${Math.round((crash - l.at) / 100) / 10} s before its device crashed` : 'and shown on the page'} is in no file of its device a minute later (${l.path ?? 'no document'})`, more: { mark: l.mark } });
+        }
+      }
+    }
+    return got;
+  }
+
+  /** Where the devices of a workspace do not have the same files. */
+  differs(kept: Kept[]): string[] {
+    const got: string[] = [];
+    for (const name of new Set(kept.map((k) => k.name))) {
+      const [first, ...rest] = kept.filter((k) => k.name === name).map((k) => ({ who: k.who, files: filesOf(k.path) }));
+      for (const other of rest) for (const path of new Set([...first!.files.keys(), ...other.files.keys()])) {
+        const a = first!.files.get(path);
+        const b = other.files.get(path);
+        if (a !== b) got.push(`${name}/${path}: ${a === undefined ? `not on ${first!.who}'s` : b === undefined ? `not on ${other.who}'s` : `${first!.who}'s ${short(a)}, ${other.who}'s ${short(b)}`}`);
+      }
+    }
+    return got;
+  }
+
+  /** Every sentence written and not taken out is in every device's copy, once. */
+  reckon(kept: Kept[]): Found[] {
+    const got: Found[] = [];
+    for (const name of new Set(kept.map((k) => k.name))) {
+      const copies = kept.filter((k) => k.name === name).map((k) => ({ who: k.who, files: filesOf(k.path) }));
+      for (const c of copies) {
+        const where = new Map<string, string[]>();
+        for (const [path, text] of c.files) for (const m of marksIn(text)) where.set(m, [...(where.get(m) ?? []), path]);
+        const all = [...c.files.values()].join('\n');
+        for (const l of this.lines.values()) {
+          if (l.workspace !== name || l.told) continue;
+          const at = where.get(l.mark) ?? [];
+          if (l.state === 'written' && !at.length) {
+            l.told = true;
+            // Its letters there with others between: two people typed at one place (a known limit of live editing).
+            const garbled = new RegExp([...l.mark].join('.{0,8}?')).test(all);
+            got.push({ kind: garbled ? 'sentence-garbled' : 'sentence-lost', who: l.who, what: `${garbled ? 'another’s words are among the letters of' : 'nobody took out, and it is gone from'} ${c.who}'s copy of ${name}: a sentence ${l.who} wrote (${l.path ?? '?'})`, more: { mark: l.mark, written: new Date(l.at).toISOString() } });
+          } else if (at.length > 1) {
+            l.told = true;
+            got.push({ kind: 'sentence-doubled', who: l.who, what: `${at.length} times in ${c.who}'s copy of ${name}: a sentence ${l.who} wrote once (${[...new Set(at)].join(', ')})`, more: { mark: l.mark } });
+          }
+        }
+      }
+    }
+    return got;
+  }
+
+  someMark(r: Rng, kept: Kept[]): { mark: string; who: string } | null {
+    const ls = [...this.lines.values()].filter((l) => l.state === 'written' && l.workspace && !l.told && !/jsonld/.test(l.path ?? '') && Date.now() - l.at > 60_000);
+    if (!ls.length) return null;
+    const l = pick(r, ls);
+    // Only a device whose page is at that workspace would find it: its writer's, most often.
+    return kept.some((k) => k.who === l.who && k.name === l.workspace) ? { mark: l.mark, who: l.who } : null;
+  }
+
+  agreed(day: number, seconds: number | null): void {
+    this.evenings.push({ day, seconds });
+  }
+
+  /** A fault made on purpose in a device's files, for the watch to find: a sentence taken out, or one put in twice. */
+  plant(what: string, kept: Kept[]): object {
+    const k = kept[0]!;
+    for (const [path, text] of filesOf(k.path)) {
+      const l = marksIn(text).map((m) => this.lines.get(m)).find((x) => x?.state === 'written' && x.workspace && !x.told);
+      if (!l || !path.endsWith('.md')) continue;
+      const para = text.split('\n').find((x) => x.includes(l.mark))!;
+      writeFileSync(join(k.path, path), what === 'lose' ? text.replace(para, '') : `${text}\n${para}\n`);
+      return { planted: what, in: join(k.path, path), mark: l.mark };
+    }
+    return { planted: null };
+  }
+
+  summary() {
+    const ls = [...this.lines.values()];
+    return { sentences: ls.length, removed: ls.filter((l) => l.state === 'removed').length, findings: [...this.findings.values()].map((f) => `#${f.n} ${f.kind} ×${f.times} (${f.who}): ${f.what.slice(0, 160)}`) };
+  }
+
+  report(world: { seed: number; day: number; until: string; bodies: string[] }): void {
+    const acts = [...this.acts].sort().map(([k, a]) => {
+      const ms = [...a.ms].sort((x, y) => x - y);
+      return `| ${k} | ${a.done} | ${a.nothing} | ${a.failed} | ${ms.length ? (ms[Math.floor(ms.length / 2)]! / 1000).toFixed(1) : '–'} | ${ms.length ? (ms.at(-1)! / 1000).toFixed(1) : '–'} |`;
+    });
+    const s = this.summary();
+    writeFileSync(join(this.out, 'report.md'), [
+      `# People sim, seed ${world.seed}, after day ${world.day}`, '',
+      `${world.bodies.join('; ')}. Until ${world.until}.`, '',
+      `${s.sentences} sentences written, ${s.removed} taken out. Evenings: ${this.evenings.map((e) => (e.seconds === null ? `day ${e.day} **did not agree**` : `day ${e.day} agreed in ${Math.round(e.seconds)} s`)).join(', ')}.`, '',
+      '## Findings', '',
+      ...[...this.findings.values()].map((f) => `- **#${f.n} ${f.kind}** ×${f.times}, first day ${f.day} at ${f.t.slice(11, 19)}, ${f.who}: ${f.what.replace(/\n/g, ' ')}${f.evidence?.length ? ` (${f.evidence.join(', ')})` : ''}`), '',
+      '## What they did', '', '| Who and what | Done | Nothing to do | Failed | Median s | Longest s |', '|---|---|---|---|---|---|', ...acts, '',
+    ].join('\n'));
+    writeFileSync(join(this.out, 'ledger.json'), JSON.stringify([...this.lines.values()]));
+  }
+}

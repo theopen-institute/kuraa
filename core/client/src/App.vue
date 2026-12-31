@@ -1246,13 +1246,13 @@ function closeNotKept(open?: string) {
   if (open) void select(open);
 }
 // A claim of ownership dismissed (1074), as People asks it: the device's list's answer, where the workspace's host
-// raises it (dismissed on all your devices). Where the address is no hub's, there is no list: this browser's own.
+// raises it (dismissed on all your devices). Where no hub answers with a list (a host served alone), this browser's own.
 const claimsHere = useDismissed();
 const claimListed = (fork: string) => notifications.listed.value.find((n) => coreOwn(n, claimKey(fork)) && n.about?.workspace === chosen.value);
 provide(CLAIMS_SEEN, {
-  isDismissed: (fork) => (hubApi.value ? !!claimListed(fork)?.dismissed : claimsHere.isDismissed(fork)),
+  isDismissed: (fork) => (notifications.kept.value ? !!claimListed(fork)?.dismissed : claimsHere.isDismissed(fork)),
   dismiss: (fork) => {
-    if (!hubApi.value) return claimsHere.dismiss(fork);
+    if (!notifications.kept.value) return claimsHere.dismiss(fork);
     // Not in the list as the page last read it (the host has just said it): read again first.
     const now = async () => claimListed(fork) ?? (await notifications.load().then(() => claimListed(fork)));
     void now().then((n) => n && notifications.dismiss(n.key));

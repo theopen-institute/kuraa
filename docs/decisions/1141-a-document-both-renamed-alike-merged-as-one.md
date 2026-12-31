@@ -23,8 +23,8 @@ what they started from, all of both was kept, and all they shared was there twic
    commits say, or the same content under the new name. Written in two places, both are taken, and what they share is
    there once; at one place, it is two versions to choose from, and said so, as in any document. Where two files went to
    that name, or the two sides' moves differ, nothing is assumed. *Built.*
-2. **`MERGE_VERSION` is 14.** [1087](1087-a-sets-file-merged-by-its-settings.md), to go with the next change of it, is
-   to be built before a release has 14.
+2. **`MERGE_VERSION` is 14.** [1087](1087-a-sets-file-merged-by-its-settings.md) (a set's file merged by its settings), kept
+   for the next change of it, goes with it. *Built.*
 
 ## Not decided
 

@@ -95,6 +95,32 @@ test('an icon is chosen above the title, kept in the header and drawn in the sid
   }
 });
 
+test('a folder’s icon is chosen from its menu, kept in the folder and drawn in the sidebar; an emoji found by its name in the page’s language (1131)', async ({ page }) => {
+  const { host, dir } = await ownHost();
+  const icon = () => { try { return readFileSync(join(dir, 'pictures', '.kuraa-icon'), 'utf8'); } catch { return ''; } };
+  try {
+    await page.addInitScript(() => localStorage.setItem('kuraa:language', JSON.stringify({ locale: 'de', packs: [] })));
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    const folder = page.getByTestId('folder:pictures');
+    await folder.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Icon…' }).click();
+    const picker = page.getByTestId('icon-picker');
+    await picker.locator('emoji-picker input[type=search]').fill('Rakete');
+    await picker.locator('emoji-picker').getByRole('option', { name: /Rakete/ }).first().click();
+    await expect(picker).toHaveCount(0);
+    await expect.poll(icon).toBe('🚀\n');
+    await expect(folder.locator('.doc-icon-text')).toHaveText('🚀');
+    // Removed: a folder's own icon again.
+    await folder.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Icon…' }).click();
+    await page.getByTestId('icon-remove').click();
+    await expect.poll(icon).toBe('');
+    await expect(folder.locator('.doc-icon')).toHaveCount(0);
+  } finally {
+    await host.close();
+  }
+});
+
 test('header art without an Unsplash key is chosen in the picker, changed to one uploaded through the dialog for images, and removed', async ({ page }) => {
   const { host, dir } = await ownHost();
   try {

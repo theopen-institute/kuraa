@@ -54,6 +54,8 @@ import { COMPONENT_FILE, DOWNLOAD_FILE, notFound, openPathOf, pageFile, prefligh
 import type { Downloads } from './downloads.js';
 import { ownerOf } from '@kuraa-writer/host-kit';
 import { fontType } from '@kuraa-writer/theme-kit';
+import { documentIcon, iconValue } from '@kuraa-writer/kernel/icons';
+import { writeFolderIcon } from './folder-icons.js';
 import { ORDER_FILE, followOrders, ordersAfterRestore, writeOrders } from './order.js';
 import { HELD_ID } from './deleted-files.js';
 import { RepositoryNotDeleted } from './backups.js';
@@ -355,6 +357,14 @@ const fileRoutes: Route[] = [
     const names = [...new Set(b.names)].filter((n) => n !== ORDER_FILE && lexists(host.resolvePath(folder ? `${folder}/${n}` : n, { link: 'self' })));
     const commit = await writeOrders(host, new Map([[folder, names]]), `Order ${folder ? `${folder}/` : 'the top level'}`, { check: true });
     return { folder, names, commit };
+  }),
+  // A folder's icon (1131), as a document's header has its own; null: none.
+  served(FILES.folderIcon, async ({ host, body: read }) => {
+    const b = await read(body({ folder: z.string().transform((f) => f.replace(/\/+$/, '')).pipe(z.string().min(1)), icon: z.string().max(100).nullable() }));
+    const folder = host.relPath(b.folder);
+    if (!(await exists(host.resolvePath(folder)))) throw new HttpError(404, 'No such folder');
+    const icon = documentIcon(b.icon);
+    return { commit: await writeFolderIcon(host, folder, icon && iconValue(icon)) };
   }),
 
   served(FILES.text, async ({ host, res, q, query }) => {

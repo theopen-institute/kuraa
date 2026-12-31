@@ -5,7 +5,7 @@ area: interface
 # 0413 · A document's icon
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1105](1105-small-open-items-the-page.md) and [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).
+> Changed by [1105](1105-small-open-items-the-page.md), [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) and [1131](1131-ten-more-open-questions-built-or-closed.md).
 <!-- /made -->
 
 > Extends [0023](0023-file-icons.md) (file icons), [0055](0055-title-in-the-page.md) (the title in the
@@ -63,4 +63,5 @@ of it. A document's header keeps it, so Source shows it.
 - The icon elsewhere a document is named: the links picker. (In the breadcrumbs since [1105](1105-small-open-items-the-page.md).) *Done in [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).*
 - Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone
   is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.
-- Icons for folders without text, and for files that are not documents.
+  *Partly built in [1131](1131-ten-more-open-questions-built-or-closed.md); left: Lucide's tags.*
+- Icons for folders without text, and for files that are not documents. *Done in [1131](1131-ten-more-open-questions-built-or-closed.md), for folders; decided against for the files.*

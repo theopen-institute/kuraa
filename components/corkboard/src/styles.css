@@ -68,6 +68,12 @@
 /* A heading: the outline sorted by it. */
 .corkboard-rows-head button { max-width: 100%; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .corkboard-rows-head button:hover { color: var(--text); }
+/* The edge after a heading, in the gap before the next: dragged to widen one and narrow the other. */
+.corkboard-rows-head > [role='columnheader'] { position: relative; min-width: 0; }
+.corkboard-edge { position: absolute; top: -4px; bottom: -4px; right: -10px; width: 11px; cursor: col-resize; touch-action: none; outline: none; }
+.corkboard-edge::after { content: ''; position: absolute; top: 2px; bottom: 2px; left: 5px; border-left: 1px solid transparent; }
+.corkboard-rows-head:hover .corkboard-edge::after { border-color: var(--border); }
+.corkboard-edge:is(:hover, :active, :focus-visible)::after { border-color: var(--accent); }
 .corkboard-row { padding: var(--sp-4) var(--sp-6) var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); position: relative; }
 .corkboard-arrangeable .corkboard-row { cursor: grab; }
 .corkboard-rows .corkboard-row.corkboard-opens { cursor: pointer; }
@@ -114,6 +120,7 @@
 @container (max-width: 600px) {
   .corkboard-rows-head, .corkboard-row { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-flow: dense; row-gap: var(--sp-2); }
   .corkboard-rows-head > *, .corkboard-row > * { grid-column: span 2; }
+  .corkboard-edge { display: none; }
   .corkboard-rows .corkboard-is-number, .corkboard-rows .corkboard-is-checkbox { grid-column: span 1; }
   .corkboard-rows-head > :first-child, .corkboard-rows .corkboard-row-title, .corkboard-rows .corkboard-row-synopsis, .corkboard-rows .corkboard-is-tags { grid-column: 1 / -1; }
   .corkboard-row-synopsis { padding-left: 0; }

@@ -15,7 +15,7 @@ import type { NavigationApp } from './navigation.js';
 import type { ShellState } from './shellState.js';
 
 /** What the features' runtime is given as App.vue had it: passed through. */
-type Given = Omit<FeatureHostOptions, 'hub' | 'api' | 'ready' | 'notify' | 'budget' | 'onBudget' | 'you' | 'author' | 'nameInFiles' | 'openFile' | 'onCommandListChange' | 'moveFile' | 'deleteFile' | 'filesChanged' | 'showPage' | 'shownPage' | 'order' | 'place' | 'newFile' | 'addFiles' | 'documentShown' | 'documentPath' | 'versionShown' | 'fileShown' | 'committed' | 'marksChanged' | 'panelAsked' | 'documentView' | 'editorShown' | 'runEditorCommand' | 'showNavigation' | 'hideNavigation' | 'navigationShown' | 'typeOf' | 'runInfo'>;
+type Given = Omit<FeatureHostOptions, 'hub' | 'api' | 'ready' | 'notify' | 'budget' | 'onBudget' | 'you' | 'author' | 'nameInFiles' | 'openFile' | 'onCommandListChange' | 'moveFile' | 'deleteFile' | 'filesChanged' | 'showPage' | 'shownPage' | 'order' | 'folderIcon' | 'setFolderIcon' | 'place' | 'newFile' | 'addFiles' | 'documentShown' | 'documentPath' | 'versionShown' | 'fileShown' | 'committed' | 'marksChanged' | 'panelAsked' | 'documentView' | 'editorShown' | 'runEditorCommand' | 'showNavigation' | 'hideNavigation' | 'navigationShown' | 'typeOf' | 'runInfo'>;
 
 /** What the shared state does not give. */
 export interface FeatureAppParts extends Given {
@@ -51,6 +51,8 @@ export interface FeatureAppParts extends Given {
   /** Goes up as the history moves, and as features' marks on files change (0093). */
   historyKey: Ref<number>;
   marksAsked: Ref<number>;
+  /** Folders' own icons (1131), by folder. */
+  folderIcons: () => Record<string, string>;
   /** The ⋯ menu, closed as a panel is asked for. */
   docMenu: Ref<unknown>;
   /** Navigation's column put away or shown (0168). */
@@ -62,7 +64,7 @@ export interface FeatureAppParts extends Given {
 }
 
 export function makeFeatureApp(state: ShellState, parts: FeatureAppParts): FeatureHostOptions {
-  const { budget, you, nameInFiles, openAtText, commandListeners, filesApi, showPage, mainPage, settingsOpen, closeSettings, nav, type, viewing, document, folderEditor, shownAt, historyKey, marksAsked, docMenu, navHidden, setNavHidden, registry, hostRegistry, ...given } = parts;
+  const { budget, you, nameInFiles, openAtText, commandListeners, filesApi, showPage, mainPage, settingsOpen, closeSettings, nav, type, viewing, document, folderEditor, shownAt, historyKey, marksAsked, folderIcons, docMenu, navHidden, setNavHidden, registry, hostRegistry, ...given } = parts;
   const path = () => state.path.value;
   return {
     ...given,
@@ -107,6 +109,11 @@ export function makeFeatureApp(state: ShellState, parts: FeatureAppParts): Featu
     filesChanged: () => void state.refreshTree(),
     // Navigation's order and place, and ＋'s new document (0147): every feature's, as navigation's.
     order: (folder) => nav().order(folder),
+    folderIcon: (folder) => folderIcons()[folder.replace(/\/+$/, '')] ?? null,
+    setFolderIcon: async (folder, icon) => {
+      await filesApi().setFolderIcon(folder, icon);
+      await state.refreshTree();
+    },
     place: (p, folder, names) => nav().place(p, folder, names),
     newFile: (folder) => nav().newFile(folder),
     addFiles: (folder, files, paths, emptyFolders) => nav().addFiles(folder, files, paths, emptyFolders),

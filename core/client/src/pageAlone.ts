@@ -1,6 +1,6 @@
 // The page alone (0120, App.vue's): asked by a component (composition mode). All else hidden (style.css), full screen
 // where the platform allows; left by Escape (where nothing else takes it), by leaving full screen, or when no document
-// is open.
+// is open, nor a folder's view with documents to write in (1131).
 // Browser specs: composition.spec.ts (it defines no test id: `pnpm e2e-for` finds the spec by this line)
 import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import type { EditorView as PMView } from 'prosemirror-view';
@@ -12,7 +12,7 @@ export interface PageAloneContext {
   setPageAlone: (on: boolean) => void;
   /** The open document's live view, given the focus as the page is left alone. */
   view: () => PMView | null | undefined;
-  /** Whether a document is open: none, and the page is not alone. */
+  /** Whether there is something to write in: a document open, or a folder's view with editors in it. None, and the page is not alone. */
   shown: () => boolean;
 }
 
@@ -50,8 +50,8 @@ export function usePageAlone(ctx: PageAloneContext) {
   });
   onMounted(() => document.addEventListener('fullscreenchange', onFullscreen));
   onBeforeUnmount(() => document.removeEventListener('fullscreenchange', onFullscreen));
-  watch(ctx.shown, (shown) => {
-    if (!shown) ctx.setPageAlone(false);
+  watch(() => pageAlone.value && !ctx.shown(), (nothing) => {
+    if (nothing) ctx.setPageAlone(false);
   });
   return { pageAlone };
 }

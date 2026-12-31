@@ -12,11 +12,12 @@
 // Source read through the open document's frame, the bar's kept by the shell in these settings; a
 // format's own (Insert a table, Next conflict) are its editor module's `menu`, listed by the shell (1000 M3).
 import { createApp } from 'vue';
-import { contribute, definePage, offer, SHELL_DOCUMENT_SURFACE, SHELL_SETTINGS } from '@kuraa-writer/page-kit';
+import { contribute, definePage, offer, SHELL_DOCUMENT_SURFACE, SHELL_MENUS_2, SHELL_SETTINGS, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_EMBED, type EditorEmbed } from '@kuraa-writer/editor/contract';
 import Editor from './Editor.vue';
 import PastVersion from './PastVersion.vue';
 import { editorEmbed } from './embed.js';
+import { pickIcon } from './pickIcon.js';
 import { mountTypingSettings } from './smartPunctuation.js';
 import { mountBarFadeSetting } from './barFade.js';
 import { S } from './strings.js';
@@ -26,6 +27,15 @@ import STYLES from './styles.css?inline';
 // of it put under .editor-typeset as the page is built (0523: build/katexStyles.mjs, through the repository's
 // postcss.config.mjs), so it comes here scoped.
 import KATEX_STYLES from 'katex/dist/katex.min.css?inline';
+
+/**
+ * Whether a folder is drawn by an icon of its own (1131): not one with text (0147), drawn by its text's, nor one a
+ * component draws as one thing or as a section (0149, 0685).
+ */
+function hasOwnIcon(ctx: PageContext, folder: string): boolean {
+  const names = ctx.files.list().flatMap((f) => (f.path.startsWith(`${folder}/`) && !f.path.includes('/', folder.length + 1) ? f.path.slice(folder.length + 1) : []));
+  return ctx.files.folderText(folder, names) === null && !ctx.files.marks(`${folder}/`).some((m) => m.whole || m.section);
+}
 
 export const editorPage = definePage('editor', (ctx) => ({
   contributes: [
@@ -41,6 +51,15 @@ export const editorPage = definePage('editor', (ctx) => ({
         const app = createApp(PastVersion, { ctx, version });
         app.mount(element);
         return () => app.unmount();
+      },
+    }),
+    // A folder's icon (1131), chosen as a document's is.
+    contribute(SHELL_MENUS_2, {
+      fileMenu(path, together) {
+        const folder = path.replace(/\/+$/, '');
+        if (folder === path || !folder || together || !hasOwnIcon(ctx, folder)) return [];
+        const set = (icon: string | null) => void ctx.files.setFolderIcon(folder, icon).catch((e: unknown) => ctx.notify(ctx.explain(e).text, 'warn'));
+        return [{ id: 'icon', label: S.overTitle.folderIcon, run: () => void pickIcon(ctx.window.dialog, ctx.files.folderIcon(folder) !== null, set) }];
       },
     }),
     // Its settings for you (0423 step 5), kept with your settings (`ctx.you`): smart punctuation, where it was this

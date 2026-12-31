@@ -4,7 +4,7 @@
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import { HUB_DEVICE, type ComponentOptionsView, type ComponentOptionValue, type DiskUse, type LeftHistory, type PastVersions, type ReportAsked, type UpdateLooks } from '@kuraa-writer/core-routes';
 import { ApiError, type HubAsk } from './hostApi.js';
-export type { ComponentOption, ComponentOptionsView, ComponentOptionValue, DiskTaken, DiskUse, LeftHistory, PastVersions, UpdateLooks, WorkspaceDiskUse } from '@kuraa-writer/core-routes';
+export type { ComponentOption, ComponentOptionsView, ComponentOptionValue, DiskTaken, DiskUse, KeptWorkspace, LeftHistory, PastVersions, UpdateLooks, WorkspaceDiskUse } from '@kuraa-writer/core-routes';
 
 /** A hub's own device (`hub.thisDevice`). */
 export class HubDevice {
@@ -57,6 +57,11 @@ export class HubDevice {
   /** A history whose folder is gone put back as a folder in `into`, and opened (1068); `own`: a copy of your own now, syncing with no one. */
   putBackHistory(id: string, into?: string) {
     return this.hub.call(HUB_DEVICE.putBackHistory, { body: { id, ...(into === undefined ? {} : { into }) } });
+  }
+
+  /** A workspace deleted here, and kept a while, put back in `into` and opened (1131). */
+  putBackDeleted(id: string, into?: string) {
+    return this.hub.call(HUB_DEVICE.putBackDeleted, { body: { id, ...(into === undefined ? {} : { into }) } });
   }
 
   /** Change what this device saves (0389): kept at once. */

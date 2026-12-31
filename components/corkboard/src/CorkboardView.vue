@@ -8,7 +8,7 @@
 // label, a status and a target are edited in place, into the document's
 // header, open or not. Labels and keywords are in the workspace's colours, its fields
 // by what it calls them (Document details', 1118). The outline's columns are chosen
-// under Columns, and it is sorted by one by pressing its heading; sorted, its rows are
+// under Columns, as wide as their edges are dragged, and it is sorted by one by pressing its heading; sorted, its rows are
 // not arranged by hand. Or the files and folders chosen together in the file tree (0150, 1117), wherever they are, in
 // its order: no folder's to arrange. Cards and rows are chosen together as the file tree's rows are (1117): ⇧⌘-click
 // (Shift+Ctrl-click elsewhere) one at a time, Shift-click a range, Escape none; dragged, moved by the keys, and by their
@@ -18,10 +18,11 @@ import { KURAA_DOCUMENTS, droppedTree, openIn, type FolderTabFrame, type Navigat
 import { buildTree, chooseRows, chosenIn, nudgeName, placeName, shownName, type ChooseMode, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
+import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
 import { DEFAULT_STATUSES, DETAILS_FIELDS, labelColour } from '@kuraa-writer/details/contract';
 import { asWritten, shown as shownValue, valueOf, type Property, type SetItem, type Value } from '@kuraa-writer/sets/contract';
 import type { DocumentCard, FolderCard } from './index.js';
-import { columnsOf, headed, inOrder, keepOutline, readOutline, TARGET, toggled, WORDS, type Outline } from './outline.js';
+import { columnsOf, edgeMoved, headed, inOrder, keepOutline, readOutline, TARGET, toggled, tracksOf, WORDS, type Outline } from './outline.js';
 import { S } from './strings.js';
 import { CARDS, CHOSEN_CARDS } from './routes.js';
 
@@ -81,8 +82,36 @@ function chooseColumns() {
 }
 const sortMark = (key: string) => (sort.value?.key === key ? (sort.value.descending ? ' ▼' : ' ▲') : '');
 const ariaSort = (key: string) => (sort.value?.key === key ? (sort.value.descending ? 'descending' : 'ascending') : undefined);
-/** The columns' widths: a number's or a box's its own (in px, as the headings' text is smaller than the rows'), the rest shares of the row. */
-const tracks = computed(() => ['minmax(150px, 3fr)', ...columns.value.map((c) => (c.key === TARGET ? '90px' : c.type === 'number' || c.type === 'checkbox' ? '78px' : 'minmax(0, 2fr)'))].join(' '));
+const tracks = computed(() => tracksOf(columns.value, outline.value.widths));
+/** The headings, the title's first: a column each. */
+const headings = computed(() => [{ key: 'title', name: S.columns.title, type: 'text' as const }, ...columns.value]);
+/** The edge after a heading moved (1131): dragged, or by ← and →; the columns on its two sides share their width differently. Pressed twice, every column is as wide as it was at first. */
+function moveEdge(at: number, handle: HTMLElement): (by: number) => void {
+  const px = [...handle.closest('[role="row"]')!.children].map((el) => el.getBoundingClientRect().width);
+  const keys = headings.value.map((h) => h.key);
+  return (by) => (outline.value = { ...outline.value, widths: { ...outline.value.widths, ...edgeMoved(keys, px, at, by) } });
+}
+function dragEdge(e: PointerEvent, at: number) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  const handle = e.currentTarget as HTMLElement;
+  const move = moveEdge(at, handle);
+  const from = e.clientX;
+  handle.setPointerCapture(e.pointerId);
+  const moved = (m: PointerEvent) => move(m.clientX - from);
+  handle.addEventListener('pointermove', moved);
+  handle.addEventListener('lostpointercapture', () => {
+    handle.removeEventListener('pointermove', moved);
+    keepOutline(outline.value);
+  }, { once: true });
+}
+function nudgeEdge(e: KeyboardEvent, at: number) {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  moveEdge(at, e.currentTarget as HTMLElement)(e.key === 'ArrowLeft' ? -16 : 16);
+  keepOutline(outline.value);
+}
+const usualWidths = () => putOutline({ ...outline.value, widths: {} });
 /** The workspace's own fields shown, asked of the host with the cards. */
 const asksFor = computed(() => (props.mode === 'rows' ? columns.value.filter((c) => details.value?.own().some((p) => p.key === c.key)).map((c) => c.key).join(',') : ''));
 watch(asksFor, () => void loadCards());
@@ -159,7 +188,7 @@ const items = computed(() => {
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
   return (selection ? chosenIn(tree, selection) : dir?.children ?? []).map((c) => {
     // A folder with text of its own (0147): its text's title.
-    if (c.folder) return { kind: 'folder' as const, path: c.folder.path, name: c.name, title: c.folder.text ? shownName(c.folder.text) : c.name, card: cards.value.folders[c.folder.path] ?? null, icon: FOLDER, peek: peekOf(c.folder) };
+    if (c.folder) return { kind: 'folder' as const, path: c.folder.path, text: c.folder.text?.path, name: c.name, title: c.folder.text ? shownName(c.folder.text) : c.name, card: cards.value.folders[c.folder.path] ?? null, icon: FOLDER, own: c.folder.text ? c.folder.text.icon : page.files.folderIcon(c.folder.path), peek: peekOf(c.folder) };
     const isDoc = !!c.file.type && !!page.files.typeOf(c.file.path)?.prose;
     return { kind: isDoc ? ('document' as const) : ('file' as const), path: c.file.path, name: c.name, title: shownName(c.file), card: cards.value.documents[c.file.path] ?? null, type: c.file.type, icon: nav.icon(c.file) };
   });
@@ -386,11 +415,12 @@ const sideOf = (edge: string | null): 'before' | 'after' | null => (edge === 'le
 /** A card or a row, attached to the drag as it is drawn, let go of as it goes. */
 const vArrange: Directive<HTMLElement, string> = {
   mounted(el, { value }) {
-    if (selection) return;
     pathOf.set(el, value);
-    const stopItem = page.drag.item(el, { data: () => ({ board, paths: items.value.filter((i) => i.path === pathOf.get(el)).flatMap(goingWith).map((i) => i.path) }) });
+    const stopItem = selection ? () => {} : page.drag.item(el, { data: () => ({ board, paths: items.value.filter((i) => i.path === pathOf.get(el)).flatMap(goingWith).map((i) => i.path) }) });
     const stopTarget = page.drag.target(el, {
       accepts: (d) => arrangeable.value && ours(d.data) && !d.data.paths.includes(pathOf.get(el)!),
+      // A keyword dropped on a card is given to its document, and to those chosen with it (1131).
+      files: () => items.value.filter((i) => i.path === pathOf.get(el)).flatMap(goingWith).flatMap((i) => (i.kind === 'folder' ? i.text ?? [] : i.path)),
       sticky: true,
       hitbox: () => (props.mode === 'cards' ? 'horizontal' : 'vertical'),
       // Shown while it is where the drag would land; let go of only by the card that showed it.
@@ -559,7 +589,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         @contextmenu="fileMenu(i, $event)"
         @keydown="onItemKey($event, i)"
       >
-        <button type="button" class="corkboard-card-title" :title="i.kind === 'folder' ? S.openFolder(i.title) : S.open(i.title)" :aria-description="chosen.has(keyOf(i)) ? S.chosen : undefined" :data-testid="`card-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
+        <button type="button" class="corkboard-card-title" :title="i.kind === 'folder' ? S.openFolder(i.title) : S.open(i.title)" :aria-description="chosen.has(keyOf(i)) ? S.chosen : undefined" :data-testid="`card-open:${i.path}`" @click="openItem(i, $event)"><DocIcon v-if="i.kind === 'folder'" class="corkboard-icon" :icon="i.own" :fallback="i.icon" /><FileIcon v-else class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
         <template v-if="i.kind === 'document'">
           <textarea
             v-if="editing?.path === i.path && editing.field === 'synopsis'"
@@ -625,8 +655,9 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
       @focusout="focusLeft"
     >
       <div class="corkboard-rows-head" role="row">
-        <span v-for="c in [{ key: 'title', name: S.columns.title, type: 'text' as const }, ...columns]" :key="c.key" role="columnheader" :class="[`corkboard-is-${c.type}`, { 'corkboard-num': c.type === 'number' }]" :aria-sort="ariaSort(c.key)">
+        <span v-for="(c, n) in headings" :key="c.key" role="columnheader" :class="[`corkboard-is-${c.type}`, { 'corkboard-num': c.type === 'number' }]" :aria-sort="ariaSort(c.key)">
           <button type="button" :title="S.sortHeader(c.name)" :data-testid="`cork-head:${c.key}`" @click="putOutline(headed(outline, sort, c.key))">{{ c.name }}{{ sortMark(c.key) }}</button>
+          <span v-if="n < headings.length - 1" class="corkboard-edge" role="separator" aria-orientation="vertical" tabindex="0" :aria-label="S.edge(c.name)" :data-testid="`cork-edge:${c.key}`" @pointerdown="dragEdge($event, n)" @keydown="nudgeEdge($event, n)" @dblclick="usualWidths" />
         </span>
       </div>
       <div
@@ -646,7 +677,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
       >
         <span class="corkboard-row-title" role="cell">
           <span v-if="docCard(i)?.label" class="corkboard-dot" :style="{ backgroundColor: colourOfLabel(docCard(i)!.label!) }" :title="docCard(i)!.label!" />
-          <button type="button" :aria-description="chosen.has(keyOf(i)) ? S.chosen : undefined" :data-testid="`row-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
+          <button type="button" :aria-description="chosen.has(keyOf(i)) ? S.chosen : undefined" :data-testid="`row-open:${i.path}`" @click="openItem(i, $event)"><DocIcon v-if="i.kind === 'folder'" class="corkboard-icon" :icon="i.own" :fallback="i.icon" /><FileIcon v-else class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
         </span>
         <template v-for="c in columns" :key="c.key">
           <span v-if="c.key === WORDS" role="cell" class="corkboard-num corkboard-is-number" :data-testid="`row-words:${i.path}`">{{ loaded && i.kind !== 'file' ? ((i.kind === 'folder' ? folderCard(i) : docCard(i))?.words ?? 0).toLocaleString() : '' }}</span>

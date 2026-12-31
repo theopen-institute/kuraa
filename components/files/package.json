@@ -17,9 +17,9 @@
       "features": ["files"]
     },
     "requires": {
-      "kuraa.drag": "1.1",
+      "kuraa.drag": "1.2",
       "kuraa.page": "6.0",
-      "kuraa.page.files": "1.10",
+      "kuraa.page.files": "1.13",
       "shell.menus": "2.0",
       "shell.views": "1.6"
     },

@@ -102,10 +102,12 @@ export interface ReferenceListItem {
   cited: string | null;
   notes: number;
   attachments: number;
+  /** The first PDF of it kept at its library, where it has one: what `file` is asked by, and what it is called. @since library.references 1.1 */
+  pdf?: { key: string; title: string; type: string; name: string | null };
 }
 
 /** One item, whole. */
-export interface ReferenceItemView extends Omit<ReferenceListItem, 'cited'> {
+export interface ReferenceItemView extends Omit<ReferenceListItem, 'cited' | 'pdf'> {
   source: { id: string; label: string };
   library: { id: string; name: string };
   /** The item as CSL JSON, whole: the person's own library, to them. */

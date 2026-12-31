@@ -373,7 +373,8 @@ A component that brings a feature by its host part and block renderers by its pa
   `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file
   tree's; and `of(path)`, the files as a document reaches them (its bibliography's text, its images shown, an image
   pasted into it kept beside it, who made a commit), until you `close()` it. What was dropped from the computer
-  (`droppedItems`, `droppedFiles`) is this point's too.
+  (`droppedItems`, `droppedFiles`) is this point's too. `folderIcon(folder)` and `setFolderIcon(folder, icon)` (1.13,
+  [1131](../decisions/1131-ten-more-open-questions-built-or-closed.md)): a folder's own icon, which a view of files draws with `DocIcon`, as a document's.
 - `ctx.drag`: dragging and dropping, with the page's one copy of what drags (never a drag-and-drop library of your
   own: its drags would not meet the page's, nor the phone's touch drags). It is a point of its own, `kuraa.drag`, as
   its shapes are a drag-and-drop library's (Pragmatic drag and drop's), whose break would otherwise take all of
@@ -388,7 +389,9 @@ A component that brings a feature by its host part and block renderers by its pa
   innermost that takes a drag is told. `scroll(element)` scrolls a list while something is dragged near its edges;
   `onDrag(fn)` tells you as a drag begins, moves and ends, to show what is being dragged. Each stops by itself as your
   part stops. In tests, `fakePageContext`'s `dragOnto(target, from, { where })` plays a drag, where it lands said by
-  the test.
+  the test. What does something with files wherever they are shown (a keyword given to them) says so as an item,
+  `onFiles: { takes(path), drop(paths) }`, and a target that shows files says which, `files()`: the page brings the two
+  together and marks the target, whose own `over` and `drop` are not told (1.2, [1131](../decisions/1131-ten-more-open-questions-built-or-closed.md)).
 - `ctx.window` (`kuraa.page.window`): the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask)
   and opening its surfaces; the ways a document can be opened in the window as it is, for a menu of them
   (`waysToOpen()`, 1.3); a new workspace made in Kuraa's own dialog, with your name for it suggested

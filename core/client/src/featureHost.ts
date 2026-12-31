@@ -157,6 +157,9 @@ export interface FeatureHostOptions {
   typeOf(path: string): DocumentType | undefined;
   /** Navigation's order and place, and ＋'s new document, for every feature (0147). */
   order?(folder: string): string[] | null;
+  /** A folder's own icon (1131), and it set. */
+  folderIcon?(folder: string): string | null;
+  setFolderIcon?(folder: string, icon: string | null): Promise<void>;
   place?(path: string, folder: string, names: string[]): Promise<boolean>;
   newFile?(folder?: string): Promise<string | null>;
   addFiles?(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
@@ -282,6 +285,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     setYouSettings: (feature, settings) => o.you?.set(feature, settings),
     onYouSettings: (fn) => o.you?.on(fn) ?? (() => undefined),
     order: (folder) => o.order?.(folder) ?? null,
+    folderIcon: (folder) => o.folderIcon?.(folder) ?? null,
+    setFolderIcon: async (folder, icon) => o.setFolderIcon?.(folder, icon),
     place: async (path, folder, names) => (await o.place?.(path, folder, names)) ?? false,
     newFile: async (folder) => (await o.newFile?.(folder)) ?? null,
     addFiles: async (folder, files, paths, emptyFolders) => (await o.addFiles?.(folder, files, paths, emptyFolders)) ?? [],

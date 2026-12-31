@@ -77,6 +77,25 @@ describe('orders on a host', () => {
   const api = (path: string, init: RequestInit = {}) =>
     fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
   const order = async (folder: string, names: string[]) => api('/api/order', { method: 'POST', body: JSON.stringify({ folder, names }) });
+  it('keeps a folder’s icon in it, committed, with the tree, and moved with it (1131)', async () => {
+    const icon = async (folder: string, i: string | null) => (await api('/api/folder-icon', { method: 'POST', body: JSON.stringify({ folder, icon: i }) })).status;
+    const icons = async () => ((await (await api('/api/tree')).json()) as { folderIcons: Record<string, string> }).folderIcons;
+    expect(await icon('novel/coast', 'book-open')).toBe(200);
+    expect(read('novel/coast/.kuraa-icon')).toBe('book-open\n');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Icon of novel/coast/');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'novel/coast', to: 'coast' }) })).status).toBe(200);
+    expect(await icons()).toEqual({ coast: 'book-open' });
+    // Two chosen apart: the first of what git keeps of both.
+    writeFileSync(join(dir, 'coast/.kuraa-icon'), '<<<<<<< a\n🌊\n=======\nanchor\n>>>>>>> b\n');
+    expect(await icons()).toEqual({ coast: '🌊' });
+    expect(await icon('coast', null)).toBe(200);
+    expect(existsSync(join(dir, 'coast/.kuraa-icon'))).toBe(false);
+    expect(await icons()).toEqual({});
+    expect(await icon('nowhere', '🌊')).toBe(404);
+    expect(await icon('', '🌊')).toBe(400);
+  });
+
   const tree = async () => ((await (await api('/api/tree')).json()) as { orders: Record<string, string[]> }).orders;
   const read = (p: string) => readFileSync(join(dir, p), 'utf8');
 

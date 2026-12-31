@@ -10,7 +10,7 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { runsWhenOpened } from '../src/open-files.js';
-import { gioApps, tidy } from '../src/open-with.js';
+import { gioApps, opensGiven, tidy } from '../src/open-with.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
@@ -69,6 +69,11 @@ describe('opening a file in its own app (0301)', () => {
     expect(listed.apps.filter((a) => a.default).length).toBeLessThanOrEqual(1);
     if (listed.apps.some((a) => a.default)) expect(listed.apps[0]!.default).toBe(true);
     expect(listed.chooser).toBe(process.platform === 'win32');
+    // Every app installed (1131), for one not listed for the kind: the same shape, none the default.
+    const all = (await (await call('/api/open-file?path=Archive.zip&apps=all')).json()) as { how: string; apps: { id: string; name: string; default: boolean }[] };
+    expect(all.how).toBe('app');
+    expect(all.apps.some((a) => a.default)).toBe(false);
+    if (process.platform === 'darwin') expect(all.apps.map((a) => a.name)).toContain('TextEdit');
     // One that would run: never with its apps, only its folder.
     expect(await (await call('/api/open-file?path=setup.command&apps=1')).json()).toEqual({ how: 'folder' });
     // An app the page names that the list did not: refused, nothing run.
@@ -92,6 +97,14 @@ describe('opening a file in its own app (0301)', () => {
     const out = 'Default application for “text/markdown”: org.gnome.TextEditor.desktop\nRegistered applications:\n\torg.gnome.TextEditor.desktop\n\tcode.desktop\nRecommended applications:\n\tcode.desktop\n\tghostwriter.desktop\n';
     expect(gioApps(out)).toEqual({ first: 'org.gnome.TextEditor.desktop', ids: ['org.gnome.TextEditor.desktop', 'code.desktop', 'ghostwriter.desktop'] });
     expect(gioApps('No default applications for “x/y”\nNo registered applications\nNo recommended applications\n')).toEqual({ first: null, ids: [] });
+  });
+
+  it('offers a desktop entry that is given files, and is not hidden (1131)', () => {
+    const entry = 'Type=Application\nName=Files\nExec=files %U\n';
+    expect(opensGiven(entry)).toBe(true);
+    expect(opensGiven(`${entry}NoDisplay=true\n`)).toBe(false);
+    expect(opensGiven('Type=Application\nName=Settings\nExec=settings\n')).toBe(false);
+    expect(opensGiven('Type=Link\nName=Kuraa\nExec=x %f\n')).toBe(false);
   });
 
   it('knows what runs when opened', () => {

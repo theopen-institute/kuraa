@@ -8,7 +8,7 @@ import { z } from 'zod';
 /** An item as a list or a match shows it. */
 const Summary = z.object({ id: z.string(), key: z.string().nullable(), authors: z.array(z.string()), year: z.string(), title: z.string() });
 /** An item as a library's page lists it, with the key the workspace cites it by, if it does. */
-const ListItem = Summary.extend({ cited: z.string().nullable(), notes: z.number(), attachments: z.number() });
+const ListItem = Summary.extend({ cited: z.string().nullable(), notes: z.number(), attachments: z.number(), pdf: z.object({ key: z.string(), title: z.string(), type: z.string(), name: z.string().nullable() }).optional() });
 const Collection = z.object({ id: z.string(), name: z.string(), parent: z.string().nullable(), size: z.number() });
 const Note = z.object({ id: z.string(), parent: z.string().nullable(), title: z.string(), version: z.number() });
 const Named = z.object({ id: z.string(), label: z.string() });

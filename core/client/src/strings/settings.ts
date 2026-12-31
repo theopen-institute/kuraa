@@ -266,6 +266,8 @@ export const settingsStrings = {
     free: message('{free} free of {size} on this disk.', 'free', 'size'),
     /** What is kept of workspaces deleted or taken off, where there is no Trash (a phone): thirty days (0900). */
     kept: message('Removed workspaces, kept for 30 days: {size}.', 'size'),
+    /** One of them, put back (1131): the day it was removed. */
+    keptSince: message('removed {day}', 'day'),
     tools: message('Packages, tools and caches: {size}.', 'size'),
     each: message('Each of the {count} workspaces', 'count'),
     workspace: 'Workspace',
@@ -286,6 +288,7 @@ export const settingsStrings = {
     leftWhat: message('{versions}, the last {day}', 'versions', 'day'),
     leftPutBack: 'Put back…',
     leftPutBackAbout: message('Put back the folder of {name}', 'name'),
+    keptPutBackAbout: message('Put back {name}', 'name'),
     /** Asked where the folder goes, in the page's own folder picker. */
     leftWhere: message('Where to put “{name}” back', 'name'),
     leftIsBack: message('“{name}” is in your list again: {folder}', 'name', 'folder'),

@@ -214,6 +214,8 @@ export interface TreeContext {
   wholeFolderOf(path: string | null): string | null;
   /** How many sections (0685: folders marked `section`) a path is in: its row drawn that many steps less indented. */
   sectionsAbove(path: string): number;
+  /** A folder's own icon (1131). */
+  folderIconOf(path: string): string | null;
   /** Whether a row comes just after a section ends (0685), given room above it. */
   afterSection(path: string): boolean;
   /** A file opened (0192): here, in a tab of its own, or beside. */

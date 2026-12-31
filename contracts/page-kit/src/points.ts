@@ -34,8 +34,9 @@ export const POINTS = Object.freeze({
   // (`openWhenMade`, 1016). 1.8: when a file last changed, where the newest are listed first (`NavigationFile.modified`, 1108).
   // 1.9: a delete answers what puts it back (`delete`, 1109). 1.10: the title given a file that is no document
   // (`NavigationFile.called`, 1112). 1.11: whether the person may make a file in a folder (`mayMakeIn`, 1116).
-  // 1.12: a drag of several files at once (`FileDrag.together`, 1118).
-  'kuraa.page.files': '1.12', // service point
+  // 1.12: a drag of several files at once (`FileDrag.together`, 1118). 1.13: a folder's own icon, read and set
+  // (`folderIcon`, `setFolderIcon`, 1131).
+  'kuraa.page.files': '1.13', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
   // kuraa.page.window 1.1: a menu item that is one of the system's own edits (`edit`, 0791). 1.2: a command listed but
@@ -47,8 +48,9 @@ export const POINTS = Object.freeze({
   // The page's drags (0426 H4: `ctx.drag`, Pragmatic drag and drop's shapes), apart from `kuraa.page` since 0434 §5, so
   // that a break in a third-party library's shape majors this point alone. Its members are marked `@since kuraa.drag 1.n`,
   // its .0 ones too, so that `check` sees their use; the page gives `ctx.drag` only to a part whose manifest names it.
-  // kuraa.drag 1.1: several files chosen together dragged at once (`DragItem.together`, `Dragged.together`, 1118).
-  'kuraa.drag': '1.1', // service point
+  // kuraa.drag 1.1: several files chosen together dragged at once (`DragItem.together`, `Dragged.together`, 1118). 1.2: an
+  // item dropped on the workspace's files, wherever another part shows them (`DragItem.onFiles`, `DragTarget.files`, 1131).
+  'kuraa.drag': '1.2', // service point
   // The shell's (0417 §1, 0418 §4): a surface, in a region of the window or in its layer (0417 §2). Its members are
   // marked `@since shell.surfaces 2.n`.
   // shell.surfaces 1.1: navigation told of a workspace chosen from the core's menu of them (`workspaceMenu`'s

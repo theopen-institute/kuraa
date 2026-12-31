@@ -65,6 +65,16 @@ test('a folder as one text: its documents as one text, each written in where it 
   await page.keyboard.type(' At dawn.');
   await expect.poll(() => readIn(`${folder}/a.md`), { timeout: 15_000 }).toContain('We came by sea. At dawn.');
 
+  // The page alone (1131): ⌥⌘P from the text, the line being written kept at one height, the text still written in; Escape leaves.
+  await page.keyboard.press('ControlOrMeta+Alt+p');
+  await expect(page.locator('.app')).toHaveClass(/\bpage-alone\b/);
+  await expect(view).toBeVisible();
+  await page.keyboard.type(' Slowly.');
+  await expect.poll(() => readIn(`${folder}/a.md`), { timeout: 15_000 }).toContain('At dawn. Slowly.');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.app')).not.toHaveClass(/\bpage-alone\b/);
+  await expect(view).toBeVisible();
+
   // A document opened on its own, from its section.
   await b.hover();
   await page.getByTestId(`one-text-open:${folder}/b.md`).click();

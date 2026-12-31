@@ -9,6 +9,7 @@
 import { lstat, opendir, readFile, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { inState, stateDirIn, type StateFolder } from './base/stateFolder.js';
+import type { KeptWorkspace } from './keptWorkspaces.js';
 import type { LeftHistory } from './leftHistories.js';
 import { pointerOf } from './repositoryHome.js';
 import { repositoryAt } from './repositoryAt.js';
@@ -41,6 +42,8 @@ export interface DiskUse {
    * `Deleted workspaces`, kept thirty days (putAway.ts, 0545); null where there is none (0900).
    */
   kept: Taken | null;
+  /** The workspaces among it, each put back from there (1131: keptWorkspaces.ts). */
+  deleted: KeptWorkspace[];
   /** Histories whose folder is gone, kept for no workspace listed (1066: leftHistories.ts). */
   left: LeftHistory[];
   /** The packages and tools Kuraa fetched, and what it can make or fetch again (this computer's cache); null where there are none. */
@@ -158,7 +161,7 @@ async function diskOf(dir: string): Promise<DiskUse['disk']> {
 export class DiskUseReader {
   private running: Promise<DiskUse> | null = null;
 
-  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string }[]; removed?: (id: string) => boolean; left?: () => Promise<LeftHistory[]>; kept?: () => string; tools?: () => string[] }) {}
+  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string }[]; removed?: (id: string) => boolean; left?: () => Promise<LeftHistory[]>; kept?: () => string; deleted?: () => Promise<KeptWorkspace[]>; tools?: () => string[] }) {}
 
   read(): Promise<DiskUse> {
     this.running ??= this.work().finally(() => (this.running = null));
@@ -175,6 +178,6 @@ export class DiskUseReader {
       tools.bytes += t?.bytes ?? 0;
       tools.files += t?.files ?? 0;
     }
-    return { workspaces, tools: tools.files ? tools : null, left: (await this.o.left?.()) ?? [], kept: kept?.files ? kept : null, disk: await diskOf(this.o.root()) };
+    return { workspaces, tools: tools.files ? tools : null, left: (await this.o.left?.()) ?? [], deleted: (await this.o.deleted?.()) ?? [], kept: kept?.files ? kept : null, disk: await diskOf(this.o.root()) };
   }
 }

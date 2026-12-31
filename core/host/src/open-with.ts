@@ -1,6 +1,7 @@
 // The apps on this computer that open a file, for Open in… (0527): the system's own list, the one it opens the kind
-// in first. Only where the host opens files (open-files.ts says where). The person chooses one of them; an app is
-// never named by the page, only chosen from this list again, so nothing the page sends is run.
+// in first; and every other app installed (1131), for one the system does not list for the kind. Only where the host opens
+// files (open-files.ts says where). The person chooses one of them; an app is never named by the page, only chosen from
+// these lists again, so nothing the page sends is run.
 //
 // - macOS: Launch Services (NSWorkspace's apps for the file's address, and its default), asked through JavaScript for
 //   Automation, which every Mac has; opened by `open -a`.
@@ -9,8 +10,10 @@
 // - Windows: no list here; the system's own Open with dialog is shown instead (`chooser`), which lists the apps and
 //   remembers a choice as the system does.
 import { existsSync, readFileSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { absent } from './base/files.js';
 import { runProgram } from './programs.js';
 
 /** An app that opens the file: its id (an app's path on macOS, a desktop entry on Linux), its name, and whether it is the default. */
@@ -20,10 +23,11 @@ export interface OpenWithApp {
   default: boolean;
 }
 
-/** The apps, and whether the system has a chooser of its own to show instead (Windows). */
+/** The apps; whether the system has a chooser of its own to show instead (Windows), and whether the others installed can be listed (`installedApps`). */
 export interface OpenWith {
   apps: OpenWithApp[];
   chooser: boolean;
+  others: boolean;
 }
 
 const MAC_APPS = `
@@ -61,22 +65,25 @@ async function macApps(abs: string): Promise<OpenWithApp[]> {
   return tidy((JSON.parse(stdout) as OpenWithApp[]).filter((a) => a.default || !tucked(a.id)));
 }
 
-/** Where a desktop entry's file is: the person's applications, then the system's (XDG Base Directory). */
+/** Where desktop entries are: the person's own, then the system's (XDG Base Directory). */
+const desktopDirs = (): string[] =>
+  [process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), ...(process.env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':')].filter(Boolean);
+
+/** Where a desktop entry's file is. */
 function desktopFile(id: string): string | null {
-  const dirs = [process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), ...(process.env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':')];
-  for (const d of dirs.filter(Boolean)) {
+  for (const d of desktopDirs()) {
     // eslint-disable-next-line kuraa/read-not-absent -- an app looked for: not offered
     for (const f of [join(d, 'applications', id), join(d, 'applications', id.replace('-', '/'))]) if (existsSync(f)) return f;
   }
   return null;
 }
 
-/** A desktop entry's name, as its [Desktop Entry] says (unlocalised); its id without .desktop where it says none. */
-function desktopName(file: string, id: string): string {
-  const text = readFileSync(file, 'utf8');
-  const entry = /^\[Desktop Entry\]\s*$([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(text)?.[1] ?? text;
-  return /^Name=(.+)$/m.exec(entry)?.[1]?.trim() || id.replace(/\.desktop$/, '');
-}
+/** What a desktop file says of its app, its [Desktop Entry]. */
+const desktopEntry = (text: string): string => /^\[Desktop Entry\]\s*$([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(text)?.[1] ?? text;
+/** A desktop entry's name (unlocalised); its id without .desktop where it says none. */
+const entryName = (entry: string, id: string): string => /^Name=(.+)$/m.exec(entry)?.[1]?.trim() || id.replace(/\.desktop$/, '');
+/** Whether a desktop entry is an app shown in menus that is given files to open (its command's %f or %u). */
+export const opensGiven = (entry: string): boolean => /^Type=Application\s*$/m.test(entry) && /^Exec=.*%[fFuU]/m.test(entry) && !/^(NoDisplay|Hidden)=true\s*$/m.test(entry);
 
 /** `gio mime`'s answer, read: its default, and every app it lists (registered and recommended). */
 export function gioApps(out: string): { first: string | null; ids: string[] } {
@@ -94,7 +101,7 @@ async function linuxApps(abs: string): Promise<OpenWithApp[]> {
   const apps: OpenWithApp[] = [];
   for (const id of ids) {
     const file = desktopFile(id);
-    if (file) apps.push({ id, name: desktopName(file, id), default: id === first });
+    if (file) apps.push({ id, name: entryName(desktopEntry(readFileSync(file, 'utf8')), id), default: id === first });
   }
   return tidy(apps);
 }
@@ -104,22 +111,45 @@ async function linuxApps(abs: string): Promise<OpenWithApp[]> {
  * default app is still there, by `/api/open-file`. Never throws: a list that cannot be had is an empty one.
  */
 export async function appsFor(abs: string): Promise<OpenWith> {
-  if (process.platform === 'win32') return { apps: [], chooser: true };
+  if (process.platform === 'win32') return { apps: [], chooser: true, others: false };
   try {
-    return { apps: process.platform === 'darwin' ? await macApps(abs) : await linuxApps(abs), chooser: false };
+    return { apps: process.platform === 'darwin' ? await macApps(abs) : await linuxApps(abs), chooser: false, others: true };
   } catch {
-    return { apps: [], chooser: false };
+    return { apps: [], chooser: false, others: false };
   }
 }
 
-/** The file opened in the app chosen (one `appsFor` listed), or the system's own chooser (Windows: `chooser`). */
+/** The apps in a folder of them, and in the folders in it (a suite's own, Utilities). */
+async function appsIn(dir: string, deeper = true): Promise<OpenWithApp[]> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch((e) => absent(e, []));
+  const found = await Promise.all(entries.filter((e) => !e.name.startsWith('.')).map(async (e) => {
+    if (e.name.endsWith('.app')) return [{ id: join(dir, e.name), name: e.name, default: false }];
+    return deeper && e.isDirectory() ? appsIn(join(dir, e.name), false) : [];
+  }));
+  return found.flat();
+}
+
+/** Every app installed that could be given a file (1131), by name: macOS's Applications folders; Linux's desktop entries. None on Windows, whose own dialog has them. */
+export async function installedApps(): Promise<OpenWithApp[]> {
+  if (process.platform === 'win32') return [];
+  if (process.platform === 'darwin') return tidy((await Promise.all(['/Applications', join(homedir(), 'Applications'), '/System/Applications'].map((d) => appsIn(d)))).flat());
+  const ids = (await Promise.all(desktopDirs().map((d) => readdir(join(d, 'applications')).catch((e) => absent(e, [] as string[]))))).flat();
+  return tidy([...new Set(ids)].filter((id) => id.endsWith('.desktop')).flatMap((id) => {
+    const file = desktopFile(id);
+    const entry = file && desktopEntry(readFileSync(file, 'utf8'));
+    return entry && opensGiven(entry) ? [{ id, name: entryName(entry, id), default: false }] : [];
+  }));
+}
+
+/** The file opened in the app chosen (one `appsFor` or `installedApps` listed), or the system's own chooser (Windows: `chooser`). */
 export async function openWith(abs: string, app: string): Promise<void> {
   if (process.platform === 'win32') {
     if (app !== 'chooser') throw new Error('No such app');
     await runProgram('rundll32.exe', ['shell32.dll,OpenAs_RunDLL', abs], { timeout: 15_000, windowsHide: true });
     return;
   }
-  if (!(await appsFor(abs)).apps.some((a) => a.id === app)) throw new Error('No such app');
+  const listed = (apps: OpenWithApp[]) => apps.some((a) => a.id === app);
+  if (!listed((await appsFor(abs)).apps) && !listed(await installedApps())) throw new Error('No such app');
   if (process.platform === 'darwin') await runProgram('open', ['-a', app, abs], { timeout: 15_000 });
   else await runProgram('gio', ['launch', desktopFile(app)!, abs], { timeout: 15_000 });
 }

@@ -1,10 +1,11 @@
 // A history whose folder is gone put back through the hub (1068): the workspace goes on as this device where its person is
-// in it still, with nothing taken for deleted; and is a copy of their own where they are in it no longer.
+// in it still, with nothing taken for deleted; and is a copy of their own where they are in it no longer. A workspace
+// deleted, and kept by the hub, put back from there (1131).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { FIRST, startHub, type RunningHub } from './kuraa-host.js';
 import { createPerson, severalPeople } from '../src/peers/person.js';
@@ -125,4 +126,36 @@ describe('a history whose folder is gone, put back (1068)', () => {
     expect(workspaceSaid(own.workspace.path, 'secret')).toBeNull();
     expect(git(own.workspace.path, 'remote', '-v')).not.toMatch(/kuraa:\/\//);
   }, 180_000 * SLOW);
+});
+
+describe('a workspace deleted and kept by the hub, put back (1131)', () => {
+  it('opens as it was, under its own name, or beside one that has it now; and what cannot be opened stays kept', async () => {
+    const file = join(base, 'mira', 'person.json');
+    await createPerson('Mira', file);
+    const registry = join(base, 'data', 'mira', 'workspaces.json');
+    const h = await startHub({ root: join(base, 'workspaces mira'), registry, token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never }, personFile: file });
+    running.push(h);
+    const deleted = async () => (await call<{ deleted?: { id: string; name: string; bytes: number }[] }>(h, 'GET', '/hub/api/disk')).deleted ?? [];
+
+    const { workspace: w } = await call<Made>(h, 'POST', '/hub/api/workspaces', { kind: 'new', name: 'Novel' });
+    await call(h, 'POST', `/w/${w.id}/api/files`, { path: 'plan.md', content: '# Plan\n' });
+    const was = workspaceSaid(w.path, 'workspace');
+    await call(h, 'DELETE', `/hub/api/workspaces/${w.id}?folder=away`);
+    expect(existsSync(w.path)).toBe(false);
+    const [kept, ...others] = await deleted();
+    expect(others).toEqual([]);
+    expect(kept!.name).toBe(basename(w.path));
+    expect(kept!.bytes).toBeGreaterThan(0);
+
+    // Another made meanwhile has its name: put back beside it.
+    await call<Made>(h, 'POST', '/hub/api/workspaces', { kind: 'new', name: 'Novel' });
+    const back = await call<Made & { own: boolean }>(h, 'POST', '/hub/api/disk/put-back-deleted', { id: kept!.id });
+    expect(back.own).toBe(false);
+    expect(back.workspace.path).not.toBe(w.path);
+    expect(readFileSync(join(back.workspace.path, 'plan.md'), 'utf8')).toBe('# Plan\n');
+    expect(workspaceSaid(back.workspace.path, 'workspace')).toBe(was);
+    expect(await deleted()).toEqual([]);
+    await expect(call(h, 'POST', '/hub/api/disk/put-back-deleted', { id: kept!.id })).rejects.toThrow('409');
+    await expect(call(h, 'POST', '/hub/api/disk/put-back-deleted', { id: `../${kept!.id}` })).rejects.toThrow('409');
+  }, 60_000 * SLOW);
 });

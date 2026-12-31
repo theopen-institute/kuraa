@@ -12,6 +12,7 @@ import { exists, isThereAsync, TEMPORARY_NAME, TREE_READ_MOST, unnameable } from
 import { fieldsFromYaml } from './file-fields.js';
 import type { HostPorts } from './host-ports.js';
 import { conflictsIn } from './merging.js';
+import { readFolderIcons } from './folder-icons.js';
 import { readOrders } from './order.js';
 import { SYSTEM_FILE } from './outside-files.js';
 import type { RoomRecord } from './room-records.js';
@@ -248,5 +249,5 @@ export async function fileTree(host: FileTreeHost): Promise<Tree> {
   for (const f of files) if (left.has(f.path)) f.unlisted = true;
   // Folders in the order people arranged them (0093), by folder ('' for the top).
   const orders = Object.fromEntries(await readOrders(host.workspaceFiles, paths));
-  return { files, folders: marks.folders, orders };
+  return { files, folders: marks.folders, orders, folderIcons: await readFolderIcons(host.workspaceFiles, paths) };
 }

@@ -865,6 +865,17 @@ async function outsiders(): Promise<void> {
   }
 }
 
+/** A fault made on purpose: a sentence never for them put in someone's history, as git keeps it (compressed), then looked for. */
+async function leak(): Promise<object> {
+  const b = bodies.find((x) => x.known && x.in.size && watch.notFor(x.person).length);
+  const [mark] = b ? watch.notFor(b.person) : [];
+  const copy = b && kept.find((k) => k.who === b.p.name);
+  if (!copy || !mark) return { planted: null };
+  execFileSync('git', ['-c', 'safe.directory=*', '-C', copy.path, 'hash-object', '-w', '--stdin'], { input: `A leak made on purpose (ref ${mark}).\n` });
+  await outsiders();
+  return { planted: 'leak', in: copy.path, mark };
+}
+
 async function days(): Promise<void> {
   if (values.only === 'comings' || values.only?.split(',').every((n) => comings.some((c) => c.name === n))) {
     const named = values.only === 'comings' ? comings : values.only!.split(',').map((n) => comings.find((c) => c.name === n)!);
@@ -933,7 +944,7 @@ function control(): void {
     comes: async (a) => (await seat([String(a.who)]), { on: on().map((b) => b.p.name) }),
     rollcall: async () => (await rollCall(), watch.summary()),
     // A fault made on purpose, to see that the watch sees it.
-    plant: async (a) => watch.plant(String(a.what), kept),
+    plant: async (a) => (a.what === 'leak' ? leak() : watch.plant(String(a.what), kept)),
     // The next episode, or one by name, now: only between days would it not meet what the script does.
     episode: async (a) => {
       const coming = comings.find((c) => c.name === a.name);

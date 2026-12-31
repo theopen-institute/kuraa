@@ -11,7 +11,7 @@
 //   node dev/people/people.mjs do <who> <act> [<json args>]           one act now (acts.ts), theirs
 //   node dev/people/people.mjs tell <beats.json>                      acts for the script to do next, in their turn
 //   node dev/people/people.mjs befall <who> lid|travel|offline|quit|crash [<seconds>]
-//   node dev/people/people.mjs plant lose|double                      a fault made on purpose: the watch must find it
+//   node dev/people/people.mjs plant lose|double|leak                 a fault made on purpose: the watch must find it
 //   node dev/people/people.mjs comes <who>                            their turn now: their device on, another's off for it
 //   node dev/people/people.mjs rollcall                               everyone called in by turns, and every device compared
 //   node dev/people/people.mjs evening                                all quiet now, and reckoned

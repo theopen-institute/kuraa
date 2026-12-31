@@ -290,7 +290,8 @@ export const comings: Episode[] = [
         const wrote: [string, string][] = [];
         for (let round = 0; round < 2; round++) for (const w of b.in) for (const m of (await s.act(b, 'write', { in: w, sentences: 1 })).wrote ?? []) wrote.push([w, m]);
         await sleep(10_000);
-        for (const [w, m] of wrote) if (!s.holds(b.p.name, m)) await s.found('never-written', b.p.name, `going between workspaces, a sentence written in ${w} is not in its device's files ten seconds later`);
+        // In its own files or in those of whoever leads the document with them, which writes it for both.
+        for (const [w, m] of wrote) if (!s.bodies().some((x) => s.holds(x.p.name, m))) await s.found('never-written', b.p.name, `going between workspaces, a sentence written in ${w} is in no one's files ten seconds later`);
       }));
     },
   },

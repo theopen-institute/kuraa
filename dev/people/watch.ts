@@ -299,7 +299,9 @@ export class Watch {
     if (!run) return [];
     const from = this.read.get(run) ?? 0;
     this.read.set(run, lines.length);
-    return lines.slice(from).filter((l) => /\b(uncaught|unhandled|TypeError|RangeError|ReferenceError|assert|corrupt|damaged|fatal|panic|ENOENT|EEXIST|out of memory)\b/i.test(l)).map((l) => ({ kind: 'host-said', who, what: l.slice(0, 400) }));
+    return lines.slice(from).filter((l) => /\b(uncaught|unhandled|TypeError|RangeError|ReferenceError|assert|corrupt|damaged|fatal|panic|ENOENT|EEXIST|out of memory)\b/i.test(l))
+      // A file renamed by a sync as it was looked at for an id: passed over by the app, as it should be.
+      .filter((l) => !l.includes('an id of its own: ENOENT')).map((l) => ({ kind: 'host-said', who, what: l.slice(0, 400) }));
   }
 
   /**
@@ -403,8 +405,10 @@ export class Watch {
           if (l.state === 'written' && !at.length) {
             if (elsewhere.has(l.mark) || !this.audienceOf(name, l.path)?.past.at(-1)!.who.has(c.person)) continue;
             l.told = true;
-            // Written as they were being taken out, or let in: whether it was taken is the app's to say, and seldom.
+            // Written as they were being taken out, or let in: whether it was taken is the app's to say, and seldom. In
+            // a copy still, theirs say, it is not lost: what was not committed as they went is theirs to keep.
             if (this.wrote(l) !== 'yes') {
+              if (copies.some((x) => [...x.files].some(([path, text]) => marksIn(written(path, text)).includes(l.mark)))) continue;
               got.push({ kind: 'written-as-readers-changed', who: l.who, what: `is not in ${c.who}'s copy of ${name}: a sentence ${l.who} wrote as who reads it changed (${l.path ?? '?'})`, more: { mark: l.mark } });
               continue;
             }

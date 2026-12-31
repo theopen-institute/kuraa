@@ -51,8 +51,8 @@ interface Doc {
   /** The card open at the text (a comment being written, or a thread), and what it is for (`new`, or the comment's id). */
   card: Card | null;
   cardFor: string | null;
-  /** Its editor was made while a comment typed elsewhere was not saved: it may be the one to go on with it (takeUpUnsaved). */
-  mayTakeUp?: boolean;
+  /** Its editor is going (its document closed, or drawn in another made anew). */
+  going?: boolean;
   /** A comment being written on the whole document (in a thread at the top of the document). */
   onDocument: boolean;
   /** The comment a reply is being written to, or being edited. */
@@ -279,7 +279,7 @@ function placeOfUnsaved(doc: Node): { from: number; to: number } | null {
 }
 
 function takeUpUnsaved(store: Doc, view: EditorView) {
-  if (!unsaved || !store.mayTakeUp || hidden || !store.base.ctx.state || store.card || view.isDestroyed) return;
+  if (!unsaved || hidden || !store.base.ctx.state || store.card || view.isDestroyed) return;
   if (Date.now() > unsaved.until) {
     unsaved = null;
     return;
@@ -346,7 +346,7 @@ function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to
       store.cardFor = null;
       store.pending = null;
       store.base.tell();
-      if (how === 'away' && !saved && typed.trim() && within) unsaved = { text: typed, quote, ...within, until: Date.now() + UNSAVED_MS };
+      if (store.going && !saved && typed.trim() && within) unsaved = { text: typed, quote, ...within, until: Date.now() + UNSAVED_MS };
       // Back in the text (not where something else was clicked): the passage selected again, or, saved, the caret after it.
       if (how === 'away' || view.isDestroyed) return;
       const [a, b] = where();
@@ -805,6 +805,7 @@ function editor(base: Store): KindEditor {
     if (view && !view.isDestroyed) fn(view);
   };
   const stop = () => {
+    store.going = true;
     stopDevices?.();
     stopMarks?.();
   };
@@ -914,8 +915,8 @@ function editor(base: Store): KindEditor {
     },
     mounted: (view) => {
       byView.set(view, store);
-      // Once the editor is drawn, where its passage is to be seen. Never in the one it was closed in, as another box opened.
-      store.mayTakeUp = !!unsaved;
+      store.going = false;
+      // Once the editor is drawn, where its passage is to be seen.
       if (unsaved) setTimeout(() => takeUpUnsaved(store, view), 0);
     },
     update: () => {

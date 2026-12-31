@@ -32,7 +32,8 @@ type Act = (h: Hands, args: Record<string, unknown>) => Promise<Done>;
 const PACE = 15_000;
 const nothing = (said: string): Done => ({ nothing: true, said });
 const editor = (p: Page) => p.getByTestId('editor');
-const rows = (p: Page) => p.locator('[role="treeitem"] [data-testid^="file:"]');
+/** The documents in the sidebar: not a file of another kind beside them. */
+const rows = (p: Page) => p.locator('[role="treeitem"] [data-testid^="file:"][data-testid$=".md"]');
 const pathOf = async (row: Locator) => (await row.getAttribute('data-testid', { timeout: PACE }))!.slice('file:'.length);
 const current = async (p: Page) => p.locator('[role="treeitem"][aria-current="page"]').first().getAttribute('data-path', { timeout: 1_000 }).catch(() => null);
 const pause = (h: Hands, p: Page, lo = 200, hi = 900) => p.waitForTimeout(between(h.r, lo, hi));

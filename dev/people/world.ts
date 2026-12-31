@@ -64,6 +64,8 @@ export class Body {
   /** Taken over from outside: the script leaves them be. */
   taken = false;
   busy = false;
+  /** Quit or crashed, until its page is opened again: its host may be up before, and its person cannot use it. */
+  down = false;
   /** No host of its own: a browser at the server's page. */
   browser = false;
   /** The workspaces they have been taken out of, or left: their copy stays, and no longer counts. */
@@ -82,7 +84,7 @@ export class Body {
     return !!this.host && this.host.code === undefined;
   }
   get well() {
-    return this.running && this.plugged && !this.asleep;
+    return this.running && this.plugged && !this.asleep && !this.down;
   }
 }
 
@@ -179,9 +181,12 @@ function pastOf(workspace: string, paths: string[], as: string): void {
 async function act(b: Body, what: string, args: Record<string, unknown> = {}): Promise<Said> {
   b.busy = true;
   const before = b.host;
+  const comments = what === 'bin' ? watch.commentsOn(kept) : null;
   try {
     const s = await call<Said>(b.socket, '/act', { act: what, args }, 240_000).catch((e: Error): Said => ({ ok: false, ms: 0, said: `the browser did not answer: ${e.message}` }));
-    watch.did(b.p.name, what, s);
+    // Typed into a page whose host was gone under it: no one's fault where it is nowhere.
+    if (s.wrote && !b.browser && b.host !== before) Object.assign(s, { unsure: [...(s.unsure ?? []), ...s.wrote], wrote: [] });
+    watch.did(b.p.name, what, s, comments?.get(s.path ?? '') ?? []);
     log(b.p.name, `${what}${s.nothing ? ': nothing to do' : s.ok ? '' : ': FAILED'}`, { ms: s.ms, said: s.said, path: s.path, wrote: s.wrote, removed: s.removed, args: Object.keys(args).length ? args : undefined });
     if (what === 'join' && s.ok) await slowJoin(b.p.name, 'by a link', s.ms);
     // While their device was well throughout: a page whose host was stopped under it is not expected to do as told.
@@ -272,6 +277,14 @@ const stage: Stage = {
     const s = await call<Said>(b.socket, '/act', { act: what, args }, 240_000);
     log(b.p.name, `${what} (${s.ok ? 'done' : 'refused'})`, { said: s.said });
     return s;
+  },
+  go: async (b, place) => {
+    if (b.at === place) return;
+    b.at = place;
+    net.move(b.machine, networks[place]!, b.p.line);
+    b.wellSince = Date.now();
+    log(b.p.name, 'goes', { said: `to ${place}` });
+    await sleep(10_000);
   },
   found: (kind, who, what, more) => found(kind, who, what, more),
   say: (what, said) => log('episode', what, { said }),
@@ -382,7 +395,7 @@ function habit(b: Body): string {
 async function live(b: Body, until: number): Promise<void> {
   await sleep(between(b.r, 0, 5_000));
   while (Date.now() < until) {
-    if (b.taken || b.asleep || !b.running) {
+    if (b.taken || b.asleep || b.down || !b.running) {
       await sleep(1_000);
       continue;
     }
@@ -421,6 +434,7 @@ async function befall(b: Body, what: Mishap, ms: number): Promise<void> {
     const host = b.host!;
     // Not running from here on: what its page cannot do meanwhile is no fault of the page's.
     b.host = null;
+    b.down = true;
     if (what === 'crash') {
       watch.crashed(b.p.name);
       host.signal('SIGKILL');
@@ -434,6 +448,8 @@ async function befall(b: Body, what: Mishap, ms: number): Promise<void> {
     while (b.busy) await sleep(200);
     await sleep(ms);
     await startHost(b);
+    // Opened first: an act of theirs after this waits its turn behind it.
+    b.down = false;
     await act(b, 'openApp');
   }
   b.wellSince = Date.now();

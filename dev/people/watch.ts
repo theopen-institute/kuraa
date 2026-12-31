@@ -26,6 +26,8 @@ interface Line {
   late?: boolean;
   /** Said already. */
   told?: boolean;
+  /** Said in a comment, beside the document `path` and not in it. */
+  comment?: boolean;
 }
 export interface Finding {
   n: number;
@@ -90,6 +92,17 @@ function written(path: string, text: string): string {
   if (!path.endsWith('.jsonld')) return text;
   return [...text.matchAll(/"value":\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).join('\n');
 }
+/** The document a file is, or is beside: a comment's, kept in the document's `.annotations` folder. */
+const documentOf = (path: string) => path.replace(/\.annotations\/.*$/s, '');
+/** Said by a page's console or on the page, and right or of no use here: said again each day, it hides the rest. */
+const EXPECTED = [
+  // WebKit's own, on any page that asks before a click.
+  /Notification prompting can only be done from a user gesture/,
+  // yjs's, where an editor is taken away twice: nothing is left listening either way.
+  /\[yjs\] Tried to remove event handler that doesn't exist/,
+  // True here: an episode a day has more people come and go in a day than others have in months.
+  /^\W*Health\s*\d+ changes to this workspace’s people, devices and permissions/,
+];
 const short = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 8);
 /** What was said, without what changes each time it is: two of one kind are one finding, counted. */
 const gist = (s: string) => s.replace(/[0-9a-f]{8,}/gi, '#').replace(/untitled-[^\s/]+/g, 'untitled').replace(/ref \S+/g, 'ref').replace(/“[^”]*”/g, '“”').replace(/[\w./ -]+\.(md|jsonld)\b/g, 'file').replace(/\d+/g, '0').slice(0, 220);
@@ -104,7 +117,8 @@ export class Watch {
   private readonly crashes = new Map<string, number>();
   /** Since when something has been so on someone's page, by what it is. */
   private readonly since = new Map<string, number>();
-  private readonly pairs = new Set<string>();
+  /** The documents there twice, each with all its copies' paths: three of one are one finding, not three pairs. */
+  private readonly families: { workspace: string; paths: Set<string> }[] = [];
   private looks = 0;
   private readonly read = new Map<object, number>();
 
@@ -112,7 +126,8 @@ export class Watch {
     mkdirSync(join(out, 'evidence'), { recursive: true });
   }
 
-  did(who: string, what: string, s: Said): void {
+  /** `beside`: what was said in the comments of a document it deleted, which go with it (commentsOn). */
+  did(who: string, what: string, s: Said, beside: string[] = []): void {
     const a = this.acts.get(`${who} ${what}`) ?? { done: 0, nothing: 0, failed: 0, ms: [] };
     this.acts.set(`${who} ${what}`, a);
     if (s.nothing) a.nothing++;
@@ -121,12 +136,24 @@ export class Watch {
       a.ms.push(s.ms);
     } else a.failed++;
     const now = Date.now();
-    for (const mark of s.wrote ?? []) this.lines.set(mark, { mark, who, at: now, path: s.path ?? null, state: 'written' });
+    const comment = what === 'comment' || what === 'answer';
+    for (const mark of s.wrote ?? []) this.lines.set(mark, { mark, who, at: now, path: s.path ?? null, state: 'written', comment });
     for (const mark of s.unsure ?? []) this.lines.set(mark, { mark, who, at: now, path: s.path ?? null, state: 'unsure' });
-    for (const mark of s.removed ?? []) {
+    // One said a moment ago is in no file yet: known by the document it was said on.
+    const saidOn = what === 'bin' && s.removed ? [...this.lines.values()].filter((l) => l.comment && l.path === s.path).map((l) => l.mark) : [];
+    for (const mark of [...(s.removed ?? []), ...(s.removed ? [...beside, ...saidOn] : [])]) {
       const l = this.lines.get(mark);
       if (l) Object.assign(l, { state: 'removed', by: who });
     }
+  }
+
+  /** What was said in comments, in anyone's copy, by the document they are on. */
+  commentsOn(kept: Kept[]): Map<string, string[]> {
+    const got = new Map<string, string[]>();
+    for (const k of kept) for (const [path, text] of filesOf(k.path)) {
+      if (documentOf(path) !== path) got.set(documentOf(path), [...(got.get(documentOf(path)) ?? []), ...marksIn(written(path, text))]);
+    }
+    return got;
   }
 
   /** A device gone with no warning: what was typed on it in the seconds before may not have been written. */
@@ -169,16 +196,22 @@ export class Watch {
   /** A page, looked at every few seconds: `wellFor` is how long its device has been on, awake and on a network. */
   glanced(who: string, g: Glance, kept: Kept[], wellFor: number): Found[] {
     const got: Found[] = [];
-    for (const e of g.errors) got.push({ kind: 'page-error', who, what: e });
+    for (const e of g.errors) if (!EXPECTED.some((x) => x.test(e))) got.push({ kind: 'page-error', who, what: e });
     for (const f of g.failed) got.push({ kind: 'server-error', who, what: f });
     if (this.lasted(`${who} frozen`, !!g.frozen, 20_000)) got.push({ kind: 'page-frozen', who, what: 'its page has not answered for 20 seconds' });
     if (!g.open || g.frozen) return got;
     // Well for a minute, and the page still says otherwise.
     const status = g.status ?? '';
     if (this.lasted(`${who} status`, wellFor > 60_000 && !!status && !/^(Connected|Saved|Synced)/i.test(status), 60_000)) got.push({ kind: 'not-connected', who, what: `its device on and on a network for ${Math.round(wellFor / 1000)} s, its page says “${status}”` });
-    for (const a of g.alerts ?? []) if (this.lasted(`${who} alert ${gist(a)}`, wellFor > 30_000, 20_000)) got.push({ kind: 'alert', who, what: `its page has said for 20 seconds: “${a.slice(0, 300)}”` });
+    const alerts = (g.alerts ?? []).filter((a) => !EXPECTED.some((x) => x.test(a)));
+    // One no longer there begins again when it comes back: two short ones are not one that stayed.
+    const there = new Set(alerts.map((a) => `${who} alert ${gist(a)}`));
+    for (const key of this.since.keys()) if (key.startsWith(`${who} alert `) && !there.has(key)) this.since.delete(key);
+    for (const a of alerts) if (this.lasted(`${who} alert ${gist(a)}`, wellFor > 30_000, 20_000)) got.push({ kind: 'alert', who, what: `its page has said for 20 seconds: “${a.slice(0, 300)}”` });
     // The page against its own device's file: what is on one and not the other, for long.
     const at = g.path && kept.find((k) => k.who === who && k.name === g.workspace);
+    // Of the document open now, and no other: gone from it, that one's time is over.
+    for (const key of this.since.keys()) if (key.startsWith(`${who} page `) && key !== `${who} page ${g.workspace}/${g.path}`) this.since.delete(key);
     if (at && g.marks) {
       const file = join(at.path, g.path!);
       if (existsSync(file)) {
@@ -188,7 +221,7 @@ export class Watch {
         // Written by one device of those in the document together, the others' copies following: in no one's, not in this one's.
         const extra = [...onPage].filter((m) => !inFile.has(m));
         const nowhere = extra.length ? extra.filter((m) => !this.holds(kept.filter((k) => k.name === g.workspace), m)) : [];
-        if (this.lasted(`${who} page`, wellFor > 60_000 && missing.length + nowhere.length > 0, 120_000)) got.push({ kind: 'page-differs', who, what: `${g.path} has for two minutes differed: ${missing.length} sentences of its device's file missing from the page, ${nowhere.length} on the page and in no one's file`, more: { missing, nowhere, workspace: g.workspace } });
+        if (this.lasted(`${who} page ${g.workspace}/${g.path}`, wellFor > 60_000 && missing.length + nowhere.length > 0, 120_000)) got.push({ kind: 'page-differs', who, what: `${g.path} has for two minutes differed: ${missing.length} sentences of its device's file missing from the page, ${nowhere.length} on the page and in no one's file`, more: { missing, nowhere, workspace: g.workspace } });
       }
     }
     return got;
@@ -241,8 +274,13 @@ export class Watch {
         const shared = [...a.marks].filter((m) => b.marks.has(m)).length;
         const pair = `${k.name}|${[a.path, b.path].sort().join('|')}`;
         const so = (!!a.id && a.id === b.id) || shared >= 3;
-        if (this.pairs.has(pair) || !this.lasted(`${k.who} twice ${pair}`, so, 90_000)) continue;
-        this.pairs.add(pair);
+        if (!this.lasted(`${k.who} twice ${pair}`, so, 90_000)) continue;
+        const family = this.families.find((f) => f.workspace === k.name && (f.paths.has(a.path) || f.paths.has(b.path)));
+        if (family) {
+          family.paths.add(a.path).add(b.path);
+          continue;
+        }
+        this.families.push({ workspace: k.name, paths: new Set([a.path, b.path]) });
         got.push({ kind: 'document-twice', who: k.who, what: `${a.path} and ${b.path} in ${k.name} are one document: ${a.id && a.id === b.id ? `the same id (${a.id}), ` : ''}${shared} sentences in both`, more: { workspace: k.name, paths: [a.path, b.path] } });
       }
     }
@@ -283,7 +321,8 @@ export class Watch {
           } else if (at.length > 1) {
             l.told = true;
             // Of a whole document there twice, said already as that.
-            if ([...this.pairs].some((p) => p.startsWith(`${name}|`) && at.every((x) => p.split('|').includes(x)))) continue;
+            const docs = new Set(at.map(documentOf));
+            if (docs.size > 1 && this.families.some((f) => f.workspace === name && [...docs].every((d) => f.paths.has(d)))) continue;
             got.push({ kind: 'sentence-doubled', who: l.who, what: `${at.length} times in ${c.who}'s copy of ${name}: a sentence ${l.who} wrote once (${[...new Set(at)].join(', ')})`, more: { mark: l.mark } });
           }
         }
@@ -292,8 +331,9 @@ export class Watch {
     return got;
   }
 
+  /** A sentence of a document's text: a comment's words are no part of what a search looks through. */
   someMark(r: Rng, kept: Kept[]): { mark: string; who: string; workspace: string } | null {
-    const ls = [...this.lines.values()].filter((l) => l.state === 'written' && l.workspace && !l.told && !/jsonld/.test(l.path ?? '') && Date.now() - l.at > 60_000);
+    const ls = [...this.lines.values()].filter((l) => l.state === 'written' && l.workspace && !l.told && !l.comment && Date.now() - l.at > 60_000);
     if (!ls.length) return null;
     const l = pick(r, ls);
     // Only a device whose page is at that workspace would find it: its writer's, most often.

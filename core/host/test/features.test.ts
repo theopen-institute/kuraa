@@ -635,6 +635,19 @@ describe('features', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
+  it('deletes a file with a mark made on it a moment before, not yet written as its delete is asked for (1120)', async () => {
+    await turn('marks', true);
+    const [a, b] = [await connect('notes.md'), await connect('notes.md')];
+    mark(a, 'm1', 'tide');
+    await until(() => 'm1' in b.feature('marks', ME).entries(), 5_000, 'your mark in the room');
+    expect(file(COMPANION)).toBeNull();
+    expect((await api('/api/files?path=notes.md', { method: 'DELETE' })).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(existsSync(join(dir, 'notes.md'))).toBe(false);
+    expect(existsSync(join(dir, 'notes.md.marks'))).toBe(false);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
   it('deletes a folder with everyone’s own files in it (1120)', async () => {
     await turn('marks', true);
     mkdirSync(join(dir, 'field/notes.md.marks'), { recursive: true });

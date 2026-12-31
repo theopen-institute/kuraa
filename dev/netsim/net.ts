@@ -56,6 +56,8 @@ export interface Machine {
   /** Its address (on the internet for a public one, on its router's LAN otherwise). */
   address: string;
   router?: Router;
+  /** Its cable's end at its router's bridge, for its line to be shaped or its cable moved. */
+  bridgeEnd?: string;
 }
 
 /** One sim's networks: made by its calls, gone by destroy(). Names are prefixed so a sim left behind is found. */
@@ -145,7 +147,34 @@ export class Net {
       netem(ns, 'eth0', shape);
       netem(router.ns, bridgeEnd, shape);
     }
-    return { name, ns, address, router };
+    return { name, ns, address, router, bridgeEnd };
+  }
+
+  /** `m`'s cable pulled out, or put back in (its address and its way out as they were). */
+  plug(m: Machine, on: boolean): void {
+    inNs(m.ns, 'ip', 'link', 'set', 'eth0', on ? 'up' : 'down');
+    // The way out goes with the link: made again as it comes back.
+    if (on && m.router) inNs(m.ns, 'ip', 'route', 'replace', 'default', 'via', `${m.router.lan}.1`);
+  }
+
+  /** `m` gone from the sim: its programs stopped before. */
+  unplugForGood(m: Machine): void {
+    ip('netns', 'delete', m.ns);
+    this.made.splice(this.made.indexOf(m.ns), 1);
+  }
+
+  /** `m` carried to another network (Wi-Fi to a hotspot): its cable gone, one from `router` in its place, a new address. */
+  move(m: Machine, router: Router, shape?: Shape): void {
+    inNs(m.ns, 'ip', 'link', 'del', 'eth0');
+    m.bridgeEnd = this.cable(m.ns, 'eth0', router.ns, 'lan');
+    m.router = router;
+    m.address = `${router.lan}.${router.next++}`;
+    inNs(m.ns, 'ip', 'addr', 'add', `${m.address}/24`, 'dev', 'eth0');
+    inNs(m.ns, 'ip', 'route', 'add', 'default', 'via', `${router.lan}.1`);
+    if (shape) {
+      netem(m.ns, 'eth0', shape);
+      netem(router.ns, m.bridgeEnd, shape);
+    }
   }
 
   /** Where `m` is seen from the internet: its own address if public, else its outermost router's. */

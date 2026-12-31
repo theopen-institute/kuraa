@@ -131,7 +131,7 @@ function start() {
           <div class="field-head">
             <label :for="`${id}-address`">{{ S.settings.recoverAddressLabel }}</label>
           </div>
-          <input :id="`${id}-address`" v-model="address" name="address" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="500" :placeholder="S.settings.recoverAddressAbout" data-testid="welcome-recover-address" @input="found = null">
+          <input :id="`${id}-address`" v-model="address" name="address" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="8000" :placeholder="S.settings.recoverAddressAbout" data-testid="welcome-recover-address" @input="found = null">
         </div>
         <p v-if="found" class="menu-facts" role="status" data-testid="welcome-recover-found">{{ S.settings.recoverFound(found.servers, found.members ?? [], found.workspaces.length) }}</p>
         <!-- Found, with no settings among it (0862): a member's device keeps none, only a server of yours does (0828, 0830). -->

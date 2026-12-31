@@ -1,0 +1,17 @@
+# The people sim's computer (dev/people): the network sim's (decision 0921: Linux's namespaces, tc and nftables, git, Node),
+# with the browsers its people use Kuraa in, of the version the browser specs run (people.mjs passes it).
+FROM docker.io/library/node:24-bookworm-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends iproute2 nftables iputils-ping procps curl git ca-certificates tar \
+ && rm -rf /var/lib/apt/lists/* \
+ && corepack enable
+
+ARG PLAYWRIGHT
+ENV PLAYWRIGHT_BROWSERS_PATH=/browsers
+RUN npx -y playwright@${PLAYWRIGHT} install --with-deps chromium webkit && rm -rf /var/lib/apt/lists/* /root/.npm
+
+ENV CI=1 \
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    PNPM_STORE_DIR=/work/store
+WORKDIR /work/src

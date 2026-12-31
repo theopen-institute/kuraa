@@ -135,7 +135,7 @@ const props = defineProps<{
    */
   youPlaces?: YouPlacesView | null;
 }>();
-const emit = defineEmits<{ editing: [format: string, on: boolean]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; topics: [topics: SettingsTopic[]]; topic: [topic: SettingsTopic, id: string | null]; list: []; you: []; workspace: [id: string | null] }>();
+const emit = defineEmits<{ editing: [format: string, on: boolean]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; topics: [topics: SettingsTopic[], known: boolean]; topic: [topic: SettingsTopic, id: string | null]; list: []; you: []; workspace: [id: string | null] }>();
 const { view, editable, options } = props.form;
 /** A device's component's options (1000 M1), or a format's (1109), where it has some: its owner's, drawn on its page. */
 const optionsOf = (id: string) => options.value?.components.find((c) => c.id === id) ?? null;
@@ -904,9 +904,9 @@ const topicPage = computed(() => {
     formats: t === 'editor' ? formatsOpened.value : [], opensAsPlaces: opensAsPlaces(formatsOpened.value),
   };
 });
-/** The topics with anything in them here: the others are not listed. */
-watch(() => SETTINGS_TOPICS.filter((t) => topicRows(t).length || (t === 'editor' && formatsOpened.value.length)), (now, was) => {
-  if (now.join() !== was?.join()) emit('topics', now);
+/** The topics with anything in them here: the others are not listed; and whether that is all of them yet (Running code's). */
+watch([() => SETTINGS_TOPICS.filter((t) => topicRows(t).length || (t === 'editor' && formatsOpened.value.length)), runsCodeKnown] as const, ([now, known], [was, knew]) => {
+  if (now.join() !== was?.join() || known !== knew) emit('topics', now, known);
 }, { immediate: true });
 /** A component's page from its topic: in the list, back to which goes ‹ Components. */
 function openFromTopic(id: string) {

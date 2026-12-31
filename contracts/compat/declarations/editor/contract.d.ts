@@ -462,7 +462,7 @@ interface HeaderField {
  * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
  */
 declare const POINTS: Readonly<{
-    readonly 'editor.plugins': "1.4";
+    readonly 'editor.plugins': "1.5";
     readonly 'editor.overTitle': "1.1";
     readonly 'editor.underTitle': "1.0";
     readonly 'editor.embed': "1.2";
@@ -625,6 +625,12 @@ interface EditorParts {
 /** A contribution to `editor.plugins`: what it does in each open document, given the document. @since editor.plugins 1.0 */
 interface EditorPlugins {
     open(document: EditorDocument): EditorParts;
+    /**
+     * That it puts marks in the margin (`EditorParts.margin`): in a narrow pane, where there is no margin otherwise, every
+     * document's text then leaves them their room, marked or not, so that no line is wrapped again as the first mark
+     * comes or as the document opens. Absent, the room is made only while there is a mark. @since editor.plugins 1.5
+     */
+    marksMargin?: boolean;
 }
 /** `editor.plugins` 1.x, a contribution point: the editor's plugins: `contribute(EDITOR_PLUGINS, { open(document) { … } })`. @since editor.plugins 1.0 */
 declare const EDITOR_PLUGINS: _kuraa_writer_feature_kit.ContributionPoint<EditorPlugins>;

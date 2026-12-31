@@ -9,6 +9,6 @@ import { pollUnlessFed } from './feedSays.js';
 
 /** Its devices and people (null while it does not answer); `load` reads them again now, for every section. */
 export function usePeers(api: MaybeRefOrGetter<HostApi>) {
-  const { value: info, load } = useForApi<PeersInfo | null>('peers', api, (a) => a.peers().catch(() => null), () => null, { pollMs: pollUnlessFed(() => toValue(api), 'peers', 3000, 60_000) });
-  return { info, load };
+  const { value: info, load, known } = useForApi<PeersInfo | null>('peers', api, (a) => a.peers().catch(() => null), () => null, { pollMs: pollUnlessFed(() => toValue(api), 'peers', 3000, 60_000) });
+  return { info, load, known };
 }

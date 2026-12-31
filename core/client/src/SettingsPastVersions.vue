@@ -14,11 +14,13 @@ const props = defineProps<{ hub: HubApi }>();
 
 const past = shallowRef<PastVersions | null>(null);
 const failed = shallowRef('');
+/** Not yet answered (1121). */
+const waiting = shallowRef(true);
 watch(() => props.hub, (hub) => {
   past.value = null;
   hub.thisDevice.pastVersions().then((p) => {
     if (hub === props.hub) past.value = p;
-  }, () => undefined);
+  }, () => undefined).finally(() => (waiting.value = false));
 }, { immediate: true });
 
 async function choose(fetched: boolean): Promise<void> {
@@ -49,6 +51,7 @@ function line(w: PastVersions['workspaces'][number], fetched: boolean): string {
 </script>
 
 <template>
+  <span v-if="waiting" hidden data-waiting />
   <fieldset v-if="past" class="settings-part pref-group" data-testid="past-versions">
     <legend>{{ S.pastVersions.legend }}<HelpTip :text="S.pastVersions.hint" :about="S.pastVersions.legend" /></legend>
     <div class="pref-run-for">

@@ -156,13 +156,19 @@ async function approvedBrowser(key: string, name: string, serverDevice?: string)
   }
   await load();
 }
+/** Not yet read, as this opens (1121): shown whole once it is, not a piece at a time, each moving the last. */
+const waiting = ref(true);
 onMounted(async () => {
-  person.value = await personShellFor(props.api);
-  if (person.value) {
-    await ensureIdentity(person.value, props.settings.name).catch(() => undefined);
-    await load();
+  try {
+    person.value = await personShellFor(props.api);
+    if (person.value) {
+      await ensureIdentity(person.value, props.settings.name).catch(() => undefined);
+      await load();
+    }
+    await loadPeople();
+  } finally {
+    waiting.value = false;
   }
-  await loadPeople();
 });
 /** Who this device keeps, and who is signed in now (0479): asked again as someone signs in beside you. */
 async function loadPeople() {
@@ -681,7 +687,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 </script>
 
 <template>
-  <div class="your-keys" data-testid="your-keys">
+  <div class="your-keys" :data-waiting="waiting ? 'whole' : undefined" data-testid="your-keys">
     <div v-if="sub" class="subpanel-head">
       <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="sub = null">{{ S.person.back(S.sections.you) }}</button>
       <h4 data-testid="subpanel-title">{{ subTitle }}</h4>

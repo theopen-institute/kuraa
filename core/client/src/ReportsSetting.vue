@@ -15,6 +15,8 @@ const id = useId();
 
 /** Your settings as known: false until read, or where this hub keeps none (the dialog still saves a report as a file). */
 const known = ref(false);
+/** Not yet read, whether it keeps any (1121). */
+const waiting = ref(true);
 /** Where yours go now: your own choice, else the server keeping your identity's; '' for nowhere. */
 const to = ref('');
 const daily = ref(false);
@@ -38,6 +40,7 @@ onMounted(async () => {
   known.value = !!you;
   to.value = you?.reportsTo ?? '';
   daily.value = you?.reportsDaily === true;
+  waiting.value = false;
   const where = await props.hub.thisDevice.reportPlaces().catch(() => null);
   asking.value = false;
   if (!where) return;
@@ -111,7 +114,7 @@ function choose(value: string): void {
 </script>
 
 <template>
-  <fieldset class="pref-group reports-setting" data-testid="reports">
+  <fieldset class="pref-group reports-setting" :data-waiting="waiting ? 'whole' : undefined" data-testid="reports">
     <legend>{{ S.reports.legend }}<HelpTip :text="S.reports.about" :about="S.reports.legend" /></legend>
     <template v-if="known">
       <label class="check">

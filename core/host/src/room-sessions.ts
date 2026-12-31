@@ -92,6 +92,19 @@ export class RoomSessions {
     if (rec && /^[0-9a-f]{40,64}$/.test(commit)) rec.noteBase(commit, at);
   }
 
+  /**
+   * The commit another device's room holds, as it says it when the two meet again in a session (1125; `at`: its room's
+   * state vector). One made while they were apart was told only to those there: not known, the next to lead here took
+   * the session's own words in the file for an outside change, and put them in again. Nothing where this room is on it, or
+   * past it.
+   */
+  async roomHoldsToo(name: string, commit: string, at: Uint8Array): Promise<void> {
+    const rec = this.port.rooms().named(name);
+    if (!rec || rec.bases.includes(commit)) return;
+    for (const b of [...rec.bases].reverse()) if (await this.host.git.isAncestor(commit, b).catch(() => false)) return;
+    if (this.port.rooms().named(name) === rec && !rec.bases.includes(commit)) this.roomHolds(name, commit, at);
+  }
+
   /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */
   setSession(name: string, session: string): void {
     const rec = this.port.rooms().named(name);

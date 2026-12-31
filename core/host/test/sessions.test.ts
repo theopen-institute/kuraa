@@ -492,6 +492,30 @@ describe('one leader per session (0077)', () => {
     }, 60_000);
   }
 
+  // The people sim's sentence there twice: typed on a laptop that then slept; committed by the device that leads
+  // meanwhile, half a word at its end; the laptop awake, in the session again, and typed on; and the one that leads gone.
+  it('what a device typed, committed by the one that leads while the two were apart, is there once as it leads in its turn (1125)', async () => {
+    const { net, devices } = await workspace(2, { rejoinMs: 60_000, idleCommitMs: 1500 });
+    const [leader, other] = byKey(devices[0]!, devices[1]!);
+    const one = await person(leader, ADA);
+    const two = await person(other, BO);
+    await until(() => session(other) === session(leader), 20_000, 'one session');
+    await settled(devices, [one, two]);
+    const before = head(leader);
+    two.type('It rained', 'A letter came by hand, and the water came a');
+    await until(() => (roomText(leader) ?? '').includes('the water came a'), 10_000, 'typed, and with the device that leads');
+    net.cut(leader, other);
+    await until(() => head(leader) !== before && clean(leader), 10_000, 'committed by the device that leads');
+    expect(head(other)).toBe(before);
+    net.heal();
+    await until(() => head(other) === head(leader) && file(other).includes('the water came a'), 20_000, 'the commit on the other device');
+    two.type('It rained', 't night. ');
+    net.cut(leader, other);
+    await ask(other, '/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'notes.md', to: 'renamed.md' }) });
+    expect(count(named(other, 'renamed.md'), 'A letter came by hand')).toBe(1);
+    expect(named(other, 'renamed.md')).toContain('the water came at night. It rained');
+  }, 60_000);
+
   it('a document deleted on a device that does not lead it, and put back, keeps what was typed there, the one that leads cut off (1125)', async () => {
     const { other } = await apart('cut');
     const { undo } = await ask(other, '/api/files?path=notes.md', { method: 'DELETE' });

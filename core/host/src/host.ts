@@ -1671,6 +1671,7 @@ export class Host implements HostPorts, HostServed {
       roomContributors: (name) => s.roomContributors(name),
       addContributors: (name, users) => s.addContributors(name, users),
       roomHolds: (name, commit, at) => s.roomHolds(name, commit, at ?? null),
+      roomHoldsToo: (name, commit, at) => s.roomHoldsToo(name, commit, at),
       roomVector: (name) => s.roomVector(name),
       committedSvOf: (name, commit) => s.committedSvOf(name, commit),
       cannotSave: (name) => s.cannotSave(name),

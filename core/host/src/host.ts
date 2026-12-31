@@ -73,7 +73,7 @@ import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
 import { Integrator } from './integrate.js';
 import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
-import { deleteFile, renameFile } from './file-moves.js';
+import { deleteFile, othersOwn, renameFile } from './file-moves.js';
 import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
@@ -1866,14 +1866,15 @@ export class Host implements HostPorts, HostServed {
    * Files another device deleted, told to the person (0822), put back for everyone (0824): each as the commit before the
    * deletion had it, where nothing is there now, and only those the person may change (who could delete them may put
    * them back: the owner, 2026-12-15); committed as a change of theirs, into the space they were in, if one. What was
-   * put back; the notice seen.
+   * put back; the notice seen. Others' own files first, in a commit before their documents' (1120: commitRestored).
    */
   putBackDeletedElsewhere(id: string): Promise<string[]> {
     return this.serial(async (turn) => {
       const told = this.deletedElsewhere.notices().find((t) => t.id === id);
       if (!told) throw new HttpError(404, 'That deletion is not told of here any more');
       const back: string[] = [];
-      for (const p of told.paths) {
+      const isOthers = othersOwn(this);
+      for (const p of [...told.paths.filter(isOthers), ...told.paths.filter((x) => !isOthers(x))]) {
         const abs = this.resolvePath(p, { link: 'self' });
         if (await exists(abs)) continue;
         if (this.peers && !(await this.peers.access(p)).canWrite) continue;
@@ -1886,8 +1887,11 @@ export class Host implements HostPorts, HostServed {
       }
       if (back.length) {
         const message = `Put back ${back.length === 1 ? back[0] : `${back.length} files`}${told.by.length ? ` ${told.by.join(' and ')} deleted` : ' deleted on another device'}`;
-        if (told.space) await this.commitIntoSpace(turn, told.space, back, message);
-        else await this.commitPaths(turn, back, message, [], [], { told: true });
+        for (const some of [back.filter(isOthers), back.filter((p) => !isOthers(p))]) {
+          if (!some.length) continue;
+          if (told.space) await this.commitIntoSpace(turn, told.space, some, message);
+          else await this.commitPaths(turn, some, message, [], [], { told: true });
+        }
         this.filesChanged(back, { rooms: true });
         this.outsideFiles.lookAgainAt(back);
       }

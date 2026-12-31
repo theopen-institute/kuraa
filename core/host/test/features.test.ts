@@ -448,7 +448,7 @@ describe('features', () => {
     expect(file('notes.md')!.slice(m1.start!, m1.end!)).toBe('tide');
   });
 
-  it('moves everyone’s files beside a document with it, deletes only your own with it, and the file list shows them with it', async () => {
+  it('moves everyone’s files beside a document with it, deletes them with it, and the file list shows them with it', async () => {
     await turn('marks', true);
     await turn('spy', true);
     // Bo's marks, made on his own computer, here by git.
@@ -478,13 +478,13 @@ describe('features', () => {
     await until(() => seen.some((s) => s.event === 'rename'), 5000, 'the rename told');
     expect(seen.find((s) => s.event === 'rename')!.payload).toEqual({ from: 'notes.md', to: 'field/notes.md', folder: false });
 
-    // Deleted: your own go with it; Bo's are his, and stay, shown on their own.
+    // Deleted: everyone's go with it (1120).
     expect((await api(`/api/files?path=${encodeURIComponent('field/notes.md')}`, { method: 'DELETE' })).status).toBe(200);
     expect(file(`field/notes.md.marks/@${ME}.json`)).toBeNull();
-    expect(readMarks(file(`field/notes.md.marks/@${BO}.json`))).toHaveLength(1);
+    expect(file(`field/notes.md.marks/@${BO}.json`)).toBeNull();
     expect(git(dir, 'status', '--porcelain')).toBe('');
-    const after = (await json('/api/tree')).body as { files: { path: string; of?: string }[] };
-    expect(after.files.find((f) => f.path === `field/notes.md.marks/@${BO}.json`)?.of).toBeUndefined();
+    const after = (await json('/api/tree')).body as { files: { path: string }[] };
+    expect(after.files.filter((f) => f.path.startsWith('field/'))).toEqual([]);
     await until(() => seen.some((s) => s.event === 'delete'), 5000, 'the delete told');
   });
 
@@ -573,7 +573,69 @@ describe('features', () => {
     expect(readMarks(file(COMPANION)).map((m) => m.id).sort()).toEqual(['m1', 'm2']);
   });
 
-  it('deletes a folder but others’ own files in it, which stay theirs', async () => {
+  it('deletes a file with what everyone kept beside it, others’ in a commit after its own, and puts all of it back on undo (1120)', async () => {
+    await turn('marks', true);
+    const theirs = `notes.md.marks/@${BO}.json`;
+    mkdirSync(join(dir, 'notes.md.marks'), { recursive: true });
+    writeFileSync(join(dir, theirs), JSON.stringify({ marks: [] }));
+    writeFileSync(join(dir, COMPANION), JSON.stringify({ marks: [] }));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Marks');
+    const at = git(dir, 'rev-parse', 'HEAD');
+    const changed = (rev: string) => git(dir, 'show', '--format=', '--name-status', rev).split('\n').sort();
+    const { undo } = (await (await api('/api/files?path=notes.md', { method: 'DELETE' })).json()) as { undo: string };
+    expect(existsSync(join(dir, 'notes.md.marks'))).toBe(false);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    // Its own commit first: by then no document is beside the other's file, so any device takes the next.
+    expect(changed('HEAD~1')).toEqual(['D\tnotes.md', `D\t${COMPANION}`].sort());
+    expect(changed('HEAD')).toEqual([`D\t${theirs}`]);
+    expect((await api('/api/files/restore', { method: 'POST', body: JSON.stringify({ undo }) })).status).toBe(200);
+    // The other's first, before the document is there again.
+    expect(changed('HEAD~1')).toEqual([`A\t${theirs}`]);
+    expect(changed('HEAD')).toEqual(['A\tnotes.md', `A\t${COMPANION}`].sort());
+    expect(git(dir, 'diff', '--stat', at, 'HEAD')).toBe('');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('undoes a delete where another’s own file has come again since: theirs as it is now stays (1120)', async () => {
+    await turn('marks', true);
+    const theirs = `notes.md.marks/@${BO}.json`;
+    mkdirSync(join(dir, 'notes.md.marks'), { recursive: true });
+    writeFileSync(join(dir, theirs), JSON.stringify({ marks: [] }));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Marks');
+    const { undo } = (await (await api('/api/files?path=notes.md', { method: 'DELETE' })).json()) as { undo: string };
+    const newer = `${JSON.stringify({ marks: [], newer: true })}\n`;
+    mkdirSync(join(dir, 'notes.md.marks'), { recursive: true });
+    writeFileSync(join(dir, theirs), newer);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Bo’s, come by a sync');
+    expect((await api('/api/files/restore', { method: 'POST', body: JSON.stringify({ undo }) })).status).toBe(200);
+    expect(file('notes.md')).toBe(NOTES);
+    expect(file(theirs)).toBe(newer);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('keeps a document deleted by another device deleted, your own marks on it with it, while you have it open (1120)', async () => {
+    await turn('marks', true);
+    const { room } = (await (await api('/api/rooms?path=notes.md')).json()) as { room: string };
+    const a = await connect('notes.md');
+    mark(a, 'm1', 'tide');
+    await until(() => readMarks(file(COMPANION)).length === 1, 10_000, 'your mark written');
+    await until(() => git(dir, 'status', '--porcelain') === '', 10_000, 'your mark committed');
+    // As a sync brings it: both commits at once, the branch and the files moved together.
+    git(dir, 'rm', '-q', 'notes.md');
+    git(dir, 'commit', '-q', '-m', 'Delete notes.md');
+    git(dir, 'rm', '-q', '-r', 'notes.md.marks');
+    git(dir, 'commit', '-q', '-m', 'Delete what others kept beside notes.md');
+    await until(() => !running.host.sessionRelay.isOpen(room), 10_000, 'its room closed');
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(existsSync(join(dir, 'notes.md'))).toBe(false);
+    expect(existsSync(join(dir, 'notes.md.marks'))).toBe(false);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('deletes a folder with everyone’s own files in it (1120)', async () => {
     await turn('marks', true);
     mkdirSync(join(dir, 'field/notes.md.marks'), { recursive: true });
     writeFileSync(join(dir, 'field/notes.md'), NOTES);
@@ -584,7 +646,8 @@ describe('features', () => {
     expect((await api(`/api/files?path=field`, { method: 'DELETE' })).status).toBe(200);
     expect(existsSync(join(dir, 'field/notes.md'))).toBe(false);
     expect(existsSync(join(dir, `field/notes.md.marks/@${ME}.json`))).toBe(false);
-    expect(existsSync(join(dir, `field/notes.md.marks/@${BO}.json`))).toBe(true);
+    expect(existsSync(join(dir, 'field'))).toBe(false);
+    expect(git(dir, 'ls-files', 'field')).toBe('');
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 

@@ -232,14 +232,15 @@ export class PathRules {
   /**
    * Whether this person (or another, `person`) may change a path here, as the gate will judge the commit (1000 R1:
    * gate.ts, mayChangeHere): the space it is in (`space`, else the one it is in now), and, for a person's own file,
-   * whether a document is beside it, at the branch's tip or on the disk. Every way of the host's own to a commit asks it
+   * whether a document is beside it, at the branch's tip or on the disk (but one `going`: as it will be judged once
+   * that is deleted, 1120). Every way of the host's own to a commit asks it
    * (the file routes, a room's edits, FileAccess.canWrite, mayMake), and refuses what it says no to.
    */
-  async mayChangeHere(path: string, o: { person?: string | null; space?: string | null } = {}): Promise<boolean> {
+  async mayChangeHere(path: string, o: { person?: string | null; space?: string | null; going?: (doc: string) => boolean } = {}): Promise<boolean> {
     const { policy, me } = await this.node.policy();
     if (!policy.founded) return true;
     const space = o.space !== undefined ? o.space : this.host.spaceOf(path);
-    const beside = ownerOf(path) ? await besideOne(path, async (doc) => (await this.host.git.has(`HEAD:${doc}`)) || (await isThereAsync(join(this.host.dir, doc)))) : undefined;
+    const beside = ownerOf(path) ? await besideOne(path, async (doc) => !o.going?.(doc) && ((await this.host.git.has(`HEAD:${doc}`)) || (await isThereAsync(join(this.host.dir, doc))))) : undefined;
     return mayChangeHere(policy, o.person !== undefined ? o.person : me, path, space, beside);
   }
 

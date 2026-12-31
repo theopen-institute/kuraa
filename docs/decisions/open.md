@@ -8,11 +8,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-223 not decided and 364 left for later, in 315 records.
+226 not decided and 364 left for later, in 316 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 26
-- [Reading and research](#reading-and-research): 85
+- [Reading and research](#reading-and-research): 88
 - [The window](#the-window): 92
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
@@ -523,6 +523,14 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0967-a-link-kept-by-the-computer-it-was-made-on.md#later)):
 
 - A comprehensive review of the `.kuraa-link` architecture, settling in one design what this record only closed.
+
+### [1120](1120-others-comments-go-with-their-document.md) Others' comments go with their document, and come back with it
+
+*Not decided* ([Not decided](1120-others-comments-go-with-their-document.md#not-decided)):
+
+- A comment committed on one device while the document is deleted on another is on no document once the two are merged: it stays, shown greyed in the file list as before, for anyone to delete.
+- A document deleted in the file browser leaves what was beside it where it was (0800), as Kuraa cannot always tell a deletion there from a rename.
+- A document moved to another workspace leaves others' own files that may not go with it, theirs.
 
 ## The window
 

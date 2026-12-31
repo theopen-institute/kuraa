@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0077, 1119]
 ---
-# 1125 · What the people sim found, mended: words kept as the leading device goes, and twelve more
+# 1125 · What the people sim found, mended: words kept as the leading device goes, and thirteen more
 
 > After the first night of [1119](1119-people-simulated.md), the owner: *"fix all remaining bugs observed"*.
 
@@ -50,6 +50,10 @@ changes: [0077, 1119]
     as its network changes, this computer's own host's too: the page said *Could not open* and stayed so until loaded
     again. Asked again at growing waits, to four seconds; beside Files it says the host is not reached, as before.
     Found in the second run too.
+14. **A document renamed elsewhere just as it opens is followed to its new name.** Only those already in it were told
+    where it went; a page still on its way stayed at *Opening…*. The host now remembers where the files of the rooms it
+    closed went, and says so to a page that asks for one by its old name. The page asks when its file list no longer has
+    the document it shows. Deleted, its tab closes. Found in the third run.
 
 ## Not explained
 
@@ -62,6 +66,13 @@ changes: [0077, 1119]
 
 ## Later
 
+- **A conflict met again while its passage is still being written is kept inside a new one**, and that doubles at each
+  exchange. Two people typed at the end of one document while their devices were in two sessions of it, for half a
+  minute: neither session gives way while both type (0077), each device commits every two seconds, and one conflict
+  became 920. Merging was not changed here: the releases do it too. Wanted: a version in a conflict that is what the
+  passage was before is replaced by how it goes on, one version a person (a new merge version, 14, with 1087's); the
+  cursor kept in the person's own version, as what they type now goes to the end of the *original*, and is lost with
+  it; and two sessions meeting though both type. Found in the third run (seed 5, *grant-proposal*).
 - A comment saved in the moment before its document's room is replaced, and not yet sent to the host, is not carried into
   the new one, as unsent words are. Read in the code, not seen.
 - Words caught half typed by a commit (*counted few* for *counted fewer*) are not known for the same as the whole ones, where

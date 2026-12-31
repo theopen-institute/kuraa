@@ -173,6 +173,7 @@ function aTree(state: ReturnType<typeof testShellState>, shown: string[]) {
     folderMarks: shallowRef([]),
     orders: shallowRef({}),
     closingKept: () => undefined,
+    shownMissing: () => undefined,
     openPaths: () => shown,
     shownAt: () => true,
     loadFeatures: async () => undefined,

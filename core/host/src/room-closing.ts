@@ -40,9 +40,26 @@ export interface RoomClosingPort {
   leadUnheld(rec: RoomRecord): Promise<boolean>;
 }
 
+/** How many rooms closed for good are remembered. */
+const WENT_KEPT = 200;
+
 /** Rooms closed for good. */
 export class RoomClosing {
   constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'git' | 'spaces' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'filesChanged' | 'features' | 'commitIntoSpace' | 'commitPaths' | 'serial' | 'textAt' | 'branchName' | 'dropRoom' | 'typeFor'>, private readonly port: RoomClosingPort) {}
+
+  /** Where the files of rooms closed for good went, by the room's key: for a page on its way to one as it closed (1125). */
+  private readonly went = new Map<string, string | null>();
+
+  /** Where a file no longer there went (null: deleted), however many renames on; undefined where no room of it was closed here. */
+  whereWent(branch: string, path: string): string | null | undefined {
+    let to = this.went.get(recordKey(branch, path));
+    for (let i = 0; to && i < WENT_KEPT; i++) {
+      const next = this.went.get(recordKey(branch, to));
+      if (next === undefined || present(this.host.resolvePath(to, { link: 'self' }))) break;
+      to = next;
+    }
+    return to;
+  }
 
   /**
    * Close a file's room and forget its cache (before a rename or delete): saved
@@ -129,6 +146,9 @@ export class RoomClosing {
    * its next save, and a new file given the old name would join its session.
    */
   closeGone(rec: RoomRecord, to: string | null, told = false): void {
+    this.went.delete(rec.key);
+    this.went.set(rec.key, to);
+    if (this.went.size > WENT_KEPT) this.went.delete(this.went.keys().next().value!);
     if (!told) this.port.broadcast(rec, { type: 'gone', at: new Date().toISOString(), to });
     clearTimers(rec);
     // Its session left here: the other devices are told.

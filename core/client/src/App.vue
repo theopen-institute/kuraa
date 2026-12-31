@@ -1014,6 +1014,7 @@ const { refreshTree } = useWorkspaceTree({
   orders,
   openPaths: () => openPaths(),
   shownAt: (p) => shownAt(p),
+  shownMissing: (p) => void followMissing(p),
   // The drawer stays open as they go (0294): the host may say so only once it has been opened, over files listed as the
   // page last had them (1100).
   closingKept: () => {
@@ -1049,7 +1050,7 @@ const { link, loadLink, syncState, hubItems, openWorkspaceMenu, showTrouble } = 
 
 // Files renamed or moved here or elsewhere, followed by their tabs; edits carried to a renamed file's editor (0136,
 // 0178) (renames.ts).
-const { followGone, filesApi } = useRenames();
+const { followGone, followMissing, filesApi } = useRenames();
 
 // Documents' rooms, the core's (0423 §4: `kuraa.rooms`): connected here, each one's standing kept for the shell, what
 // the host says in them handled here, what was typed carried across a replaced room or a rename (rooms.ts). Each

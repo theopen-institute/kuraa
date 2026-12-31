@@ -29,6 +29,8 @@ export interface WorkspaceTreeContext {
   openPaths: () => string[];
   /** A file shown as it is (0198: a PDF), drawn again when it changes. */
   shownAt: (p: string) => unknown;
+  /** A file shown is no longer in the list: followed where it went, else its tabs closed. */
+  shownMissing: (path: string) => void;
   /** Tabs kept from before are about to close, their files gone: not by the person's doing. */
   closingKept: () => void;
   /** Which features are on asked again; your settings asked again (0205). */
@@ -78,7 +80,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   /**
    * Tabs of files gone close (0178), as the host's list has them: those kept from before, whose files may have gone since
    * (deleted, renamed, on another device or while the page was away); and those not shown, whose files went since the
-   * list before (`before`). A file shown is told of by its editor, which follows it where it went (followGone). Nothing
+   * list before (`before`). A file shown is followed where it went (shownMissing). Nothing
    * left open is a blank page (0097), not a main pane with nothing in it (0136).
    */
   function closeGone(listed: readonly { path: string }[], before: ReadonlySet<string>) {
@@ -93,6 +95,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     const left = L.closeWhere(layout.value, (t) => t.kind === 'file' && !state.drafts().has(t.path) && !moving(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
     if (kept && left !== layout.value) ctx.closingKept();
     layout.value = left;
+    for (const p of openPaths()) if (before.has(p) && !now.has(p) && !state.drafts().has(p) && !moving(p)) ctx.shownMissing(p);
     // Files chosen together and shown (0150), none of them here now (moved to another workspace, deleted): closed
     // too, as nothing is left to show.
     const here = (p: string) => (p.endsWith('/') ? listed.some((f) => f.path.startsWith(p)) : now.has(p));

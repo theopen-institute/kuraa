@@ -89,8 +89,12 @@ function filesOf(root: string): Map<string, string> {
 }
 /** What people wrote in a file: a document's text; of a comment's file, what was said, not the passage it quotes. */
 function written(path: string, text: string): string {
-  if (!path.endsWith('.jsonld')) return text;
+  if (!path.endsWith('.jsonld')) return oneOfConflicts(text);
   return [...text.matchAll(/"value":\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).join('\n');
+}
+/** A conflict kept in the document (both versions, and what was there before), to be chosen between: what it says more than once, once. */
+function oneOfConflicts(text: string): string {
+  return text.replace(/^(:{4,}) \{\.conflict\}\n[\s\S]*?^\1$/gm, (kept) => [...new Set(marksIn(kept))].map((m) => `(ref ${m})`).join(' '));
 }
 /** The document a file is, or is beside: a comment's, kept in the document's `.annotations` folder. */
 const documentOf = (path: string) => path.replace(/\.annotations\/.*$/s, '');

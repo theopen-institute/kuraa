@@ -29,6 +29,9 @@ export class ApiError extends RouteError {
   }
 }
 
+/** Where the host says a file it no longer has went (`FileWent`, 1125), where it does. */
+export const wentOf = (e: unknown): { to: string | null } | null => (e instanceof ApiError ? (e.body as { went?: { to: string | null } } | undefined)?.went ?? null : null);
+
 /** The host not reached at all (0): said as every call says it. */
 const unreached = (baseUrl: string, err: unknown) => new ApiError(0, `Cannot reach the host at ${baseUrl}: ${(err as Error).message}`);
 

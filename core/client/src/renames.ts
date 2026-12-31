@@ -4,6 +4,7 @@
 // host never did are carried to the room at its new path by the core's rooms (rooms.ts).
 import { computed } from 'vue';
 import { ApiError } from './api.js';
+import { wentOf } from './hostApi.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
 import { scopeKind } from './workspaceScope.js';
@@ -59,6 +60,19 @@ export function useRenames() {
   }
 
   /**
+   * A file shown that the file list no longer has, the list come before its room's word (or its room never opened: it
+   * was renamed just then): its editor is gone with it, so the host is asked where it went (1125).
+   */
+  async function followMissing(path: string) {
+    const asked = api.value;
+    try {
+      await asked.room(path);
+    } catch (e) {
+      if (asked === api.value && e instanceof ApiError && e.status === 404) await followGone(path, wentOf(e)?.to ?? null);
+    }
+  }
+
+  /**
    * The host's API as what changes files uses it (navigation, components): a file or folder renamed or moved, its
    * tabs not shown follow it at once (0178); one shown follows its room, which is told (followGone), so what was
    * typed in it on its way to the host goes with it (0136).
@@ -101,5 +115,5 @@ export function useRenames() {
     }) as typeof a;
   });
   state.give({ renaming, settleCutOff });
-  return { renaming, settleCutOff, followGone, filesApi };
+  return { renaming, settleCutOff, followGone, followMissing, filesApi };
 }

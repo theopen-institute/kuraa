@@ -5,7 +5,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { DraftBy } from '@kuraa-writer/host-kit';
 import type { Relay } from '@kuraa-writer/session/server';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
-import { HttpError } from './base/errors.js';
+import { FileWent, HttpError } from './base/errors.js';
 import { isThereAsync, spelledOnDisk } from './base/files.js';
 import { blobId } from './git.js';
 import { AWAITING_HISTORY, pausedBecause } from './git-state.js';
@@ -20,6 +20,8 @@ export interface RoomOpeningPort {
   rooms(): RoomTable;
   scheduleDrop(rec: RoomRecord): void;
   roomCache(): RoomCache;
+  /** Where a file no longer there went, its room closed here as it did (room-closing.ts, 1125). */
+  whereWent(branch: string, path: string): string | null | undefined;
   /** The branch rooms are written to (follow-git.ts). */
   onBranch(): string | null;
   applyOutside(turn: Turn, rec: RoomRecord, text: string): Promise<void>;
@@ -137,7 +139,10 @@ export class RoomOpening {
     if (!type) throw new HttpError(415, `No document type for ${path}`);
     const abs = this.host.resolvePath(path);
     if (!(await isThereAsync(abs))) {
-      if (!draft) throw new HttpError(404, `No such file: ${path}`);
+      if (!draft) {
+        const to = this.port.whereWent(branch, path);
+        throw to === undefined ? new HttpError(404, `No such file: ${path}`) : new FileWent(path, to);
+      }
       // A new document with no file yet (0097): empty, its file made when there is first something in it
       // (flushNow writes only what differs from what it started with). Edits kept from before a restart, if any.
       const head = await this.host.git.head();

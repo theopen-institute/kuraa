@@ -74,6 +74,7 @@ export class RoomDesk {
       rooms: () => this.records,
       scheduleDrop: (rec) => this.life.scheduleDrop(rec),
       roomCache: () => this.roomCache,
+      whereWent: (branch, path) => this.closing.whereWent(branch, path),
       onBranch: () => port.onBranch(),
       applyOutside: (turn, rec, text) => port.applyOutside(turn, rec, text),
     });

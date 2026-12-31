@@ -39,6 +39,8 @@ export async function setFolders(ctx: WorkspaceContext): Promise<string[]> {
 
 /** A document of a set as its text was read: kept until its text, or its type, is not that (Readings). */
 interface Reading {
+  /** Its file's stamp as it was read (1137): not read again while it has it. Null for one read from its room. */
+  stamp: string | null;
   text: string;
   type: object;
   title: string | null;
@@ -78,12 +80,16 @@ export async function itemsOf(ctx: WorkspaceContext, folder: string, readings: R
   const one = async (p: string): Promise<SetItem | null> => {
     const type = ctx.typeOf(p);
     if (!type?.header) return null;
-    // As its room has it, where it is open: what was typed a moment ago.
-    const text = (await ctx.live(p)) ?? (await ctx.read(p)) ?? '';
     let r = readings.get(p);
+    // As its room has it, where it is open: what was typed a moment ago. Else its file, read only where it has changed.
+    const live = await ctx.live(p);
+    const stamp = live === null ? await ctx.stamp(p) : null;
+    const text = live ?? (r && stamp !== null && r.stamp === stamp ? r.text : await ctx.read(p)) ?? '';
+    if (r) r.stamp = stamp;
     if (!r || r.text !== text || r.type !== type) {
       const fields = type.header.read(text) ?? {};
       r = {
+        stamp,
         text,
         type,
         title: typeof fields.title === 'string' && fields.title.trim() ? fields.title.trim() : null,

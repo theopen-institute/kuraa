@@ -71,6 +71,9 @@ export async function resolveShell(): Promise<ResolvedShell> {
         // A document in a window of its own (1016): what this one is for, and another opened, by the app.
         ...(config?.opens ? { opens: config.opens } : {}),
         ...(bridge.openWindow ? { openWindow: (o: WindowOpens) => bridge.openWindow!(o) } : {}),
+        // Those there were as the app last quit, opened again (1137).
+        ...(bridge.windowsBefore ? { windowsBefore: () => bridge.windowsBefore!() } : {}),
+        ...(bridge.windowShows ? { windowShows: (o: WindowOpens) => bridge.windowShows!(o) } : {}),
         // What it offers of the platform's services (0369): its spell checker, its voices, as it reports them.
         platform: platformOf(),
       },

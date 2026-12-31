@@ -116,6 +116,15 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       }
     },
     live: async (path) => (await port.liveText(path)) ?? null,
+    stamp: async (path) => {
+      try {
+        const s = await lstat(port.resolvePath(path));
+        return s.isFile() ? `${s.mtimeMs}:${s.size}` : null;
+        // eslint-disable-next-line kuraa/read-not-absent -- not known to be as it was: its file is read
+      } catch {
+        return null;
+      }
+    },
     exportStyles: async () => port.exportStyles?.() ?? [],
     otherWorkspaces: {
       styles: async () => {

@@ -5,6 +5,10 @@ changes: [0131, 0774]
 ---
 # 1132 · What was done last is given to a server before Kuraa closes
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1140](1140-what-was-asked-or-written-last-is-kept.md).
+<!-- /made -->
+
 > Found by the people sim ([1119](1119-people-simulated.md)): someone wrote a page in an encrypted workspace and closed
 > Kuraa; the other opened it after, with only the servers on, and did not have it in two minutes. Someone else joined by
 > a link whose maker had closed Kuraa half a second after making it: the server let them in, and nothing opened for

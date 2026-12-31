@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 227 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 173 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 174 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 220 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
@@ -739,10 +739,11 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) | A DHT node kept once, and a meeting place announced as someone comes | done |
 | [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) | A conflict is a set of versions, never one within another | done |
 | [1128](1128-a-server-joins-sealed-at-once-and-the-welcome-keeps-asking.md) | A server joins a sealed workspace at once, and the welcome keeps asking for your workspaces | done |
-| [1132](1132-what-was-done-last-given-to-a-server-on-closing.md) | What was done last is given to a server before Kuraa closes | done |
+| [1132](1132-what-was-done-last-given-to-a-server-on-closing.md) | What was done last is given to a server before Kuraa closes | done; changed by [1140](1140-what-was-asked-or-written-last-is-kept.md) |
 | [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) | A device that stops keeps only what was edited on it, and edits kept go with a file renamed | done |
 | [1138](1138-what-was-not-sent-is-what-was-typed-here.md) | What was not sent is what was typed here, never what others typed | done |
 | [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) | A document in a space is renamed as any other is | done |
+| [1140](1140-what-was-asked-or-written-last-is-kept.md) | What was written last goes before you leave, and what was asked for is copied after a stop | done |
 
 ## Identity, keys and permissions
 
@@ -788,7 +789,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0339](0339-signed-texts-built-once.md) | What is signed, built once for the host and the browser | done |
 | [0361](0361-signed-texts-read-one-way.md) | Signed texts read one way only | done |
 | [0386](0386-welcome-signs-you-in-from-another-device.md) | Welcome to Kuraa signs you in from another device | done |
-| [0387](0387-welcome-offers-your-workspaces.md) | Welcome to Kuraa offers your workspaces | done |
+| [0387](0387-welcome-offers-your-workspaces.md) | Welcome to Kuraa offers your workspaces | done; changed by [1140](1140-what-was-asked-or-written-last-is-kept.md) |
 | [0402](0402-signing-out-of-a-device.md) | Signing out of a device, and several people on one | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0761](0761-a-recovery-key-of-fixed-length.md), [1002](1002-a-testers-reports-of-21-december.md), [1091](1091-a-device-that-let-versions-go-holds-not-all.md) |
 | [0410](0410-your-identity-on-a-hub-with-no-workspace.md) | Your identity on a hub with no workspace open | done |
 | [0430](0430-pairing-words-opaque-in-the-render-page.md) | Pairing words' OPAQUE run in the render page | done |

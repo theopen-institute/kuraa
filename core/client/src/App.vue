@@ -756,7 +756,7 @@ watch(scope, () => {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, workspaceAdded, newWorkspace, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, workspaceAdded, newWorkspace, openYours, copyYours, copyAsked, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
   hub,
   chosen,
   canAdd,
@@ -776,6 +776,10 @@ const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, w
   claiming,
   historyKey,
 });
+// Yours asked for here before the page was closed, and not here yet (1140): copied now.
+watch(hubKnown, (known) => {
+  if (known && canAdd.value) void copyAsked();
+}, { immediate: true });
 
 // A workspace and a document opened from outside the page (0391: a notification clicked, a link from another app), a
 // file's row dragged out of it (0469), and a link to the open document copied (0502) (externalOpen.ts).

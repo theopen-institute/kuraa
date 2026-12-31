@@ -847,7 +847,8 @@ export class Peers {
     return this.members.revokeLink(id);
   }
 
-  removeDevice(key: string, o?: { secret?: boolean; closeLinks?: boolean }): Promise<{ revoked: boolean; key: string | null }> {
+  async removeDevice(key: string, o?: { secret?: boolean; closeLinks?: boolean }): Promise<{ revoked: boolean; key: string | null }> {
+    if (key === this.node.myKey) await this.giveLast();
     return this.members.removeDevice(key, o);
   }
 
@@ -875,8 +876,22 @@ export class Peers {
     return this.members.setRole(person, role);
   }
 
-  removePerson(person: string, o?: { closeLinks?: boolean }): Promise<void> {
+  async removePerson(person: string, o?: { closeLinks?: boolean }): Promise<void> {
+    if (person === (await this.node.me())?.id) await this.giveLast();
     return this.members.removePerson(person, o);
+  }
+
+  /**
+   * Before this device goes out of the workspace (1140): what is typed here written and committed, as the commits it has
+   * are those that count of it from then on (its cutoff), and given to a device connected, none being taken after.
+   */
+  private async giveLast(): Promise<void> {
+    try {
+      await this.host.serial(async (turn) => this.host.commitAll?.(turn));
+      await this.node.handOver(HAND_OVER_MS, true);
+    } catch (e) {
+      this.host.log(`peers: what was written last was not given before leaving: ${(e as Error).message}`);
+    }
   }
 
   /** Someone who lost their identity, recognised in a new one (0686: continuity.ts). */

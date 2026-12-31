@@ -17,7 +17,7 @@ import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirr
 import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from 'prosemirror-inputrules';
 import { keymap } from 'prosemirror-keymap';
 import { footnotes } from './notes.js';
-import { nextConflict } from './conflicts.js';
+import { cursorInOwnVersion, nextConflict } from './conflicts.js';
 import { columnBackspace, columnDelete, columnsOnEnter, columnsPlugin, divViews } from './columns.js';
 import { citationPlugins, citationRules, citationViews } from './citations.js';
 import { imagePlacement, imagePlugins, imageRules, imageViews, insertFile } from './images.js';
@@ -443,6 +443,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
         ...imagePlugins(ctx),
         imageCopy(ctx),
         imagePlacement(),
+        cursorInOwnVersion(ctx),
         columnsPlugin(ctx),
         ...notes.plugins,
         taskPlugin(false),

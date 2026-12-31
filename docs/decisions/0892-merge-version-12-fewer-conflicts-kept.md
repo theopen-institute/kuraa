@@ -6,7 +6,7 @@ changes: [0025, 0247, 0851]
 # 0892 · Merge version 12: fewer conflicts kept for nothing
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md).
+> Changed by [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md) and [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md).
 <!-- /made -->
 
 **Status: built.** Every conflict Kuraa's merges kept in the owner's workspaces was made again with merge version 11

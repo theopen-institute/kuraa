@@ -6,7 +6,7 @@ changes: [0142, 0247, 1026]
 # 1087 · A set's file merged by its settings, the later choice kept
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1109](1109-ten-more-open-questions-answered.md).
+> Changed by [1109](1109-ten-more-open-questions-answered.md) and [1141](1141-a-document-both-renamed-alike-merged-as-one.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-29), not built.** To go with the next change of `MERGE_VERSION`, not alone:

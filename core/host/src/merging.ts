@@ -50,8 +50,9 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 //    changed, and blocks both sides put in at one place both kept, beside each other.
 // 13: an item there more than once, which the base matched with each side apart takes as a different one on each, no
 //    anchor: a change both made alike taken once, not twice (0894).
-// Decided, to go with the next: a set's file merged by its settings, the later choice kept (1087).
-export const MERGE_VERSION = 13;
+// 14: a file both sides moved to the same new name is merged from what it was at the old one (1141).
+// Decided, to go with 14 while no release has it: a set's file merged by its settings, the later choice kept (1087).
+export const MERGE_VERSION = 14;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,
@@ -310,6 +311,35 @@ export async function renamesFollowed(git: Repository, a: string, b: string): Pr
   return out;
 }
 
+/**
+ * Files both sides moved to the same new name (1141: a document named by its title on two devices apart), each with what
+ * it was at the old one as what both started from there: else each is new on both sides, and two versions of one text
+ * are merged as two texts, all they share kept twice. A move as either side's rename is known (renamesOf).
+ */
+async function movedAlike(git: Repository, d1: Map<string, Change>, d2: Map<string, Change>, ctx: MergeContext): Promise<void> {
+  const differ = [...d1].some(([p, c]) => !c.old && c.new && d2.get(p)?.new && !d2.get(p)!.old && !sameEntry(c.new, d2.get(p)!.new));
+  const gone = differ ? [...d1].filter(([p, c]) => c.old && !c.new && d2.get(p)?.old && !d2.get(p)!.new).map(([p]) => p) : [];
+  if (!gone.length) return;
+  const movesOf = async (d: Map<string, Change>, side: string | undefined) => {
+    const same = renamesIn(d);
+    const said = side && ctx.bases ? await recordedMoves(git, side, ctx.bases) : [];
+    return (p: string) => same.get(p) ?? followMoves(p, said);
+  };
+  const [m1, m2] = [await movesOf(d1, ctx.commits?.[0]), await movesOf(d2, ctx.commits?.[1])];
+  const from = new Map<string, string[]>();
+  for (const p of gone) {
+    const to = m1(p);
+    if (to && to === m2(p)) from.set(to, [...(from.get(to) ?? []), p]);
+  }
+  for (const [to, [p, ...more]] of from) {
+    const [x, y] = [d1.get(to), d2.get(to)];
+    if (more.length || !x?.new || x.old || !y?.new || y.old) continue;
+    const { old } = d1.get(p!)!;
+    d1.set(to, { old, new: x.new });
+    d2.set(to, { old, new: y.new });
+  }
+}
+
 interface MergeContext {
   typeFor: MergeOptions['typeFor'];
   sides: [MergeSide, MergeSide];
@@ -366,6 +396,7 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
   const keptMoved = new Map<string, string>();
   followRenames(d1, d2, r1, ctx.keeps, keptMoved);
   followRenames(d2, d1, r2, ctx.keeps, keptMoved);
+  await movedAlike(git, d1, d2, ctx);
 
   const result = new Map<string, Entry | null>();
   const toMerge: { path: string; old: Entry | null; a: Entry; b: Entry; mode: string }[] = [];

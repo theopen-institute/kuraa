@@ -224,6 +224,24 @@ export function bringCodes(here: Codebook, there: Codebook, ids: Iterable<string
   return added;
 }
 
+/** A code's name and colour as a coding carries them (1158), in the codebook's own words. */
+export const carriedBy = (code: Pick<Code, 'label' | 'color'>): { [key: string]: Json } => (code.label ? { prefLabel: code.label, ...(code.color ? { color: code.color } : {}) } : {});
+
+/**
+ * What a coding's body says of its code (1158): the code named, with the name and colour it had then, so that a coding
+ * copied anywhere can make its code again with no other workspace at hand. What the codebook says comes first.
+ */
+export const classifiedAs = (code: Pick<Code, 'id' | 'label' | 'color'>): Json => ({ type: 'SpecificResource', source: code.id, purpose: 'classifying', ...carriedBy(code) });
+
+/** The code a coding's body names with its name (`classifiedAs`), where it carries one. */
+export function carriedIn(body: Json | undefined, id: string): Code | null {
+  for (const b of Array.isArray(body) ? body : [body]) {
+    if (!isObject(b) || b.source !== id || typeof b.prefLabel !== 'string' || !b.prefLabel.trim()) continue;
+    return { id, label: b.prefLabel.replace(/\s+/g, ' ').trim().slice(0, 200), ...(typeof b.color === 'string' && COLOUR.test(b.color) ? { color: b.color.toLowerCase() } : {}) };
+  }
+  return null;
+}
+
 /** The code a code id stands for now: itself, or (merged) what replaces it, followed to the end. */
 export function resolveCode(book: Codebook, id: string): Code | null {
   const byId = new Map(book.codes.map((c) => [c.id, c]));

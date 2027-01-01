@@ -72,6 +72,14 @@ interface Held {
 /** Where in the file is coded: a passage of its text, or an area of a picture; null, the file as a whole. */
 type Place = { from: number; to: number } | { area: FileArea } | null;
 
+/** The coding of a place in a picture to bring into view (1158), chosen in the Retrieve panel; till its picture is there. */
+let wanted: { path: string; id: string } | null = null;
+const wantedListeners = new Set<() => void>();
+export function showPlace(path: string, id: string) {
+  wanted = { path, id };
+  for (const fn of [...wantedListeners]) fn();
+}
+
 /** What a place is told apart by. */
 const placeKey = (at: Place) => (!at ? 'file' : 'area' in at ? [at.area.x, at.area.y, at.area.w, at.area.h].join(',') : `${at.from}-${at.to}`);
 
@@ -156,6 +164,18 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     places.mark(LAYER, marks);
     places.areas?.mark(LAYER, areas);
     drawRow(whole);
+    bring();
+  }
+
+  /** The place asked for from elsewhere, where it is in this picture. */
+  function bring() {
+    if (wanted?.path !== ctx.path) return;
+    const item = held.find((a) => a.item.id === wanted!.id)?.item;
+    const at = item && placeOf(item);
+    if (!at || !('area' in at)) return;
+    wanted = null;
+    places.areas?.reveal(at.area);
+    places.areas?.choose(at.area);
   }
 
   /** A row at the file's foot: its codes as a whole, each a chip in its code's colour, and Code the PDF. */
@@ -371,6 +391,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   ];
   // The codebook changed (a code renamed, recoloured, merged): drawn again.
   codes.listeners.add(draw);
+  wantedListeners.add(bring);
   void load();
   return {
     selectionActions: (sel: FileSelection): FeatureMenuItem[] => (passage(sel) && me() ? [{ label: T.code, testid: 'pdf-code', title: T.codeTitle, run: () => beginPassage(sel) }] : []),
@@ -378,6 +399,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
       stopped = true;
       for (const s of stops) s();
       codes.listeners.delete(draw);
+      wantedListeners.delete(bring);
       close();
       row.remove();
       hideHash();

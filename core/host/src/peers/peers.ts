@@ -214,8 +214,8 @@ export interface PeersStatus {
   devices: DeviceInfo[];
   /**
    * This device was removed from the workspace: it took the record of it, and no
-   * longer syncs. A device offline when it was removed is never told (the others
-   * no longer let it reach them): see noContactSince.
+   * longer syncs. One offline when it was removed is told by the first it reaches
+   * that knows (1145); until then, see noContactSince.
    */
   removed: boolean;
   /** Out because its own join was refused after the welcome (1061): its one-person link `used` by another first, or `refused` otherwise. */

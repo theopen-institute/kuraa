@@ -175,3 +175,34 @@ test('shapes beside templates: a draft begun from its folder’s shape, a docume
   expect(readIn(`${visits}/with-the-keeper.md`)).toContain(`shape: talk-${id}`);
   expect(readIn(`${visits}/with-the-keeper.md`)).toContain('## Questions {#questions}');
 });
+
+// A template of another kind, with a picture (1143): a new document in its folder is an R Markdown one, shows the picture
+// before anything is written, and has it for its own once something is.
+test('a new document has its template’s kind and its pictures', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const kit = `kinds-${id}`;
+  const book = `lab-${id}`;
+  expect((await doc(`${kit}/.kuraa-templates.yml`, 'templates: true\n')).status).toBe(201);
+  expect((await doc(`${kit}/run.Rmd`, '---\ntitle: Run\n---\n\nWhat was seen\n\n![The bench](run.Rmd.files/bench.png)\n')).status).toBe(201);
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');
+  expect((await fetch(`${E2E.url}/api/images?doc=${encodeURIComponent(`${kit}/run.Rmd`)}&name=bench.png`, { method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'image/png' }, body: new Uint8Array(png) })).status).toBe(201);
+  expect((await doc(`${book}/.kuraa-templates.yml`, `new: ${kit}/run.Rmd\n`)).status).toBe(201);
+  expect((await doc(`${book}/one.md`, '---\ntitle: One\n---\n\nIt began.\n')).status).toBe(201);
+
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${book}`).click();
+  await page.getByTestId(`file:${book}/one.md`).click();
+  await expect(page.getByTestId('editor')).toContainText('It began.');
+  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  const editor = page.getByTestId('editor');
+  await expect(editor).toContainText('What was seen');
+  await expect.poll(() => editor.getByRole('img', { name: 'The bench' }).evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(1);
+  await editor.getByText('What was seen').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' today');
+  const made = page.locator('[role="treeitem"][aria-current="page"]');
+  await expect(made).toHaveAttribute('data-path', new RegExp(`^${book}/untitled-[^/]+\\.Rmd$`));
+  const path = (await made.getAttribute('data-path'))!;
+  await expect.poll(() => readIn(path)).toContain('What was seen today');
+  await expect.poll(() => existsSync(join(E2E.dir, `${path}.files/bench.png`))).toBe(true);
+});

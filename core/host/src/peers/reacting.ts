@@ -12,7 +12,7 @@ import { placesToGive, type Places } from './founding.js';
 import { digestOf } from './gossip.js';
 import type { AgainOp } from './identity.js';
 import type { IssuedLink } from './invite.js';
-import type { Policy } from './policy.js';
+import { WORKSPACE, type Policy, type Role } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
 import type { MemberRecord } from './records.js';
 
@@ -62,6 +62,36 @@ export interface ReactingWork {
   closeLinks(before: number): Promise<void>;
   membersChanged(): Promise<void>;
   log(m: string): void;
+}
+
+/**
+ * Who is out of the workspace by their own leaving alone, said before the join that let them back in and not known to
+ * whoever let them in (1144): with the join's place, and the key of the device that let them in. `at`: when each
+ * operation was made, by its maker's clock. One made knowing of the join, or by someone else, takes them out as it says.
+ */
+export function outByLeavingBefore(policy: Policy, entries: ReadonlyMap<string, PolicyEntry>, at: ReadonlyMap<string, number>): { who: string; by: string; group: string; role: Role }[] {
+  const knows = (from: PolicyEntry, id: string): boolean => {
+    const seen = new Set<string>();
+    const next = [...from.parents];
+    for (let p = next.pop(); p !== undefined; p = next.pop()) {
+      if (p === id) return true;
+      if (!seen.has(p)) next.push(...(entries.get(p)?.parents ?? []));
+      seen.add(p);
+    }
+    return false;
+  };
+  // One that found them out already took no one out, and says as much that they are to be.
+  const already = new Set(policy.clashes.filter((c) => c.refused === 'alreadyOut').map((c) => c.lost));
+  const said = (id: string) => policy.counted.has(id) || already.has(id);
+  const out = new Map<string, { who: string; by: string; group: string; role: Role }>();
+  for (const e of entries.values()) {
+    const { op, person: who } = e;
+    if (op.t !== 'join' || op.role === 'server' || !op.letIn || !who || policy.role(who) !== null || !policy.counted.has(e.id)) continue;
+    const since = [...entries.values()].filter((r) => r.op.t === 'revoke' && r.op.group === WORKSPACE && r.op.who === who && said(r.id) && !knows(e, r.id));
+    const before = (r: PolicyEntry) => r.person === who && (at.get(r.id) ?? Infinity) < op.letIn!.at && !knows(r, e.id);
+    if (since.length && since.every(before)) out.set(who, { who, by: op.letIn.by, group: op.group, role: op.role });
+  }
+  return [...out.values()];
 }
 
 export class Reacting {
@@ -134,6 +164,8 @@ export class Reacting {
     // Someone invited back in a lost identity's place by a link of this device's (0738), or a claim handed back to its
     // owner's new identity by one (0862): given as their join counts.
     await this.givePlacesByLinks().catch((e: Error) => this.work.log(`peers: giving a place by its link: ${e.message}`));
+    // Someone this person let in after they had left, and heard of leaving only now (1144): in again.
+    await this.letInAgain(records).catch((e: Error) => this.work.log(`peers: letting someone in again: ${e.message}`));
     // Links this device revoked, unlinked in the policy, where their grants could still let someone in. Not one that
     // expired (the audit of 24 December): see unlinkStale.
     if (!this.work.joining() && (await this.work.me())) {
@@ -173,6 +205,25 @@ export class Reacting {
     }
     await this.work.madeAgain(made);
     if (made) await this.work.membersChanged();
+  }
+
+  /**
+   * Those who left and came back by a link of this person's, their leaving heard of only after (1144): it falls after
+   * their join in the log, as whoever let them in had not heard it, and they were out again though everyone had them
+   * in. Given the place their link gave, as a change of its own.
+   */
+  private async letInAgain(records: readonly MemberRecord[]): Promise<void> {
+    if (this.work.joining()) return;
+    const { policy, me } = await this.work.policy();
+    if (!me) return;
+    const { personOfKey } = this.work.continuity();
+    for (const { who, by, group, role } of outByLeavingBefore(policy, await this.work.entries(), new Map(records.filter((r) => r.kind === 'policy').map((r) => [r.subject, r.at])))) {
+      if ((await personOfKey(by)) !== me || !policy.isAdmin(me, group)) continue;
+      if (group !== WORKSPACE) await this.work.adminOp({ t: 'grant', group: WORKSPACE, who, role: 'member' });
+      await this.work.adminOp({ t: 'grant', group, who, role });
+      this.work.log(`peers: ${who.slice(0, 8)}… had left before they were let in by a link, which was heard only now: in again`);
+      await this.work.membersChanged();
+    }
   }
 
   /**

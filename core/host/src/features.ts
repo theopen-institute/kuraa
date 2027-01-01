@@ -18,7 +18,7 @@
 import { lstat, mkdir, readdir, rm, rmdir } from 'node:fs/promises';
 import { readIfThere, writeAtomic } from './base/files.js';
 import { dirname } from 'node:path';
-import { sourceMapOf, type DocumentType, type ParsedDocument, type SentComment, type ShownText } from '@kuraa-writer/kernel';
+import { filesFolderOf, isOwnFileName, sourceMapOf, type DocumentType, type ParsedDocument, type SentComment, type ShownText } from '@kuraa-writer/kernel';
 import { HookBus, type HookEvent } from './hook-bus.js';
 import {
   COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, OWN_NAME, SERVICE_NAME, companionFolder, documentOf, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
@@ -27,7 +27,7 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, NOTICE_KINDS, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, NOTICE_KINDS, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBegun, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -530,13 +530,19 @@ export class HostFeatures {
     return out;
   }
 
-  /** What a draft begins with (0211: its folder's template), as the feature in use that gives it says, the one chosen where several do (0417 §7); null for none. */
-  async draftText(path: string, by: DraftBy | null = null): Promise<string | null> {
+  /**
+   * What a draft begins with (0211: its folder's template), as the feature in use that gives it says, the one chosen where
+   * several do (0417 §7), and the files it names, each beside the draft (1143); null for none.
+   */
+  async draftText(path: string, by: DraftBy | null = null): Promise<DraftBegun | null> {
     const one = this.slotted('draftText', this.toCore(DRAFT_TEXT));
     if (!one) return null;
     try {
-      const text = (await one.value.text(path, by)) as unknown;
-      return typeof text === 'string' ? text : null;
+      const given = await one.value.text(path, by);
+      if (typeof given === 'string') return { text: given, files: [] };
+      if (typeof given?.text !== 'string') return null;
+      const beside = `${filesFolderOf(path)}/`;
+      return { text: given.text, files: (given.files ?? []).filter((f) => f.path.startsWith(beside) && isOwnFileName(f.path.slice(beside.length))) };
     } catch (e) {
       this.port.log(`${one.from}: the text the new document ${path} begins with: ${(e as Error).message}`);
       return null;

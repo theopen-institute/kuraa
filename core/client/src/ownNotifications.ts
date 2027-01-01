@@ -21,6 +21,8 @@ export const OWN_UPDATE = `${OWN}update`;
 export const CORE_RECOVERY = 'recovery';
 /** A server you run that could be updated, as the hub raises it: its key in your list after this. */
 export const CORE_SERVER_NEWER = 'server-newer/';
+/** A component you added that could be updated (1143), as the hub raises it: its id after this. */
+export const CORE_COMPONENT_NEWER = 'component-newer/';
 /** Whether one is the core's own of this key as given (`id`), or beginning so: told by its fields, its list key never taken apart. */
 export const coreOwn = (n: Pick<NotificationListed, 'source' | 'id'>, id: string): boolean => n.source === 'core' && (id.endsWith('/') ? n.id.startsWith(id) : n.id === id);
 export const OWN_NOT_KEPT = `${OWN}notkept`;

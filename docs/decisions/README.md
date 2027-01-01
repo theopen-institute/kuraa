@@ -45,11 +45,11 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 71 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 71 records
-- [The window](#the-window): 227 records, 4 replaced
+- [The window](#the-window): 228 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 176 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 220 records, 11 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 221 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 81 records
@@ -125,7 +125,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) | Formatting as you type set otherwise on its format's page | done; changed by [1009](1009-components-settings-by-topic.md), [1019](1019-documents-open-as-formatted-text-or-source.md) |
 | [0671](0671-no-cover-by-chance-from-the-workspace.md) | No cover by chance from the workspace's pictures | done |
 | [0682](0682-a-new-document-left-empty-leaves-nothing.md) | A new document left empty leaves nothing | done |
-| [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) | A causal diagram drawn as other drawing apps draw | done; changed by [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) |
+| [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) | A causal diagram drawn as other drawing apps draw | done; changed by [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 | [0791](0791-the-texts-right-click-menu.md) | The text's right-click menu, and no bar beside a selection | done; changed by [0794](0794-a-shown-files-right-click-menu.md), [0987](0987-codes-on-a-phone-as-comments-are.md) |
 | [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md) | A causal diagram's variables as circles, and its editor kept open in WebKit | done |
 | [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) | A picture not here yet, shown on its way | done |
@@ -235,12 +235,12 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0598](0598-an-observations-date-and-location.md) | An observation's date and location | done |
 | [0599](0599-khaani-keeps-each-kind-in-its-folder.md) | Khaani keeps each kind in its folder | done |
 | [0600](0600-a-khaani-projects-zotero-group.md) | A Khaani project's Zotero group | done |
-| [0602](0602-an-observations-date-from-another-field.md) | An observation's date from another field | done |
+| [0602](0602-an-observations-date-from-another-field.md) | An observation's date from another field | done; changed by [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 | [0603](0603-khaani-shown-at-once.md) | Khaani shown at once | done |
 | [0604](0604-observations-by-day-and-a-field-memo-copied.md) | Observations by day, and a field memo begun as a copy | done; changed by [1108](1108-ten-open-questions-answered.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0605](0605-into-keeps-what-you-read.md) | Into keeps what you read | done |
-| [0606](0606-khaani-dashboard-pared-back.md) | Khaani's dashboard pared back, a page of its own for each line | done; changed by [1033](1033-a-khaanis-favorites.md), [1108](1108-ten-open-questions-answered.md) |
-| [0607](0607-items-and-categories-in-place.md) | A shape's items and their categories, managed in place | done; changed by [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) |
+| [0606](0606-khaani-dashboard-pared-back.md) | Khaani's dashboard pared back, a page of its own for each line | done; changed by [1033](1033-a-khaanis-favorites.md), [1108](1108-ten-open-questions-answered.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
+| [0607](0607-items-and-categories-in-place.md) | A shape's items and their categories, managed in place | done; changed by [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 | [0609](0609-a-khaani-projects-codes-managed.md) | A Khaani project's codes managed | done; changed by [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) |
 | [0612](0612-a-link-said-once-for-a-list.md) | A link said once for a list, and a quieter mark | done |
 | [0667](0667-library-sources-listed-with-the-library.md) | Library sources listed with the Library | done |
@@ -371,7 +371,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0407](0407-fonts-added-as-they-say.md) | Fonts added several at once, from folders, as they say they are | done; changed by [0556](0556-a-font-chosen-for-nothing-kept.md) |
 | [0409](0409-a-theme-made-and-reverted-forgotten.md) | A theme made and reverted, forgotten | done |
 | [0411](0411-linked-documents-from-a-list-kept.md) | Linked documents found from a file list kept until files change | done |
-| [0413](0413-a-documents-icon.md) | A document's icon | done; changed by [1105](1105-small-open-items-the-page.md), [1118](1118-ten-more-open-questions-colours-columns-and-marks.md), [1131](1131-ten-more-open-questions-built-or-closed.md) |
+| [0413](0413-a-documents-icon.md) | A document's icon | done; changed by [1105](1105-small-open-items-the-page.md), [1118](1118-ten-more-open-questions-colours-columns-and-marks.md), [1131](1131-ten-more-open-questions-built-or-closed.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 | [0414](0414-header-art.md) | Header art | done |
 | [0419](0419-an-icon-and-a-cover-by-chance.md) | An icon and a cover by chance | done; changed by [0671](0671-no-cover-by-chance-from-the-workspace.md) |
 | [0437](0437-a-sets-columns-as-a-short-list.md) | A set's columns as a short list: a grip to drag, a column's settings behind it | done; changed by [0535](0535-a-sets-toolbar-drops-down.md) |
@@ -502,6 +502,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1131](1131-ten-more-open-questions-built-or-closed.md) | Ten more open questions, eight built and two closed | done |
 | [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) | Ten more open questions: settings' lists, books by status, notes in the line, and openings that stay still | done |
 | [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) | Ten more open questions: windows opened again, items moved by keys, and Scrivener's folders with text | done |
+| [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) | Ten more open questions: templates with their pictures, arrows bent, and updates told of | done |
 
 ## Rendering, export and publishing
 
@@ -939,7 +940,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1010](1010-an-identity-retired-without-a-new-rule.md) | An identity retired without a new rule | withdrawn |
 | [1011](1011-three-weaknesses-in-the-policys-reading.md) | Three weaknesses in the policy's reading | done |
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
-| [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1053](1053-the-primary-device-passed-on-by-itself.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) |
+| [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1053](1053-the-primary-device-passed-on-by-itself.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md), [1144](1144-back-before-their-leaving-was-heard.md) |
 | [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress; changed by [1021](1021-the-writer-is-the-device-its-owner-says.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md), [1047](1047-a-removal-undone-by-a-beginning-said.md), [1048](1048-a-beginning-beside-by-a-writer-put-out.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1051](1051-one-kind-of-beginning.md), [1058](1058-what-only-fraud-asked-for-taken-out.md), [1059](1059-nothing-lost-at-a-beginning.md), [1102](1102-the-beginning-the-owner-stands-by.md) |
 | [1021](1021-the-writer-is-the-device-its-owner-says.md) | The writer is the device its owner says | in progress; changed by [1026](1026-the-reports-of-25-december.md), [1044](1044-a-primary-device-left-behind-by-a-sign-in.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1053](1053-the-primary-device-passed-on-by-itself.md) |
 | [1025](1025-settings-met-again-and-where-each-workspace-is.md) | Your settings met again by a device signed in again, and where each workspace is | done; changed by [1029](1029-a-workspaces-new-secret-from-your-list.md), [1035](1035-reconnect-answered-before-syncing-starts-again.md), [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md), [1080](1080-the-workspace-list-held-to-its-card.md), [1085](1085-once-each-and-said-plainly.md) |
@@ -984,6 +985,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1102](1102-the-beginning-the-owner-stands-by.md) | Of several beginnings, the one the owner stands by | done |
 | [1133](1133-rejoin-beside-claiming-ownership.md) | Rejoin… is offered beside claiming ownership | done |
 | [1135](1135-back-by-a-new-link-and-a-link-s-key-used-at-once.md) | Back by a new link at once, and an encrypted workspace opened by its link's key without a restart | done |
+| [1144](1144-back-before-their-leaving-was-heard.md) | Someone back before their leaving was heard stays | done |
 
 ## Hosts, hubs and servers
 
@@ -1096,7 +1098,7 @@ and [0586](0586-shapes.md).
 | [0162](0162-the-hosts-checks-and-small-parts-from-libraries.md) | The host's checks, and small parts, from libraries | done |
 | [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md), [0944](0944-components-released-on-their-own.md), [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0204](0204-a-change-feed-for-every-page.md) | A change feed for every page | done; changed by [0943](0943-the-page-reconnects-as-it-comes-back.md) |
-| [0211](0211-templates.md) | Templates | in progress; changed by [1109](1109-ten-more-open-questions-answered.md), [1111](1111-ten-more-open-questions-answered-again.md) |
+| [0211](0211-templates.md) | Templates | in progress; changed by [1109](1109-ten-more-open-questions-answered.md), [1111](1111-ten-more-open-questions-answered-again.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 | [0218](0218-search-properties-from-other-components.md) | Search's properties from other components | done; changed by [0990](0990-search-by-links-and-citations.md) |
 | [0223](0223-the-shell-is-what-it-is-made-from.md) | The shell is what it is made from | done; changed by [0226](0226-what-the-audit-found-next.md), [0852](0852-a-releases-files-named-one-way.md), [1049](1049-the-signer-is-the-shells.md) |
 | [0242](0242-what-leaves-the-core-for-components.md) | What leaves the core for components | done |
@@ -1128,7 +1130,7 @@ and [0586](0586-shapes.md).
 | [0592](0592-components-say-where-they-are-relevant.md) | Components say where they are relevant, and to whom | done; changed by [0614](0614-components-in-tabs-by-level.md), [0657](0657-a-persons-feature-set-otherwise-on-its-page.md), [1097](1097-a-service-asked-for-as-components-change.md) |
 | [0594](0594-a-documents-kind-under-its-title.md) | A document's kind under its title, changed there; no count of what to put right | done |
 | [0610](0610-components-list-in-cards-and-groups.md) | Settings › Components in cards, every part grouped | done; changed by [0614](0614-components-in-tabs-by-level.md), [1007](1007-a-components-settings-on-its-page.md) |
-| [0614](0614-components-in-tabs-by-level.md) | Settings › Components in tabs by level, each group a card | done; changed by [1007](1007-a-components-settings-on-its-page.md) |
+| [0614](0614-components-in-tabs-by-level.md) | Settings › Components in tabs by level, each group a card | done; changed by [1007](1007-a-components-settings-on-its-page.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 | [0619](0619-the-apps-own-files-said-once.md) | The app's own files said once | done |
 | [0625](0625-downloads-a-service-of-their-own.md) | Downloads, a service of their own | done |
 | [0627](0627-the-session-engine-neutral.md) | The session engine-neutral: ProseMirror's binding its own, runs the run broker's words | done |
@@ -1147,7 +1149,7 @@ and [0586](0586-shapes.md).
 | [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) | Components with no workspace open, and Podman off until wanted | done |
 | [0906](0906-callout-kinds-components-add.md) | Callout kinds components add | done |
 | [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) | Part of a document replaced, and replies streamed | done |
-| [0925](0925-your-components-from-a-git-repository-or-a-zip.md) | Your components, from a git repository or a zip file | done; changed by [0944](0944-components-released-on-their-own.md), [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) |
+| [0925](0925-your-components-from-a-git-repository-or-a-zip.md) | Your components, from a git repository or a zip file | done; changed by [0944](0944-components-released-on-their-own.md), [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 | [0926](0926-the-kits-from-kuraas-source.md) | The kits from Kuraa's source, until they are on npm | done; changed by [0928](0928-the-kits-in-each-release.md) |
 | [0928](0928-the-kits-in-each-release.md) | The kits in each release | done |
 | [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md), [0988](0988-the-catalogue-waits-for-the-budget.md), [1034](1034-a-components-release-tested-by-its-own.md) |
@@ -1158,7 +1160,7 @@ and [0586](0586-shapes.md).
 | [1033](1033-a-khaanis-favorites.md) | A Khaani's favorites, first in each list | done; changed by [1111](1111-ten-more-open-questions-answered-again.md) |
 | [1034](1034-a-components-release-tested-by-its-own.md) | A component's release tested by its own tests, in the apps people have | done |
 | [1097](1097-a-service-asked-for-as-components-change.md) | A service asked for as the components in use change | done |
-| [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) | Notifications: kept by the core, said by a component, reaching a phone that sleeps | in progress |
+| [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) | Notifications: kept by the core, said by a component, reaching a phone that sleeps | in progress; changed by [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 
 ## The desktop and phone apps
 
@@ -1336,7 +1338,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md), [1007](1007-a-components-settings-on-its-page.md) |
 | [0205](0205-your-settings-kept-in-step.md) | Your settings kept in step: a workspace of your own | in progress; changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md), [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md), [1018](1018-a-cut-keys-chain-read-and-no-second-settings-store.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md) |
 | [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress; changed by [0766](0766-fields-and-settings-for-every-file.md) |
-| [0211](0211-templates.md) | Templates | in progress; changed by [1109](1109-ten-more-open-questions-answered.md), [1111](1111-ten-more-open-questions-answered-again.md) |
+| [0211](0211-templates.md) | Templates | in progress; changed by [1109](1109-ten-more-open-questions-answered.md), [1111](1111-ten-more-open-questions-answered-again.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 | [0221](0221-a-host-on-phones.md) | A host on phones | in progress; changed by [0944](0944-components-released-on-their-own.md) |
 | [0249](0249-what-the-audit-leaves-open.md) | What the audit of the core leaves open | in progress |
 | [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md), [0785](0785-a-voice-its-account-cannot-use.md), [0790](0790-read-aloud-marks-painted-over-the-text.md), [0810](0810-the-player-a-phone-holds.md), [0812](0812-kokoro-on-an-iphone.md), [0881](0881-kokoros-model-a-choice-for-the-device.md), [1082](1082-a-list-waits-five-seconds.md) |
@@ -1374,7 +1376,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress; changed by [1032](1032-a-device-turned-away-waits-and-says-so.md) |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md), [1093](1093-a-change-to-your-settings-as-its-steps.md) |
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
-| [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1053](1053-the-primary-device-passed-on-by-itself.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) |
+| [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1053](1053-the-primary-device-passed-on-by-itself.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md), [1144](1144-back-before-their-leaving-was-heard.md) |
 | [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
 | [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress; changed by [1021](1021-the-writer-is-the-device-its-owner-says.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md), [1047](1047-a-removal-undone-by-a-beginning-said.md), [1048](1048-a-beginning-beside-by-a-writer-put-out.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1051](1051-one-kind-of-beginning.md), [1058](1058-what-only-fraud-asked-for-taken-out.md), [1059](1059-nothing-lost-at-a-beginning.md), [1102](1102-the-beginning-the-owner-stands-by.md) |
 | [1021](1021-the-writer-is-the-device-its-owner-says.md) | The writer is the device its owner says | in progress; changed by [1026](1026-the-reports-of-25-december.md), [1044](1044-a-primary-device-left-behind-by-a-sign-in.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1053](1053-the-primary-device-passed-on-by-itself.md) |
@@ -1385,6 +1387,6 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress; changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
 | [1094](1094-the-last-screen-shown-as-the-app-starts.md) | The last screen shown as the iPhone app starts, and its page loaded while the host gets ready | in progress; changed by [1096](1096-no-picture-of-the-last-screen.md) |
 | [1109](1109-ten-more-open-questions-answered.md) | Ten more open questions answered | in progress; changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md) |
-| [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) | Notifications: kept by the core, said by a component, reaching a phone that sleeps | in progress |
+| [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) | Notifications: kept by the core, said by a component, reaching a phone that sleeps | in progress; changed by [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 | [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) | Notifications shown: a mark, its list, and one bar | in progress; changed by [1123](1123-the-systems-notification-settings-opened.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) |
 | [1119](1119-people-simulated.md) | People simulated: a few of them, using Kuraa through its page for days | in progress; changed by [1125](1125-what-the-people-sim-found-mended.md) |

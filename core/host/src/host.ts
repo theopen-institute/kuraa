@@ -1978,6 +1978,11 @@ export class Host implements HostPorts, HostServed {
     return this.edits.rewriteReferences(turn, moves, mayChange);
   }
 
+  /** The file one beside a draft is to be a copy of, while it is not copied yet (1143: RoomTable.begunFrom). */
+  begunFrom(path: string): string | undefined {
+    return this.desk.records.begunFrom(path);
+  }
+
   /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
   async liveTextOf(path: string): Promise<string | undefined> {
     // Most files have no room: answered without asking git which branch is checked out.

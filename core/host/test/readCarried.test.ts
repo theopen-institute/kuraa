@@ -3,9 +3,12 @@
 // each change here and each change of the store, what is taken from elsewhere not written back as this device's.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { randomBytes } from '../src/base/crypto.js';
 import { NotificationList, type ReadEntries } from '../src/notificationList.js';
-import { ReadCarrier, readCanonical, readFileSaid, readFileText, type ReadStore } from '../src/readCarried.js';
+import { clearReadStates, ReadCarrier, readCanonical, readFileSaid, readFileText, type ReadStore } from '../src/readCarried.js';
 import { signKept } from '../src/settingsTaken.js';
 import type { SigningKey } from '../src/signer.js';
 
@@ -41,6 +44,31 @@ describe('a device’s file of what was read (1113 §3)', () => {
     expect(readFileSaid(JSON.stringify({ ...file, at: 101 }), hex(mine), said, [settingsKey])).toBeNull();
     expect(readFileSaid('{ not json', hex(mine), said, [settingsKey])).toBeNull();
     expect(readFileSaid('null', hex(mine), said, [settingsKey])).toBeNull();
+  });
+
+  it('is taken away by another of your devices once a month old, or once its device is not yours (1143)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-read-'));
+    try {
+      const day = 24 * 3600_000;
+      const now = 100 * day;
+      const [me, idle, recent, cut, forged] = [key(), key(), key(), key(), key()];
+      const put = (k: SigningKey, text: string) => {
+        mkdirSync(join(dir, 'notifications', hex(k)), { recursive: true });
+        writeFileSync(join(dir, 'notifications', hex(k), 'read.json'), text);
+      };
+      const text = (k: SigningKey, at: number) => readFileText({ 'core::update': { seen: at } }, k, at, settingsKey);
+      put(me, text(me, now - 60 * day));
+      put(idle, text(idle, now - 31 * day));
+      put(recent, text(recent, now - 29 * day));
+      put(cut, text(cut, now - day));
+      // Said to be old by who did not sign it: left.
+      put(forged, JSON.stringify({ ...(JSON.parse(text(forged, now)) as object), at: now - 90 * day }));
+      const host = { dir, replaceFolder: async (folder: string) => (rmSync(join(dir, folder), { recursive: true }), { created: [], skipped: [] }) };
+      await clearReadStates(host, { me: hex(me), mine: new Set([hex(idle), hex(recent)]), gone: new Set([hex(cut)]) }, now);
+      expect(readdirSync(join(dir, 'notifications')).sort()).toEqual([hex(me), hex(recent), hex(forged)].sort());
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('is the same however its entries were made, and leaves out what is none', () => {

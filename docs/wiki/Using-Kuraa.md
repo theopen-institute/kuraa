@@ -375,7 +375,8 @@ each stays as you leave it, in this browser ([1007](../decisions/1007-a-componen
 - **Device**: the device's (Code and rendering, The system), then the downloads no component gives and, for whoever
   runs the host, **Your components**: those not part of Kuraa, added from a git repository (its branch followed, a
   newer commit offered as an update), a zip file or a folder, each saying where it came from; an update or a removal
-  in use when Kuraa starts again ([0925](../decisions/0925-your-components-from-a-git-repository-or-a-zip.md)).
+  in use when Kuraa starts again ([0925](../decisions/0925-your-components-from-a-git-repository-or-a-zip.md)). An update of
+  one from a repository is told of in your notifications too ([1143](../decisions/1143-ten-more-open-questions-templates-arrows-and-updates.md)).
 
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
@@ -592,11 +593,12 @@ shown ([1006](../decisions/1006-the-iphones-reports-of-21-december.md)).
 **Templates** are documents to start new ones from. Right-click a folder for **Use as templates folder**: its documents,
 and those in folders inside it, are templates (a pages icon marks it; it is kept in the folder's `.kuraa-templates.yml`).
 **New from template…** on a folder's menu, or ＋'s, lists them: choose one and give the new document a title, and it is
-made with the template's text and its label, status and keywords. **Save as template** on a document's menu copies it
+made with the template's text, its pictures, and its label, status and keywords. **Save as template** on a document's menu copies it
 into the templates folder, making a `Templates` folder where there is none. **Template for new documents…** on a folder's menu
 chooses one for the folder: a new document made there (＋ with the folder shown) begins with its text, the title left for you
 to type, and nothing is saved until you type ([0211](../decisions/0211-templates.md)). The folders inside it begin new
 documents with it too, until one of them chooses another, or **A blank document**, for itself ([1111](../decisions/1111-ten-more-open-questions-answered-again.md)).
+It is of the template's kind: from an R Markdown template, an R Markdown document ([1143](../decisions/1143-ten-more-open-questions-templates-arrows-and-updates.md)).
 
 A template fills in three words, once, as a document is made from it: `{{date}}` (the day, as 2026-12-30), `{{name}}` (your
 name) and `{{folder}}` (the folder the document goes in, or the workspace at the top level). Type them in its text, its
@@ -912,7 +914,7 @@ Each of a concept map's three sections is a list of items (locations, claims, st
 ([0607](../decisions/0607-items-and-categories-in-place.md)). In the section you are writing in, its foot offers
 **＋ Claim** (or **＋ Location**, **＋ Step**) and **＋ Category**, and each category its own **＋ Claim**; a section
 with nothing in it yet shows them too. Enter at the end of a section's or a category's heading begins its first item.
-Point at an item or a category for its handle (⋮⋮) at its side: drag an item's to move it, or click either for a menu —
+Point at an item or a category for its handle (⋮⋮) at its side: drag it to move the item, or the category with its items, or click it for a menu —
 move an item to another category, out of its own, up or down, or delete it; move a category up or down, remove it
 keeping what it holds, or delete it with everything in it. With the cursor in an item, ⌃⌘↑ and ⌃⌘↓ (Alt+Shift+↑ and ↓
 away from a Mac) move it, past the end of its category into the next ([1137](../decisions/1137-ten-more-open-questions-windows-items-and-scrivener-folders.md)). It is all still Markdown: a category is a `###` heading, its

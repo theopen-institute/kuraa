@@ -152,13 +152,15 @@ export class RoomOpening {
       // typed in it: in its first version, and never changed under the cursor while its title is typed. Nothing is
       // written until something is. Its header (and a template's text), then, for a header alone, what an empty
       // document has (an empty paragraph, where the cursor goes from the title).
-      const given = kept ? null : (await this.host.features.draftText(path, typeof draft === 'object' ? draft : null)) ?? '';
+      // The files that text names are asked for with kept edits too (1143): not copied yet, as the document has no file.
+      const asked = await this.host.features.draftText(path, typeof draft === 'object' ? draft : null);
+      const given = kept ? null : (asked?.text ?? '');
       const begun = given === null ? null : await this.draftText(path, type, given);
       const begunDoc = begun ? type.parse(begun.text).doc : null;
       const start = begunDoc ? (begun!.body ? begunDoc : begunDoc.copy(begunDoc.content.append(empty.doc.content))) : null;
       return {
         key, path, branch, type, text: '', previous: empty, state: kept ? encodeDoc(type.parse(kept.pending).doc) : start ? encodeDoc(start) : null,
-        baseCommit: head, lastHash: blobId(''), dirty: !!kept, needsOutsideCheck: false, keptCompanions: null, draft: true, begun: given,
+        baseCommit: head, lastHash: blobId(''), dirty: !!kept, needsOutsideCheck: false, keptCompanions: null, draft: true, begun: given, begunFiles: asked?.files,
       };
     }
     const text = await this.host.readPathText(path);
@@ -180,7 +182,7 @@ export class RoomOpening {
   private installRecord(p: PreparedRecord): RoomRecord {
     // (Spaces are read for the branch checked out: a room for another is held to nothing here.)
     const openedIn = p.branch === this.port.onBranch() ? this.host.spaces?.spaceOf(p.path) ?? null : null;
-    const rec = newRecord({ key: p.key, path: p.path, branch: p.branch, type: p.type, baseCommit: p.baseCommit, previous: p.previous, lastHash: p.lastHash, state: p.state, dirty: p.dirty, needsOutsideCheck: p.needsOutsideCheck, keptCompanions: p.keptCompanions, draft: p.draft, begun: p.begun }, this.host.workspace, openedIn);
+    const rec = newRecord({ key: p.key, path: p.path, branch: p.branch, type: p.type, baseCommit: p.baseCommit, previous: p.previous, lastHash: p.lastHash, state: p.state, dirty: p.dirty, needsOutsideCheck: p.needsOutsideCheck, keptCompanions: p.keptCompanions, draft: p.draft, begun: p.begun, begunFiles: p.begunFiles }, this.host.workspace, openedIn);
     this.port.rooms().add(rec);
     return rec;
   }

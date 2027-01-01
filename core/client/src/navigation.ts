@@ -219,7 +219,7 @@ export interface LinkAnswers {
 /** Its devices and people, asked of a host for its link: never refused, saying instead whether it was reached. */
 export function peersForLink(api: HostApi): Promise<LinkPeers> {
   // Answered, but refused (not allowed here, say): reachable all the same.
-  return api.peers().then((info) => ({ info }), (e: unknown) => ({ reachable: e instanceof ApiError && e.status > 0 }));
+  return api.peersNow().then((info) => ({ info }), (e: unknown) => ({ reachable: e instanceof ApiError && e.status > 0 }));
 }
 
 /**

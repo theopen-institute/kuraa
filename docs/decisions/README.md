@@ -52,9 +52,9 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 223 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 81 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 82 records
 - [How Kuraa is made](#how-kuraa-is-made): 64 records
-- [Open](#open): 61 records proposed, decided or in progress
+- [Open](#open): 62 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -1234,7 +1234,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0893](0893-started-again-in-its-own-dock-tile.md) | Started again in its own Dock tile | done |
 | [0909](0909-the-workspaces-in-the-go-menu.md) | The workspaces in the Go menu | done |
 | [0936](0936-reports-of-what-went-wrong.md) | Reports of what went wrong: a device's logs sent, sealed, to a server that takes them | done; changed by [0953](0953-a-testers-reports-of-20-december.md), [0969](0969-the-servers-limits-against-strangers.md), [0998](0998-a-report-holds-its-persons-lines-alone.md), [1026](1026-the-reports-of-25-december.md), [1079](1079-a-phone-open-for-seconds-still-syncs.md), [1106](1106-small-open-items-the-easy-ones.md), [1108](1108-ten-open-questions-answered.md) |
-| [0943](0943-the-page-reconnects-as-it-comes-back.md) | The page reconnects as it comes back to the front | done; changed by [0984](0984-back-from-the-background-without-a-wait.md) |
+| [0943](0943-the-page-reconnects-as-it-comes-back.md) | The page reconnects as it comes back to the front | done; changed by [0984](0984-back-from-the-background-without-a-wait.md), [1153](1153-a-reading-not-answered-asked-again.md) |
 | [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) | Looking for updates can be turned off, and Kuraa's source is linked | done; changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) |
 | [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) | A browser opened by a code good once, and phones' photos kept without where they were taken | done; changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) |
 | [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) | A start timed in the log, and the iPhone's host started as the app begins | in progress; changed by [1094](1094-the-last-screen-shown-as-the-app-starts.md), [1106](1106-small-open-items-the-easy-ones.md) |
@@ -1250,7 +1250,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) | The sidebar beneath the page on a phone | done; changed by [1078](1078-app-testing-round-16.md) |
 | [1049](1049-the-signer-is-the-shells.md) | The signer is the shell's: what is compiled into the app from outside its folder is in its fingerprint | done |
 | [1078](1078-app-testing-round-16.md) | App Testing, round 16: a match gone to is shown, the strip under the clock, a new note typed in, the disk image | done |
-| [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress; changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
+| [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress; changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md), [1153](1153-a-reading-not-answered-asked-again.md) |
 | [1094](1094-the-last-screen-shown-as-the-app-starts.md) | The last screen shown as the iPhone app starts, and its page loaded while the host gets ready | in progress; changed by [1096](1096-no-picture-of-the-last-screen.md) |
 | [1096](1096-no-picture-of-the-last-screen.md) | No picture of the last screen as the iPhone app starts | done; changed by [1099](1099-a-start-held-up-by-its-own-queues.md), [1100](1100-the-page-starts-as-it-was-left.md) |
 | [1099](1099-a-start-held-up-by-its-own-queues.md) | What a start waits for behind something else: git's threads, and the page's six connections | done |
@@ -1258,6 +1258,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) | A connection that dies without a word, on the phone's host | done |
 | [1103](1103-the-page-kept-before-it-is-left.md) | The page kept as it changes, not only as it is left | done |
 | [1123](1123-the-systems-notification-settings-opened.md) | The system's notification settings, opened | done |
+| [1153](1153-a-reading-not-answered-asked-again.md) | A reading this device's own host did not answer is asked again, and the host woken as the app begins to come back | in progress |
 
 ## How Kuraa is made
 
@@ -1392,9 +1393,10 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) | Joining, leaving and coming back on one set of rules | in progress; changed by [1041](1041-a-persons-key-and-three-acts.md), [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md), [1056](1056-a-workspaces-secret-that-stays.md), [1135](1135-back-by-a-new-link-and-a-link-s-key-used-at-once.md), [1145](1145-told-of-a-removal-while-away.md) |
 | [1041](1041-a-persons-key-and-three-acts.md) | A person's key, and three acts: a device joins a person, a person or a server joins a workspace | decided; changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1056](1056-a-workspaces-secret-that-stays.md), [1058](1058-what-only-fraud-asked-for-taken-out.md) |
 | [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md), [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
-| [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress; changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
+| [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress; changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md), [1153](1153-a-reading-not-answered-asked-again.md) |
 | [1094](1094-the-last-screen-shown-as-the-app-starts.md) | The last screen shown as the iPhone app starts, and its page loaded while the host gets ready | in progress; changed by [1096](1096-no-picture-of-the-last-screen.md) |
 | [1109](1109-ten-more-open-questions-answered.md) | Ten more open questions answered | in progress; changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md) |
 | [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) | Notifications: kept by the core, said by a component, reaching a phone that sleeps | in progress; changed by [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 | [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) | Notifications shown: a mark, its list, and one bar | in progress; changed by [1123](1123-the-systems-notification-settings-opened.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) |
 | [1119](1119-people-simulated.md) | People simulated: a few of them, using Kuraa through its page for days | in progress; changed by [1125](1125-what-the-people-sim-found-mended.md) |
+| [1153](1153-a-reading-not-answered-asked-again.md) | A reading this device's own host did not answer is asked again, and the host woken as the app begins to come back | in progress |

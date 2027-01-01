@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-181 not decided and 351 left for later, in 296 records.
+181 not decided and 352 left for later, in 297 records.
 
 - [Writing in the editor](#writing-in-the-editor): 12
 - [Formats and files](#formats-and-files): 21
@@ -20,7 +20,7 @@ not listed. See the [index](README.md) for the records themselves.
 - [Identity, keys and permissions](#identity-keys-and-permissions): 94
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 26
 - [Components and the core](#components-and-the-core): 46
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 42
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 43
 - [How Kuraa is made](#how-kuraa-is-made): 32
 
 ## Writing in the editor
@@ -2052,6 +2052,12 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1103-the-page-kept-before-it-is-left.md#later)):
 
 - Tried on an iPhone, by the log's line.
+
+### [1153](1153-a-reading-not-answered-asked-again.md) A reading this device's own host did not answer is asked again, and the host woken as the app begins to come back
+
+*Later* ([Later](1153-a-reading-not-answered-asked-again.md#later)):
+
+- Tried on the owner's iPhone over days: whether either message is still seen on coming back, and how long after the page wakes its host listens.
 
 ## How Kuraa is made
 

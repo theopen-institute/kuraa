@@ -152,6 +152,23 @@ test('a document whose opening the browser dropped as its network changed opens 
   await expect(page.getByTestId('status')).toContainText('Connected');
 });
 
+// On an iPhone the page is awake a moment before its host listens again, and what it had asked as both were frozen is lost:
+// it said "Cannot reach the host" as its person came back, and took it back seconds later.
+test('the page waits for this computer’s host where it does not answer yet, and says nothing (1153)', async ({ page }) => {
+  const path = `waited-${Date.now().toString(36)}.md`;
+  await create(path, 'The harbour was quiet.\n');
+  let listens = false;
+  let refused = 0;
+  await page.route((u) => /\/api\/(tree|workspace)$/.test(u.pathname), (r) => (listens ? r.continue() : (refused++, r.abort('connectionrefused'))));
+  await page.goto(`/?token=${E2E.token}&name=Polisher&email=polish%40example.org`);
+  // Asked again and again meanwhile, both of them.
+  await expect.poll(() => refused, { timeout: 10_000 }).toBeGreaterThan(5);
+  await expect(page.getByTestId('error')).toHaveCount(0);
+  listens = true;
+  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
+  await expect(page.getByTestId('error')).toHaveCount(0);
+});
+
 // Another device's rename arriving just as the page opens the document as it was left: the room it was told of is closed
 // before the page is in it, so nobody tells it where the file went. It stayed at "Opening…" (the people sim's Carla).
 test('a document renamed elsewhere just as it opens is followed to its new name (1125)', async ({ page }) => {

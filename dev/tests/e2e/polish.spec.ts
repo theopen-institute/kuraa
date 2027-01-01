@@ -736,3 +736,31 @@ test('a banner in a Mac\'s window is clear of the window\'s buttons, and on thei
   expect(words.left).toBeGreaterThanOrEqual(16 + 60);
   expect(words.height).toBeGreaterThanOrEqual(44);
 });
+
+test('a page left open while its host was updated says so once the host is heard again, and loads again when asked (1158)', async ({ page }) => {
+  const feeds = new Set<{ close(): Promise<void> }>();
+  await page.routeWebSocket(/\/changes$/, (ws) => {
+    ws.connectToServer();
+    feeds.add(ws);
+  });
+  await openApp(page);
+  const again = async () => {
+    const asked = page.waitForResponse(/\/index\.html$/);
+    for (const ws of feeds) await ws.close();
+    feeds.clear();
+    await asked;
+  };
+  // The same page: nothing is said.
+  await again();
+  await expect(page.getByTestId('newer-page')).toHaveCount(0);
+  await page.route(/\/index\.html$/, async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replace(/main-[^".]+\.js/, 'main-newer.js') });
+  });
+  await again();
+  await expect(page.getByTestId('newer-page')).toBeVisible();
+  const loaded = page.waitForEvent('load');
+  await page.getByTestId('newer-page-reload').click();
+  await loaded;
+  await expect(page.getByTestId('newer-page')).toHaveCount(0);
+});

@@ -455,6 +455,12 @@ test('a place in a picture is coded, and so is the picture as a whole; each foun
     await expect(page.getByTestId('code-remove')).toBeVisible();
     await page.getByTestId('code-retrieve').click();
     await expect(page.getByTestId('retrieve-row')).toContainText(['The document as a whole', 'A place in the picture']);
+    // From another document, the place's row opens the picture with its area chosen (1158).
+    await page.getByTestId('file:notes.md').click();
+    await expect(page.getByTestId('editor')).toBeVisible();
+    await page.getByTestId('retrieve-row').filter({ hasText: 'A place in the picture' }).click();
+    await expect(view.getByTestId('image-file-chosen')).toHaveCount(1);
+    await page.keyboard.press('Escape');
     await mark.click();
     await page.getByTestId('code-remove').click();
     await expect(mark).toHaveCount(0);

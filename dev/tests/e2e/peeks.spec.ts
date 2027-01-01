@@ -246,3 +246,26 @@ test('a peek from a card, a row of the outline and a search result, by its menu 
   // The folder it was opened from is still there, under it.
   await expect(page.getByTestId('cork-title')).toHaveText(folder);
 });
+
+test('Space peeks at the document chosen in the file list, as the last peek was shown; Enter opens it (1158)', async ({ page }) => {
+  const folder = `peeked-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/harbour.md`, 'Harbour', 'Boats at dawn.')).status).toBe(201);
+  expect((await doc(`${folder}/light.md`, 'Lighthouse', 'The keeper climbs.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const peek = page.getByTestId('peek');
+  const under = page.getByTestId('pane').first();
+  await page.getByTestId(`file:${folder}/harbour.md`).click();
+  await expect(under.locator('h1.editor-title')).toHaveText('Harbour');
+
+  await page.getByTestId(`file:${folder}/light.md`).focus();
+  await page.keyboard.press('Space');
+  await expect(peek.locator('h1.editor-title')).toHaveText('Lighthouse');
+  await expect(under.locator('h1.editor-title')).toHaveText('Harbour');
+  await page.keyboard.press('Escape');
+  await expect(peek).toBeHidden();
+
+  await page.getByTestId(`file:${folder}/light.md`).focus();
+  await page.keyboard.press('Enter');
+  await expect(under.locator('h1.editor-title')).toHaveText('Lighthouse');
+  await expect(peek).toBeHidden();
+});

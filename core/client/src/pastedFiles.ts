@@ -12,7 +12,7 @@ function takesItself(target: EventTarget | null): boolean {
 }
 
 /**
- * The folder whose menu with a Paste in it was opened last (1153), which a paste right after is for: the system does
+ * The folder whose menu with a Paste in it was opened last (1154), which a paste right after is for: the system does
  * that paste, and says only that one came. Let go of as the person does something else on the page.
  */
 export function pastingInto(win: Window) {

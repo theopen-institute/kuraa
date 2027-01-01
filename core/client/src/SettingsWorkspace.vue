@@ -50,7 +50,7 @@ const props = defineProps<{
   features: readonly FeatureStatus[];
   /** The component whose card was asked for (0183), if one was. */
   cardAt?: { id: string } | null;
-  /** What a new document is made as here, and who you are: for how the workspace treats its files (1153). */
+  /** What a new document is made as here, and who you are: for how the workspace treats its files (1154). */
   documents: { id: string; label: string } | null;
   by: { name: string; email: string };
 }>();
@@ -140,7 +140,7 @@ async function claimed() {
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <!-- Privacy (0914): whether it is sealed, and whether its owner reads everything; changed there where it can be. -->
       <PrivacySection :api="api" @changed="loadPeers" />
-      <!-- How it treats its files (0878, 1153), for everyone in it. -->
+      <!-- How it treats its files (0878, 1154), for everyone in it. -->
       <WorkspaceFiles :api="api" :workspace="workspace" :documents="documents" :by="by" @changed="emit('behaves')" />
       <!-- What components have of yours for it alone (1086): its links to your sites, your backups of it. -->
       <WorkspaceCards :api="api" :parts="parts" :features="features" :at="cardAt ?? null" @open="(id) => emit('component', id)" />

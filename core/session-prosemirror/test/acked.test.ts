@@ -60,7 +60,7 @@ describe('edits the host had not acknowledged when their room was replaced', () 
     acked.stop();
   });
 
-  it('bring a comment of yours the host never had, on its passage where the new room has it (1153)', () => {
+  it('bring a comment of yours the host never had, on its passage where the new room has it (1154)', () => {
     const BO = 'b'.repeat(64);
     const content = roomContent(md.schema);
     const at = (doc: PMNode, words: string) => {

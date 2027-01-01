@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Workspace's Files (0878, 1153): how the workspace treats its files, the same for everyone in it. Each is
+// Settings › Workspace's Files (0878, 1154): how the workspace treats its files, the same for everyone in it. Each is
 // one of its parameters, kept in its own file, and changed as it is ticked: a commit, synced to every device, as a
 // rename is. A kind of workspace (Kuraa Notes') begins with its own.
 import type { HostApi, ParametersChange, WorkspaceInfo } from './api.js';

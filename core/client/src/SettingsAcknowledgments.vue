@@ -21,7 +21,7 @@ props.hub.hostSettings.acknowledgments().then((r) => (fromHub.value = acknowledg
 const blocks = ref(blockRenderers().flatMap((r) => acknowledgmentsOf(r.acknowledges)));
 onBeforeUnmount(onBlockRenderers(() => (blocks.value = blockRenderers().flatMap((r) => acknowledgmentsOf(r.acknowledges)))));
 
-// Where its source is: Kuraa's repository, or a changed Kuraa's, as the server whose page this is says (1153).
+// Where its source is: Kuraa's repository, or a changed Kuraa's, as the server whose page this is says (1154).
 const source = document.querySelector<HTMLMetaElement>(`meta[name="${SOURCE_META}"]`)?.content || KURAA_SOURCE;
 
 // The list of every licence (0965) is in a built copy alone, beside the page: shown where asking for it gives a text, not

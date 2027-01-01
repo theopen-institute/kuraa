@@ -23,7 +23,7 @@ export function carryOver(type: DocumentType, base: PMNode, ours: PMNode, theirs
 /**
  * Where each place of a document is in another made of it: what each position of the one is matched with in the other,
  * as a merge matches lines. A place whose own words are gone is where they were. For the anchors of a comment carried to
- * another room (1153), whose text is then that room's.
+ * another room (1154), whose text is then that room's.
  */
 export function placesIn(from: PMNode, to: PMNode): (pos: number, assoc: -1 | 1) => number {
   const matched = matchesBy(positions(from), positions(to));
@@ -55,7 +55,7 @@ function positions(doc: PMNode): string[] {
 }
 
 /**
- * What was done to one's own comments and the like in a room the host never had (1153), done again in the room that
+ * What was done to one's own comments and the like in a room the host never had (1154), done again in the room that
  * replaced it, which has `doc` now: each feature's once the host has put the person's own in this room, its anchors where
  * their words are.
  */

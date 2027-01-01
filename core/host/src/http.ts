@@ -200,7 +200,7 @@ const workspaceRoutes: Route[] = [
     return { name: await host.rename(b.name, personOf(b.by) ?? undefined) };
   }),
 
-  // How the workspace behaves, changed for everyone (0878, 1153): a commit too.
+  // How the workspace behaves, changed for everyone (0878, 1154): a commit too.
   served(WORKSPACE.parameters, async ({ host, body: read }) => {
     const b = await read(body({ set: z.record(z.string(), z.unknown()), by: opaque }));
     return { parameters: await host.setParameters(b.set, personOf(b.by) ?? undefined) };

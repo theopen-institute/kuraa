@@ -22,7 +22,7 @@
 //     [--web-port 443] [--web-host ::]  where it listens (behind a proxy: 4323, on 127.0.0.1)
 //     [--web-origin https://…]         where its pages are, if not https://<web-domain> (a proxy's port)
 //     [--name <name>]                  what it is called to people (default: the domain)
-//     [--source <https://…>]           where the source of a changed Kuraa is, which its pages link to (1153)
+//     [--source <https://…>]           where the source of a changed Kuraa is, which its pages link to (1154)
 //     [--static <folder>]              the web client (default: the one it came with)
 //     [--device-memory <MiB>]          the memory each server device's process may take for its JavaScript (0795: each
 //                                      person's in a process of its own; default a quarter of the computer's, 512 to 2048)

@@ -112,7 +112,7 @@ const props = defineProps<{
   /** The open document's header as its surface gives it (`OpenDocument.header`), for the form Document settings draws. */
   documentHeader: () => OpenDocumentHeader | null;
   workspace: WorkspaceInfo | null;
-  /** What a new document is made as in the open workspace (1153). */
+  /** What a new document is made as in the open workspace (1154). */
   documents?: { id: string; label: string } | null;
   canRemoveWorkspace: boolean;
   /** The host copies folders (its owner's): Duplicate… (0914). */
@@ -167,7 +167,7 @@ const emit = defineEmits<{
   /** How a format's documents open, chosen as your default: as formatted text, or in the Source view (1019). */
   editing: [format: string, on: boolean];
   renameWorkspace: [];
-  /** How the open workspace treats its files was changed (1153): read it again. */
+  /** How the open workspace treats its files was changed (1154): read it again. */
   workspaceBehaves: [];
   removeWorkspace: [];
   /** Delete this workspace… (0545): on all your computers. */

@@ -3,7 +3,7 @@
 // (in two columns where the pane is wide) or as one scrolled column, in the app's colour, in a size of type chosen.
 // Above it: its title, its contents to go to a heading, ‹ › a page (the arrow keys, Page Up and Down; a swipe on a
 // touch screen; heard anywhere in it, the book given the keys back after each of its controls), how far through it
-// is, the type smaller or larger, its font (the book's, or one with serifs or without) and how long its lines are (1152), its colours (the app's, or sepia: 1153), and one button saying Pages or Scroll, clicked for the other. Where it was left, and how it was read, kept with its tab. Its fetch stopped if it is closed first; a
+// is, the type smaller or larger, its font (the book's, or one with serifs or without) and how long its lines are (1152), its colours (the app's, or sepia: 1154), and one button saying Pages or Scroll, clicked for the other. Where it was left, and how it was read, kept with its tab. Its fetch stopped if it is closed first; a
 // failure said, with Try again; a book that is locked (DRM) or cannot be read said so. Nothing in it runs
 // (./book.ts); a link to the web opens in the browser.
 //

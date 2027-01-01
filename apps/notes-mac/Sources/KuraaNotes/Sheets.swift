@@ -144,7 +144,7 @@ struct JoinSheet: View {
   }
 }
 
-/** Changes of its person's that the other devices did not keep (1153), each note as they wrote it, to copy. */
+/** Changes of its person's that the other devices did not keep (1154), each note as they wrote it, to copy. */
 struct NotKeptSheet: View {
   @ObservedObject var host: NotesHost
   @Environment(\.dismiss) private var dismiss
@@ -191,7 +191,7 @@ struct NotKeptSheet: View {
   }
 }
 
-/** The list of licences the app carries (0965, 1153): its own, and those of what it is built with. None as built for trying. */
+/** The list of licences the app carries (0965, 1154): its own, and those of what it is built with. None as built for trying. */
 let licences = Bundle.main.url(forResource: "LICENSES", withExtension: "txt")
 
 /** Text put on the pasteboard, as Copy does. */

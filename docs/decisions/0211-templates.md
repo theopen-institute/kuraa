@@ -5,7 +5,7 @@ area: components
 # 0211 · Templates
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1109](1109-ten-more-open-questions-answered.md), [1111](1111-ten-more-open-questions-answered-again.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) and [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
+> Changed by [1109](1109-ten-more-open-questions-answered.md), [1111](1111-ten-more-open-questions-answered-again.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) and [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 **Status: going ahead; steps 1 and 2 built** (a templates folder, New from template…, Save as
@@ -118,7 +118,7 @@ folder's template for new documents), `POST new`, `POST save`, `POST folder`, `D
   a book takes in the folder that holds it (it is a folder like any other there: a document left out
   of a book is left out by hand today). *Done in [1109](1109-ten-more-open-questions-answered.md).*
 - New from template from the document's ⋯ menu or a command with keys (0192: what makes documents is
-  in the tree's menus). *Decided against in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md): documents are made from the file list.*
+  in the tree's menus). *Decided against in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md): documents are made from the file list.*
 - A template's companions (comments, its images folder) copied with it.
   *Done in [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md), for its pictures; its comments are about the template.*
 - A folder's template for new documents taken by the folders inside it. *Done in [1111](1111-ten-more-open-questions-answered-again.md).*

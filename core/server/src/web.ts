@@ -67,7 +67,7 @@ export interface WebOptions {
    */
   meetAt?: string;
   name: string;
-  /** Where the source of the Kuraa it runs is, where that is a changed one (1153: the AGPL's section 13). */
+  /** Where the source of the Kuraa it runs is, where that is a changed one (1154: the AGPL's section 13). */
   source?: string;
   /** Accounts (0611), where whoever runs the server offers them: `/auth/api/account/…`. */
   accounts?: Accounts | null;

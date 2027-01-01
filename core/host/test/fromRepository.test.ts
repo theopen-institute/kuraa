@@ -112,7 +112,7 @@ describe('a workspace from a repository (0788)', () => {
     expect(folders()).toEqual(before);
     expect(existsSync(join(root, 'nothing'))).toBe(false);
 
-    // Refused to one still there to be told: not said again from the list. One whose connection was cut meanwhile (1153):
+    // Refused to one still there to be told: not said again from the list. One whose connection was cut meanwhile (1154):
     // said from it, with why, and kept for a start after this one.
     type Said = { gaveUp?: { why: string; added?: true }[] };
     const said = async () => ((await (await call('/hub/api/workspaces')).json()) as Said).gaveUp;

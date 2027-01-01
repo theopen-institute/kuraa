@@ -8,7 +8,7 @@ export function useNotices() {
   /** What went wrong last (an Error from the host, or a message), shown in plain words (ErrorBanner). */
   const error = shallowRef<unknown>(null);
   const said = shallowRef<Notice | null>(null);
-  /** News that came while a note that holds its place was shown (1153): the last of it, shown after. */
+  /** News that came while a note that holds its place was shown (1154): the last of it, shown after. */
   let after: Notice | null = null;
   const notice = computed({
     get: () => said.value,

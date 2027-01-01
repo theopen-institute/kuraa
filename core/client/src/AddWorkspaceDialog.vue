@@ -50,7 +50,7 @@ const ticked = ref<string[]>([]);
 // Repositories to make for its backup (0466): a box for each, ticked, so that a new workspace is backed up as it is made.
 const offers = shallowRef<BackupOffer[]>([]);
 const backups = ref<string[]>([]);
-/** The site of a repository's address, where a token for it is kept (1153): its backup may be there, where it is ticked. */
+/** The site of a repository's address, where a token for it is kept (1154): its backup may be there, where it is ticked. */
 const siteKept = computed(() => {
   const host = /^(?:[a-z+]+:\/\/)?(?:[^/@\s]+@)?([^/:\s]+)/i.exec(address.value.trim())?.[1]?.toLowerCase();
   return offers.value.find((o) => o.site.toLowerCase() === host) ?? null;
@@ -271,7 +271,7 @@ async function submit() {
           @input="error = null"
         >
       </label>
-      <!-- Kept as its backup too (1153): where a token for the address's site is kept, which may push. -->
+      <!-- Kept as its backup too (1154): where a token for the address's site is kept, which may push. -->
       <label v-if="mode === 'repository' && siteKept && !made" class="check">
         <input v-model="backUpThere" type="checkbox" :disabled="busy" data-testid="add-workspace-repository-backup"> {{ S.addWorkspace.backUpThere }}
       </label>

@@ -59,7 +59,7 @@ export const filesStrings = {
     newPrivateFolder: 'New private folder',
     newPrivateFolderMenu: (where: string) => `New private folder${where}…`,
     addFilesMenu: (where: string) => `Add files${where}…`,
-    /** A folder's menu, in the desktop app (1153): the system's own Paste, of files copied in the Finder. */
+    /** A folder's menu, in the desktop app (1154): the system's own Paste, of files copied in the Finder. */
     paste: 'Paste',
     /** Moved into a folder chosen from a list (0312): as a drag does, for a finger or the keyboard. */
     moveTo: 'Move to…',

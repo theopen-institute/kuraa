@@ -6,7 +6,7 @@ changes: [0205]
 # 0582 · `pnpm dev` reads your settings
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
+> Changed by [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 Changes [0205](0205-your-settings-kept-in-step.md)'s *Who keeps it* (one process a login; `pnpm dev` keeps none) and
@@ -63,4 +63,4 @@ alone.
 
 ## Not decided
 
-- Whether a change made in `pnpm dev` should be offered to the app (sent through it, as the keeper). *Decided against in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md): a trial should not reach real settings.*
+- Whether a change made in `pnpm dev` should be offered to the app (sent through it, as the keeper). *Decided against in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md): a trial should not reach real settings.*

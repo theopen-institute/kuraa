@@ -32,7 +32,7 @@ import { scopeKind, type WorkspaceScope } from './workspaceScope.js';
 
 /**
  * What was done in a room that the host never had (0136): the document as the host last had it, and as it was here, of a
- * type; and what was done to one's own comments and the like (1153).
+ * type; and what was done to one's own comments and the like (1154).
  */
 export interface CarriedEdits extends Unsent {
   type: string;

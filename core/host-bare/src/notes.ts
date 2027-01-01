@@ -17,7 +17,7 @@
 // synced}} as its devices come and go (synced: {name, at}, the device that last held all its work, or null); {invite}
 // when asked for one; {changed: paths} when it wrote what other devices made, and only then; {paused: why} when saving
 // pauses (why: words for the app) or goes again (null); {notKept: [{path, commit, at, text}]}, its person's changes other
-// devices did not keep (1153), at the start and as they change, where there are or were any; {saved: {path, text}} once a note the app saved is
+// devices did not keep (1154), at the start and as they change, where there are or were any; {saved: {path, text}} once a note the app saved is
 // written (text: what was written, merged with what came meanwhile where the file had changed), or {saveFailed: {path,
 // error}}; {log}; {failed}; {suspended} once suspended (Bare's suspend: a phone's app going to the background);
 // {round, back} once a round woken in the background is done (Bare's wakeup, 0327). It hears, the same way:
@@ -269,7 +269,7 @@ async function main(): Promise<void> {
   let readAt: string | null = null;
   let notKept = '[]';
   const look = async () => {
-    // Changes of its person's not kept (1153): read again once the history has moved.
+    // Changes of its person's not kept (1154): read again once the history has moved.
     const head = await h.git.head().catch(() => null);
     if (head !== readAt) {
       readAt = head;

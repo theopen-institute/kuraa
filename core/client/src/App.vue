@@ -707,7 +707,7 @@ const { sharedWithDevices, sharedKnown, youOwn, youAdmin, sealed, privateSealed,
 });
 
 // What can be done to files (0087): the core's, whatever shows them; their dialogs drawn by FileActions.vue (fileOps.ts).
-/** The folder a Paste in its menu is for (1153). */
+/** The folder a Paste in its menu is for (1154). */
 const pasteInto = pastingInto(window);
 const fileOps = useFileOps({
   api: () => filesApi.value,
@@ -729,7 +729,7 @@ const fileOps = useFileOps({
   newExtension: (folder) => fh.newExtension(folder),
   ways: () => waysToOpen(room()),
   reveals: () => !!workspace.value?.opensFiles,
-  // The desktop app alone: the system draws the menu, and its Paste brings files (1153).
+  // The desktop app alone: the system draws the menu, and its Paste brings files (1154).
   pasting: () => (workspace.value?.opensFiles && fh.systemMenus() ? pasteInto.opened : null),
   isWhole: (folder) => fh.fileMarks(`${folder}/`).some((m) => m.whole),
   openIn: { offers: (p) => !!openInWayOf(p), open: (p) => void openInApp(p) },

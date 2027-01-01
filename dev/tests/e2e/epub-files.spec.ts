@@ -122,7 +122,7 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect.poll(lightness).toBeGreaterThan(128);
 
-  // In sepia (1153): a light page with dark text, though the app is dark; then the app's colours again.
+  // In sepia (1154): a light page with dark text, though the app is dark; then the app's colours again.
   await view.getByTestId('epub-file-colours').selectOption('sepia');
   await expect.poll(lightness).toBeLessThan(128);
   await expect(view.getByTestId('epub-file-book')).toHaveCSS('background-color', 'rgb(244, 236, 216)');

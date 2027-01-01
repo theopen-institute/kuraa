@@ -186,7 +186,7 @@ export interface WebSideOptions {
   staging?: boolean;
   /** What the server is called to people (default: the domain). */
   name?: string;
-  /** Where the source of a changed Kuraa is (1153), in place of Kuraa's own repository on its pages. */
+  /** Where the source of a changed Kuraa is (1154), in place of Kuraa's own repository on its pages. */
   source?: string;
   /**
    * Who may use it as one of their devices (0950), besides people with accounts: anyone in a workspace it holds (the

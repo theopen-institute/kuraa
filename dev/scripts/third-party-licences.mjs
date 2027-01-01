@@ -2,7 +2,7 @@
 // copy is built with, as one text. Each distribution's build writes it into the page's folder (web/LICENSES.txt: the
 // desktop app's stage.mjs, the server's build-server.mjs, the iPhone app's apps/ios/build.mjs), where the host serves
 // it with the page, so a browser that is given the page can read it too. Kuraa Notes' builds put it among the app's own
-// resources (apps/notes-mac/scripts/make-app.mjs, apps/notes-ios/build.mjs), and the app opens it from its menu (1153).
+// resources (apps/notes-mac/scripts/make-app.mjs, apps/notes-ios/build.mjs), and the app opens it from its menu (1154).
 //
 //   1. Kuraa's own: LICENSING.md (the AGPL, with its permission for app stores) and the AGPL's text (LICENSE).
 //   2. What the copy carries as others built it, which each build names (`carried`): Node, libgit2's build, pandoc,

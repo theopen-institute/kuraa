@@ -1069,7 +1069,7 @@ export class Bringing {
   /**
    * The devices not in step with this one (0962), by their keys: their history of the branch, as it last came from them,
    * has no commit in common with this one's, the workspace's. Read from the refs it came to, as fetched and as their
-   * sealed packs have it, so that one not heard of since a restart is said too (1153).
+   * sealed packs have it, so that one not heard of since a restart is said too (1154).
    */
   async apartFrom(): Promise<string[]> {
     const branch = await this.host.branchName();

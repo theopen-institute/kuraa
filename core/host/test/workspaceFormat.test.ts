@@ -233,7 +233,7 @@ describe('a workspace\'s parameters (0878)', () => {
     expect(readFileSync(join(dir, NAME_FILE), 'utf8')).toBe('{"name":"Plainer","parameters":{"naming":"file"}}\n');
   });
 
-  it('are changed for everyone as its name is: what is given alone, committed; its files read otherwise once it opens again (1153)', async () => {
+  it('are changed for everyone as its name is: what is given alone, committed; its files read otherwise once it opens again (1154)', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
     await initWorkspace(dir, 'Plain');
     writeFileSync(join(dir, NAME_FILE), `${JSON.stringify({ name: 'Plain', parameters: { order: 'newest', reads: { '.log': 'pandoc-markdown' } } })}\n`);

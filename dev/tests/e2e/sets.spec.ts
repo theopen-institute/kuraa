@@ -951,7 +951,7 @@ test('a set’s columns under its documents’ titles, changed there: Done check
   await expect(page.getByTestId('set-page-input-priority').locator('select')).toHaveValue('high');
   await expect(page.getByTestId('set-page-field-notes')).toHaveCount(0);
 
-  // The arrow keys between the title, the line and the text (1153), nothing in it changed on the way.
+  // The arrow keys between the title, the line and the text (1154), nothing in it changed on the way.
   await page.locator('.editor-title').click();
   await page.keyboard.press('ArrowDown');
   await expect(done).toBeFocused();

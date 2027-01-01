@@ -6,7 +6,7 @@ changes: [0077, 1119]
 # 1125 · What the people sim found, mended: words kept as the leading device goes, and thirteen more
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md), [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md) and [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
+> Changed by [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md), [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md) and [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 > After the first night of [1119](1119-people-simulated.md), the owner: *"fix all remaining bugs observed"*.
@@ -74,9 +74,9 @@ changes: [0077, 1119]
   exchange: one became 920 in half a minute. Merging was not changed here: the releases do it too. Found in the third
   run (seed 5, *grant-proposal*). *Done in [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md).*
 - A comment saved in the moment before its document's room is replaced, and not yet sent to the host, is not carried into
-  the new one, as unsent words are. Read in the code, not seen. *Done in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*
+  the new one, as unsent words are. Read in the code, not seen. *Done in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*
 - Words caught half typed by a commit (*counted few* for *counted fewer*) are not known for the same as the whole ones, where
   two devices apart both commit what one of them typed: a stray half sentence stays beside the whole. It is the merge's to
   mend, which is every device's alike, so it goes with the next merge version, as 1087's change does. *Done in [1142](1142-what-one-side-went-on-with-follows-the-other.md), where they end so.*
 - A document deleted within a second of the app opening: the notice with Undo went as the workspace's files came, before
-  it could be pressed. Seen once in the third run. *Done in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*
+  it could be pressed. Seen once in the third run. *Done in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*

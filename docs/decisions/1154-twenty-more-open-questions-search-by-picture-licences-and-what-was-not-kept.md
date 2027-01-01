@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0166, 0210, 0211, 0375, 0460, 0482, 0514, 0534, 0538, 0582, 0764, 0788, 0878, 0888, 0949, 0962, 0964, 0965, 0990, 1084, 1125]
 ---
-# 1153 · Twenty more open questions: search by picture, licences, and what was not kept
+# 1154 · Twenty more open questions: search by picture, licences, and what was not kept
 
 > Twenty more of the questions the records had left to the owner, each answered as it was recommended.
 

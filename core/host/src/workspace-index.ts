@@ -90,7 +90,7 @@ export class WorkspaceIndex {
         doc.fields = fields;
         doc.id = documentIdIn(fields);
         Object.assign(doc, read(type, type.parse(text).doc, path));
-        // What it shows (1153): what its images name. (Not one written by reference, whose definition does not say what it is for.)
+        // What it shows (1154): what its images name. (Not one written by reference, whose definition does not say what it is for.)
         doc.shows = [...new Set((refs ?? []).filter((r) => r.kind === 'image').map((r) => r.path))];
       } catch (e) {
         this.log(`the workspace's index could not read ${path}: ${(e as Error).message}`);

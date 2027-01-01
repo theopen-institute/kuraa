@@ -32,7 +32,7 @@ copies; a `.gitattributes` line such as `*.dta text` keeps a kind with the text)
 (else `master`, else its only one): a private one with the token you gave Kuraa for its site (Settings › Workspace ›
 Personal backup), or your own git sign-in for an SSH address. Its address stays its remote `origin`, which Kuraa
 neither pushes to nor fetches from by itself, unless you tick **Back up my work there**, offered where a token for its
-site is kept ([1153](../decisions/1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md)). An address that is the personal backup of one of your workspaces brings
+site is kept ([1154](../decisions/1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md)). An address that is the personal backup of one of your workspaces brings
 that workspace back instead, the same workspace, as **Your workspaces** does
 ([0788](../decisions/0788-a-workspace-from-a-repository.md)). A folder that is a copy of a workspace that syncs (copied from another computer, sent by
 someone, or a duplicate of one on your list) is never opened as the device it was copied from: Kuraa asks first, and
@@ -202,5 +202,5 @@ behaves, the same on every device ([0878](../decisions/0878-workspace-parameters
 A workspace of a kind presets them: Kuraa Notes' workspaces are named by `file`, with search `built-in` and the `newest` first, and `.txt` read as
 Markdown, as the notes app reads them, so that notes kept as plain text by other apps open in the editor. A parameter
 the file leaves out keeps its usual value (or its kind's); a Kuraa from before 0878 passes them over. Settings › Workspace ›
-**Files** sets them, `reads` for `.txt` files alone ([1153](../decisions/1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md)); any
+**Files** sets them, `reads` for `.txt` files alone ([1154](../decisions/1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md)); any
 other is set in the file by hand.

@@ -31,7 +31,7 @@ describe('links as properties for a search', () => {
     expect(linkValues(docs, ['elsewhere.md'], KEYS)).toEqual({});
   });
 
-  it('gives the pictures and files a document shows (1153)', () => {
+  it('gives the pictures and files a document shows (1154)', () => {
     const shows = [{ ...doc('day.md', null, [byPath('plan.pdf')]), shows: ['figures/map.png', 'figures/boat.png'] }, doc('storm.md', null)];
     expect(linkValues(shows, ['day.md', 'storm.md'], ['shows'])).toEqual({ 'day.md': { shows: ['figures/boat.png', 'figures/map.png'] } });
   });

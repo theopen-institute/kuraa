@@ -6,7 +6,7 @@ changes: [0878, 0601]
 # 0888 · A notes workspace's .txt notes read as Markdown
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
+> Changed by [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 **Status: done.** Changes [0878](0878-workspace-parameters.md), adding a parameter, and
@@ -41,4 +41,4 @@ changes: [0878, 0601]
 
 ## Later
 
-- Settings › Workspace to set it, with 0878's others (0878 step 2). *Done in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*
+- Settings › Workspace to set it, with 0878's others (0878 step 2). *Done in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*

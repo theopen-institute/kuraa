@@ -1,4 +1,4 @@
-// Files pasted from a folder's menu (1153): the system does the paste, and the page hears only that one came.
+// Files pasted from a folder's menu (1154): the system does the paste, and the page hears only that one came.
 import { describe, expect, it } from 'vitest';
 import { pastingInto, takePastedFiles } from '../src/pastedFiles.js';
 

@@ -140,7 +140,7 @@ describe('a repository made for a new workspace’s backup (0466)', () => {
     expect(deleted).toEqual([{ id: '42', url, site: SITE, token: 't0k', user: 'oauth2' }]);
     expect(await backups.list()).toEqual([]);
 
-    // Copied from a repository with its address kept as its personal backup, as asked (1153); not, where not asked.
+    // Copied from a repository with its address kept as its personal backup, as asked (1154); not, where not asked.
     const repo = join(temp('kuraa-made-repo-'), 'field-notes');
     execFileSync('git', ['init', '-q', '-b', 'main', repo]);
     writeFileSync(join(repo, 'plan.md'), '# Plan\n');

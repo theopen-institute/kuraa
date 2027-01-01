@@ -750,7 +750,7 @@ void (async () => {
   // And what an earlier release kept here for no one in particular.
   await forgetUnscoped();
   server = { ...server, ...(await call<typeof server>('/info').catch(() => ({}))) };
-  // A changed Kuraa's own (1153), where its server says.
+  // A changed Kuraa's own (1154), where its server says.
   if (server.source) source.href = server.source;
   // An invitation from this server's mail (0642), and the app's asks (0643): whether or not this browser is signed in here.
   if (location.pathname.startsWith('/auth/invitation')) return invitation();

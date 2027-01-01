@@ -89,7 +89,7 @@ export function gitHistory(git: Repository, most = LOG_MOST): FeatureHistory {
         if (!todo.length) return;
         const changed = await git.changesOf(todo, { renames: true });
         // What each says of itself: the copies it made (0604), and that it is a move (0222), where all it changed is the
-        // move's (1153).
+        // move's (1154).
         const copies = new Map<string, Map<string, string>>();
         const moves = new Set<string>();
         for (const c of await git.commits(todo)) {

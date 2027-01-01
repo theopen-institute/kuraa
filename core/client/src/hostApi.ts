@@ -265,7 +265,7 @@ export class HostApi {
   async renameWorkspace(name: string, by: { name: string; email: string }) {
     return (await this.call(WORKSPACE.rename, { body: { name, by } })).name;
   }
-  /** How the workspace behaves, changed for everyone (0878, 1153): what is given of it. */
+  /** How the workspace behaves, changed for everyone (0878, 1154): what is given of it. */
   async setParameters(set: ParametersChange, by: Asker) { return (await this.call(WORKSPACE.parameters, { body: { set, by } })).parameters; }
   /** `shown`: the page's own workspace's, which its hub opens first the next time it starts. */
   tree(shown = false) { return shown ? this.first(FILES.tree, { query: { shown: '1' } }) : this.call(FILES.tree, { query: {} }); }

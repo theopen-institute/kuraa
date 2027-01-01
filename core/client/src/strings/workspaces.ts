@@ -14,7 +14,7 @@ export const workspacesStrings = {
     renamed: (name: string) => `Renamed to ${quote(name)} for everyone.`,
   }, 'workspaceName'),
 
-  /** Settings › Workspace's Files (1153): how the workspace treats its files. */
+  /** Settings › Workspace's Files (1154): how the workspace treats its files. */
   workspaceFiles: messages('core', {
     title: 'Files',
     naming: 'Title documents by their file names',
@@ -41,7 +41,7 @@ export const workspacesStrings = {
     repositoryAddress: 'Address',
     repositoryPlaceholder: 'https://github.com/you/notes',
     needsAddress: 'Paste the address of a git repository.',
-    /** Under the address, where a token for its site is kept (1153): as a personal backup. */
+    /** Under the address, where a token for its site is kept (1154): as a personal backup. */
     backUpThere: 'Back up my work there',
     copyButton: 'Copy',
     copyingButton: 'Copying…',
@@ -161,7 +161,7 @@ export const workspacesStrings = {
     joiningAgain: (from: string | undefined) => (from ? `Workspace from ${from}` : 'Workspace from a link'),
     joiningAgainWaits: (waits: string) => `Joining again… ${waits}`,
     gaveUpJoining: (from: string | undefined, why: string) => `${why}${/[.!?]$/.test(why) ? '' : '.'} The workspace from ${from ?? 'the link'} was not joined: ask for a new link.`,
-    /** A workspace that could not be added after the page's connection was cut (1153), once it is back. */
+    /** A workspace that could not be added after the page's connection was cut (1154), once it is back. */
     notAdded: (why: string) => `A workspace could not be added. ${why}`,
     /**
      * A copy still waiting for its history (0846), and what for, as far as this device can tell (the trial of 0868): said

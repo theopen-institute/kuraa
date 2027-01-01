@@ -53,7 +53,7 @@ describe('the history’s log, as a feature reads it (1000 K10)', () => {
 });
 
 describe('what each commit changed, as a feature reads it', () => {
-  it('says of a file that only a move changed it: moved as it was, or by the app, with what follows a move (1153)', async () => {
+  it('says of a file that only a move changed it: moved as it was, or by the app, with what follows a move (1154)', async () => {
     const { repo: r, ids } = repo(1);
     const dir = dirs.at(-1)!;
     const commit = (...messages: string[]) => {

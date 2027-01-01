@@ -683,7 +683,7 @@ test('another workspace opened in Settings, by its key or the chooser, Settings 
   }
 });
 
-test('how a workspace treats its files is set in Settings › Workspace: names from files, .txt files read as Markdown (1153)', async ({ page }) => {
+test('how a workspace treats its files is set in Settings › Workspace: names from files, .txt files read as Markdown (1154)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-files-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
   const made = await hub.hub.create('Thesis');

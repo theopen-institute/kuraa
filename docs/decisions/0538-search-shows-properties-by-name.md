@@ -5,7 +5,7 @@ area: interface
 # 0538 · Search shows a property by its name
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
+> Changed by [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-08): *"The "Importance to Mateo" (or any multi word parameter) should be displayed
@@ -43,5 +43,5 @@ change when a column is renamed. But nobody should have to read it.
 - **Step 2: conditions as tokens in the field** (would reverse 0217's *no chips in the field*): a finished condition drawn as
    one token (*Importance to Mateo: high*), Backspace making it text again, copied and saved as `key:value`. The field
    is the core's (0156), so it needs an addition to `FeatureSearchContext`; a one-line ProseMirror editor with an atom
-   node per condition would be the established way. Left until step 1 has been seen. *Decided against in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md): it would reverse 0217.*
+   node per condition would be the established way. Left until step 1 has been seen. *Decided against in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md): it would reverse 0217.*
 - A built-in typed by its translated word, once Search's words are translated.

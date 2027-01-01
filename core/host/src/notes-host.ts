@@ -389,7 +389,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   }
 
   /**
-   * This person's notes with a change of theirs not kept (1084, 1153), the latest first: each note's latest, its text as
+   * This person's notes with a change of theirs not kept (1084, 1154), the latest first: each note's latest, its text as
    * they wrote it, for the app to show and give back.
    */
   async yoursNotKept(): Promise<{ path: string; commit: string; at: number; text: string }[]> {

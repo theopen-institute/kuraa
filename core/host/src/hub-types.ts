@@ -525,7 +525,7 @@ export interface HubList {
   joining?: { from?: string; waits: string }[];
   /**
    * Joins gone on with that were given up, for a reason that will not change, and workspaces that could not be added
-   * after the connection of whoever asked was cut (`added`, 1153): said once, with why.
+   * after the connection of whoever asked was cut (`added`, 1154): said once, with why.
    */
   gaveUp?: { id: string; from?: string; why: string; added?: true }[];
 }

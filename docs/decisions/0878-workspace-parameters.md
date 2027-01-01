@@ -6,7 +6,7 @@ changes: [0877, 0601]
 # 0878 · Workspace parameters
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md), [1108](1108-ten-open-questions-answered.md) and [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
+> Changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md), [1108](1108-ten-open-questions-answered.md) and [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 **Status: step 1 built.** Generalises [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md), which gave a
@@ -45,7 +45,7 @@ notes workspace its own behaviour by branching on "notes" in some ten places of 
 1. The parameters, the kinds table, the file, the host's and the page's branches on the parameters alone, with 0877's
    tests moved onto them and a test of a plain workspace whose file sets `naming: file`. *Built.*
 2. Settings › Workspace shows the parameters and lets whoever may change the workspace set them (committed, as a
-   rename is). *Built in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*
+   rename is). *Built in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*
 3. Further parameters as they are wanted: the files' order (newest first, as the notes app lists them: 0877's open
    item; *the order done in [1108](1108-ten-open-questions-answered.md)*), what ＋ makes, which views the sidebar offers.
 

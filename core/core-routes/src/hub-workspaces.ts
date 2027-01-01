@@ -97,7 +97,7 @@ export interface HubList {
   joining?: { from?: string; waits: string }[];
   /**
    * Joins gone on with that were given up, for a reason that will not change, and workspaces that could not be added
-   * after the connection of whoever asked was cut (`added`, 1153): said once, with why.
+   * after the connection of whoever asked was cut (`added`, 1154): said once, with why.
    */
   gaveUp?: { id: string; from?: string; why: string; added?: true }[];
   /** The device has a Trash where a workspace's folder, or its history, goes as it is put away (0545); else (a phone) Kuraa keeps it 30 days, then deletes it. */
@@ -228,7 +228,7 @@ export const HUB_WORKSPACES = {
   fork: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/fork', body: wire<{ without?: string[] }>(), reply: SHOWN }),
   /** The forks a workspace knows of (1070), itself among them where it is one, and which of them are on this device. */
   forks: coreRoute({ method: 'GET', path: '/hub/api/workspaces/:id/forks', reply: wire<ForksShown>() }),
-  /** A workspace from a git repository by its address (0788, 201): one of your workspaces where it is one of its backups (`yours`), else a copy; with `backup`, backed up there from then on (1153), `unbacked` why not. */
+  /** A workspace from a git repository by its address (0788, 201): one of your workspaces where it is one of its backups (`yours`), else a copy; with `backup`, backed up there from then on (1154), `unbacked` why not. */
   fromRepository: coreRoute({ method: 'POST', path: '/hub/api/workspaces/repository', body: wire<{ url: string; progress?: string; backup?: true }>(), reply: wire<{ workspace: HubWorkspace; yours?: true; unbacked?: string }>() }),
   /** The folders in a folder of the host's computer (from home, if none is given). */
   folders: coreRoute({ method: 'GET', path: '/hub/api/folders', query: wire<{ path?: string; hidden?: '1' }>(), reply: wire<FolderListing>() }),

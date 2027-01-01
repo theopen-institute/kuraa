@@ -270,7 +270,7 @@ export class HubJoins {
   }
 
   /**
-   * A workspace added as asked (`adding`), a failure kept to be said from the list (1153) where whoever asked is no
+   * A workspace added as asked (`adding`), a failure kept to be said from the list (1154) where whoever asked is no
    * longer there to be told (`gone`): a proxy's timeout on a long request, a page closed or a phone put away. It had
    * been said only by the workspace's disappearing from the menu. Not where Kuraa is closing, which is no failure of it.
    */
@@ -591,7 +591,7 @@ export class HubJoins {
    * copied here (0445: from your computers that hold it, else the backup), the same workspace, `yours`. Any other: its
    * files and history copied into a new folder in the hub's folder, with the token kept for its site (a private one),
    * added as a folder that keeps versions is, and syncing from the start, as a workspace made here does. With `backup`
-   * (1153), the repository is its personal backup from then on; where it could not be, `unbacked` says why.
+   * (1154), the repository is its personal backup from then on; where it could not be, `unbacked` says why.
    */
   async fromRepository(raw: unknown, progress?: string, backup = false): Promise<{ added: HubWorkspace; yours: boolean; unbacked?: string }> {
     if (!this.p.profile.mayCreate) throw new HttpError(403, 'A server can’t add a workspace from a repository. Do that in Kuraa on your own computer.');

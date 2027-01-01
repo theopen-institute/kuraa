@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { useNotices } from '../src/notices.js';
 
 describe('the app’s note', () => {
-  it('that holds its place stays over plain news, which is shown after it; a warning takes its place (1153)', () => {
+  it('that holds its place stays over plain news, which is shown after it; a warning takes its place (1154)', () => {
     const { notice, notify } = useNotices();
     notice.value = { kind: 'info', text: 'Deleted', holds: true };
     notify('Synced');

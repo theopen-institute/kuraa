@@ -135,7 +135,7 @@ describe('joining, and staying connected', () => {
     await bringing.bringBranch('main', head(dirA), { key: b.host.peers!.node.myKey, name: 'bee’s sealed packs', link: null }, false);
     expect(await apart(a2)).toEqual(bee);
     expect(existsSync(join(dirA, 'visit.md'))).toBe(false);
-    // Started again with his device away: still said, by what came of it before (1153).
+    // Started again with his device away: still said, by what came of it before (1154).
     await b.close();
     await a2.close();
     a2 = await start(dirA);

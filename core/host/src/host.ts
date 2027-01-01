@@ -1430,7 +1430,7 @@ export class Host implements HostPorts, HostServed {
     });
   }
 
-  /** How the workspace behaves, changed for everyone (0878, 1153), as its name is: what is given of it, the rest as it was. */
+  /** How the workspace behaves, changed for everyone (0878, 1154), as its name is: what is given of it, the rest as it was. */
   setParameters(change: unknown, by?: PresenceUser): Promise<WorkspaceParameters> {
     return this.serial(async (turn) => {
       await this.requireWritable();

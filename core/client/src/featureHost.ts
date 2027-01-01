@@ -500,7 +500,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       return null;
     }
   }
-  /** Whether the system draws the page's menus here (1153): its own Paste in one is done by it, files and all. */
+  /** Whether the system draws the page's menus here (1154): its own Paste in one is done by it, files and all. */
   const systemMenus = () => !!provider('popupMenus');
   /** A moment a person may feel (0369, step 4: haptics), the core's or a feature's: every part in use told of it (`onMoment`). */
   function moment(m: Moment): void {

@@ -116,7 +116,7 @@ for (const a of addons) {
 }
 say(`${addons.size} addons carried`);
 
-// Its licence and those of everything it is built with (0965, 1153), opened from the app's menu; libgit2's build's own
+// Its licence and those of everything it is built with (0965, 1154), opened from the app's menu; libgit2's build's own
 // beside it, as build-es-git.mjs wrote them.
 const gitLicences = join(ROOT, 'core/git-native/native/es-git.darwin-arm64.LICENSES.txt');
 if (existsSync(gitLicences)) cpSync(gitLicences, join(contents, 'Resources/es-git.LICENSES.txt'));

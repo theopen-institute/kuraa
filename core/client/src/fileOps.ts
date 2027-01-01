@@ -86,7 +86,7 @@ export interface FileOpsOptions {
    * in the Finder (File Explorer) (0768). Not on a server's, nor a phone's.
    */
   reveals: () => boolean | undefined;
-  /** A folder's menu has the system's Paste (1153), in the desktop app, which draws it: told which folder's is opened. None: no Paste. */
+  /** A folder's menu has the system's Paste (1154), in the desktop app, which draws it: told which folder's is opened. None: no Paste. */
   pasting?: () => ((folder: string) => void) | null;
   /** Whether you may make a file in a folder (0508, mayMake.ts): New file and New folder say so where you may not. */
   mayMakeIn?: (folder: string) => Promise<boolean>;
@@ -1274,7 +1274,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         ...(o.shared() && o.youAdmin() ? [{ label: S.tree.newPrivateFolderMenu(where), run: () => void newFolder(folder, { private: true }), testid: 'context:new-private-folder' }] : []),
         // Files of their own (0209, 0297), as a drop on the folder adds them: where no component's item does it (0571).
         ...(addsFiles ? [] : [{ label: S.tree.addFilesMenu(where), run: () => tell.addFiles(folder), testid: 'context:add-files' }]),
-        // Files copied in the Finder (0482, 1153): the system's own Paste, which the page is told of as of any.
+        // Files copied in the Finder (0482, 1154): the system's own Paste, which the page is told of as of any.
         ...(kind === 'folder' && o.pasting?.() ? [{ label: S.tree.paste, run: () => undefined, edit: 'paste' as const, keys: 'Mod-v', testid: 'context:paste' }] : []),
       ] : []),
       // Arranged by hand (0093): back to by name. Not in ＋, which is for making.

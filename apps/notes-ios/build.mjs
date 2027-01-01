@@ -112,7 +112,7 @@ function xcodegen() {
   return bin;
 }
 
-// Its licence and those of everything it is built with (0965, 1153), opened from its menu; libgit2's build's own beside
+// Its licence and those of everything it is built with (0965, 1154), opened from its menu; libgit2's build's own beside
 // it, without which no app for the App Store is made, as Kuraa's is not (apps/ios/build.mjs).
 const LISTS = join(OUT, 'licences');
 rmSync(LISTS, { recursive: true, force: true });

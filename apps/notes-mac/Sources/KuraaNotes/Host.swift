@@ -80,7 +80,7 @@ final class NotesHost: ObservableObject {
     if bundlesFolder == nil { return "Not syncing" }
     return [said, othersOnline ? nil : syncedSaid(now: now, short: true), notKept.isEmpty ? nil : "changes not kept"].compactMap { $0 }.joined(separator: " · ")
   }
-  /** A change of its person's that the other devices did not keep (1153): of which note, and the note as they wrote it. */
+  /** A change of its person's that the other devices did not keep (1154): of which note, and the note as they wrote it. */
   struct NotKept: Identifiable, Equatable {
     let id: String
     let title: String

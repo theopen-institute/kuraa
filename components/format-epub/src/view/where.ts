@@ -61,7 +61,7 @@ export const WIDTHS = { narrow: 520, medium: 680, wide: 900 } as const;
 export type LineWidth = keyof typeof WIDTHS;
 
 /**
- * The colours a book is read in (1153): the app's, or sepia, a warm page with brown text, whether the app is light or dark.
+ * The colours a book is read in (1154): the app's, or sepia, a warm page with brown text, whether the app is light or dark.
  * The page and its text, as CSS; null, the app's.
  */
 export const COLOURS = { app: null, sepia: { page: '#f4ecd8', text: '#433422' } } as const;

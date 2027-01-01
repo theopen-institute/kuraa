@@ -5,7 +5,7 @@ area: interface
 # 0482 · Files and folders pasted
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1111](1111-ten-more-open-questions-answered-again.md) and [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
+> Changed by [1111](1111-ten-more-open-questions-answered-again.md) and [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 **Status: built.** Asked for by the owner (2026-12-07): *"You should be able to copy and paste whole documents or
@@ -51,4 +51,4 @@ a paste, and takes only a paste that carries files, so pasted text goes where it
   Finder, as 0469's drag out does. *Done in [1111](1111-ten-more-open-questions-answered-again.md)* within a workspace; the rest is left open there.
 - **A file pasted in a document's text** (not a picture) added beside the document and linked from the text. *Done in [1111](1111-ten-more-open-questions-answered-again.md).*
 - **Paste** in a folder's menu: a page can read only text and pictures from the clipboard when asked, not files, so
-  it would need the desktop app to read them for it. *Done in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md), by the system’s own Paste.*
+  it would need the desktop app to read them for it. *Done in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md), by the system’s own Paste.*

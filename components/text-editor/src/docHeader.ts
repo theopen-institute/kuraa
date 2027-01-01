@@ -272,7 +272,7 @@ function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: bool
   dom.append(h1);
   // The core's line under the title (0375), moved here from where the title was drawn before.
   if (rows.under) dom.append(rows.under);
-  // ↑ and ↓ in the line go to the title and to the text, as they go to it from them (1153): never to a box's own (a
+  // ↑ and ↓ in the line go to the title and to the text, as they go to it from them (1154): never to a box's own (a
   // number's step, a choice's next), which would change the document on the way through. ⌥↓ still opens a choice.
   dom.addEventListener('keydown', (e) => {
     if (!rows.under?.contains(e.target as Node) || e.isComposing || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
@@ -400,7 +400,7 @@ const titleKey = new PluginKey('doc-title');
 
 /**
  * The title for a document with no header yet (an empty heading to type it in), ↑ at the start of the text going up
- * into the title (the line under it first, where there is one: 1153), and ⌘↑ (Ctrl+Home), and a paragraph up (Ctrl+↑, ⌥↑) from the first block, going to the start of the
+ * into the title (the line under it first, where there is one: 1154), and ⌘↑ (Ctrl+Home), and a paragraph up (Ctrl+↑, ⌥↑) from the first block, going to the start of the
  * text, not into the title.
  */
 function titlePlugin(block: DocumentHeaderBlock, path: string | undefined, rows: TitleRows): Plugin {

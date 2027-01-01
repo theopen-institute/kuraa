@@ -100,8 +100,11 @@ test('[[ links to a document by its id, shown as its title as it is now, followe
   expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: `${folder}/storm.md`, to: `${folder}/moved/storm.md` }) })).status).toBe(200);
   const where = async () => ((await (await api('/api/features/links/ids')).json()) as { ids: Record<string, string> }).ids[storm];
   await expect.poll(where, { timeout: 10_000 }).toBe(`${folder}/moved/storm.md`);
-  await links.first().click({ modifiers: [MOD] });
-  await expect(page.getByTestId('editor')).toContainText('Rain all day.');
+  // Followed again where the page has not heard of the move yet: the host knows it first.
+  await expect(async () => {
+    if (await links.count()) await links.first().click({ modifiers: [MOD], timeout: 1000 });
+    await expect(page.getByTestId('editor')).toContainText('Rain all day.', { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
 
   // Linked from: the notes, opened by a click.
   await page.getByTestId('document-menu-button').click();

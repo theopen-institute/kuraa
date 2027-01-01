@@ -81,7 +81,7 @@ describe('the corkboard', () => {
     expect(await chosen('novel/a.md')).toBe(400);
   });
 
-  it('sets a document’s header fields, committed and credited; refuses what is not a document', async () => {
+  it('sets a document’s header fields, committed and credited, and a picture’s beside it (1156); refuses what is not there', async () => {
     const set = (path: string, fields: object) => api('/api/documents/header', { method: 'POST', body: JSON.stringify({ path, fields, by: ANA }) });
     expect((await set('novel/a.md', { synopsis: 'They come by night.', status: 'Done' })).status).toBe(200);
     expect(readFileSync(join(dir, 'novel/a.md'), 'utf8')).toBe('---\ntitle: Arrival\nsynopsis: They come by night.\nlabel: Chapter\nstatus: Done\ntarget-words: 2000\n---\n\nWe came by sea.\n');
@@ -89,7 +89,10 @@ describe('the corkboard', () => {
     // A header made for a document with none.
     expect((await set('novel/coast/beach.md', { synopsis: 'Sandy.' })).status).toBe(200);
     expect(readFileSync(join(dir, 'novel/coast/beach.md'), 'utf8')).toBe('---\nsynopsis: Sandy.\n---\n\nSand.\n');
-    expect((await set('novel/map.png', { synopsis: 'x' })).status).toBe(400);
+    expect((await set('novel/map.png', { synopsis: 'The coast.' })).status).toBe(200);
+    expect(readFileSync(join(dir, 'novel/map.png.files/fields.yml'), 'utf8')).toBe('synopsis: The coast.\n');
+    expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/Change the fields of novel\/map\.png[\s\S]*Co-authored-by: Ana Lima/);
+    expect((await set('novel/gone.png', { synopsis: 'x' })).status).toBe(404);
     expect((await set('novel/gone.md', { synopsis: 'x' })).status).toBe(404);
     expect((await set('novel/a.md', {})).status).toBe(400);
     expect(git(dir, 'status', '--porcelain')).toBe('');

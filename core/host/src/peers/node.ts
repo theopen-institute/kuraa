@@ -1444,5 +1444,7 @@ export class PeerNode {
     await timed('records being kept', this.identity.written());
     await timed('the relay', this.transport.net.release(this.quitting));
     await timed(this.quitting ? 'the DHT' : 'the DHT, its notices taken back', this.transport.closeSwarm());
+    // What a link had brought as it closed is taken after those: waited for too, now that no link can bring more.
+    await timed('the last records being kept', this.identity.written());
   }
 }

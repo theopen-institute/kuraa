@@ -674,7 +674,7 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
 
 test('a library item’s PDF opened in another app, where the host opens files: a copy of it, by its own name (1152)', async ({ page }) => {
   // As a host on this computer answers: what is kept to open, and the apps. Nothing is opened here.
-  const kept: { name: string | null; bytes: string }[] = [];
+  const kept: (string | null)[] = [];
   const opened: string[] = [];
   const COPY = `${'ab'.repeat(8)}/hall-2017.pdf`;
   await page.route('**/api/workspace', async (r) => {
@@ -682,8 +682,16 @@ test('a library item’s PDF opened in another app, where the host opens files: 
     await r.fulfill({ response: was, json: { ...(await was.json()), opensFiles: true } });
   });
   await page.route('**/api/open-copy*', async (r) => {
-    kept.push({ name: new URL(r.request().url()).searchParams.get('name'), bytes: r.request().postDataBuffer()?.subarray(0, 5).toString('latin1') ?? '' });
+    kept.push(new URL(r.request().url()).searchParams.get('name'));
     await r.fulfill({ json: { copy: COPY } });
+  });
+  // What is sent is read in the page: in WebKit, Playwright does not see a Blob sent (the host does).
+  await page.addInitScript(() => {
+    const sends = window.fetch.bind(window);
+    window.fetch = async (to, o) => {
+      if (String(to instanceof Request ? to.url : to).includes('/api/open-copy')) sessionStorage.setItem('sent', (await new Response(o?.body).text()).slice(0, 5));
+      return sends(to, o);
+    };
   });
   await page.route('**/api/open-file*', async (r) => {
     const q = new URL(r.request().url()).searchParams;
@@ -705,7 +713,8 @@ test('a library item’s PDF opened in another app, where the host opens files: 
   }).toPass({ timeout: 20_000 });
   await dialog.getByTestId('open-in-app:Reader').click();
   await expect(dialog).toHaveCount(0);
-  expect(kept).toEqual([{ name: 'hall-2017.pdf', bytes: '%PDF-' }]);
+  expect(kept).toEqual(['hall-2017.pdf']);
+  expect(await page.evaluate(() => sessionStorage.getItem('sent'))).toBe('%PDF-');
   expect(opened).toEqual([`${COPY} in /Reader.app`]);
 });
 

@@ -105,6 +105,19 @@ export function agplTakes(expression) {
   }
 }
 
+/** A licence's text without its name, whose it is and how its lines are broken. */
+const wording = (text) => text.split('\n').filter((l) => !/^\s*(copyright\b|(the )?[\w. -]+ licen[cs]e(\s*\([\w. -]+\))?\s*$)/i.test(l)).join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * The licence a package's own file is, word for word, among the standard texts kept here, where its package.json says
+ * none; undefined where it is none of them. pnpm looks for such a file by exact names: `license` (khroma's) it finds
+ * on a Mac, whose disk takes it for LICENSE, and not on Linux.
+ */
+export function licenceByText(files) {
+  const said = files.map((f) => wording(readFileSync(f, 'utf8')));
+  return readdirSync(join(import.meta.dirname, 'licences')).map((f) => basename(f, '.txt')).find((id) => said.includes(wording(standardText(id))));
+}
+
 /** pnpm's account of the packages some of Kuraa's own depend on, each version of each: as licenceParts takes them. */
 function pnpmLicences(args) {
   const said = execFileSync('pnpm', [...args, 'licenses', 'list', '--json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 << 20, shell: platform === 'win32' });
@@ -113,7 +126,8 @@ function pnpmLicences(args) {
     for (const p of list) {
       p.versions.forEach((version, i) => {
         const dir = p.paths[i];
-        packages.push({ name: p.name, version, license: p.license === 'Unknown' ? undefined : p.license, repository: p.homepage, dir: dir ?? '', files: dir ? licenceFiles(dir) : [] });
+        const files = dir ? licenceFiles(dir) : [];
+        packages.push({ name: p.name, version, license: p.license === 'Unknown' ? licenceByText(files) : p.license, repository: p.homepage, dir: dir ?? '', files });
       });
     }
   }

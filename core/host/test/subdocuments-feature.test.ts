@@ -101,7 +101,7 @@ describe('Documents in documents', () => {
 
   it('says the document after another in its folder, in the tree’s order (not its folder’s text), to merge', async () => {
     const n = await get(`subdocuments/neighbours?path=${encodeURIComponent('novel/one/arrival.md')}`);
-    expect(n.body).toEqual({ next: { path: 'novel/one/boats.md', title: 'Boats' }, names: ['arrival.md', 'boats.md'] });
+    expect(n.body).toEqual({ next: { path: 'novel/one/boats.md', title: 'Boats', documents: [{ path: 'novel/one/boats.md', title: 'Boats' }] }, names: ['arrival.md', 'boats.md'] });
     expect((await get(`subdocuments/neighbours?path=${encodeURIComponent('novel/one/boats.md')}`)).body.next).toBeNull();
     // A folder after it is no document to merge.
     expect((await get(`subdocuments/neighbours?path=${encodeURIComponent('novel/one/index.md')}`)).body.next).toBeNull();

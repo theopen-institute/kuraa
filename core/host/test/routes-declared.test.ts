@@ -55,6 +55,7 @@ const GATED: [method: string, path: string, gate: HostGate][] = [
   ['POST', '/api/publications', 'shared'],
   ['DELETE', '/api/publications', 'shared'],
   ['GET', '/api/health', 'admin'],
+  ['GET', '/api/health/history-files', 'admin'],
   ['POST', '/api/credentials/share', 'person'],
 ];
 

@@ -6,7 +6,7 @@
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { everyoneSpace, Policy, WORKSPACE, type Clash, type PassedOver, type Perm, type Publication, type Refusal, type Role } from './policy.js';
-import { together, withCutoff, type Cut } from './cuts.js';
+import { together, withCutoff, type Cut, type EndedCut } from './cuts.js';
 import { boundGrantMessage, byIdentity, handoverMessage, letInMessage, linkProofMessage, spaceIdFor, type ForkedFrom, type GenesisState, type LetIn, type PolicyEntry, type PolicyOp, type SpaceEntry } from './policyOps.js';
 import { originOf } from './origin.js';
 import { verifyHex } from './keyKinds.js';
@@ -82,13 +82,15 @@ export interface Judging {
     judged: PolicyEntry[];
     passedOver: Map<string, PassedOver>;
     clashes: Clash[];
+    /** By removal, the operations made knowing that whom it took out was back (1148): the one that put them back, and all after it. */
+    back: Map<string, Set<string>>;
   };
 }
 
 /** The judging begun: at the genesis `id`, whose state is `state`. */
 export function judgingFrom(id: string, state: GenesisState, ctx: PolicyContext): Judging {
   const s = firstStateOf(id, state);
-  return { genesis: id, ctx, s, env: { ctx }, said: { judged: [], passedOver: new Map(), clashes: [] } };
+  return { genesis: id, ctx, s, env: { ctx }, said: { judged: [], passedOver: new Map(), clashes: [], back: new Map() } };
 }
 
 /**
@@ -119,6 +121,7 @@ export function judgeNext(j: Judging, e: PolicyEntry): void {
     return;
   }
   said.judged.push(e);
+  for (const back of said.back.values()) if (e.parents.some((p) => back.has(p))) back.add(e.id);
   const refused = refusal(e, who, s, j.env);
   // The heads, what a new operation names: of the operations judged alone (0941). One passed over (a key no one's, a
   // key cut) was a head too, so anyone's junk was named by every operation made after it, as many parents as there
@@ -135,6 +138,8 @@ export function judgeNext(j: Judging, e: PolicyEntry): void {
   s.applied.push(e.id);
   const line = (op.t === 'perm' || op.t === 'grant' || (op.t === 'revoke' && op.group !== WORKSPACE)) && op.cutoff && s.groups.get(WORKSPACE)!.get(who) === 'admin' ? { cutoff: op.cutoff, inSpaces: op.inSpaces } : null;
   if (!effect(e, who, s)) return;
+  const comes = op.t === 'join' ? who : op.t === 'grant' && op.group === WORKSPACE ? op.who : null;
+  if (comes) for (const r of s.removals) if (r.who === comes) said.back.set(r.id, (said.back.get(r.id) ?? new Set()).add(e.id));
   // What a removal said still counts of whom it took out, and which key a drop cut: kept as they come, for those
   // out of the workspace as it stands (policyNow).
   if (op.t === 'drop') s.drops.push({ key: op.key, id: e.id });
@@ -180,7 +185,7 @@ export const stateSaid = (j: Judging): string => JSON.stringify(canonical(j.s));
  * agree on.
  */
 export function judgingAt(id: string, state: string, ctx: PolicyContext): Judging {
-  return { genesis: id, ctx, s: read(JSON.parse(state)) as State, env: { ctx }, said: { judged: [], passedOver: new Map(), clashes: [] } };
+  return { genesis: id, ctx, s: read(JSON.parse(state)) as State, env: { ctx }, said: { judged: [], passedOver: new Map(), clashes: [], back: new Map() } };
 }
 
 /** The policy as the judging stands: made from its state alone, with what is said of the entries judged so far. */
@@ -192,7 +197,7 @@ export function policyNow(j: Judging): Policy {
   const people = new Map<string, Cut>();
   // The spaces a removal left to their readers (0959): each with their cutoffs together, or waiting for one, owed.
   const owed: { of: string; space: string }[] = [];
-  const readersSaid = (removal: string | null, cut: Cut): Cut => {
+  const readersSaid = (removal: string | null, cut: Cut, ended = false): Cut => {
     const open = removal ? s.opens.get(removal) : undefined;
     if (!open) return cut;
     const spaces = new Map(cut.spaces ?? []);
@@ -202,7 +207,7 @@ export function policyNow(j: Judging): Policy {
       if (heads) spaces.set(space, together(spaces.get(space), heads));
       else {
         waiting.add(space);
-        owed.push({ of: removal!, space });
+        if (!ended) owed.push({ of: removal!, space });
       }
     }
     return { ...cut, ...(spaces.size ? { spaces } : {}), ...(waiting.size ? { waiting: [...waiting].sort() } : {}) };
@@ -215,8 +220,13 @@ export function policyNow(j: Judging): Policy {
   const keys = new Map(s.dropped);
   for (const d of s.drops) if (keys.has(d.key)) keys.set(d.key, readersSaid(d.id, keys.get(d.key)!));
   for (const r of s.removals) if (!s.groups.get(WORKSPACE)!.has(r.who) && !s.servers.has(r.who)) out(r.who, r, r.id);
+  const ended = new Map<string, EndedCut[]>();
+  for (const r of s.removals) {
+    const back = said.back.get(r.id);
+    if (back) ended.set(r.who, [...(ended.get(r.who) ?? []), { cut: readersSaid(r.id, { person: r.who, ...withCutoff(undefined, r.cutoff, r.inSpaces), ops: null, why: 'takenOut' }, true), back: new Set(back) }]);
+  }
   return new Policy({
-    groups: s.groups, geneses: [j.genesis], applied: s.applied, heads: [...s.heads].sort(), usedBy: new Map(s.usedLinks), perms: s.perms, clashes, out: { keys, people }, cutoffsOwed: owed,
+    groups: s.groups, geneses: [j.genesis], applied: s.applied, heads: [...s.heads].sort(), usedBy: new Map(s.usedLinks), perms: s.perms, clashes, out: { keys, people }, ended, cutoffsOwed: owed,
     spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, forks: s.forks, judged: said.judged.map((e) => e.id), passedOver: said.passedOver,
     unlinked: new Set([...s.unlinked].filter((u) => !u.includes(' '))), unlinkedIn: new Set([...s.unlinked].filter((u) => u.includes(' '))), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished, handovers: s.handed, stands: { commits: [...s.stands], inSpaces: [...s.standsIn] },

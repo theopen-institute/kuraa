@@ -15,7 +15,7 @@
 // table), and judged in judging.ts (refusal, effect): not said again here, where it had gone stale.
 import { hashing } from '../base/crypto.js';
 import { documentOfFiles, filesFolderOf, ownerOf } from '@kuraa-writer/kernel/references';
-import { noCuts, type Cuts } from './cuts.js';
+import { noCuts, type Cuts, type EndedCut } from './cuts.js';
 import type { ForkedFrom, GenesisState, PolicyOp, SpaceEntry } from './policyOps.js';
 import { originOf } from './origin.js';
 
@@ -162,6 +162,8 @@ export interface PolicyParts {
    * out by someone else (0702, M13) or gone by themselves. Keys revoked by their person are who is who's (who.ts).
    */
   out?: Cuts;
+  /** The removals of people who came back after them (1148), each by itself. */
+  ended?: Map<string, EndedCut[]>;
   /**
    * The spaces removals left to their readers (0959) that no reader has said a cutoff of yet: by the removal (`of`, the
    * operation's ID). A device of a reader holding one says it (spaceCutoffs.ts).
@@ -226,6 +228,8 @@ export class Policy {
   readonly perms: Map<string, Perm>;
   readonly clashes: Clash[];
   readonly out: Cuts;
+  /** The removals of people who came back after them (1148): nothing of theirs is cut by these now. */
+  readonly ended: Map<string, EndedCut[]>;
   /** The spaces removals left to their readers that no reader has said a cutoff of yet (0959): PolicyParts.cutoffsOwed. */
   readonly cutoffsOwed: { of: string; space: string }[];
   /**
@@ -306,6 +310,7 @@ export class Policy {
     this.perms = p.perms ?? new Map();
     this.clashes = p.clashes ?? [];
     this.out = p.out ?? noCuts();
+    this.ended = p.ended ?? new Map();
     this.cutoffsOwed = p.cutoffsOwed ?? [];
     this.stands = p.stands ?? { commits: [], inSpaces: [] };
     this.spaces = p.spaces ?? new Map();

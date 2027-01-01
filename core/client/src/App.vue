@@ -526,8 +526,6 @@ watch(notice, (n) => void (n?.kind === 'warn' && actedJustNow() && fh.moment('re
 const longPressMenu = () => fh.moment('menu');
 document.addEventListener(LONG_PRESS_MENU, longPressMenu);
 onBeforeUnmount(() => document.removeEventListener(LONG_PRESS_MENU, longPressMenu));
-// Another document open: its code session (`kuraa.code`, Running code's for it since 1000 M2) may be another.
-watch(() => (workedPath.value && workedType.value && !viewing.value ? workedPath.value : null), () => fh.codeChanged());
 // Theme editors (0212): a part of You, a provider's (0417 §7; 0434 §5: `shell.theme-editor`), from the features in use. The theme
 // editor is a person's feature (0417 §10), so in use wherever it is on for you, with a workspace open or none.
 const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given })));
@@ -997,6 +995,9 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, folderTarget, sho
   folderText: (folder, names) => fh.folderText(folder, names),
   openFile: (p) => void openAtText(p),
 });
+// Another document open: its code session (`kuraa.code`, Running code's for it since 1000 M2) may be another. Here, as it asks at once
+// for the document worked in, which may be one of a folder's shown as one text (1155).
+watch(() => (workedPath.value && workedType.value && !viewing.value ? workedPath.value : null), () => fh.codeChanged());
 
 // New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
 // open; files dropped or chosen, added as files of their own (0209, 0297) (newFiles.ts).

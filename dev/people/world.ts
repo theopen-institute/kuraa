@@ -660,6 +660,8 @@ async function second(b: Body): Promise<void> {
   const { made } = await must(b, 'showWords', { token: TOKEN });
   await must(first, 'letDeviceIn', { words: made });
   await must(b, 'signedIn', { called: `${b.person}’s phone`, workspaces: first.in.size });
+  // A release before 0.39.9 let go of a workspace still being copied as it stopped (1140): waited for, so the device is not without one all along.
+  if (OLDER) for (let i = 0; i < 60 && (await foldersOf(b)).length < first.in.size; i++) await sleep(1_000);
   b.known = true;
   for (const w of first.in) b.in.add(w);
 }
@@ -939,6 +941,12 @@ async function days(): Promise<void> {
       const b = byTurn(mayCome(), (x) => x.p.around ?? 1);
       if (!b) break;
       await seat([b.p.name]);
+    }
+    // A server runs for weeks: updated as it is for real, stopped and started again with people at it.
+    for (const p of servers) {
+      if (!OLDER || updates.get(p.name) !== day || p.away) continue;
+      await p.stop();
+      await p.start();
     }
     await Promise.all([...falls, rota(until), comeAndGo(until), ...bodies.map((b) => live(b, until))]);
     await turning;

@@ -417,6 +417,57 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect(await withProgram.commitAt('HEAD~2')).toBe(git(dir, 'rev-parse', 'HEAD~2'));
   });
 
+  it('gathers of too many packs the smallest alone, as many as the bound allows, two at least (1157)', () => {
+    const { dir, objects, repo } = repository();
+    git(dir, 'repack', '-q', '-a', '-d');
+    for (let i = 0; i < 4; i++) {
+      writeFileSync(join(dir, `more-${i}.bin`), randomBytes(1000 * (i + 1)));
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', `More ${i}`);
+      git(dir, 'repack', '-q', '-d');
+    }
+    const before = everything(dir);
+    const packs = packsIn(objects);
+    const write = (ids: string[]) => writePack(repo, dir, ids);
+    // Room for three: the three smallest become one, the others as they were.
+    expect(gather({ objects, looseLimit: 0, packLimit: 2, most: packs.slice(0, 3).reduce((n, p) => n + p.size, 0), write })).toMatchObject({ packsRemoved: 3 });
+    const after = packsIn(objects).map((p) => p.name);
+    expect(after).toHaveLength(packs.length - 2);
+    expect(after).toEqual(expect.arrayContaining(packs.slice(3).map((p) => p.name)));
+    // Room for none: two all the same, or there would be too many for good.
+    expect(gather({ objects, looseLimit: 0, packLimit: 2, most: 1, write })).toMatchObject({ packsRemoved: 2 });
+    expect(everything(dir)).toEqual(before);
+    git(dir, 'fsck', '--full', '--strict', '--no-dangling');
+  });
+
+  it('weighs again only the folders of loose objects that changed (1157)', async () => {
+    const objects = mkdtempSync(join(tmpdir(), 'kuraa-weighed-'));
+    try {
+      const file = (dir: string, n: number, bytes: number) => {
+        mkdirSync(join(objects, dir), { recursive: true });
+        writeFileSync(join(objects, dir, String(n).padStart(38, '0')), 'x'.repeat(bytes));
+      };
+      const settled = (dir: string, at: number) => utimesSync(join(objects, dir), at, at);
+      file('0a', 1, 100);
+      file('0b', 1, 10);
+      settled('0a', 1_700_000_000);
+      const before = new Map();
+      expect(await looseBytes(objects, before)).toBe(110);
+      // 0b changed a moment ago: it may yet, within the same tick.
+      expect([...before.keys()]).toEqual(['0a']);
+      file('0a', 2, 1000);
+      file('0b', 2, 1);
+      settled('0a', 1_700_000_001);
+      expect(await looseBytes(objects, before)).toBe(1111);
+      // One whose time says nothing changed is not looked into.
+      file('0a', 3, 5000);
+      settled('0a', 1_700_000_001);
+      expect(await looseBytes(objects, before)).toBe(1111);
+    } finally {
+      rmSync(objects, { recursive: true });
+    }
+  });
+
   it('leaves an object it cannot read where it is, and packs the rest', async () => {
     const { dir, objects, repo } = repository();
     await loose(repo, objects, 300);

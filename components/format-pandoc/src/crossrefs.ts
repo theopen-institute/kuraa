@@ -180,7 +180,7 @@ export function crossrefsOf(doc: PMNode): Map<string, Crossref> {
     if (name === 'code_block') {
       const info = String(node.attrs.info ?? '');
       const id = info.startsWith('{') ? labelOf(info) : '';
-      if (id && crossrefKind(id) === 'lst') add(id, { number: String(next('lst')), caption: attrValue(info, 'lst-cap'), pos });
+      if (id && crossrefKind(id) === 'lst') add(id, { number: String(next('lst')), caption: attrValue(info, 'lst-cap') ?? '', pos });
       return false;
     }
     if (name === 'fenced_div') {

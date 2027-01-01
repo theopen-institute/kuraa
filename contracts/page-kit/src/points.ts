@@ -173,7 +173,8 @@ export const POINTS = Object.freeze({
   // Your personal backups of the open workspace (0422: `BackupService`), a panel's; the kinds contributed to the core
   // are host-kit's `kuraa.git-sites` (0434 §5). 1.1 (0544): a repository Kuraa made said (`BackupView.made`), and
   // deleted with its backup where asked (`remove(name, { repository: true })`).
-  'kuraa.backups': '1.1', // service point
+  // 1.2 (1157): where a backup goes instead, its address rewritten by git's settings (`BackupView.goesTo`).
+  'kuraa.backups': '1.2', // service point
   // The device's notifications to a page part (1113, 1114 §2: `PageNotificationsService`): the list, what its person
   // makes of each, one opened; for a part that may `notifications.read`. 1.2: how an event is said together with
   // others about the same document (`together`, 1157).

@@ -123,7 +123,11 @@ function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promis
       }
       return li;
     }));
-    errors.replaceChildren(...mine.filter((b) => b.error).map((b) => {
+    errors.replaceChildren(...mine.filter((b) => b.goesTo).map((b) => {
+      const line = el('div', 'error-line', S.goesTo(b.url, b.goesTo!));
+      line.dataset.testid = `sync-goes-to:${b.name}`;
+      return line;
+    }), ...mine.filter((b) => b.error).map((b) => {
       // In plain words: the host's own where it leads with them (a site asking for a token), else its kind's (0325);
       // what git said under Details.
       const said = ctx.explain(Object.assign(new Error(b.error!), { body: { kind: b.errorKind } }));

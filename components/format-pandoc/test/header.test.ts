@@ -2,6 +2,7 @@
 // of the header and the document as they were.
 import { describe, expect, it } from 'vitest';
 import { Schema } from 'prosemirror-model';
+import { pandocMarkdown } from '../src/index.js';
 import { pandocHeader, pandocHeaderBlock, withHeaderFields } from '../src/header.js';
 
 describe('header fields set in a document’s text', () => {
@@ -76,5 +77,13 @@ describe('a quotation mark typed in the title', () => {
   it('leaves any other character, and a quotation mark in Markdown not yet text, as typed', () => {
     expect(block.typed!('Saying ', 'a', 'en')).toBeNull();
     expect(block.typed!('Saying `code', '"', 'en')).toBeNull();
+  });
+});
+
+describe('what someone rendering a document themselves gives Pandoc (1157)', () => {
+  it('is the workspace’s bibliography, then the header’s own files, each as a shell reads it', () => {
+    const byHand = pandocMarkdown.header!.byHand!;
+    expect(byHand({}, '../.kuraa/references.json')).toBe('--citeproc --bibliography=../.kuraa/references.json');
+    expect(byHand({ bibliography: ['own.bib', "Ana's works.bib"] }, '.kuraa/references.json')).toBe("--citeproc --bibliography=.kuraa/references.json --bibliography=own.bib --bibliography='Ana'\\''s works.bib'");
   });
 });

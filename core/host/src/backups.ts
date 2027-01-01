@@ -68,6 +68,24 @@ export interface BackupStanding {
   pending: number | null;
   /** Its repository Kuraa made, and may delete from here as it is removed (0544): on which site. */
   made?: { site: string };
+  /** Where what is sent to it goes instead, where the repository's git settings, or this computer's, rewrite its address (1157). */
+  goesTo?: string;
+}
+
+/**
+ * Where git sends what is pushed to an address (1157): rewritten by the longest `url.<to>.pushInsteadOf` it begins with,
+ * else by the longest `url.<to>.insteadOf`, as both gits do. The address itself where none is.
+ */
+export function pushedTo(url: string, settings: readonly (readonly [string, string])[]): string {
+  const by = (which: string) => {
+    let best: { from: string; to: string } | null = null;
+    for (const [key, from] of settings) {
+      const to = key.startsWith('url.') && key.toLowerCase().endsWith(`.${which}`) ? key.slice(4, -which.length - 1) : null;
+      if (to !== null && from && url.startsWith(from) && from.length > (best?.from.length ?? 0)) best = { from, to };
+    }
+    return best && best.to + url.slice(best.from.length);
+  };
+  return by('pushinsteadof') ?? by('insteadof') ?? url;
 }
 
 /** A repository Kuraa made that could not be deleted (0544): the backup is kept, and this says why. */
@@ -295,9 +313,11 @@ export class Backups {
   /** How each backup of this workspace stands. */
   async list(): Promise<BackupStanding[]> {
     const targets = await this.current();
+    const rewritten = await this.o.git.settingsMatching('^url\\..*\\.(push)?insteadof$');
     return Promise.all([...targets.values()].map(async (t) => {
       const s = this.status.get(t.backup.name) ?? { lastSync: null, error: null, busy: false };
       const kind = s.error ? errorKind(s.error) : null;
+      const goesTo = pushedTo(t.backup.url, rewritten);
       const site = this.o.siteToken ? deletableOn(t.kind.kind, t.backup.made) : null;
       return {
         name: t.backup.name,
@@ -308,6 +328,8 @@ export class Backups {
         ...(kind ? { errorKind: kind } : {}),
         pending: await this.pending(t.remote),
         ...(site ? { made: { site } } : {}),
+        // With no password in it, as its own address has none.
+        ...(goesTo !== t.backup.url ? { goesTo: goesTo.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*@/i, '$1') } : {}),
       };
     }));
   }

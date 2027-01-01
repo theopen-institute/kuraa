@@ -26,7 +26,7 @@ const CONTENTS = {
     'let-go.json', 'opened.json', 'history-awaited', 'fetch-checking', 'mending', 'damaged-packs', 'returned.json', 'allowed_signers',
   ],
   work: ['rooms', 'features', 'outputs', 'deleted', 'deleted-elsewhere', 'deleted-kept', 'spaces-laying-out.json'],
-  cache: ['text', 'drawings', 'renders', 'publications', 'run', 'hooks', 'outgoing', 'history-checked.json'],
+  cache: ['headers.json', 'text', 'drawings', 'renders', 'publications', 'run', 'hooks', 'outgoing', 'history-checked.json'],
 } as const;
 
 export type StateFolder = keyof typeof CONTENTS;

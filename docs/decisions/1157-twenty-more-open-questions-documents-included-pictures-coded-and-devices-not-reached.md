@@ -53,6 +53,7 @@ known limits. Built; untried in the desktop app, on a tablet and on an iPhone.**
   opened nor followed.
 - **A place in a picture** is chosen as for a comment (1152), and a # beside it codes it. Where a code's passages are
   listed it is said to be a place in the picture.
+  The code box no longer closes as it opens where the page was still scrolling when it was asked for.
 - **An editor opens again** when who adds to what its format draws changes, as it does when a component with a part in
   the editor is turned on.
 - **Numbered blocks of code** are Quarto's: `{#lst-…}` with `lst-cap`, and a div of that name. Solutions, remarks and

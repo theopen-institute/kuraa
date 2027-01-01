@@ -738,16 +738,22 @@ test('a banner in a Mac\'s window is clear of the window\'s buttons, and on thei
 });
 
 test('a page left open while its host was updated says so once the host is heard again, and loads again when asked (1158)', async ({ page }) => {
-  const feeds = new Set<{ close(): Promise<void> }>();
+  // The page's feed from its host, once the host has said its first word on it.
+  let feed: WebSocketRoute | null = null;
   await page.routeWebSocket(/\/changes$/, (ws) => {
-    ws.connectToServer();
-    feeds.add(ws);
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      ws.send(m);
+      if (String(m).includes('"ready"')) feed = ws;
+    });
   });
   await openApp(page);
   const again = async () => {
+    await expect.poll(() => feed !== null).toBe(true);
     const asked = page.waitForResponse(/\/index\.html$/);
-    for (const ws of feeds) await ws.close();
-    feeds.clear();
+    const was = feed!;
+    feed = null;
+    await was.close();
     await asked;
   };
   // The same page: nothing is said.

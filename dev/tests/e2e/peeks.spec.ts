@@ -254,17 +254,18 @@ test('Space peeks at the document chosen in the file list, as the last peek was 
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   const peek = page.getByTestId('peek');
   const under = page.getByTestId('pane').first();
+  const row = page.locator(`[role="treeitem"][data-path="${folder}/light.md"]`);
   await page.getByTestId(`file:${folder}/harbour.md`).click();
   await expect(under.locator('h1.editor-title')).toHaveText('Harbour');
 
-  await page.getByTestId(`file:${folder}/light.md`).focus();
+  await row.focus();
   await page.keyboard.press('Space');
   await expect(peek.locator('h1.editor-title')).toHaveText('Lighthouse');
   await expect(under.locator('h1.editor-title')).toHaveText('Harbour');
   await page.keyboard.press('Escape');
   await expect(peek).toBeHidden();
 
-  await page.getByTestId(`file:${folder}/light.md`).focus();
+  await row.focus();
   await page.keyboard.press('Enter');
   await expect(under.locator('h1.editor-title')).toHaveText('Lighthouse');
   await expect(peek).toBeHidden();

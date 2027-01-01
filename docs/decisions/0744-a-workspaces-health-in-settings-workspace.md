@@ -6,7 +6,7 @@ changes: []
 # 0744 · A workspace's health in Settings › Workspace
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0771](0771-one-whole-copy-not-warned-of.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0895](0895-a-testers-fifth-round-later-reports.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md), [0923](0923-health-said-plainly.md), [0924](0924-every-health-line-said-plainly.md), [0929](0929-the-policy-read-checked.md), [0962](0962-health-says-a-device-not-in-step.md), [1026](1026-the-reports-of-25-december.md), [1084](1084-changes-not-kept-said-wherever-you-are.md) and [1085](1085-once-each-and-said-plainly.md).
+> Changed by [0771](0771-one-whole-copy-not-warned-of.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0895](0895-a-testers-fifth-round-later-reports.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md), [0923](0923-health-said-plainly.md), [0924](0924-every-health-line-said-plainly.md), [0929](0929-the-policy-read-checked.md), [0962](0962-health-says-a-device-not-in-step.md), [1026](1026-the-reports-of-25-december.md), [1084](1084-changes-not-kept-said-wherever-you-are.md), [1085](1085-once-each-and-said-plainly.md) and [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
 <!-- /made -->
 
 **Status: built.** Asked by the owner (2026-12-14): *"I'd like to give workspace owners more view into the health and
@@ -139,8 +139,8 @@ workspace is made of.
 - How much each device has sent and taken while syncing: nothing counts it now.
 - The sync light warning of records growing unusually fast, as it warns of a sync failing.
 - Which files make a large history large, and a way to make it smaller (0742's *Later*).
-  *Partly built in [0756](0756-past-versions-of-large-files-fetched-when-opened.md); left: which files make it
-  large.*
+  *Done in [0756](0756-past-versions-of-large-files-fetched-when-opened.md) and [1147](1147-ten-more-open-questions-tiff-components-and-looking.md), which says
+  which files they are.*
 - The same for each workspace a server holds, in the server's settings, for its owner
   ([0638](0638-a-servers-settings-from-the-app.md)).
   *Partly built in [0638](0638-a-servers-settings-from-the-app.md); left: its records, history and Health's lines.*

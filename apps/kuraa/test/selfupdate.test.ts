@@ -302,6 +302,12 @@ describe('a released server', () => {
     expect(currentVersion(root)).toBe('0.2.0');
     expect(w.placed()).toBe('0.2.0');
     expect(w.newer()).toBeNull();
+    // One that does not look on its own (1147) has nothing to say until its owner asks.
+    let asked = 0;
+    const quiet = watchReleases({ here, build: build(), log: () => undefined, latest: async () => (asked++, next.release), firstMs: 0, looks: false })!;
+    await new Promise((r) => setTimeout(r, 20));
+    expect(asked).toBe(0);
+    expect(quiet.newer()).toBeNull();
     // Asked again before it restarts: the one in place, to restart to.
     expect(await w.update()).toBe('0.2.0');
     // Not installed, or nowhere to look: nothing said. Built without the release key: said, and not taken from the app.

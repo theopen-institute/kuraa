@@ -155,7 +155,8 @@ Those sent before the key was given still open on the server, for the 30 days th
   being joined is in ([0477](../decisions/0477-a-server-restarts-to-an-update-at-once.md)). A release that changes how devices sync is taken as any
   other: devices still on an older release update themselves
   ([0284](../decisions/0284-a-server-takes-every-release.md)). To keep a server on one version, install its
-  service with `--no-auto-update` and update it by hand. `kuraa update` takes the latest now, for
+  service with `--no-auto-update` and update it by hand; it still looks, to tell you of a newer release, unless it is run
+  with `--no-look-for-updates` ([1147](../decisions/1147-ten-more-open-questions-tiff-components-and-looking.md)). `kuraa update` takes the latest now, for
   the next start, and says if devices on older releases will not sync with it. If a new version fails to start three times, it goes back to the last one that ran well, and
   never takes that one again. Only the service's own starts count; up to 0.13, each `kuraa-host`
   command did too (`server join`, `status`, …), so a few run while a new version waited to be started

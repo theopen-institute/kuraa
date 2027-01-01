@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-220 not decided and 355 left for later, in 319 records.
+216 not decided and 350 left for later, in 317 records.
 
 - [Writing in the editor](#writing-in-the-editor): 18
 - [Formats and files](#formats-and-files): 24
-- [Reading and research](#reading-and-research): 82
-- [The window](#the-window): 83
+- [Reading and research](#reading-and-research): 80
+- [The window](#the-window): 82
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
 - [Running code](#running-code): 5
-- [Sync, history and backups](#sync-history-and-backups): 99
+- [Sync, history and backups](#sync-history-and-backups): 97
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
-- [Components and the core](#components-and-the-core): 50
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 44
+- [Components and the core](#components-and-the-core): 48
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 42
 - [How Kuraa is made](#how-kuraa-is-made): 33
 
 ## Writing in the editor
@@ -364,7 +364,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0599-khaani-keeps-each-kind-in-its-folder.md#not-decided)):
 
-- A project that keeps its own arrangement: no switch to turn the moves off yet; a writer's arrangement inside a kind's folder is kept, which may be enough.
 - One commit for many: each document moved is a commit of its own (the host's `rename` moves one), so a project made of a large import is put in order in as many commits.
 - Making the six folders at once: when a project is made: they are made as their first documents arrive.
 
@@ -393,7 +392,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0607-items-and-categories-in-place.md#not-decided)):
 
 - Dragging an item: to another map.
-- The Concepts page: could show a map's categories as well as its claims; it shows its claims, as before.
 
 ### [0609](0609-a-khaani-projects-codes-managed.md) A Khaani project's codes managed
 
@@ -703,7 +701,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not done](0685-sections.md#not-done)):
 
-- A section's colour or icon, starting folded for everyone: the file has room for them when they are asked for.
+- Starting folded for everyone: the file has room for it when it is asked for.
 - Other surfaces drawing headings: a folder's view (corkboard, outline) draws a section as the folder it is, until one of them has a reason to draw headings.
 
 ### [0717](0717-the-phones-bar-keyboard-and-page.md) The phone's bar, its keyboard, and its page on coming back
@@ -717,7 +715,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0764-a-shown-files-bar-where-the-formatting-bar-is.md#not-decided)):
 
 - Whether a shown file's bar fades while typing in it (an office document), as the formatting bar does where the person keeps it so (0525): that setting is the editor's own, which the shell does not read.
-- The features' entries in a shown file's ⋯ menu (Read aloud's panel beside a PDF, 0254): `shell.menus` gives an entry a document's context; a file's would be an addition to that point.
 
 ### [0847](0847-a-folder-called-by-its-workspaces-name.md) A folder called by its workspace's name
 
@@ -918,12 +915,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 ## Sync, history and backups
 
-### [0048](0048-shared-workspaces-always-sync.md) A shared workspace always syncs; syncing is not a setting
-
-*Later* ([Not done](0048-shared-workspaces-always-sync.md#not-done)):
-
-- A switch the other way, pausing syncing for a shared workspace (on a metered connection, say), would be a real setting.
-
 ### [0049](0049-joining-on-slow-networks.md) Joining keeps its connection, devices find each other again by events, and joining says how it is going
 
 *Later* ([Not done](0049-joining-on-slow-networks.md#not-done)):
@@ -1052,7 +1043,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - How much each device has sent and taken while syncing: nothing counts it now.
 - The sync light warning of records growing unusually fast, as it warns of a sync failing.
-- Which files make a large history large, and a way to make it smaller (0742's Later).
 - The same for each workspace a server holds, in the server's settings, for its owner (0638).
 
 ### [0745](0745-what-kuraa-writes-by-itself.md) What Kuraa writes by itself, held to one set of rules
@@ -1901,12 +1891,6 @@ not listed. See the [index](README.md) for the records themselves.
 - A template refreshed for its shape: a template's text brought up to a shape that changed, by the shape's repairs applied there, from the shapes page.
 - A component's shapes offered in New from template…, where a component wants it.
 
-### [0594](0594-a-documents-kind-under-its-title.md) A document's kind under its title, changed there; no count of what to put right
-
-*Not decided* ([Not decided](0594-a-documents-kind-under-its-title.md#not-decided)):
-
-- Giving a kind to a document of a Khaani project that has none, from under its title (its dashboard lists those, with a choice of kind): Shapes does not know projects, so it would be Khaani's own line.
-
 ### [0614](0614-components-in-tabs-by-level.md) Settings › Components in tabs by level, each group a card
 
 *Not decided* ([Not decided](0614-components-in-tabs-by-level.md#not-decided)):
@@ -1952,7 +1936,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0925-your-components-from-a-git-repository-or-a-zip.md#later)):
 
 - A tag followed instead of a branch, and a version chosen from the repository's tags.
-- The `kuraa` command: adding, checking and updating components, for a server with no page open on it.
 
 ### [0926](0926-the-kits-from-kuraas-source.md) The kits from Kuraa's source, until they are on npm
 
@@ -2103,7 +2086,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](0964-looking-for-updates-turned-off-and-the-source-linked.md#later)):
 
-- A server's own looking (0951: every six hours, whether or not it updates itself) cannot be turned off.
 - A changed Kuraa run for others must offer its source: the link is Kuraa's repository, with no setting for another address.
 
 ### [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) A browser opened by a code good once, and phones' photos kept without where they were taken
@@ -2111,7 +2093,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md#later)):
 
 - The code handed to the browser without a command line: An account watching the processes as the browser starts can still trade the code first (above).
-- TIFF cleaned (its directories rewritten without EXIF, GPS and XMP), so that a scan or a camera's raw file can be added; until then it is left out.
 
 ### [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) A start timed in the log, and the iPhone's host started as the app begins
 

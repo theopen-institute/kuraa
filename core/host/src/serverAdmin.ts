@@ -22,7 +22,7 @@ export interface ServerPerson {
 }
 
 /** A server's setting its owner may change from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'mailFrom' | 'smtp' | 'devicesFor' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'mailFrom' | 'smtp' | 'devicesFor' | 'deviceMemory' | 'keepRemovedDays' | 'lookForUpdates' | 'autoUpdate' | 'reports';
 
 /** A server's SMTP server as the app is shown it (0638): where it goes and as whom, its password only said as set. */
 export interface ServerSmtpShown {
@@ -62,6 +62,8 @@ export interface ServerSettingsShown {
   /** The memory each server device's process may take for its JavaScript, in MiB (0795). */
   deviceMemory: number;
   keepRemovedDays: number;
+  /** It looks for newer releases on its own (1147). None from a server before, which always does. */
+  lookForUpdates?: boolean;
   autoUpdate: boolean;
   /** It takes reports of what went wrong (0936): in effect at once. */
   reports: boolean;
@@ -90,6 +92,7 @@ export interface ServerSettingsChange {
   devicesFor?: 'anyone' | 'members' | 'admins' | 'none';
   deviceMemory?: number | null;
   keepRemovedDays?: number;
+  lookForUpdates?: boolean;
   autoUpdate?: boolean;
   reports?: boolean;
 }

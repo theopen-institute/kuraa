@@ -189,13 +189,20 @@ test('images dropped on a folder of the file list are asked about, added there a
 
   const picture = [...png(40, 30)];
   const docx = [80, 75, 3, 4, 0, 255];
+  // A TIFF of one pixel, saying its camera (SecretCam).
+  const scan = [...Buffer.from('SUkqABQAAABTZWNyZXRDYW0AfwAJAAABAwABAAAAAQAAAAEBAwABAAAAAQAAAAIBAwABAAAACAAAAAMBAwABAAAAAQAAAAYBAwABAAAAAQAAAA8BAgAKAAAACAAAABEBBAABAAAAEgAAABUBAwABAAAAAQAAABcBBAABAAAAAQAAAAAAAAA=', 'base64')];
   await dropFiles(folderRow, [
     { name: 'Bay at dusk.png', type: 'image/png', bytes: picture },
     { name: 'Draft.docx', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', bytes: docx },
+    { name: 'Scan.tif', type: 'image/tiff', bytes: scan },
   ]);
   // What is not an image is added as it is (0297), with nothing to ask, and listed.
   await expect(page.getByTestId(`file:${folder}/Draft.docx`)).toBeVisible();
   expect(readFileSync(join(E2E.dir, `${folder}/Draft.docx`)).equals(Buffer.from(docx))).toBe(true);
+  // Nor is a picture the page cannot draw asked about (1147): added, its details removed by the host.
+  await expect(page.getByTestId(`file:${folder}/Scan.tif`)).toBeVisible();
+  expect(Buffer.from(scan).includes('SecretCam')).toBe(true);
+  expect(readFileSync(join(E2E.dir, `${folder}/Scan.tif`)).includes('SecretCam')).toBe(false);
   // The dialog, as for a document's image, without a description: a file of its own keeps none.
   const dialog = page.getByTestId('add-images');
   await expect(dialog.getByTestId('add-image')).toHaveCount(1);

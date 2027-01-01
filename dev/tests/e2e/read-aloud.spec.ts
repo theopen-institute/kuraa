@@ -547,6 +547,17 @@ test('a PDF read aloud from a passage selected: the word being said marked over 
   await page.getByTestId('read-aloud-stop').click();
   await expect(player).toBeHidden();
   await expect(page.getByTestId('pdf-mark:read-aloud:word')).toHaveCount(0);
+
+  // With nothing selected, from the file's ⋯ menu (1147): read from its beginning, and paused there again.
+  await page.evaluate(() => window.getSelection()!.removeAllRanges());
+  const before = (await said(page)).length;
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-read-aloud').click();
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await expect.poll(async () => (await said(page))[before]).toBe('The tide came in over the wall.');
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-read-aloud').click();
+  await expect(player).toHaveAttribute('data-state', 'paused');
 });
 
 test('an EPUB read aloud from a passage selected: the word being said marked over it, a note left out, a click moving the reading', async ({ page }) => {

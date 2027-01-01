@@ -9,14 +9,15 @@
 // is already clean changes nothing, so the host cleaning what the page cleaned is the same file.
 import { IMAGE_DETAILS, sniffImage, type CleanedImage, type CleanedType, type ImageDetail } from '@kuraa-writer/format-kit';
 import { cleanHeif, heifKind } from './heif.js';
+import { cleanTiff, EXIF_DETAILS, isTiff, TIFF_DETAILS } from './tiff.js';
 
 /**
  * The image with its details removed; null if it is not an image of a kind
- * listed in ImageType, nor a HEIC or AVIF photo (0976), or its structure could not be read with certainty (a damaged
+ * listed in ImageType, nor a HEIC or AVIF photo (0976) or a TIFF (1147), or its structure could not be read with certainty (a damaged
  * file, one of a shape not known), so what it carries could not be found.
  */
 export function cleanImage(bytes: Uint8Array): CleanedImage | null {
-  const type: CleanedType | null = sniffImage(bytes) ?? heifKind(bytes);
+  const type: CleanedType | null = sniffImage(bytes) ?? heifKind(bytes) ?? (isTiff(bytes) ? 'tiff' : null);
   if (!type) return null;
   const removed = new Set<ImageDetail>();
   let out: Uint8Array<ArrayBuffer> | null;
@@ -27,6 +28,7 @@ export function cleanImage(bytes: Uint8Array): CleanedImage | null {
       : type === 'gif' ? cleanGif(bytes, removed)
       // HEIC and AVIF (0976): their details blanked where they lie (heif.ts).
       : type === 'heic' || type === 'avif' ? cleanHeif(bytes, removed, { exif: (t, r) => void readExif(t, r), xmp: readXmp })
+      : type === 'tiff' ? cleanTiff(bytes, removed, readXmp)
       : cleanSvg(bytes, removed);
   } catch {
     out = null;
@@ -104,17 +106,6 @@ function readExif(t: Uint8Array, removed: Set<ImageDetail>): Exif {
   const u32 = (o: number) => (o + 4 <= t.length ? (le ? u32le(t, o) : u32be(t, o)) : -1);
   if (u16(2) !== 42) return found;
   const seen = new Set<number>();
-  const MAIN: Record<number, ImageDetail> = {
-    0x010e: 'description', 0x010f: 'camera', 0x0110: 'camera', 0x0131: 'software', 0x0132: 'date', 0x013b: 'author',
-    0x8298: 'author', 0x9c9b: 'description', 0x9c9c: 'description', 0x9c9d: 'author', 0x9c9e: 'description', 0x9c9f: 'description',
-    0x02bc: 'other', 0x83bb: 'other', 0xc4a5: 'other',
-  };
-  const EXIF: Record<number, ImageDetail> = {
-    0x9003: 'date', 0x9004: 'date', 0x9010: 'date', 0x9011: 'date', 0x9012: 'date', 0x9290: 'date', 0x9291: 'date', 0x9292: 'date',
-    0x927c: 'camera', 0x829a: 'camera', 0x829d: 'camera', 0x8827: 'camera', 0x920a: 'camera', 0x9209: 'camera', 0x9207: 'camera',
-    0xa430: 'camera', 0xa431: 'camera', 0xa432: 'camera', 0xa433: 'camera', 0xa434: 'camera', 0xa435: 'camera',
-    0x9286: 'description', 0xa420: 'other',
-  };
   const ifd = (off: number, kind: 'main' | 'exif' | 'gps'): number => {
     if (off < 8 || off + 2 > t.length || seen.has(off)) return 0;
     seen.add(off);
@@ -127,7 +118,7 @@ function readExif(t: Uint8Array, removed: Set<ImageDetail>): Exif {
         if (tag !== 0) removed.add('location');
         continue;
       }
-      const detail = (kind === 'main' ? MAIN : EXIF)[tag];
+      const detail = (kind === 'main' ? TIFF_DETAILS : EXIF_DETAILS)[tag];
       if (detail) removed.add(detail);
       if (kind === 'main' && tag === 0x0112) {
         const o = u16(e + 8);

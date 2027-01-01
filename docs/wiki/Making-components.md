@@ -80,7 +80,7 @@ The core's contribution points:
 | `shell.notifications` | page-kit | The list of the device's notifications, drawn in the frame the shell opens from its mark: a popover, a sheet at a phone's width (the first in use) |
 | `kuraa.file-marks` | page-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |
-| `shown.places` | `@kuraa-writer/editor/contract` | Where something is shown in a file's view |
+| `shown.places` | `@kuraa-writer/editor/contract` | Where something is shown in a file's view; its entries for the file's ⋯ menu (`menu`, since 1.1: [1147](../decisions/1147-ten-more-open-questions-tiff-components-and-looking.md)) |
 
 The core's service points, besides the contexts (`kuraa.page`, `kuraa.host`):
 

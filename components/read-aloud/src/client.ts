@@ -1,6 +1,6 @@
 // Reading aloud's page part (0254; 0417 §3): ⌥⌘R, or the document's ⋯ menu (`shell.menus`), reads the open document
-// from the cursor (`editor.plugins`); again pauses. A PDF is read from a passage selected in it (Read Aloud, beside the
-// selection: `shown.places`). The sentence and the word being said are marked as they are said, and the player sits at
+// from the cursor (`editor.plugins`); again pauses. A PDF is read from a passage selected in it, or from its beginning by
+// its ⋯ menu (1147: `shown.places`). The sentence and the word being said are marked as they are said, and the player sits at
 // the page's foot while it reads (`shell.surfaces`, the foot region). In a document the cursor and the reading are apart
 // (0692): a click puts the cursor, ⌥-click moves the reading, and so do Read from the cursor (the player) and Read from
 // here (beside a selection, while it reads); in a PDF a click on a word moves the reading. Which voices the player lists
@@ -101,6 +101,7 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
           const forget = reader.fileShown(file);
           return {
             selectionActions: (selection) => [{ label: S.menu, testid: 'read-aloud-selection', run: () => void reader.start(file, selection.from) }],
+            menu: () => [{ label: S.menu, testid: 'menu-read-aloud', run: () => reader.toggle(file) }],
             stop: forget,
           };
         },

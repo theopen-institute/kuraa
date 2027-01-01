@@ -132,6 +132,7 @@ type DevicesFor = NonNullable<YourServerSettings['devicesFor']>;
 const form = ref({
   name: '',
   keepRemovedDays: 7,
+  lookForUpdates: true,
   autoUpdate: false,
   reports: false,
   devicesFor: 'members' as DevicesFor,
@@ -160,6 +161,7 @@ function formOf(s: YourServerSettings): Form {
   return {
     name: s.name ?? '',
     keepRemovedDays: s.keepRemovedDays,
+    lookForUpdates: s.lookForUpdates !== false,
     autoUpdate: s.autoUpdate,
     reports: s.reports === true,
     devicesFor: s.devicesFor ?? 'members',
@@ -228,6 +230,8 @@ const change = computed<YourServerSettingsChange>(() => {
   const name = f.name.trim();
   if (!fixed('name') && name !== (s.name ?? '')) c.name = name || null;
   if (!fixed('keepRemovedDays') && f.keepRemovedDays !== s.keepRemovedDays && Number.isInteger(f.keepRemovedDays)) c.keepRemovedDays = f.keepRemovedDays;
+  // Looking for updates (1147): none from a server before, which offers no switch.
+  if (s.lookForUpdates !== undefined && !fixed('lookForUpdates') && f.lookForUpdates !== s.lookForUpdates) c.lookForUpdates = f.lookForUpdates;
   if (!fixed('autoUpdate') && f.autoUpdate !== s.autoUpdate) c.autoUpdate = f.autoUpdate;
   // Reports (0936): none from a server before, which offers no switch.
   if (s.reports !== undefined && f.reports !== s.reports) c.reports = f.reports;
@@ -254,7 +258,7 @@ const change = computed<YourServerSettingsChange>(() => {
 });
 /** The card each setting is in. */
 const PART_OF: Record<keyof YourServerSettingsChange, SettingsPart> = {
-  name: 'settings', keepRemovedDays: 'settings', autoUpdate: 'settings', reports: 'settings',
+  name: 'settings', keepRemovedDays: 'settings', lookForUpdates: 'settings', autoUpdate: 'settings', reports: 'settings',
   devicesFor: 'devices', deviceMemory: 'devices',
   accounts: 'accounts', accountDomains: 'accounts', accountsByInvitation: 'accounts',
   // What each account starts with (0952): in New accounts.
@@ -426,6 +430,9 @@ async function restart(where: Part = 'settings') {
 
 /** Updating (0951): the release being downloaded and put in place, until the server answers; then restarting, as above. */
 const updatingTo = ref<string | null>(null);
+const updating = ref(false);
+/** It can be updated from here: to the newer release it said, or, where it does not look on its own (1147), to whatever it finds. */
+const updatable = computed(() => !!about.value?.canUpdate && !about.value.placed && (!!about.value.newer || settings.value?.lookForUpdates === false));
 
 /**
  * Updated to the latest release (0951), its owner's: downloaded and put in place by the server, then restarted to where
@@ -433,15 +440,16 @@ const updatingTo = ref<string | null>(null);
  */
 async function update() {
   const a = about.value;
-  if (!a?.newer) return;
-  if (!(await askConfirm(T.updateAsk(props.server.name, a.newer, a.service), T.updateButton))) return;
+  if (!a || !updatable.value) return;
+  if (!(await askConfirm(a.newer ? T.updateAsk(props.server.name, a.newer, a.service) : T.updateLookAsk(props.server.name, a.service), T.updateButton))) return;
   await queued;
   const name = !!settings.value?.pending.includes('name');
   begin('standing');
-  updatingTo.value = a.newer;
+  updatingTo.value = a.newer ?? null;
+  updating.value = true;
   try {
     const r = await props.hub.servers.updateYourServer(props.server.key);
-    updatingTo.value = null;
+    updating.value = false;
     if (!r.version) {
       said.value = T.updateLatest;
       about.value = await props.hub.servers.yourServerAbout(props.server.key).catch(() => about.value);
@@ -463,7 +471,7 @@ async function update() {
   } finally {
     busy.value = false;
     restarting.value = false;
-    updatingTo.value = null;
+    updating.value = false;
   }
 }
 
@@ -597,7 +605,7 @@ const keyName = (k: ServerSettingKey) => T.keys[k];
 /** Settings by their names, each once: two are said as one (who can make an account: on, by invitation). */
 const keyNames = (ks: readonly ServerSettingKey[]) => [...new Set(ks.map(keyName))];
 /** Those its command line set, said once above the form: updating itself and accounts have notes of their own. */
-const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.value?.web ? ['devicesFor', 'deviceMemory'] : [])] as ServerSettingKey[]).filter(fixed));
+const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.value?.web ? ['devicesFor', 'deviceMemory'] : []), 'lookForUpdates'] as ServerSettingKey[]).filter(fixed));
 </script>
 
 <template>
@@ -605,9 +613,9 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
   <div class="your-server-settings" :data-testid="`your-server-settings-panel:${server.key}`">
     <!-- Saved and waiting for a restart (0947): a banner at the top of the server's view, never scrolled out of it, with
          Restart… where a service runs it. Updating (0951), said there too, as long as it takes. -->
-    <Teleport v-if="settings && (restarting || updatingTo || settings.pending.length)" to="#your-server-banner" defer>
+    <Teleport v-if="settings && (restarting || updating || settings.pending.length)" to="#your-server-banner" defer>
       <div class="menu-actions your-server-actions" role="status" data-testid="your-server-restart-banner">
-        <template v-if="updatingTo">
+        <template v-if="updating">
           <button type="button" disabled data-testid="your-server-update-running">{{ T.updatingButton }}</button>
           <span class="signing-out-bar" aria-hidden="true" />
           <span class="muted" data-testid="your-server-updating">{{ T.updating(updatingTo) }}</span>
@@ -645,11 +653,16 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
               <span>{{ T.keepRemovedDays }}</span>
               <input v-model.number="form.keepRemovedDays" type="number" min="0" max="3650" step="1" :disabled="locked('keepRemovedDays')" data-testid="your-server-setting-keep" @change="commit('settings')">
             </label>
-            <label class="check" :title="whyFixed('autoUpdate') ?? T.autoUpdateAbout">
+            <label v-if="settings.released && settings.lookForUpdates !== undefined" class="check" :title="whyFixed('lookForUpdates') ?? T.lookForUpdatesAbout">
+              <input v-model="form.lookForUpdates" type="checkbox" :disabled="locked('lookForUpdates')" data-testid="your-server-setting-look" @change="commit('settings')">
+              {{ T.lookForUpdates }}
+            </label>
+            <!-- Not without looking (1147). -->
+            <label v-if="form.lookForUpdates" class="check" :title="whyFixed('autoUpdate') ?? T.autoUpdateAbout">
               <input v-model="form.autoUpdate" type="checkbox" :disabled="locked('autoUpdate')" data-testid="your-server-setting-update" @change="commit('settings')">
               {{ T.autoUpdate }}
             </label>
-            <p v-if="whyFixed('autoUpdate')" class="muted components-note">{{ whyFixed('autoUpdate') }}</p>
+            <p v-if="form.lookForUpdates && whyFixed('autoUpdate')" class="muted components-note">{{ whyFixed('autoUpdate') }}</p>
             <!-- Reports (0936): taken at its web side, in effect at once. -->
             <label v-if="settings.web && settings.reports !== undefined" class="check" :title="T.reportsAbout">
               <input v-model="form.reports" type="checkbox" :disabled="!owner" data-testid="your-server-setting-reports" @change="commit('settings')">
@@ -950,8 +963,8 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
         <p v-else-if="about.newer" class="menu-facts" data-testid="your-server-newer">
           {{ T.newer(about.newer) }}<template v-if="about.notes && /^https:\/\//.test(about.notes)">{{ ' ' }}<a :href="about.notes" target="_blank" rel="noopener noreferrer" data-testid="your-server-notes">{{ T.notes }}</a></template><template v-if="owner && !about.canUpdate"> {{ T.updateByHand }}</template>
         </p>
-        <div v-if="owner && ((about.newer && about.canUpdate && !about.placed) || (about.service && !settings?.pending.length))" class="menu-actions">
-          <button v-if="about.newer && about.canUpdate && !about.placed" type="button" class="primary" :disabled="busy" data-testid="your-server-update" @click="update">{{ T.update }}</button>
+        <div v-if="owner && (updatable || (about.service && !settings?.pending.length))" class="menu-actions">
+          <button v-if="updatable" type="button" :class="{ primary: about.newer }" :disabled="busy" data-testid="your-server-update" @click="update">{{ T.update }}</button>
           <button v-if="about.service && !settings?.pending.length" type="button" :disabled="busy" data-testid="your-server-restart-now" @click="restart('standing')">{{ T.restart }}</button>
         </div>
         <p v-if="!about.workspaces.length" class="muted">{{ T.noWorkspaces }}</p>

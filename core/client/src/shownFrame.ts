@@ -2,10 +2,10 @@
 // features in use started on it by their contributions to `shown.places`, each guarded and started again as the features
 // in use change, and what every feature offers for a passage selected: in the file's right-click menu on a computer,
 // after the view's own Copy (0794), and in a bar at the file's foot on a touch screen, no longer in a bar over the
-// passage. A shown file's pane calls `shownFile`; what is drawn is the features'.
+// passage; and what each adds to the file's ⋯ menu (1147). A shown file's pane calls `shownFile`; what is drawn is the features'.
 import { watch, type Ref } from 'vue';
 import type { FilePlaces, FileSelection } from '@kuraa-writer/format-kit';
-import type { FeatureMenuItem, WindowMenuItem } from '@kuraa-writer/page-kit';
+import type { FeatureMenuEntry, FeatureMenuItem, WindowMenuItem } from '@kuraa-writer/page-kit';
 import { SHOWN_PLACES, type ShownParts } from '@kuraa-writer/editor/contract';
 import type { HostApi } from './api.js';
 import type { ActiveFeature } from './features.js';
@@ -26,6 +26,10 @@ const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: c
 
 export function useShownFrame(o: ShownFrameOptions) {
   const { api, features } = o;
+  /** The files shown, the last opened last: what each feature started on it adds to its ⋯ menu. */
+  const shownNow: { path: string; menu(): { feature: string; entries: FeatureMenuEntry[] }[] }[] = [];
+  /** What features add to a shown file's ⋯ menu (1147), each feature's together. */
+  const shownMenu = (path: string) => (shownNow.findLast((f) => f.path === path)?.menu() ?? []).filter((m) => m.entries.length);
   /**
    * What can be done with a passage selected in a file shown, offered (0794): in its right-click menu on a computer, in a
    * bar at its foot on a touch screen. `path` is what it is called in the console. Returns how to stop, and how to hide
@@ -164,12 +168,25 @@ export function useShownFrame(o: ShownFrameOptions) {
       }
     };
     start();
+    const here = {
+      path,
+      menu: () => started.map((s) => {
+        try {
+          return { feature: s.id, entries: s.shown?.menu?.() ?? [] };
+        } catch (e) {
+          console.error(`[kuraa] the feature ${s.id} could not add to the menu of ${path}`, e);
+          return { feature: s.id, entries: [] };
+        }
+      }),
+    };
+    shownNow.push(here);
     const unwatch = watch(() => features.value.filter((f) => contributes(f, SHOWN_PLACES)).map((f) => f.feature.id).join(' '), start);
     return () => {
+      shownNow.splice(shownNow.indexOf(here), 1);
       offered.stop();
       unwatch();
       stopAll();
     };
   }
-  return { shownFile, offerActions };
+  return { shownFile, shownMenu, offerActions };
 }

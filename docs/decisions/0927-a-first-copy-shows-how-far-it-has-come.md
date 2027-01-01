@@ -5,6 +5,10 @@ changes: [0846]
 ---
 # 0927 · A first copy shows how far it has come
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
+<!-- /made -->
+
 **Status: asked by the owner (2026-12-19); built.** Copying App Testing (sealed refs, 0868) to the iPhone from a
 server, the app said only *Still being copied*, with nothing to show that anything was happening: worst for a large
 workspace, whose copy takes long.
@@ -44,6 +48,7 @@ and on the workspace's row in the menu of workspaces (0846's *Later*), on the iP
 
 - **How fast.** A rate and the time left could be said from the same count; left out until a copy shows whether the
   bytes come evenly enough for a time left to be true.
+  *Decided against in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).*
 
 ## Later
 

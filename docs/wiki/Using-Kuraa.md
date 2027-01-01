@@ -102,7 +102,8 @@ the text selected (**Comment**, **Inline**, **Code**, **Read from here**), **Spl
 for the browser's own menu. With text selected, a ＋ bubble in the margin beside it comments on it too (⌥⌘M). On a
 touch screen what can be done with a selection is in the bar at the foot, and there is no ＋ bubble
 ([decision 0791](../decisions/0791-the-texts-right-click-menu.md), [decision 0987](../decisions/0987-codes-on-a-phone-as-comments-are.md)).
-A comment can have *italics*, **bold**, `code` and links, typed as in Markdown.
+A comment can have *italics*, **bold**, `code` and links, typed as in Markdown. One of yours is moved from the margin into
+the text, and back, by **Show in the text** and **Show in the margin** on it ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)).
 **Resolve**, on a comment's thread, puts it away for everyone: gone from the text and the margin, and kept in the
 Comments panel under *Resolved*, with **Reopen**. A reply reopens it too. Whoever may comment may do either.
 A code is shown in the right margin by its name, beside its passage. On a phone, where the margin has no room for a
@@ -234,7 +235,8 @@ among them; and the site's details, settings, tags, staff (without their address
 *Site*. Members are not read. The site decides what they say: what changes there comes in every fifteen minutes, or
 when you press **Sync now**, and what you change in those folders is put back; the place's other folders are
 left alone, so a workspace linked whole holds other writing too. Only the computer you linked it on keeps it in step
-([0967](../decisions/0967-a-link-kept-by-the-computer-it-was-made-on.md)); **Unlink** leaves the
+([0967](../decisions/0967-a-link-kept-by-the-computer-it-was-made-on.md)); its documents are read only on every device, and for
+everyone in the workspace ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)); **Unlink** leaves the
 documents as the workspace's own, or, with **Also delete its documents here** ticked, deletes them with the link, and
 nothing you put among them ([decision 0873](../decisions/0873-a-site-linked-whole.md)).
 
@@ -815,7 +817,8 @@ ways. A project may be tied to one library, a Zotero group shared by everyone in
 Components › Kuraa Khaani (*Each project's library*; [0600](../decisions/0600-a-khaani-projects-zotero-group.md)),
 whose name beside *New reading response* opens it there: kept in the project's file, so it is the same for everyone,
 items are then found and linked from that library alone (none, and why, where your key does not reach it or it is
-switched off in Settings › Connections, under *Library*); **Every library of yours** unties it.
+switched off in Settings › Connections, under *Library*); **Every library of yours** unties it. A `source:` you type
+yourself that is not in that library is said beneath the response's title ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)).
 Under them, the project in figures, a word over each number (its words, those written today and this week, days
 written in a row, and with Coding on its codes; click its words for those written each day,
 [1149](../decisions/1149-ten-more-open-questions-bibliographies-and-back.md)), then its three lines of work side by side, each its latest few with
@@ -1085,17 +1088,17 @@ and drawn over its pages in everyone's colours; a comment's mark opens its threa
 ([decision 0202](../decisions/0202-highlights-and-comments-on-pdfs.md)); the speech bubble at its foot opens the Comments panel,
 which lists them, each opened at its passage. Where coding is on, it is coded as a document is: **Code** in the same menu
 codes a passage, and **# Code the PDF** at its foot the PDF as a whole; each code drawn over its passage in its colour, a
-click there offering what a coding's tag offers in a document ([decision 0511](../decisions/0511-coding-pdfs.md)). A PDF opens where you left it in its tab, at its page and zoom
+click there offering what a coding's tag offers in a document ([decision 0511](../decisions/0511-coding-pdfs.md)). Each comment in that panel has its replies, and **Reply** ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)). A PDF opens where you left it in its tab, at its page and zoom
 ([decision 0214](../decisions/0214-reading-pdfs.md)). **Quote**, in the right-click menu of a passage selected in it, puts the
 words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long
 passage a block quote); the PDF's reference is the one its name says (`smith2020.pdf`), else the one chosen the first time,
 kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.md)). A PDF opened from the **Library** is quoted
 the same way, its reference known ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)), and shows what is marked on it in Zotero, its
 highlights, underlines, ink and notes, a comment opened by its button ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)): to read here, and change there. An image (PNG, JPEG, GIF, WebP, AVIF, SVG) opens
-the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch), an SVG's code shown by **Source** on its **⋯** menu, to be edited ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)); drop images from your computer onto a
+the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch), an SVG's code shown by **Source** on its **⋯** menu, to be edited ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)); click a spot in a picture, or drag over a part of it, to comment on it, in the Comments panel as a PDF's are (an SVG's comments are on its code), [1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
-document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. It is drawn as it prints, without the grey lines an editor draws around a table that has no borders, and in its own fonts: those this computer has, or those Google Fonts has openly, fetched once (a document waits a few seconds for them at most) ([0765](../decisions/0765-office-documents-drawn-as-printed-in-their-own-fonts.md)); the fetching is turned off on the page of **Office documents** in Settings › Components, those fetched before still used ([1109](../decisions/1109-ten-more-open-questions-answered.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, find words in it (⌘F), and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. It is drawn as it prints, without the grey lines an editor draws around a table that has no borders, and in its own fonts: those this computer has, or those Google Fonts has openly, fetched once (a document waits a few seconds for them at most) ([0765](../decisions/0765-office-documents-drawn-as-printed-in-their-own-fonts.md)); the fetching is turned off on the page of **Office documents** in Settings › Components, those fetched before still used ([1109](../decisions/1109-ten-more-open-questions-answered.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, find words in it (⌘F), make its type smaller or larger (**A− A+**), and choose its font and how wide its lines are ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
 highlighted, commented on, coded, quoted and read aloud as a PDF's is, from the right-click menu of a passage you select, each kept
 by its chapter and its words ([decision 0693](../decisions/0693-books-and-office-documents-read-aloud.md)); an Office document's right-click menu has Cut, Copy and Paste,
 then Read Aloud ([decision 0794](../decisions/0794-a-shown-files-right-click-menu.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
@@ -1117,7 +1120,9 @@ same way, as its whole file ([1150](../decisions/1150-ten-more-open-questions-pi
 PDF in Preview, a document in another editor), choose **Open in…** from its ⋯ menu, or from its menu in the file list (a PDF's, an image's and a book's too): on a computer, a list of the apps
 that open it, the usual one first, and **Other app…** for any other on the computer ([1131](../decisions/1131-ten-more-open-questions-built-or-closed.md)) (on Windows, the system's own *Open with*); on an iPhone or iPad, the system's Open
 In… sheet. The other app gets the file as it is, with what you just typed in it
-([decision 0527](../decisions/0527-open-in-another-app.md)). The other way, files or folders dropped on a
+([decision 0527](../decisions/0527-open-in-another-app.md)); a Word, Excel or PowerPoint file open in Kuraa is saved and closed there first, as
+both would save it ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)). A file of a library's item has **Open in…** on the item's page, which opens a
+copy to read: what is changed in it does not go back to the library. The other way, files or folders dropped on a
 folder are added to it as they are, a folder with everything in it (where one of its name is there, you are asked whether to
 merge the two, which replaces no files, or keep both, [decision 1111](../decisions/1111-ten-more-open-questions-answered-again.md)); or copy them in the Finder (File Explorer) and
 paste them (⌘V, Ctrl+V) on a folder or file of the list, to add them to that folder, or anywhere outside the text, to

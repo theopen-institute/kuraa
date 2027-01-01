@@ -47,7 +47,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { POINTS, type FeatureStatus, type SettingsPanel, type SettingsPanelPlace } from '@kuraa-writer/page-kit';
-import type { ComponentsInfo, CredentialsInfo, HostApi, HubApi, ToolInfo, ToolsInfo } from './api.js';
+import type { ComponentSet, ComponentsInfo, CredentialsInfo, HostApi, HubApi, ToolInfo, ToolsInfo } from './api.js';
 import type { Shell } from './shell.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { SlotOffer } from './featureHost.js';
@@ -135,7 +135,7 @@ const props = defineProps<{
    */
   youPlaces?: YouPlacesView | null;
 }>();
-const emit = defineEmits<{ editing: [format: string, on: boolean]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; topics: [topics: SettingsTopic[], known: boolean]; topic: [topic: SettingsTopic, id: string | null]; list: []; you: []; workspace: [id: string | null] }>();
+const emit = defineEmits<{ editing: [format: string, on: boolean]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; topics: [topics: SettingsTopic[], known: boolean]; topic: [topic: SettingsTopic, id: string | null]; list: []; you: []; workspace: [id: string | null]; add: [from: NonNullable<ComponentSet['git']>] }>();
 const { view, editable, options } = props.form;
 /** A device's component's options (1000 M1), or a format's (1109), where it has some: its owner's, drawn on its page. */
 const optionsOf = (id: string) => options.value?.components.find((c) => c.id === id) ?? null;
@@ -487,7 +487,18 @@ type FeatureCard = CardHead & {
   /** Those the workspace has on that this host lacks (0201). */
   missing: string[];
 };
-type Card = FeatureCard | (CardHead & { kind: 'formats' | 'blocks' | 'tools' });
+type Card = FeatureCard | (CardHead & { kind: 'server' | 'formats' | 'blocks' | 'tools' });
+/** What the server keeping your identity has on for you that is not in this Kuraa (1152), where the host has said what is. */
+const serverMissing = computed(() => {
+  if (!props.scopedFeatures?.length) return [];
+  const have = new Set(featureRows.value.map((x) => x.id));
+  return Object.entries(choices.value.server ?? {}).flatMap(([id, s]) => (s.on && !have.has(id) ? [{ id, label: s.label ?? id, git: s.git ?? null }] : []));
+});
+/** One of them to be added: in Your components, at the foot of the Device tab, its address filled in. */
+function addFrom(git: NonNullable<ComponentSet['git']>) {
+  tab.value = 'device';
+  emit('add', git);
+}
 /** What a card is called in its fold's test id: its group, or its key without the tab. */
 const foldName = (c: Card) => (c.kind === 'features' && c.group ? c.group : c.key.slice(c.key.indexOf(':') + 1));
 const groupTitle = (t: Tab, g: Group) => (t === 'device' && g === 'system' ? S.components.systemOnDevice : S.components.groups[g]);
@@ -515,6 +526,7 @@ const cards = computed<Card[]>(() => {
     // The formats and the blocks no feature brings before the app's own, which stays last.
     const own = groups.filter((c) => c.kind === 'features' && c.group === 'system');
     return [
+      ...(serverMissing.value.length ? [{ kind: 'server', key: 'server', title: S.components.serverMissing(choices.value.serverName ?? ''), n: serverMissing.value.length, foldable: false, about: null, testid: 'components-server-missing' } as const] : []),
       ...groups.filter((c) => !own.includes(c)),
       ...(formatRows.value.length ? [{ kind: 'formats', key: 'formats', title: S.components.kinds.formats, n: formatRows.value.length, foldable: true, about: S.components.kindAbout.formats, testid: 'components-formats' } as const] : []),
       ...(ownBlocks.value.length ? [{ kind: 'blocks', key: 'blocks', title: S.components.kinds.blocks, n: ownBlocks.value.length, foldable: true, about: S.components.kindAbout.blocks, testid: 'components-blocks' } as const] : []),
@@ -1093,6 +1105,21 @@ watch(shownPage, (p) => {
                         <span class="component-about component-unavailable" :data-testid="`feature-missing-${id}`">{{ S.components.featureMissing }}</span>
                       </td>
                       <td class="component-cell"><span class="component-none" :title="S.components.featureMissing">–</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </template>
+
+              <!-- What your server has on for you that is not here (1152): added in Your components, where it says from where. -->
+              <template v-else-if="c.kind === 'server'">
+                <table class="component-table">
+                  <tbody>
+                    <tr v-for="m in serverMissing" :key="m.id" class="component-row" :data-testid="`component:server-missing:${m.id}`">
+                      <td class="component-text">
+                        <span class="component-name">{{ m.label }}</span>
+                        <span v-if="!m.git" class="component-about">{{ S.components.serverMissingAsk }}</span>
+                      </td>
+                      <td v-if="m.git && editable" class="component-cell"><button type="button" :data-testid="`server-missing-add-${m.id}`" @click="addFrom(m.git)">{{ S.components.serverMissingAdd }}</button></td>
                     </tr>
                   </tbody>
                 </table>

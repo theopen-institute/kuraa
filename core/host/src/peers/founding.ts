@@ -47,6 +47,8 @@ export interface Claim {
   at: number;
   /** Who has joined it, as they said before leaving. */
   joined: string[];
+  /** Handed back to the owner it was made in the place of (1152), under their new identity. */
+  handed?: true;
 }
 
 /**
@@ -124,6 +126,7 @@ export function foundedRecords(records: MemberRecord[], entries: Map<string, Pol
   let here: MemberRecord | null = null;
   const made = new Map<string, MemberRecord>();
   const joined = new Map<string, Set<string>>();
+  const handed = new Set(records.flatMap((r) => (r.kind === 'handed' ? [r.subject] : [])));
   const forkedBy = policy.forks.at(-1)?.by;
   // TRANSITION(1069, until 0.41): a claim made before forks had an ID of their own goes by its genesis, in the workspace it was made in.
   const before = pin !== null ? entries.get(pin)?.signer : undefined;
@@ -144,6 +147,7 @@ export function foundedRecords(records: MemberRecord[], entries: Map<string, Pol
   const claims = [...made.values()].map((r) => ({
     claimant: personOfKey(r.signer!)!, owner: r.person!, reclaims: !r.contests, fork: r.subject, at: r.at,
     joined: [...(joined.get(r.subject) ?? [])].sort(),
+    ...(handed.has(r.subject) ? { handed: true as const } : {}),
   }));
   return {
     here: here ? { owner: here.person!, reclaims: !here.contests, roles: here.places! } : null,

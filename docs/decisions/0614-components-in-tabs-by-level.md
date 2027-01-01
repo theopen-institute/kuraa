@@ -6,7 +6,7 @@ changes: [0592, 0610]
 # 0614 · Settings › Components in tabs by level, each group a card
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1007](1007-a-components-settings-on-its-page.md) and [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).
+> Changed by [1007](1007-a-components-settings-on-its-page.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-10): *"The components settings are still a mess. Let's go back to You, Workspace, and
@@ -55,3 +55,4 @@ thirty rows, so where a group ended, and which level one was in, had to be read 
 - Whether the tab shown should be remembered between openings of Settings.
   *Decided against in [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).*
 - Whether Components from elsewhere belongs under Device or, as an owner's tool, apart from the tabs.
+  *Decided against in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md): it is what this device has.*

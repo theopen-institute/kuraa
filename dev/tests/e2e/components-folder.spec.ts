@@ -140,3 +140,40 @@ test('your components: one added from a git repository, its newer commit offered
     await hub.close();
   }
 });
+
+test('a component your server has on for you that is not here is offered, its repository filled in where it is added (1152)', async ({ page }) => {
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-components-set-'));
+  const app = join(base, 'app');
+  const folder = join(app, 'components');
+  mkdirSync(folder, { recursive: true });
+  const hub = await startHub({
+    defaultRoot: join(base, 'workspaces'),
+    registry: join(app, 'workspaces.json'),
+    settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+    staticDir: STATIC,
+    componentsDir: folder,
+    hosts: { features: [...standardFeatures, ...codeFeatures, ...deviceKinds], manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests], timings: TIMINGS },
+  });
+  await hub.hub.create('Notes');
+  // As the server keeping your identity would set them: two that are not here, one of them off, and one that is.
+  const git = { url: 'https://github.com/ada/tides.git', branch: 'built' };
+  const components = { 'ada.tides': { on: true, fixed: false, label: 'Tides', git }, 'ada.stars': { on: true, fixed: false }, 'ada.winds': { on: false, fixed: false }, library: { on: true, fixed: false } };
+  await page.route('**/hub/api/you', (r) => r.fulfill({ json: { settings: {}, setBy: { server: 'Harbour', sets: { components } } } }));
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openComponents(page);
+    const card = page.getByTestId('components-server-missing');
+    await expect(card).toContainText('Set by Harbour, not in this Kuraa');
+    await expect(card.locator('.component-row')).toHaveCount(2);
+    await expect(card.getByTestId('component:server-missing:ada.stars')).toContainText('Ask whoever runs the server where to get it.');
+    await card.getByTestId('server-missing-add-ada.tides').click();
+    // Nothing is added yet: the form as it would be sent, for the person to read and press Add.
+    const form = page.getByTestId('components-elsewhere').getByTestId('component-git');
+    await expect(form.getByTestId('component-git-url')).toHaveValue(git.url);
+    await expect(form.getByTestId('component-git-branch')).toHaveValue('built');
+    await expect(form.getByTestId('component-git-url')).toBeInViewport();
+  } finally {
+    await hub.close();
+  }
+});

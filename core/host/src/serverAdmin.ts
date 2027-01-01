@@ -120,7 +120,25 @@ export interface ComponentSet {
   on: boolean;
   /** Always so: their app offers no switch for it while the server keeps their identity. */
   fixed: boolean;
+  /** One that is not part of Kuraa (1152): what it is called, and the git repository it was added from, for an app that does not have it. */
+  label?: string;
+  git?: ComponentGit;
 }
+
+/** Where a component is added from (0925): a repository's address, a branch of it, and the folder in it. */
+export interface ComponentGit {
+  url: string;
+  branch?: string;
+  folder?: string;
+}
+
+/** A component as set, in a request: what it may say is checked where it is kept (serverSets.ts, componentSetOf). */
+export const COMPONENT_SET = z.object({
+  on: z.boolean(),
+  fixed: z.boolean(),
+  label: z.string().optional(),
+  git: z.object({ url: z.string(), branch: z.string().optional(), folder: z.string().optional() }).optional(),
+});
 
 /** What a server sets for its people (0699), as its owner and admins are shown it. */
 export interface ServerForPeopleShown {
@@ -288,7 +306,7 @@ const requests = (as: z.ZodType<AsIdentity>) =>
     z.object({ t: z.literal('for-people'), as }),
     z.object({
       t: z.literal('set-for-people'),
-      components: z.record(z.string().max(100), z.object({ on: z.boolean(), fixed: z.boolean() })),
+      components: z.record(z.string().max(100), COMPONENT_SET),
       limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
       reports: z.boolean().optional(),
       as,

@@ -27,7 +27,7 @@ import { tradeOnce, type OnceCodes } from './once-codes.js';
 import { serveComponentFile } from './component-packages.js';
 import { COMPONENT_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
 import { identityAct, kuraaVersion, type PersonKeys } from './peers/index.js';
-import type { ServerSettingsChange } from './serverAdmin.js';
+import { COMPONENT_SET, type ServerSettingsChange } from './serverAdmin.js';
 import { CONSOLE_MOST, ReportNotSent, WHAT_MOST } from './reports.js';
 import type { HubReports } from './hub-reports.js';
 import type { YouKeeper } from './youStore.js';
@@ -762,7 +762,7 @@ const serverRoutes: HubRoute[] = [
     const servers = serversOr404(c);
     if (!servers) return SENT;
     const b = await c.body(body({
-      components: z.record(z.string().max(100), z.object({ on: z.boolean(), fixed: z.boolean() })).refine((v) => Object.keys(v).length <= 500, { error: 'At most 500 components' }),
+      components: z.record(z.string().max(100), COMPONENT_SET).refine((v) => Object.keys(v).length <= 500, { error: 'At most 500 components' }),
       limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
       reports: z.boolean().optional(),
     }));

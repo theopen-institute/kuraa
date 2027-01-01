@@ -4,7 +4,7 @@
 //
 // On the host, since 0427 §4, it is Devices' provider contract too (`devices.kinds` 1.0: a kind of device, a provider's)
 // and the service of its person part (`devices.connections` 1.0), in ./kinds.ts: shared by the host and the page.
-import { servicePoint, type SentComment } from '@kuraa-writer/feature-kit';
+import { contributionPoint, servicePoint, type SentComment } from '@kuraa-writer/feature-kit';
 
 export * from './kinds.js';
 
@@ -16,6 +16,18 @@ export const PDF_LINKS_SERVICE = servicePoint<PdfLinkService>('devices.pdf-links
  * send a document to, the marks made on what was sent, their libraries and notebooks. `CoreHost.devices` until 0298.
  */
 export const DEVICE_SERVICE = servicePoint<DeviceService>('devices.devices', 1);
+
+/**
+ * A library's own page for its items (1152): what Devices opens from a PDF on a device that is one of them. The Library's.
+ * @since devices.item-pages 1.0
+ */
+export interface ItemPages {
+  /** An item shown by its address, its title where known, in the pane there or another, as the click said (`how`). */
+  show(item: { id: string; title?: string }, how: 'here' | 'tab' | 'beside'): void;
+}
+
+/** `devices.item-pages` 1.x, a contribution point: `contribute(ITEM_PAGES, { show(item, how) { … } })`. @since devices.item-pages 1.0 */
+export const ITEM_PAGES = contributionPoint<ItemPages>('devices.item-pages', 1);
 
 /** A PDF on a device linked to a library's file, as it stands (0251). */
 export interface PdfLinkView {

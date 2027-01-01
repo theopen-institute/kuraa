@@ -58,7 +58,7 @@ import { KeyRecords, type KeyNaming } from './keyRecords.js';
 import type { SigningKey } from '../signer.js';
 import type { Founding } from './founding.js';
 import { PEOPLE_MOST } from './peopleQuota.js';
-import { forksKnown, forksToTell, type ForkKnown } from './forksKnown.js';
+import { forksKnown, forksToTell, handedToTell, type ForkKnown } from './forksKnown.js';
 import type { TipsApart } from './tips.js';
 import { inState, makeStateFolders } from '../base/stateFolder.js';
 
@@ -1038,17 +1038,28 @@ export class Identity {
   }
 
   /**
-   * This workspace told of those of the forks `known` elsewhere it has not heard of (1070). How many. As many as a
+   * This workspace told of those of the forks `known` elsewhere it has not heard of (1070), and of those it has not
+   * heard were handed back (1152). How many. As many as a
    * device's share of them holds (peopleQuota.ts), and no more: one past it would be let go of, and told again for good.
    */
   async tellForks(known: readonly ForkKnown[]): Promise<number> {
     const ws = await this.workspace();
     if (!ws) return 0;
     const self = (await this.deviceKey()).publicKey.toString('hex');
-    const told = (await this.records()).filter((r) => r.kind === 'fork' && r.by === self).length;
-    const tell = forksToTell(ws.id, await this.forksKnown(), known).slice(0, Math.max(0, PEOPLE_MOST.key - told));
+    const told = (await this.records()).filter((r) => (r.kind === 'fork' || r.kind === 'handed') && r.by === self).length;
+    const has = await this.forksKnown();
+    const room = Math.max(0, PEOPLE_MOST.key - told);
+    const tell = forksToTell(ws.id, has, known).slice(0, room);
     for (const f of tell) await this.decide('fork', f.fork, { from: f.from, person: f.by, made: f.at });
-    return tell.length;
+    const handed = handedToTell(has, known).slice(0, room - tell.length);
+    for (const h of handed) await this.decide('handed', h.fork, { person: h.to });
+    return tell.length + handed.length;
+  }
+
+  /** That this workspace, a claim of ownership, was handed back to its owner under a new identity, `person` (1152). */
+  async sayHanded(person: string): Promise<void> {
+    const ws = await this.workspace();
+    if (ws) await this.decide('handed', ws.id, { person });
   }
 
   /** The number of the next word of a claim said here (`founded`, `joined`): past every one held (1013), so the latest said counts, whatever the clocks. */

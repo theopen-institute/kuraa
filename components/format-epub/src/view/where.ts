@@ -49,12 +49,27 @@ export function stepSize(size: number, by: 1 | -1): number {
 /** How a book is read: a page at a time, turned, or one long column, scrolled. */
 export type Flow = 'paginated' | 'scrolled';
 
+/**
+ * The type a book is read in (1152): its own, or one with serifs or without, over what the book asks for. Each of those is
+ * the computer's: the book is a page of its own, without the app's fonts.
+ */
+export const FONTS = { book: null, serif: '"Iowan Old Style", Charter, Georgia, serif', sans: 'system-ui, sans-serif' } as const;
+export type BookFont = keyof typeof FONTS;
+
+/** How long a line may be, in pixels (1152): a column no wider, whatever the pane. */
+export const WIDTHS = { narrow: 520, medium: 680, wide: 900 } as const;
+export type LineWidth = keyof typeof WIDTHS;
+
+const among = <T extends object>(of: T, given: unknown, or: keyof T): keyof T => (typeof given === 'string' && Object.hasOwn(of, given) ? (given as keyof T) : or);
+
 /** Where the view was left, kept with its tab (`FormatViewContext.keep`, 0214): the place in the book and how it was read. */
 export interface EpubPlace {
   /** The place in the book, as an EPUB CFI (foliate-js's `lastLocation.cfi`). */
   cfi?: string;
   flow: Flow;
   size: number;
+  font: BookFont;
+  width: LineWidth;
 }
 
 /** A place given back (`FormatViewContext.place`): this view's own shape, or the first time nothing; anything else passed over. */
@@ -64,19 +79,23 @@ export function placeOf(given: unknown): EpubPlace {
     cfi: typeof p.cfi === 'string' && p.cfi.startsWith('epubcfi(') ? p.cfi : undefined,
     flow: p.flow === 'scrolled' ? 'scrolled' : 'paginated',
     size: typeof p.size === 'number' && (SIZES as readonly number[]).includes(p.size) ? p.size : DEFAULT_SIZE,
+    font: among(FONTS, p.font, 'book'),
+    width: among(WIDTHS, p.width, 'medium'),
   };
 }
 
 /**
  * The look given each chapter, over the book's own (foliate-js's `setStyles`): the app's colour for its text where
- * the book gives none, links as the text with a line under them, the size chosen, and lines a little apart.
+ * the book gives none, links as the text with a line under them, the size chosen, and lines a little apart; the font
+ * chosen over the book's, but for code, which keeps its own.
  */
-export function bookStyles({ size, color, scheme }: { size: number; color: string; scheme: 'light' | 'dark' }): string {
+export function bookStyles({ size, color, scheme, font = 'book' }: { size: number; color: string; scheme: 'light' | 'dark'; font?: BookFont }): string {
   return [
     `html { color-scheme: ${scheme}; color: ${color}; font-size: ${size}%; }`,
     'body { color: inherit; background: none; }',
     'a:any-link { color: inherit; text-decoration: underline; }',
     'p, li, blockquote, dd { line-height: 1.5; }',
     'img, svg, video { max-width: 100%; }',
+    ...(FONTS[font] ? [`body, body :not(pre, code, kbd, samp, pre *, code *, svg *, math *) { font-family: ${FONTS[font]} !important; }`] : []),
   ].join('\n');
 }

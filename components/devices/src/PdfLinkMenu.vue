@@ -2,7 +2,8 @@
 // A PDF opened from a device and a library's file (0251), at the end of the tools' bar: a link icon that says how it
 // stands by how it looks (linked; linked but not kept in step; not linked, a link to be made), in words on hovering,
 // and opens a popover (the window's, 0417) that says it in full with what may be done: Unlink, where linked; Copy marks
-// and Link, where it is the same file as the library's; or why marks may not be written there.
+// and Link, where it is the same file as the library's; or why marks may not be written there. Its item's page in the
+// Library first (1152), where the Library is in use.
 import type { FeatureWindow } from '@kuraa-writer/page-kit';
 import type { PdfLinkMatch, PdfLinkView } from './contract.js';
 import BarMenu from './BarMenu.vue';
@@ -17,8 +18,10 @@ const props = defineProps<{
   label: string;
   /** What is under way: nothing may be started meanwhile. */
   busy: 'link' | 'copy' | 'unlink' | null;
+  /** Whether its item has a page to show. */
+  page: boolean;
 }>();
-const emit = defineEmits<{ act: [what: 'link' | 'copy' | 'unlink'] }>();
+const emit = defineEmits<{ act: [what: 'link' | 'copy' | 'unlink']; item: [e: MouseEvent] }>();
 
 const source = () => props.link?.source.label ?? props.match?.sourceLabel ?? '';
 
@@ -61,10 +64,12 @@ const state = () => {
           <template v-else>{{ S.pdfLink.marks(link.marks.written, source()) }} · <span :title="link.at ? new Date(link.at).toLocaleString() : ''">{{ link.at ? S.pdfLink.inStep(when(link.at)) : S.pdfLink.notYet }}</span></template>
           <span v-if="link.notWritten.length" class="muted" :title="link.notWritten.join(' ')"> · {{ S.pdfLink.notWritten(link.notWritten.length) }}</span>
         </p>
+        <button v-if="page" type="button" role="menuitem" data-testid="device-pdf-item" @click="close(); emit('item', $event)">{{ S.pdfLink.item }}</button>
         <button type="button" role="menuitem" :disabled="!!busy" :title="S.pdfLink.unlinkTitle(source())" data-testid="device-pdf-unlink" @click="close(); emit('act', 'unlink')">{{ S.pdfLink.unlink }}</button>
       </template>
       <template v-else-if="match">
         <p class="devices-pdf-link-said" data-testid="device-pdf-link-menu">{{ S.pdfLink.same(match.title, source(), match.libraryName) }}<span v-if="match.mayWrite" class="muted"> · {{ match.mayWrite }}</span></p>
+        <button v-if="page" type="button" role="menuitem" data-testid="device-pdf-item" @click="close(); emit('item', $event)">{{ S.pdfLink.item }}</button>
         <template v-if="!match.mayWrite">
           <button type="button" role="menuitem" :disabled="!!busy" :title="S.pdfLink.copyTitle(source())" data-testid="device-pdf-copy" @click="close(); emit('act', 'copy')">{{ S.pdfLink.copyTo(source()) }}</button>
           <button type="button" role="menuitem" :disabled="!!busy" :title="S.pdfLink.linkTitle(label, source())" data-testid="device-pdf-link-it" @click="close(); emit('act', 'link')">{{ S.pdfLink.linkTo(source()) }}</button>

@@ -256,6 +256,14 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 
+  // Its item's page in the Library, and back (1152).
+  await icon.click();
+  await menu.getByTestId('device-pdf-item').click();
+  await expect(itemPage).toContainText(TITLE);
+  await expect(page.getByTestId('device-document')).toHaveCount(0);
+  await tablet.getByTestId(`devices-entry:${TITLE}`).locator('.devices-tree-row').click();
+  await expect(icon).toBeVisible();
+
   // Unlinked: what was written stays; the PDF then known as the library's file, to copy from or link again.
   await icon.click();
   await menu.getByTestId('device-pdf-unlink').click();

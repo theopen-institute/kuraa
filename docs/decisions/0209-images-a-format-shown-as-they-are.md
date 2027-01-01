@@ -5,7 +5,7 @@ area: formats
 # 0209 · Images: a format shown as they are, added to a folder, opened from a document
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0297](0297-any-file-dropped-on-the-file-list.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
+> Changed by [0297](0297-any-file-dropped-on-the-file-list.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
 <!-- /made -->
 
 **Status: built; files of any kind dropped since [0297](0297-any-file-dropped-on-the-file-list.md)** (stage 1: images shown and added; revised: added by a folder's **Add images…**, and put in a
@@ -109,7 +109,7 @@ bar). Without ⌥ the pane opens it, as before (0178). One rule for both: ⌥ pu
 - **Comments on a place in an image.** A PDF's passages have them since [0202](0202-highlights-and-comments-on-pdfs.md),
   through places its view names (`FilePlaces`, `FormatViewContext.offer`). An image's view names none: its places
   would be a point or a region, the shape devices' marks have (0181). A file's own versions in History are left with
-  0198's.
+  0198's. *Done in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) for pictures.*
 - **An image changed while shown** (written by another program, or pulled) is shown as it was until it is opened
   again, as 0198 has it for a PDF. The file list itself is told of changes with no document open since
   [0204](0204-a-change-feed-for-every-page.md)'s change feed, which the view could also listen to.

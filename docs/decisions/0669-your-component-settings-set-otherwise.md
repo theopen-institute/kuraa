@@ -5,7 +5,7 @@ area: components
 # 0669 · A component's settings for you set otherwise in a workspace or on this device
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1093](1093-a-change-to-your-settings-as-its-steps.md).
+> Changed by [1093](1093-a-change-to-your-settings-as-its-steps.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
 <!-- /made -->
 
 > Extends [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) and
@@ -74,5 +74,6 @@ nor the formatting bar's fading off on a phone alone.
   workspace, and this device's settings do not reach the host. *Known limit.*
 - Settings › You's own settings (your name, email, colour, theme…) set otherwise for a workspace: your email per
   workspace (one for work, one for yourself) is the case for it; not done here.
+  *Decided against in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).*
 - Settings set otherwise for a workspace this device does not hold are kept but not listed, as 0657's are.
   *Answered in the item itself.*

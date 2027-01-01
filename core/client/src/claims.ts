@@ -13,7 +13,8 @@ const nameOf = (p: Named) => p.name || S.claim.someone;
 /** What a claim is, as its notice says it. */
 export function claimWords(c: ClaimShown): string {
   if (c.claimant.id === c.owner.id) return S.claim.anew(nameOf(c.owner));
-  return c.reclaims ? S.claim.reclaims(nameOf(c.claimant), nameOf(c.owner)) : S.claim.contests(nameOf(c.claimant), nameOf(c.owner));
+  const made = c.reclaims ? S.claim.reclaims(nameOf(c.claimant), nameOf(c.owner)) : S.claim.contests(nameOf(c.claimant), nameOf(c.owner));
+  return c.handed ? `${made} ${S.claim.handed(nameOf(c.owner))}` : made;
 }
 
 /** Who has joined a claim, as its notice says it; `you`, this person, said as you; and your sealed spaces that wait for you. */

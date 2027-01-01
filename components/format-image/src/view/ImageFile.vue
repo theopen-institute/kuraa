@@ -4,12 +4,14 @@
 // or zoomed (− +, ⌘ or Ctrl with the wheel, a pinch; the keys − + 0 1 while it
 // has the focus; two fingers on a touch screen, 0345), on a checkerboard where it is see-through. Its size in pixels,
 // its kind and how large its file is, above it. Its fetch stopped if it is
-// closed first; a failure said, with Try again. An SVG is drawn as a picture
+// closed first; a failure said, with Try again. Areas of it are its places (1152:
+// ./areas.ts), which comments are made on. An SVG is drawn as a picture
 // (an <img>): nothing in it runs.
-import { computed, h as make, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, type FunctionalComponent } from 'vue';
+import { computed, h as make, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch, type FunctionalComponent } from 'vue';
 import { PinchGesture } from '@use-gesture/vanilla';
 import { Scan, ZoomIn, ZoomOut, type IconNode } from 'lucide';
 import type { FormatViewContext } from '@kuraa-writer/format-kit';
+import { pictureAreas, styleOf } from './areas.js';
 import { bytesText, clampZoom, fitZoom, kindOf, MAX_ZOOM, MIN_ZOOM, stepZoom, zoomText } from './zoom.js';
 
 /** What it says. */
@@ -49,6 +51,8 @@ const box = ref({ width: 0, height: 0 });
 let stop: AbortController | null = null;
 
 const scroller = useTemplateRef<HTMLElement>('scroller');
+const picture = useTemplateRef<HTMLElement>('picture');
+const areas = pictureAreas(() => picture.value, () => scroller.value);
 
 /** Whether it has a size of its own to zoom from. */
 const sized = computed(() => !!natural.value && natural.value.width > 0 && natural.value.height > 0);
@@ -66,6 +70,9 @@ const drawn = computed(() =>
     ? { width: `${natural.value!.width * zoom.value}px`, height: `${natural.value!.height * zoom.value}px` }
     : { width: '100%', height: '100%' },
 );
+
+// Drawn at another size: what is chosen in it is somewhere else on the screen.
+watch(drawn, () => void nextTick(areas.moved));
 
 async function load() {
   stop?.abort();
@@ -92,6 +99,8 @@ function forget() {
 function drew(e: Event) {
   const img = e.target as HTMLImageElement;
   natural.value = { width: img.naturalWidth, height: img.naturalHeight };
+  // Its places, once it is drawn: of a picture with a size of its own, which its areas are parts of.
+  if (sized.value) void nextTick(() => props.ctx.offer?.(areas.places));
 }
 
 /**
@@ -129,7 +138,8 @@ function wheel(e: WheelEvent) {
 
 function key(e: KeyboardEvent) {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === '+' || e.key === '=') step(1);
+  if (e.key === 'Escape' && areas.chosen.value) areas.choose(null);
+  else if (e.key === '+' || e.key === '=') step(1);
   else if (e.key === '-' || e.key === '_') step(-1);
   else if (e.key === '0') zoomTo(null);
   else if (e.key === '1') zoomTo(1);
@@ -186,17 +196,34 @@ onBeforeUnmount(() => {
     <p v-else-if="undrawable" class="format-image-failed" role="alert" data-testid="image-file-undrawable">{{ S.undrawable }}</p>
     <!-- The pane scrolls an image larger than it; one smaller is in its middle. -->
     <div ref="scroller" class="format-image-pane" :class="{ 'format-image-fitted': chosen === null }" tabindex="0" :aria-label="ctx.name" data-testid="image-file-pane" @wheel="wheel" @keydown="key">
-      <img
+      <div
         v-if="url && !undrawable"
-        :src="url"
-        :alt="ctx.name"
+        ref="picture"
+        :class="['format-image-picture', { 'format-image-unsized': natural && !sized }]"
         :style="natural ? drawn : { visibility: 'hidden' }"
-        :class="{ 'format-image-unsized': natural && !sized }"
-        draggable="false"
-        data-testid="image-file-img"
-        @load="drew"
-        @error="undrawable = true"
+        @pointerdown="areas.down"
+        @pointermove="areas.move"
+        @pointerup="areas.up"
+        @pointercancel="areas.up"
+        @click="areas.click"
       >
+        <img :src="url" :alt="ctx.name" draggable="false" data-testid="image-file-img" @load="drew" @error="undrawable = true">
+        <template v-for="[layer, list] in areas.marks.value" :key="layer">
+          <button
+            v-for="m in list"
+            :key="m.id"
+            type="button"
+            :class="['format-image-mark', { 'format-image-spot': !m.area.w && !m.area.h }]"
+            :style="{ ...styleOf(m.area), '--mark': m.color }"
+            :title="m.title"
+            :aria-label="m.title"
+            data-testid="image-file-mark"
+            @pointerdown.stop
+            @click.stop="areas.clicked(layer, m)"
+          />
+        </template>
+        <span v-if="areas.chosen.value" :class="['format-image-chosen', { 'format-image-spot': !areas.chosen.value.w && !areas.chosen.value.h }]" :style="styleOf(areas.chosen.value)" data-testid="image-file-chosen" />
+      </div>
     </div>
   </div>
 </template>

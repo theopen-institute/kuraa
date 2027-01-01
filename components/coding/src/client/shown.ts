@@ -80,6 +80,8 @@ interface Group {
 
 export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNullable<ClientKind['shown']>> {
   const places = ctx.places;
+  // A picture (1152) has no passages to code.
+  if (places.areas) return;
   const codes = h.codes;
   const me = () => ctx.status().me;
   let held: Held[] = [];

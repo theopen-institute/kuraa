@@ -6,7 +6,7 @@ changes: [0190]
 # 0232 · The sidebar's views under the files' name
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0276](0276-the-sidebars-views-as-peers.md), [0429](0429-yours-beside-the-workspaces.md) and [0568](0568-one-line-one-menu-one-button.md).
+> Changed by [0276](0276-the-sidebars-views-as-peers.md), [0429](0429-yours-beside-the-workspaces.md), [0568](0568-one-line-one-menu-one-button.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
 <!-- /made -->
 
 *Since [0429](0429-yours-beside-the-workspaces.md):* the bar's menu lists the workspace's views alone; the Library and Devices, the person's, are in the header's menu beside the workspaces.
@@ -51,4 +51,5 @@ as every other one does. `workspaceMenu(at, more?)` keeps its `more` for a layou
 
 ## What is not decided here
 
-Whether the menu should show each view's icon and keys. (Whether ‹ should go: it went, 0276.)
+Whether the menu should show each view's icon and keys. (Whether ‹ should go: it went, 0276.) *Decided against in
+[1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).*

@@ -68,6 +68,8 @@ export const S = {
   /** On an item's row in the list, where it has one kept at its library. */
   pdf: 'PDF',
   saveFile: 'Save…',
+  openFileIn: 'Open in…',
+  openFileInTitle: 'Open a copy in another app',
   /** A PDF on a device linked to a library's (0251). */
   pdfLink: {
     sendTo: (device: string) => `Send to ${device}`,

@@ -51,6 +51,24 @@ describe('the forks a workspace knows of (1070)', () => {
     expect(forksToTell(fourth, [], await other.id.forksKnown()).map((f) => f.fork)).not.toContain(fourth);
   });
 
+  it('are told handed back, once, by someone in both (1152)', async () => {
+    const [ada, bo] = [someone('Ada'), someone('Bo')];
+    const adas = await found(ada);
+    const bos = (await letIn(adas, bo))!;
+    await meet(adas, bos);
+    const fork = await forked(await another(bos, 'Bo’s second'));
+    await bos.id.tellForks(await fork.id.forksKnown());
+    const adaAgain = someone('Ada again').id;
+    await fork.id.sayHanded(adaAgain);
+    expect((await fork.id.forksKnown()).map((f) => f.handed)).toEqual([adaAgain]);
+    expect(await bos.id.tellForks(await fork.id.forksKnown())).toBe(1);
+    expect(await bos.id.tellForks(await fork.id.forksKnown())).toBe(0);
+    await meet(bos, adas);
+    expect((await adas.id.forksKnown()).map((f) => f.handed)).toEqual([adaAgain]);
+    // One not handed back takes nothing away.
+    expect(await adas.id.tellForks([{ fork: await wsOf(fork), from: await wsOf(adas), by: bo.id, at: 5 }])).toBe(0);
+  });
+
   it('counts one its maker said as they left, and takes no word of someone taken out', async () => {
     const [ada, bo] = [someone('Ada'), someone('Bo')];
     const adas = await found(ada);

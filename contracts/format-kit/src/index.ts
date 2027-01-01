@@ -401,6 +401,48 @@ export interface FilePlaces {
    * @since kuraa.format 4.11
    */
   menuItems?(): FileMenuItem[];
+  /**
+   * The areas of a picture (1152), where the file is one: its places are these, and its `text` is empty. A mark of one is
+   * clicked, and found on the screen, as a passage's is (`onMarkClick`, `markRect`).
+   * @since kuraa.format 4.20
+   */
+  areas?: FileAreas;
+}
+
+/**
+ * An area of a picture (1152), in parts of its width and height (0 to 1) from its top left; a spot, where it has no width
+ * and no height. @since kuraa.format 4.20
+ */
+export interface FileArea {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** An area marked over a picture: its id (its layer's to give), and how it looks. @since kuraa.format 4.20 */
+export interface AreaMark {
+  id: string;
+  area: FileArea;
+  /** #rrggbb. */
+  color: string;
+  /** Said when the pointer rests on it. */
+  title?: string;
+}
+
+/** What a picture's view does with areas of it (`FilePlaces.areas`, 1152). @since kuraa.format 4.20 */
+export interface FileAreas {
+  /**
+   * Be told of the area the person chooses, and where it is on the screen (again as it moves there); null: none now. One
+   * can be chosen only while something listens. Returns how to stop.
+   */
+  onChoose(fn: (area: FileArea | null, rect: DOMRect | null) => void): () => void;
+  /** Choose an area; null: none. */
+  choose(area: FileArea | null): void;
+  /** Mark areas: all of one layer's at once (a feature's id), in place of what it marked before. */
+  mark(layer: string, marks: AreaMark[]): void;
+  /** Bring one into view. */
+  reveal(area: FileArea): void;
 }
 
 /**

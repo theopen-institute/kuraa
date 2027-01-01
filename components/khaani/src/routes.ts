@@ -152,7 +152,8 @@ export const WRITTEN_FROM = defineRoute({
   method: 'GET',
   path: 'written',
   query: z.object({ path: z.string('path: a document of the workspace') }),
-  reply: z.object({ folder: z.string().nullable(), favorite: z.boolean().optional(), unkinded: z.boolean().optional(), written: z.array(z.object({ path: z.string(), title: z.string(), kind: Kind })) }),
+  /** `library`: the one the project's reading responses read from (0600), where it names one. */
+  reply: z.object({ folder: z.string().nullable(), favorite: z.boolean().optional(), unkinded: z.boolean().optional(), library: z.object({ source: z.string(), id: z.string(), name: z.string() }).nullable().optional(), written: z.array(z.object({ path: z.string(), title: z.string(), kind: Kind })) }),
 });
 
 /** A project's code set (step 2: its codes are those under it in the workspace's codebook), or taken away (null). */

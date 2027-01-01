@@ -5,6 +5,10 @@ changes: [0061]
 ---
 # 0847 · A folder called by its workspace's name
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-16); built.** Seeing `shared-workspace`, `shared-workspace-2` and
 `shared-workspace-3` in their Kuraa Workspaces folder, holding *App Testing*, *Notes* and *Past Papers*: *"why are
 these workspaces getting called "shared-workspace", "shared-workspace-2" … and then staying like that? It's highly
@@ -49,3 +53,4 @@ changes only its capitals or its stops moves nothing.
 
 - Whether the id a workspace is joined under (`shared-workspace`), which stays on the list and in the page's
   addresses, should be its name too. Not seen by most people, and changing it would change every link to it.
+  *Decided against in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).*

@@ -160,6 +160,9 @@ export interface YourServerAccounts {
 export interface ComponentSet {
   on: boolean;
   fixed: boolean;
+  /** One that is not part of Kuraa (1152): what it is called, and the git repository it was added from. */
+  label?: string;
+  git?: { url: string; branch?: string; folder?: string };
 }
 
 /** What a server sets for its people (0699), as its owner and admins see it. */

@@ -338,16 +338,18 @@ export class HostApi {
   /** How a workspace file would be opened in this computer's own app (0301): in its app, or its folder shown (one that would run). */
   openFileHow(path: string) { return this.call(OPENING.how, { query: { path } }); }
   /** Open a workspace file in this computer's own app for its kind, or show it in its folder (0301). */
-  openFile(path: string) { return this.call(OPENING.open, { query: { path } }); }
+  openFile(path: string, copy?: string) { return this.call(OPENING.open, { query: copy ? { copy } : { path } }); }
+  /** A file that is not the workspace's (1152: a PDF of a library) kept as a copy on this computer: what the calls about opening one take as `copy`. */
+  copyToOpen(name: string, data: Blob | Uint8Array<ArrayBuffer>) { return this.call(OPENING.copy, { query: { name }, body: data as Blob }).then((r) => r.copy); }
   /**
    * Open in… (0527): how it would be opened, and the apps on this computer that open it, the default first; `chooser`
    * where the system shows its own instead (Windows), `others` where the other apps installed can be listed.
    */
-  openWithApps(path: string) { return this.call(OPENING.how, { query: { path, apps: '1' } }); }
+  openWithApps(path: string, copy?: string) { return this.call(OPENING.how, { query: { ...(copy ? { copy } : { path }), apps: '1' } }); }
   /** Every app installed on this computer (1131: Other app…). */
-  allApps(path: string) { return this.call(OPENING.how, { query: { path, apps: 'all' } }).then((r) => r.apps ?? []); }
+  allApps(path: string, copy?: string) { return this.call(OPENING.how, { query: { ...(copy ? { copy } : { path }), apps: 'all' } }).then((r) => r.apps ?? []); }
   /** The file opened in one of those apps (its id), or `chooser`, the system's own Open with dialog (0527). */
-  openFileWith(path: string, app: string) { return this.call(OPENING.open, { query: { path, app } }); }
+  openFileWith(path: string, app: string, copy?: string) { return this.call(OPENING.open, { query: { ...(copy ? { copy } : { path }), app } }); }
   /** A text open here written to its file now, before the file is handed to another app (0527). */
   async writeOpen(path: string) { await this.call(OPENING.writeOpen, { query: { path } }); }
   /** A file or folder dragged out of the page into another app (0469): where it is on this computer, its open texts written first. */

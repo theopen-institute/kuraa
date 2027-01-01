@@ -112,7 +112,7 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
     await page.getByTestId('pdf-comments-open').click();
     const resolved = page.getByTestId('pdf-comments-resolved');
     await resolved.locator('summary').click();
-    await resolved.getByTestId(`pdf-comments-row:${c.id}`).locator('button').click();
+    await resolved.getByTestId(`pdf-comments-row:${c.id}`).locator('.annotations-quote').click();
     await expect(thread).toContainText('2019, she says.');
     await thread.getByTestId('inline-resolve').click();
     await expect(resolved).toHaveCount(0);

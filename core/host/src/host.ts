@@ -1722,9 +1722,15 @@ export class Host implements HostPorts, HostServed {
   /**
    * The open texts at a path (each under it, for a folder) written to their files now, rather than in a moment: for a
    * copy taken from the disk (0469, a file dragged out of the page). One that cannot be written is copied as it was.
-   * '' the whole workspace's (0768: its folder shown in the Finder).
+   * '' the whole workspace's (0768: its folder shown in the Finder). Files a format's service has open too (1152: a Word
+   * file in LibreOffice); with `close`, those let go of, for a program that may change them: refused where one could not
+   * be written, as the two would then have different text.
    */
-  async writeOpen(path: string): Promise<void> {
+  async writeOpen(path: string, o: { close?: boolean } = {}): Promise<void> {
+    await this.formatServices.handOver(path, { close: !!o.close }).catch((e: Error) => {
+      if (o.close) throw new HttpError(409, `What was changed in it here could not be saved first: ${e.message}`);
+      this.log(`could not write ${path || 'the open files'} before it was dragged out: ${e.message}`);
+    });
     await this.serial(async (turn) => {
       for (const rec of path ? [...this.desk.records.ofPath(path), ...this.desk.records.under(path)] : [...this.desk.records.values()]) {
         await this.flushNow(turn, rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));

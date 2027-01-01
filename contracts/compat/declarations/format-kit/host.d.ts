@@ -82,6 +82,16 @@ interface FormatServiceContext {
 /** A format service opened for one workspace. */
 interface FormatServiceSession {
     routes: FormatRoute[];
+    /**
+     * A file is about to be used by another program (1152: opened in another app, dragged out, shown in the Finder; every
+     * file under a folder; '' the whole workspace's): what was changed in it here is written to it first, and with `close`
+     * it is let go of here too, as the other program may change it, whoever has it open told. Nothing for a file it does
+     * not have open. Rejects, in words for people, where what was changed could not be written: it is then still open here.
+     * @since kuraa.format 4.20
+     */
+    handOver?(path: string, o: {
+        close: boolean;
+    }): Promise<void>;
     close?(): void | Promise<void>;
 }
 /** A request to one of a format service's routes: /api/formats/<type>/<path>. */

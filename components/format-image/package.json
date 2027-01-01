@@ -15,7 +15,7 @@
       "formats": ["image"]
     },
     "requires": {
-      "kuraa.format": "4.0"
+      "kuraa.format": "4.20"
     },
     "uses": {
       "shown.view": "1.3"

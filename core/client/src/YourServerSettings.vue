@@ -62,6 +62,8 @@ const giveKept = ref(false);
 const forPeople = shallowRef<YourServerForPeople | null>(null);
 /** The components for you this app has, to set: those switched on their own (not with another's). */
 const personComponents = shallowRef<FeatureStatus[]>([]);
+/** Those of them that are not part of Kuraa (1152): what each is called and the repository it is from, told its people's apps, which may not have it. */
+const addedHere = shallowRef<Record<string, Pick<ComponentSet, 'label' | 'git'>>>({});
 /** Each component as set in the form: as they choose (''), on or off at first, or always. */
 type SetMode = '' | 'on' | 'off' | 'always-on' | 'always-off';
 const setModes = ref<Record<string, SetMode>>({});
@@ -81,10 +83,11 @@ function fillForPeople(f: YourServerForPeople) {
   limitGb.value = f.limits.bytes === null ? '' : String(Math.round((f.limits.bytes / 1e9) * 100) / 100);
   peopleReports.value = f.reports === true;
 }
+const from = (c: ComponentSet | undefined): Pick<ComponentSet, 'label' | 'git'> => ({ ...(c?.label ? { label: c.label } : {}), ...(c?.git ? { git: c.git } : {}) });
 /** The form as the server would keep it, or why not. */
 const forPeopleChange = computed((): Pick<YourServerForPeople, 'components' | 'limits' | 'reports'> | string => {
   const components: Record<string, ComponentSet> = {};
-  for (const [id, m] of Object.entries(setModes.value)) if (m) components[id] = { on: m === 'on' || m === 'always-on', fixed: m.startsWith('always') };
+  for (const [id, m] of Object.entries(setModes.value)) if (m) components[id] = { on: m === 'on' || m === 'always-on', fixed: m.startsWith('always'), ...(addedHere.value[id] ?? from(forPeople.value?.components[id])) };
   const n = limitWorkspaces.value.trim();
   const gb = limitGb.value.trim();
   if (n && !/^\d+$/.test(n)) return T.limitNotNumber;
@@ -94,7 +97,9 @@ const forPeopleChange = computed((): Pick<YourServerForPeople, 'components' | 'l
 const forPeopleDirty = computed(() => {
   const c = forPeopleChange.value;
   const f = forPeople.value;
-  return typeof c !== 'string' && !!f && JSON.stringify(c) !== JSON.stringify({ components: f.components, limits: f.limits, ...(f.reports !== undefined ? { reports: f.reports } : {}) });
+  // How each is set; not where it is from, which a server before 1152 does not keep.
+  const set = (of: Record<string, ComponentSet>) => Object.entries(of).map(([id, { on, fixed }]) => [id, on, fixed]);
+  return typeof c !== 'string' && !!f && JSON.stringify({ ...c, components: set(c.components) }) !== JSON.stringify({ components: set(f.components), limits: f.limits, ...(f.reports !== undefined ? { reports: f.reports } : {}) });
 });
 /** Saved as it is changed (0947), after any save before it; nothing where it changes nothing or cannot be kept. */
 function saveForPeople() {
@@ -202,6 +207,10 @@ onMounted(async () => {
     const f = s.web ? await props.hub.servers.yourServerForPeople(props.server.key).catch(() => null) : null;
     if (f) {
       personComponents.value = ((await props.hub.thisDevice.scopedFeatures().catch(() => null)) ?? []).filter((x) => x.scope === 'person' && !x.listedWith).sort((a, b) => a.label.localeCompare(b.label));
+      addedHere.value = Object.fromEntries(((await props.hub.hostSettings.settings().catch(() => null))?.components ?? []).flatMap((c) => c.id ? [[c.id, {
+        label: c.label,
+        ...(c.source?.kind === 'git' ? { git: { url: c.source.url, branch: c.source.branch, ...(c.source.folder ? { folder: c.source.folder } : {}) } } : {}),
+      }]] : []));
       fillForPeople(f);
     }
   } catch (e) {

@@ -6,7 +6,7 @@ changes: [0609]
 # 0843 · A Khaani project's codes arranged safely, a merge asked first and undone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
+> Changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-16); built.** It changes the Codes page of
@@ -86,7 +86,8 @@ Two kinds of change, told apart everywhere on the page:
 
 - **Code groups** (ATLAS.ti's, MAXQDA's code sets): codes bundled without a hierarchy, one code in several. Here a
   bundle is a parent code, which a concept map can explain; groups beside the tree would need a place in the codebook
-  (SKOS's `Collection`).
+  (SKOS's `Collection`). *Decided against in
+  [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).*
 - **An order of one's own** among codes under the same parent: they are in order of their names, as NVivo keeps them;
   a drop beside a code puts it under the same parent, not at that place. *Decided against in [1149](1149-ten-more-open-questions-bibliographies-and-back.md).*
 

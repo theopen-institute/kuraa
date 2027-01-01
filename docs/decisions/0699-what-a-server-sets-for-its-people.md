@@ -5,7 +5,7 @@ area: servers
 # 0699 · What a server sets for the people whose identities it keeps
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0947](0947-a-servers-settings-saved-as-changed.md), [0950](0950-who-uses-a-server-from-a-browser.md) and [0952](0952-accounts-by-who-and-new-accounts.md).
+> Changed by [0947](0947-a-servers-settings-saved-as-changed.md), [0950](0950-who-uses-a-server-from-a-browser.md), [0952](0952-accounts-by-who-and-new-accounts.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
 <!-- /made -->
 
 > The third step of [0697](0697-a-server-keeps-its-accounts-workspaces.md)'s *Where this leads*. Builds on
@@ -79,4 +79,5 @@ switches are as you left them.
 - **Device components** (a device's, 0417 §10): set per computer, not per person; not set by a server. *Decided against: set per computer, not per person.*
 - **Servers paired for them** and a help link in Kuraa: 0697's fourth item.
 - **A component a server sets that their Kuraa does not have**: said nowhere; it could be offered for them to add.
+  *Done in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).*
 - **Limits per person**, not the same for all; and a limit on what is given (0698), not only what they hand it.

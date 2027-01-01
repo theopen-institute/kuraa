@@ -291,8 +291,8 @@ for (const [kind, make] of kinds) {
     });
 
     // git takes such a pack; libgit2, which went round for good taking it in, its memory growing, refuses it.
-    it.skipIf(kind !== 'libgit2')('refuses a thin pack that has a file it has too, as a change of one that is a change of it, and asks again (1149)', async () => {
-      // As a Kuraa before 1149 sends a change undone.
+    it.skipIf(kind !== 'libgit2')('refuses a thin pack that has a file it has too, as a change of one that is a change of it, and asks again (1150)', async () => {
+      // As a Kuraa before 1150 sends a change undone.
       const from = repo();
       commitFile(from, 'one.md', 'One, as it was.\n');
       const to = open(make, repo());
@@ -491,7 +491,7 @@ for (const [serverKind, server] of kinds) {
         expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
       });
 
-      it('sends no version they have again from a folder the first change left alone, so none is a change of itself (1149)', async () => {
+      it('sends no version they have again from a folder the first change left alone, so none is a change of itself (1150)', async () => {
         const a = repo();
         mkdirSync(join(a, 'book'));
         const long = (title: string) => `# ${title}\n${Array.from({ length: 30 }, (_, i) => `Line ${i} of it.`).join('\n')}\n`;

@@ -1,0 +1,90 @@
+Kuraa-Release: v0.39.10
+
+Fixes for a fault that could use up a computer's memory, and for words, comments and access that could be lost when people work apart. Many smaller additions.
+
+This version syncs with 0.39.0 to 0.39.9. Update all your devices, and your servers, if you can: some of the fixes below only work fully once every device has them.
+
+## Fixed
+
+**Opening and syncing**
+
+- Kuraa could use all the memory of a computer, each time it opened, after someone changed a document in a folder and changed it back (1151). Every earlier version can meet this.
+- Someone taken out of a workspace and invited back could be unable to open it, and so could anyone who joined after them (1148).
+- Someone who left a workspace and was let back in could be put out again when a device heard of their leaving late (1144).
+- Someone taken out of a workspace while their device was off is now told when they open Kuraa (1145).
+- Workspaces you asked for on a new device are still copied if the app is closed before they arrive (1140).
+- On an iPhone, "Cannot reach the host" and "Could not load the outputs" should no longer appear when you come back to Kuraa (1153).
+
+**Words and comments**
+
+- Other people's comments on a document could be lost when it was renamed, in a folder with chosen readers (1139). Comments lost this way before are not put back.
+- A reply made just as its document was renamed could be left behind (1142).
+- What you typed just before leaving a workspace now reaches the others (1140).
+- Two people typing at the same place no longer get each other's letters mixed together (1146).
+- Text could be there twice: after a laptop was closed while someone else typed, after clicking in a document others were writing in, or when two people had added to the same new document while apart (1136, 1138, 1141, 1142).
+- Columns, sorting and filters of a set changed on two devices while apart are merged, and the later choice is kept (1087).
+
+## New
+
+**Reading and commenting**
+
+- **Comment on a picture** (1152): click a spot, or drag over an area.
+- **Codes and comments on a passage in one card** (1150).
+- **Move a comment of yours** between the margin and the text (1152).
+- **Answer a PDF's comments from the Comments panel** (1152), and list them newest first (1155).
+- **Links to a PDF** still work after it is moved (1156).
+- **Saved web pages open as pages** (1155), from a workspace or from Zotero. Nothing in them runs.
+- **E-books** in a font and line width you choose, and in sepia (1152, 1154).
+
+**Writing**
+
+- **The formatting bar in a folder shown as one text** (1156). The word count and panels follow the document your cursor is in (1155).
+- **The page alone** also works in Source, and for an earlier version (1156).
+- **Merge with next** works on the last document before a folder (1155).
+- **Drag a picture out of the text** into another app, on a Mac (1150).
+- **TIFF pictures** can be added, with their hidden details removed (1147).
+- **A bibliography named in a document's header** is followed when either is moved (1149).
+- **Templates bring their pictures**, and New document makes the same kind of document as its folder's template (1143).
+
+**Finding and arranging**
+
+- **Search by picture or file** (1154): `shows:figures/map.png` finds the documents that show it.
+- **Icons are found by meaning** (1155).
+- **Names from files, newest first, and `.txt` as Markdown** are set for a workspace in Settings › Workspace (1154).
+- **Paste in a folder's menu**, for files copied in the Finder (1154).
+- **Statistics shows which files make the history large** (1147).
+
+**Diagrams and Khaani**
+
+- **Causal diagrams**: bend an arrow by dragging it, and select several variables at once (1137, 1143).
+- **Khaani maps**: move items by keys, drag categories, and drag an item to another map (1137, 1143, 1155).
+- **Words written each day** in a Khaani project, from its number of words (1149).
+
+**Components and servers**
+
+- **Updates of components you added** are in the notifications (1143). A component can be kept at a version (1155).
+- **`kuraa components`** adds, updates and removes components from the command line (1147).
+- **Components your server has on for you** are offered if your Kuraa lacks them (1152).
+- **A server's looking for updates** can be turned off (1147).
+
+**On the desktop**
+
+- **Documents in windows of their own** open again when Kuraa starts (1137).
+- **Word files, spreadsheets and presentations** open in Kuraa are saved and closed there before another app opens them (1152).
+
+## Changed
+
+- **A linked website's documents are read only** wherever they are opened (1152).
+- **Moving or renaming a document** no longer counts as a change in a set's Modified and Modified by (1154).
+- **The browser's Back** goes back in Settings before it leaves it (1149).
+- **A picture or file that has not arrived yet** is said to be on its way (1149, 1156).
+- **Scrivener documents with documents inside them** are imported as folders with text of their own, where that component is on (1137).
+- **Imports that would unpack to more than 2 GB or 100,000 files** are refused (1156).
+- **The first and closing screens** are in your language (1155).
+
+## Kuraa Notes
+
+- **Changes of yours that were not kept** are said at the foot of the list, with which note and when (1154).
+- **Licences** in the menu lists what Kuraa Notes is made with (1154).
+- Kuraa Notes could use up all the memory of a Mac or an iPhone after a note in a folder was changed and changed back elsewhere (1151).
+- Someone invited back to a workspace, and anyone who joined after them, can open it again (1148).

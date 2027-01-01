@@ -118,6 +118,34 @@ describe('documents’ runners, Running code’s (1000 M2)', () => {
     expect(t.ctx.notified).toEqual([{ text: 'Could not load the outputs of the code chunks.', kind: 'warn', document: true }]);
   });
 
+  it('asks for outputs not loaded again as the room connects again, and says it once (1153)', async () => {
+    const t = setup(ON, { 'a.Rmd': [done('a.Rmd', 'r1')] });
+    const { runs } = t.running;
+    let asked = 0;
+    let away = true;
+    t.running.runs = async (path) => {
+      asked++;
+      if (away) throw new Error('offline');
+      return runs(path);
+    };
+    const runner = t.service.runner(t.rooms.open('a.Rmd'));
+    runner.setChunks([chunk]);
+    await flush();
+    const again = async () => {
+      t.rooms.setStanding('a.Rmd', { connection: 'disconnected' });
+      t.rooms.setStanding('a.Rmd', { connection: 'connected' });
+      await flush();
+    };
+    await again();
+    expect([asked, t.ctx.notified.length]).toEqual([2, 1]);
+    away = false;
+    await again();
+    expect(runner.stands(4)?.last?.id).toBe('r1');
+    // Here now: not asked for again.
+    await again();
+    expect([asked, t.ctx.notified.length]).toEqual([3, 1]);
+  });
+
   it('lets every runner go as the part stops', async () => {
     const t = setup();
     const runner = t.service.runner(t.rooms.open('a.Rmd'));

@@ -66,8 +66,9 @@ export const DOCUMENT_ICON: FileIcon = {
  * 8: and `[doc:k7f3q2](doc:k7f3q2)`, which every Markdown reads as a link, its form kept (0182).
  * 9: and to a heading in it, `doc:k7f3q2#the-harbour` (0182).
  * 10: display math with its label, `$$` … `$$ {#eq-x}`, is a block of math with its attributes (0501).
+ * 11: it opens `.qmd` too, Quarto's documents, which are Pandoc's Markdown (1158).
  */
-export const PANDOC_VERSION = 10;
+export const PANDOC_VERSION = 11;
 
 /**
  * Its merge's own version (merge.ts), bumped where the merge changes and the schema does not (0428 §8): devices tell
@@ -94,8 +95,8 @@ export function createPandocType(ext?: PandocExtension): DocumentType {
     mergeVersion: (ext ? ext.version : PANDOC_VERSION) * 100 + PANDOC_MERGE_VERSION,
     label: ext?.label ?? 'Pandoc markdown',
     priority: ext?.priority ?? 0,
-    match: ext?.match ?? ((path) => /\.(md|markdown)$/i.test(path)),
-    extensions: ext?.extensions ?? (ext ? [] : ['.md', '.markdown']),
+    match: ext?.match ?? ((path) => /\.(md|markdown|qmd)$/i.test(path)),
+    extensions: ext?.extensions ?? (ext ? [] : ['.md', '.markdown', '.qmd']),
     // What New file makes; a type made from this one (R Markdown) is not.
     ...(ext ? {} : { defaultNew: true }),
     schema,

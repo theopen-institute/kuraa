@@ -33,7 +33,7 @@ import { emptiedDir, emptyDir } from '@kuraa-writer/run-kit/node';
 import type { Drawings } from './drawings.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { Contributed, ContributionPoint, Json } from '@kuraa-writer/feature-kit';
-import { formRead, isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY, type DocumentType } from '@kuraa-writer/kernel';
+import { formRead, isFormerLibraryChoice, notIncludedText, withIncludes, WORKSPACE_BIBLIOGRAPHY, type DocumentType } from '@kuraa-writer/kernel';
 import type { Runner } from './runner.js';
 import { extensionOf } from './run-environment.js';
 import type { Downloads } from './downloads.js';
@@ -285,7 +285,7 @@ export class Renders {
    * The drawings kept for the blocks of what is rendered, each with the name it has in scratch; and how many blocks of
    * a language drawn here have none (not drawn since they last changed: their text, the render says).
    */
-  private async blockDrawings(path: string, joined: CompiledBook | null): Promise<{ found: { drawing: RenderDrawing; from: string }[]; undrawn: number }> {
+  private async blockDrawings(path: string, joined: CompiledBook | null, whole: string | null): Promise<{ found: { drawing: RenderDrawing; from: string }[]; undrawn: number }> {
     const kept = this.o.drawings;
     if (!kept) return { found: [], undrawn: 0 };
     // Its blocks as its type reads them (a block of code in the language its format reads, 0428 §3: `semantics.code`),
@@ -294,7 +294,7 @@ export class Renders {
     const codeOf = type?.semantics?.code;
     if (!type || !codeOf) return { found: [], undrawn: 0 };
     // eslint-disable-next-line kuraa/read-not-absent -- render inputs and outputs only
-    const text = joined ? joined.text : await readFile(resolve(this.o.root, path), 'utf8').catch(() => null);
+    const text = joined ? joined.text : whole ?? (await readFile(resolve(this.o.root, path), 'utf8').catch(() => null));
     if (!text) return { found: [], undrawn: 0 };
     const blocks: { language: string; text: string }[] = [];
     type.parse(text).doc.descendants((node) => {
@@ -534,24 +534,43 @@ export class Renders {
    * that is what it holds, or where the type gives none of them; else the text converted, in scratch, in a file of the
    * renderer's own kind.
    */
-  private async asRead(path: string, input: string, scratch: string, renderer: Renderer): Promise<string> {
+  private async asRead(path: string, input: string, whole: string | null, scratch: string, renderer: Renderer): Promise<{ input: string; text?: string }> {
+    const asItIs = { input, ...(whole === null ? {} : { text: whole }) };
     const as = formRead(this.o.typeFor?.(path), renderer.reads);
-    if (!as) return input;
-    const text = await readFile(input, 'utf8');
+    if (!as) return asItIs;
+    const text = whole ?? (await readFile(input, 'utf8'));
     const converted = as(text);
-    if (converted === text) return input;
+    if (converted === text) return asItIs;
     const to = join(scratch, 'in', `${bookName(path)}${renderer.extensions[0] ?? ''}`);
     await mkdir(dirname(to), { recursive: true });
     // eslint-disable-next-line kuraa/write-whole -- the render's input, made afresh in its scratch folder, read once
     await writeFile(to, converted);
-    return to;
+    return { input: to };
+  }
+
+  /**
+   * A document's text with the documents it includes put in (1158), as they are now; null where it includes none. A
+   * string in `missing` says which are not there, or are not for everyone who may read it.
+   */
+  private async whole(path: string): Promise<{ text: string | null; missing: string }> {
+    // eslint-disable-next-line kuraa/read-not-absent -- render inputs and outputs only
+    const text = await readFile(resolve(this.o.root, path), 'utf8').catch(() => null);
+    if (text === null) return { text: null, missing: '' };
+    const whole = await withIncludes(path, text, {
+      typeOf: (p) => this.o.typeFor?.(p),
+      read: async (p) => {
+        await this.o.flush(p);
+        return (await this.o.read(path, p))?.toString('utf8') ?? null;
+      },
+    });
+    return { text: whole.text === text ? null : whole.text, missing: notIncludedText(whole.missing) };
   }
 
   /** The links in what is rendered, resolved (0182): a document's text as its file has it, or the book joined. */
-  private async renderLinks(path: string, joined: CompiledBook | null): Promise<RenderLinks> {
+  private async renderLinks(path: string, joined: CompiledBook | null, whole: string | null): Promise<RenderLinks> {
     if (!this.o.links) return {};
     // eslint-disable-next-line kuraa/read-not-absent -- render inputs and outputs only
-    const text = joined ? joined.text : await readFile(resolve(this.o.root, path), 'utf8').catch(() => null);
+    const text = joined ? joined.text : whole ?? (await readFile(resolve(this.o.root, path), 'utf8').catch(() => null));
     if (text === null || !text.includes('doc:')) return {};
     return this.o.links({ text, path: joined ? null : path, anchors: joined?.anchors ?? {} });
   }
@@ -577,6 +596,11 @@ export class Renders {
     }
     // The document as it is now: what is being typed reaches the file (and a commit) first.
     if (!joined) await this.o.flush(path);
+    const included = joined ? { text: null, missing: '' } : await this.whole(path);
+    if (included.missing) {
+      Object.assign(state, { state: 'failed', message: included.missing, finishedAt: new Date().toISOString(), progress: null });
+      return;
+    }
     const madeFrom = joined ? undefined : await this.o.madeFrom(path).catch((e: Error) => {
       this.o.log(`could not say what ${path} was rendered from: ${e.message}`);
       return undefined;
@@ -586,7 +610,7 @@ export class Renders {
     const scratch = await emptiedDir(inState(this.o.stateDir, 'run', 'render', hashing('sha1').update(path).digest('hex').slice(0, 12)));
     const progress = (m: string) => (state.progress = m);
     // Blocks drawn by block renderers (0196, step 12): their drawings kept here, put in scratch beside the document.
-    const drawings = await this.blockDrawings(path, joined).catch((e: Error) => {
+    const drawings = await this.blockDrawings(path, joined, included.text).catch((e: Error) => {
       this.o.log(`could not find the drawings of ${path}'s blocks: ${e.message}`);
       return { found: [], undrawn: 0 };
     });
@@ -610,7 +634,7 @@ export class Renders {
       return input;
     };
     // Links the components in use resolve (0182: a document by its id): to its section of a book, else its words alone.
-    const links = await this.renderLinks(path, joined).catch((e: Error) => {
+    const links = await this.renderLinks(path, joined, included.text).catch((e: Error) => {
       this.o.log(`could not resolve the links in ${path}: ${e.message}`);
       return {};
     });
@@ -628,7 +652,8 @@ export class Renders {
       let route = await this.route(path, format, input, asked.served);
       // A renderer that reads a form the document's type gives (0428 §4) is given it as that, where its type writes it
       // otherwise (the book joined is already what its joiner made it).
-      if ('alone' in route && !joined) input = await this.asRead(path, input, scratch, route.alone);
+      let text: { text?: string } = {};
+      if ('alone' in route && !joined) ({ input, ...text } = await this.asRead(path, input, included.text, scratch, route.alone));
       // Saving battery (0389): another device's first; where none makes it, here, as ever.
       let first: Awaited<ReturnType<RemoteRenders['render']>> | null = null;
       if ('remote' in route && route.here) {
@@ -679,7 +704,7 @@ export class Renders {
           ...(this.o.webAssembly ? { webAssembly: this.o.webAssembly } : {}),
           // A format's own points' contributions (0906: the callout kinds components add), as the host gathers them.
           contributions: (point) => this.o.formatContributions?.(point) ?? [],
-        }, { input, format, ...extra }));
+        }, { input, ...text, format, ...extra }));
       } else {
         const found = route.engine;
         tools = this.o.runner.renderTools(person && person.email ? person : null, progress);

@@ -10,7 +10,7 @@ import { hashing } from './base/crypto.js';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { unnameable, writeAtomic } from './base/files.js';
-import { WORKSPACE_BIBLIOGRAPHY, formRead, isFormerLibraryChoice } from '@kuraa-writer/kernel';
+import { WORKSPACE_BIBLIOGRAPHY, formRead, isFormerLibraryChoice, notIncludedText, withIncludes } from '@kuraa-writer/kernel';
 import type { HostPorts } from './host-ports.js';
 import { hashedPath, type Publication } from './peers/index.js';
 import { readOutput } from './renders.js';
@@ -104,12 +104,15 @@ async function renderOnce(host: PublishedHost, pub: Publication, path: string, t
   if (!input) return null;
   await mkdir(dirname(input), { recursive: true });
   await mkdir(scratch, { recursive: true });
+  const read = snapshotReader(host, pub);
+  // With the documents it includes put in (1158), as the snapshot has them; one that is not there is left out.
+  const written = text.toString('utf8');
+  const { text: source, missing } = await withIncludes(path, written, { typeOf: (p) => host.typeFor(p), read: async (p) => (await read(p))?.toString('utf8') ?? null });
+  if (missing.length) host.log(`publication ${pub.id}: ${notIncludedText(missing)}`);
   // In a form the renderer reads (0428 §4), where its type writes it otherwise.
-  const source = text.toString('utf8');
   const converted = formRead(host.typeFor(path), renderer.reads)?.(source) ?? source;
   // eslint-disable-next-line kuraa/write-whole -- the render's input, made afresh in its own folder, read once
-  await writeFile(input, converted === source ? text : converted);
-  const read = snapshotReader(host, pub);
+  await writeFile(input, converted === written ? text : converted);
   // The workspace's own bibliography (0195), as the snapshot has it.
   const refs = await read(WORKSPACE_BIBLIOGRAPHY);
   const bibliography: { bibliography?: string[] } = {};

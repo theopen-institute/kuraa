@@ -32,7 +32,8 @@ export const POINTS = Object.freeze({
   // kuraa.run.renderers 1.4: a comment's date, and whether its thread is resolved, sent (SentComment.date, .resolved) and
   // kept as a file is converted (ConvertedComment.replyTo, .resolved); a Word document's threads read and written
   // (readWordThreads, writeWordThreads).
-  'kuraa.run.renderers': '1.4', // contribution point
+  // kuraa.run.renderers 1.5: the document's text with what it includes put in, in place of its file's (RenderRequest.text, 1158).
+  'kuraa.run.renderers': '1.5', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

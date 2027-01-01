@@ -256,6 +256,29 @@ declare function interchangeOf(type: Pick<DocumentType, 'interchange' | 'toPando
     readonly [form: string]: (text: string) => string;
 };
 
+/** A document not put in: the file named, the document that names it, and whether it is that one, or one it is within. @since feature-kit 7.4 */
+interface NotIncluded {
+    file: string;
+    by: string;
+    loop?: true;
+}
+/**
+ * A document's text with those it includes put in, and those they include in turn: each without its header, as its
+ * lines are indented or quoted where it goes, and what it refers to (an image, a link) written from the document it is
+ * put in. One that cannot be read, or that would include itself, is left out, and named in `missing`. Changes nothing
+ * in the workspace.
+ * @since feature-kit 7.4
+ */
+declare function withIncludes(path: string, text: string, o: {
+    typeOf(path: string): Pick<DocumentType, 'references' | 'header'> | undefined;
+    read(path: string): Promise<string | null>;
+}): Promise<{
+    text: string;
+    missing: NotIncluded[];
+}>;
+/** What is said of documents not put in, each named as the one that includes it writes it. @since feature-kit 7.4 */
+declare const notIncludedText: (missing: readonly NotIncluded[]) => string;
+
 /** The images that can be added: those every browser shows, and SVG (only ever shown as an image). @since feature-kit 5.0 */
 type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
 /** Each image type's MIME type. @since feature-kit 5.0 */
@@ -357,5 +380,5 @@ declare function findQuote(text: string, quote: string, context?: {
     suffix?: string;
 }): FoundQuote | null;
 
-export { APP_FOLDER, DOCUMENT_ID, DOCUMENT_ID_FIELD, DOC_SCHEME, IMAGE_MIME, IMPORTED_FROM, KEEP_FILE, KURAA_FIELD_PREFIX, MAX_IMAGE_BYTES, UNLINKED, arranged, buildTree, byShownName, byView, chooseRows, chosenIn, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, draftNames, fieldIn, fieldNames, findQuote, folderName, formerFieldName, importOf, inAppFolder, inOrder, interchangeOf, isAppName, isAppPath, isImportPath, kuraaField, linkerFields, linkerOf, liveWords, newDocumentId, nudgeName, pathForTitle, placeName, proseWords, readable, readableOf, readableQuote, shownName, slugify, sniffImage, targetOf, untitledName, whose, wordChange, writingFields };
-export type { Child, ChooseMode, Folder, FolderTexts, FoundQuote, ImageType, Imported, Linker, OrderedFile, Orders };
+export { APP_FOLDER, DOCUMENT_ID, DOCUMENT_ID_FIELD, DOC_SCHEME, IMAGE_MIME, IMPORTED_FROM, KEEP_FILE, KURAA_FIELD_PREFIX, MAX_IMAGE_BYTES, UNLINKED, arranged, buildTree, byShownName, byView, chooseRows, chosenIn, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, draftNames, fieldIn, fieldNames, findQuote, folderName, formerFieldName, importOf, inAppFolder, inOrder, interchangeOf, isAppName, isAppPath, isImportPath, kuraaField, linkerFields, linkerOf, liveWords, newDocumentId, notIncludedText, nudgeName, pathForTitle, placeName, proseWords, readable, readableOf, readableQuote, shownName, slugify, sniffImage, targetOf, untitledName, whose, withIncludes, wordChange, writingFields };
+export type { Child, ChooseMode, Folder, FolderTexts, FoundQuote, ImageType, Imported, Linker, NotIncluded, OrderedFile, Orders };

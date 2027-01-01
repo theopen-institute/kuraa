@@ -444,6 +444,12 @@ export interface RenderRequest {
    * template, a cover: 0106), which a renderer reads as they are.
    */
   input: string;
+  /**
+   * The document's text in place of its file's, where the host has put the documents it includes into it (1158): what
+   * it refers to is still relative to `input`. A renderer that does not take it reads the file, the includes as written.
+   * @since kuraa.run.renderers 1.5
+   */
+  text?: string;
   format: RenderFormat;
   /**
    * Folders on the host (inside the workspace) where what the document refers

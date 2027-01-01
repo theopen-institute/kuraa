@@ -72,7 +72,7 @@ function textReferences(source: string): Reference[] {
         const inc = includeOf(text.slice(start, end));
         if (inc) {
           const quote = /["']/.exec(text[start + inc.from]!)?.[0];
-          out.push({ kind: 'link', from: start + inc.from, to: start + inc.to, target: inc.file, write: (path) => (quote || /\s/.test(path) ? `${quote ?? '"'}${path}${quote ?? '"'}` : path) });
+          out.push({ kind: 'link', from: start + inc.from, to: start + inc.to, target: inc.file, included: { from: start, to: end }, write: (path) => (quote || /\s/.test(path) ? `${quote ?? '"'}${path}${quote ?? '"'}` : path) });
         }
       } else if (node.type === 'definition') {
         const m = DEFINITION.exec(text.slice(start, end));
@@ -93,6 +93,7 @@ function textReferences(source: string): Reference[] {
       from,
       to: lines.at(r.to),
       ...(r.column ? { column: r.column.map((end) => ({ ...end, at: lines.at(end.at) })) } : {}),
+      ...(r.included ? { included: { from: lines.at(r.included.from), to: lines.at(r.included.to) } } : {}),
       write: r.write ?? ((path: string) => markdownTarget(r.target, angled, path)),
     };
   });

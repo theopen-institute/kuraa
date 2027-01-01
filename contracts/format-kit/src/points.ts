@@ -50,7 +50,8 @@ export const POINTS = Object.freeze({
   // kuraa.format 4.21 (1156): whether work from other devices is still coming in (`WorkspaceFiles.arriving`).
   // kuraa.format 4.22 (1157): what someone rendering a document themselves gives its program (`DocumentHeader.byHand`), and what a header was
   // read as before, given back (`recall`).
-  'kuraa.format': '4.22', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
+  // kuraa.format 4.23 (1158): a reference whose target's text takes its place as the document is rendered (`Reference.included`).
+  'kuraa.format': '4.23', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
   // A block renderer: a drawing made of a code block's text (Mermaid's).
   // kuraa.block 1.2 (0475): what it needs fetched first (`needs`, given as `downloads`), and the block changed from its
   // drawing (`edit`).

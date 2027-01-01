@@ -847,7 +847,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       const libs = await libsHere();
       const id = body.id;
       const path = docPath(body.path);
-      if (!/\.(md|markdown)$/i.test(path)) throw routeError('bad-request', 'Only a Markdown document can be linked to a note.');
+      if (!/\.(md|markdown|qmd)$/i.test(path)) throw routeError('bad-request', 'Only a Markdown document can be linked to a note.');
       const md = textOf(path);
       if (!md) throw routeError('conflict', unreadable(path));
       const who = kept(person);
@@ -887,7 +887,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       if (!l.library.addNote) throw routeError('conflict', `${l.source.label} cannot be given notes here.`);
       if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key can’t add notes to ${l.info.name}. Give it write access in ${l.source.label}, then add it again in Settings.`);
       const path = docPath(body.file);
-      if (!/\.(md|markdown)$/i.test(path)) throw routeError('bad-request', 'A note is made from a Markdown document.');
+      if (!/\.(md|markdown|qmd)$/i.test(path)) throw routeError('bad-request', 'A note is made from a Markdown document.');
       const text = await ctx.read(path);
       if (text === null) throw routeError('not-found', `${path} is not there.`);
       const md = textOf(path);

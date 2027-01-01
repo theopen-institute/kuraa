@@ -247,7 +247,7 @@ function openPdf(it: ReferenceListItem, e: MouseEvent) {
 /** The item whose page, or whose file, is shown, marked in the list; the Markdown document open, kept as the last one (0179). */
 const follow = () => {
   const opened = props.nav.selected();
-  if (opened && /\.(md|markdown)$/i.test(opened)) lastDocument.value = opened;
+  if (opened && /\.(md|markdown|qmd)$/i.test(opened)) lastDocument.value = opened;
   const page = props.ctx.window.shownPage();
   const arg = page?.arg as { id?: string; item?: string } | null | undefined;
   selected.value = (page?.page === 'item' ? arg?.id : page?.page === 'file' ? arg?.item : null) || null;

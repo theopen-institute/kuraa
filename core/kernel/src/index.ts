@@ -21,6 +21,7 @@ export type { ChunkOutput, ChunkRef, DocumentRuns, MadeFrom, RunBasis, RunInfo, 
 export { formRead, interchangeOf, runsCode } from './semantics.js';
 import type { SourceMap } from './sourcemap.js';
 import type { Reference } from './references.js';
+export { notIncludedText, withIncludes, type NotIncluded } from './included.js';
 import type { CleanedImage } from './images.js';
 
 export interface ParsedDocument {

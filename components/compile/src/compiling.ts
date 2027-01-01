@@ -5,7 +5,7 @@
 // their titles, their words: 0123), the folders' orders, and each document as
 // it is now (its open room's text, else its file).
 import { orderedFolder, parseOrder, type CompiledFolder, type WorkspaceContext, type Json } from '@kuraa-writer/host-kit';
-import { interchangeOf, proseWords } from '@kuraa-writer/feature-kit/workspace';
+import { interchangeOf, notIncludedText, proseWords, withIncludes } from '@kuraa-writer/feature-kit/workspace';
 import { detailsOfText } from '@kuraa-writer/details/contract';
 import { inTemplates, TEMPLATES_FOLDERS } from '@kuraa-writer/templates/contract';
 import { bookItems, joinBook, type BookItem, type BookPart, type CompileEntry } from './book.js';
@@ -233,7 +233,10 @@ export async function compileFolder(ctx: WorkspaceContext, folder: string, reque
     const read = texts.has(i.path) ? texts.get(i.path)! : await textOf(ctx, i.path);
     if (read === null) return `${i.path} could not be read.`;
     // Joined as Pandoc's Markdown, as its type writes it (0428 §4: its `interchange`).
-    const text = interchangeOf(ctx.typeOf(i.path)).pandoc?.(read) ?? read;
+    // The documents it includes put in first (1158).
+    const whole = await withIncludes(i.path, read, { typeOf: (p) => ctx.typeOf(p), read: (p) => textOf(ctx, p) });
+    if (whole.missing.length) return notIncludedText(whole.missing);
+    const text = interchangeOf(ctx.typeOf(i.path)).pandoc?.(whole.text) ?? whole.text;
     const anchor = `kuraa-document-${Object.keys(anchors).length + 1}`;
     anchors[i.path] = anchor;
     if (isFront(i)) {

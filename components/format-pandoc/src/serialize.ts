@@ -1,6 +1,7 @@
 import type { Mark, Node as PMNode } from 'prosemirror-model';
 import { matches, type ParsedDocument } from '@kuraa-writer/format-kit';
 import { writeGrid } from './grid.js';
+import { includeIn } from './includes.js';
 import { escapeListMarker, orderedMarker } from './listMarkers.js';
 
 /** In a table, or not: a pipe table's cell is one line (`true`); a grid table's may have several. */
@@ -58,9 +59,13 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
     }
     const a = node.attrs;
     switch (node.type.name) {
-      case 'paragraph':
+      case 'paragraph': {
+        // A document included (1157), as it is: a backslash in it, and Quarto would not know it. Not where its name has what would be read as markup.
+        const include = includeIn(node);
+        if (include && !/[\\`*[\]$^~&@|]|(?:^|\W)_.*_(?:\W|$)/.test(include.file)) return node.textContent;
         // Spaces before its first word have no markdown form: four of them, or a tab, made it a block of code (0136).
         return escapeLineStarts(inlinesToMd(node, false).replace(/^[ \t]+/, ''));
+      }
       case 'heading': {
         // Headings are one line: hard breaks become spaces.
         const content = inlinesToMd(node, false, true)
@@ -535,6 +540,8 @@ export function escapeText(text: string, inTable: InTable): string {
     // What Pandoc would read as a citation: @ after anything but a letter or digit, before a key.
     .replace(/(^|[^\p{L}\p{N}_])@(?=[\p{L}\p{N}_{])/gu, '$1\\@')
     .replace(/&(?=#?\w+;)/g, '\\&')
+    // One of Quarto's shortcodes in the text (`{{< pagebreak >}}`) is one still (1157), where nothing in it is markup.
+    .replace(/\{\{\\<( [^\\`*[\]<$^~_@&|\n]* >\}\})/g, '{{<$1')
     // Two trailing spaces before a newline would become a hard break.
     .replace(/ +\n/g, '\n');
   if (inTable) s = s.replace(/\|/g, '\\|');

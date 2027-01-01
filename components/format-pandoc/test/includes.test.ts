@@ -1,0 +1,41 @@
+// A document included in another (1157): written as it is, followed as the document moves, and shown as a box naming it.
+import { movedBy, rewriteReferences } from '@kuraa-writer/kernel';
+import { EditorState, TextSelection } from 'prosemirror-state';
+import type { DecorationSet } from 'prosemirror-view';
+import { describe, expect, it } from 'vitest';
+import { includePlugin } from '../src/editor/includes.js';
+import { includeOf } from '../src/includes.js';
+import { pandocMarkdown as md, pandocReferences } from '../src/index.js';
+
+/** A document typed, not read: nothing of its text kept as it was. */
+const typed = (...lines: string[]) => md.serialize(md.schema.node('doc', null, lines.map((l) => md.schema.node('paragraph', null, [md.schema.text(l)]))));
+
+describe('a document included in another', () => {
+  it('is read by its file’s name, in quotes or not; nothing else is', () => {
+    expect(includeOf('{{< include _methods.qmd >}}')?.file).toBe('_methods.qmd');
+    expect(includeOf('{{< include "my file.qmd" >}}')?.file).toBe('my file.qmd');
+    for (const not of ['{{< video a.mp4 >}}', 'See {{< include a.qmd >}}', '{{<include a.qmd>}}', '{{< include a.qmd b.qmd >}}']) expect(includeOf(not)).toBeNull();
+  });
+
+  it('is written without a backslash, as another shortcode in the text is; what would be markup is not let be', () => {
+    expect(typed('{{< include _methods.qmd >}}', '{{< include "parts/my file.qmd" >}}', 'Then {{< pagebreak >}} on.')).toBe('{{< include _methods.qmd >}}\n\n{{< include "parts/my file.qmd" >}}\n\nThen {{< pagebreak >}} on.\n');
+    // Read again, the same words.
+    for (const line of ['{{< include _a_.qmd >}}', '{{< include a*b*.qmd >}}', 'A {{< b *c* >}} <d>']) expect(md.parse(typed(line)).doc.textContent).toBe(line);
+  });
+
+  it('follows the document it names, in a list too, its quotes kept or given', () => {
+    const text = 'One.\n\n{{< include _methods.qmd >}}\n\n- a\n\n  {{< include \'sub/b c.qmd\' >}}\n\n```\n{{< include _methods.qmd >}}\n```\n';
+    const moved = (to: string) => rewriteReferences(text, pandocReferences(text), 'ch/a.qmd', 'ch/a.qmd', movedBy([['ch/_methods.qmd', to], ['ch/sub/b c.qmd', 'b.qmd']]));
+    expect(moved('parts/methods.qmd')).toBe(text.replace('_methods.qmd', '../parts/methods.qmd').replace('sub/b c.qmd', '../b.qmd'));
+    expect(moved('ch/my methods.qmd')).toContain('{{< include "my methods.qmd" >}}');
+  });
+
+  it('is a box naming it, and its line as written while the cursor is in it', () => {
+    const { doc } = md.parse('One.\n\n{{< include _methods.qmd >}}\n');
+    const plugin = includePlugin({ readOnly: false, path: 'a.qmd', ui: {} as never });
+    const state = EditorState.create({ doc, plugins: [plugin] });
+    const shown = (s: EditorState) => (plugin.props.decorations!.call(plugin, s) as DecorationSet).find().length;
+    expect(shown(state)).toBe(4);
+    expect(shown(state.apply(state.tr.setSelection(TextSelection.atEnd(doc))))).toBe(1);
+  });
+});

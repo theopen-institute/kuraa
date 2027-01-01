@@ -6,7 +6,7 @@ changes: [0136, 0248, 0285, 0321, 0804]
 # 0968 · The git program runs nothing a repository names, and a site's token goes to that site alone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0973](0973-the-rest-of-the-audit-closed.md), [1104](1104-small-open-items-the-host.md), [1109](1109-ten-more-open-questions-answered.md) and [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
+> Changed by [0973](0973-the-rest-of-the-audit-closed.md), [1104](1104-small-open-items-the-host.md), [1109](1109-ten-more-open-questions-answered.md), [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) and [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).
 <!-- /made -->
 
 > Changes what the git program beside libgit2 takes from a repository's settings ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md),
@@ -104,6 +104,6 @@ start with a planted program on a PATH holding `.`, on a Mac; Git for Windows's 
 - A push to the host's `/git` (the owner's alone, with the host's access code) checks the files out in place
   (`receive.denyCurrentBranch=updateInstead`), with the repository's filters (`filter.<driver>.smudge`). *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*
 - A repository's `url.<x>.insteadOf` still rewrites a backup's address, for both gits: nothing it can rewrite to runs a
-  program now, and the token goes only to its site, but the backup may go elsewhere than the address shown.
+  program now, and the token goes only to its site, but the backup may go elsewhere than the address shown. *Done in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md): where it goes is shown.*
 - `git commit-tree` has not signed by `commit.gpgSign` since git 2.9 (2016), so a host with the git program has never
   signed its commits by the person's git settings, though 0248 and the wiki say it does. *Settled by [1104](1104-small-open-items-the-host.md): the wiki says so no longer; whether it should sign is above.*

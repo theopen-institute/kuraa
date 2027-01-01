@@ -40,7 +40,7 @@ open and its person's comments on it, still brings it back.)
 ## Not decided
 
 - A comment committed on one device while the document is deleted on another is on no document once the two are merged: it
-  stays, shown greyed in the file list as before, for anyone to delete.
+  stays, shown greyed in the file list as before, for anyone to delete. *Known limit.*
 - A document deleted in the file browser leaves what was beside it where it was
-  ([0800](0800-a-move-made-in-the-file-browser.md)), as Kuraa cannot always tell a deletion there from a rename.
+  ([0800](0800-a-move-made-in-the-file-browser.md)), as Kuraa cannot always tell a deletion there from a rename. *Known limit.*
 - A document moved to another workspace leaves others' own files that may not go with it, theirs.

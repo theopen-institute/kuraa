@@ -791,6 +791,12 @@ export class PeerNode {
     return this.transport.hints.seen[key] ?? null;
   }
 
+  /** When a device not connected since was last found on, with no connection got through to it (ms since 1970, 1157); null where it was not. */
+  notReached(key: string): number | null {
+    const at = this.transport.notReached.get(key);
+    return at && at > (this.lastSeen(key) ?? 0) ? at : null;
+  }
+
   /** When a device last held this device's latest work (ms since 1970, 0551), if ever (kept between runs). */
   lastSynced(key: string): number | null {
     return this.transport.hints.synced[key] ?? null;

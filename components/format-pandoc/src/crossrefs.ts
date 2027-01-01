@@ -1,8 +1,10 @@
 // What a document numbers, and what refers to it, as Quarto has them (0501): a figure, table, equation, section or
-// theorem-like block labelled `{#fig-harbour}`, `{#tbl-…}`, `{#eq-…}`, `{#sec-…}`, `{#thm-…}`, and referred to as a
+// theorem-like block labelled `{#fig-harbour}`, `{#tbl-…}`, `{#eq-…}`, `{#sec-…}`, `{#thm-…}`, a block of code
+// ```{#lst-query .sql lst-cap="…"} (1157), and referred to as a
 // citation of its label, `@fig-harbour`, shown as "Figure 2". The file keeps Quarto's syntax; Kuraa's renders number
 // them as the editor does (render-pandoc's crossrefs.ts, on Pandoc's tree, keeps its own copy of the kinds).
 import type { Node as PMNode } from 'prosemirror-model';
+import { parse as parseYaml } from 'yaml';
 import { attrValue, parseAttrs } from './attributes.js';
 
 /** The kinds a label's prefix names, as Quarto names them, and what each is called before its number. */
@@ -10,6 +12,7 @@ export const CROSSREF_KINDS: Readonly<Record<string, string>> = Object.freeze({
   fig: 'Figure',
   tbl: 'Table',
   eq: 'Equation',
+  lst: 'Listing',
   sec: 'Section',
   thm: 'Theorem',
   lem: 'Lemma',
@@ -19,6 +22,9 @@ export const CROSSREF_KINDS: Readonly<Record<string, string>> = Object.freeze({
   def: 'Definition',
   exm: 'Example',
   exr: 'Exercise',
+  sol: 'Solution',
+  rem: 'Remark',
+  alg: 'Algorithm',
   // A glossary's term (0499), referred to by its words: `@gls-entropy` reads "entropy".
   gls: 'Glossary',
 });
@@ -35,11 +41,54 @@ export function crossrefKind(id: string): string | null {
   return m && Object.prototype.hasOwnProperty.call(CROSSREF_KINDS, m[1]!) ? m[1]! : null;
 }
 
+/** What a header's `crossref:` calls what is numbered (Quarto's options, 1157). */
+export interface CrossrefWords {
+  /** A kind before its number in a caption: `fig-title`, "Fig." */
+  title(kind: string): string;
+  /** A kind before its number in a reference: `fig-prefix`, "fig."; empty: the number alone. */
+  prefix(kind: string): string;
+  /** Between a caption's number and its words: `title-delim`. */
+  delim: string;
+}
+
+/** The words a header's `crossref:` says, each kind's own name where it says none. */
+export function crossrefWords(options: unknown): CrossrefWords {
+  const o = options && typeof options === 'object' ? (options as Record<string, unknown>) : {};
+  const word = (key: string, otherwise: string) => (typeof o[key] === 'string' ? (o[key] as string) : otherwise);
+  return {
+    title: (kind) => word(`${kind}-title`, CROSSREF_KINDS[kind]!),
+    prefix: (kind) => word(`${kind}-prefix`, CROSSREF_KINDS[kind]!),
+    delim: word('title-delim', ':'),
+  };
+}
+
+const PLAIN = crossrefWords(null);
+/** The header's text last read, and the words it gave: read again only as it changes. */
+let last: { header: string; words: CrossrefWords } = { header: '', words: PLAIN };
+
+/** What a document calls what it numbers, by its header. */
+export function crossrefWordsOf(doc: PMNode): CrossrefWords {
+  const header = doc.firstChild?.type.name === 'front_matter' ? doc.firstChild.textContent : '';
+  if (!header.includes('crossref')) return PLAIN;
+  if (header !== last.header) {
+    let meta: unknown = null;
+    try {
+      meta = parseYaml(header);
+    } catch {
+      // A header being typed.
+    }
+    last = { header, words: crossrefWords((meta as { crossref?: unknown } | null)?.crossref) };
+  }
+  return last.words;
+}
+
 /** One thing numbered: its label, kind, number as shown (`2`, `2.1`, `1a`), caption where it has one, and place. */
 export interface Crossref {
   id: string;
   kind: string;
   number: string;
+  /** What a reference to it says before its number: its kind, or the header's word for it. */
+  prefix: string;
   /** Its caption's text, where it has one (a figure's description, a table's caption, a section's title). */
   caption: string;
   pos: number;
@@ -64,6 +113,9 @@ function labelOf(attrs: unknown): string {
 /** A heading's attributes, `-` read as what it is short for: `.unnumbered`. */
 const headingAttrs = (attrs: unknown) => String(attrs ?? '').replace(/([{\s])-(?=[\s}])/, '$1.unnumbered');
 
+/** The kinds whose div's last paragraph is its caption. */
+export const CAPTIONED: ReadonlySet<string> = new Set(['fig', 'tbl', 'lst']);
+
 const read = new WeakMap<PMNode, Map<string, Crossref>>();
 
 /**
@@ -83,10 +135,12 @@ export function crossrefsOf(doc: PMNode): Map<string, Crossref> {
     return n;
   };
   const sections: number[] = [];
+  const words = crossrefWordsOf(doc);
   /** The figure panel being read, and how many of its figures are lettered so far. */
   let panel: { number: string; end: number; letters: number } | null = null;
-  const add = (id: string, c: Omit<Crossref, 'id' | 'kind'>) => {
-    if (!out.has(id)) out.set(id, { id, kind: crossrefKind(id)!, ...c });
+  const add = (id: string, c: Omit<Crossref, 'id' | 'kind' | 'prefix'>) => {
+    const kind = crossrefKind(id)!;
+    if (!out.has(id)) out.set(id, { id, kind, prefix: words.prefix(kind), ...c });
   };
   doc.descendants((node, pos) => {
     if (panel && pos >= panel.end) panel = null;
@@ -123,6 +177,12 @@ export function crossrefsOf(doc: PMNode): Map<string, Crossref> {
       if (id && crossrefKind(id) === 'eq') add(id, { number: String(next('eq')), caption: '', pos });
       return false;
     }
+    if (name === 'code_block') {
+      const info = String(node.attrs.info ?? '');
+      const id = info.startsWith('{') ? labelOf(info) : '';
+      if (id && crossrefKind(id) === 'lst') add(id, { number: String(next('lst')), caption: attrValue(info, 'lst-cap') ?? '', pos });
+      return false;
+    }
     if (name === 'fenced_div') {
       // A glossary's terms (0499), each referred to by its label, `@gls-entropy`.
       if (parseAttrs(String(node.attrs.attrs ?? '')).classes.includes('glossary')) {
@@ -136,9 +196,9 @@ export function crossrefsOf(doc: PMNode): Map<string, Crossref> {
       const id = labelOf(node.attrs.attrs);
       const kind = id ? crossrefKind(id) : null;
       if (!id || !kind || kind === 'sec' || kind === 'eq') return true;
-      // A div's caption is its last paragraph, as Quarto reads a figure's or table's div; a theorem's, its name (0498).
+      // A div's caption is its last paragraph, as Quarto reads a figure's, a table's or a listing's div; a theorem's, its name (0498).
       const last = node.lastChild;
-      const caption = (kind === 'fig' || kind === 'tbl') ? (last?.type.name === 'paragraph' ? last.textContent : '') : theoremName(node);
+      const caption = CAPTIONED.has(kind) ? (last?.type.name === 'paragraph' ? last.textContent : '') : theoremName(node);
       const number = String(next(kind));
       add(id, { number, caption, pos });
       if (kind === 'fig' && !panel) panel = { number, end: pos + node.nodeSize, letters: 0 };
@@ -171,5 +231,5 @@ export function crossrefDescription(c: Crossref): string {
 /** What a reference to a label says, "Figure 2", "Figure 1 (a)"; the number alone where it is suppressed (`-@fig-a`). What has no number says itself: a glossary's term, a section's title (1117). */
 export function crossrefText(c: Crossref, bare = false): string {
   if (!c.number) return c.caption;
-  return bare ? crossrefNumber(c) : `${CROSSREF_KINDS[c.kind]} ${crossrefNumber(c)}`;
+  return bare || !c.prefix ? crossrefNumber(c) : `${c.prefix} ${crossrefNumber(c)}`;
 }

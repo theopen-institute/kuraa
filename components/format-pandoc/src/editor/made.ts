@@ -9,7 +9,7 @@ import { TextSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { parseAttrs } from '../attributes.js';
 import { readCitation } from '../citations.js';
-import { CROSSREF_KINDS, crossrefKind, crossrefsOf } from '../crossrefs.js';
+import { crossrefKind, crossrefsOf, crossrefWordsOf } from '../crossrefs.js';
 import { MADE_TITLES, divKind, madeKind, type MadeKind } from '../divs.js';
 import { classesOf } from '../looks.js';
 import { bibliographyOf, describeEntry, type Bibliography } from './citations.js';
@@ -62,8 +62,9 @@ export function citedKeys(doc: PMNode): string[] {
 export function madeEntries(doc: PMNode, kind: MadeKind, bib?: Bibliography): MadeEntry[] {
   if (kind === 'toc') return headings(doc);
   if (kind === 'lof' || kind === 'lot') {
+    const words = crossrefWordsOf(doc);
     const want = kind === 'lof' ? 'fig' : 'tbl';
-    return [...crossrefsOf(doc).values()].filter((r) => r.kind === want && !r.sub).map((r) => ({ text: `${CROSSREF_KINDS[r.kind]} ${r.number}${r.caption ? `: ${r.caption}` : ''}`, level: 1, pos: r.pos }));
+    return [...crossrefsOf(doc).values()].filter((r) => r.kind === want && !r.sub).map((r) => ({ text: `${words.title(r.kind)} ${r.number}${r.caption ? `${words.delim} ${r.caption}` : ''}`, level: 1, pos: r.pos }));
   }
   if (kind !== 'refs') return [];
   const keys = citedKeys(doc);

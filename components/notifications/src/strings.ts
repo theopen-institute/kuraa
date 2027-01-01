@@ -18,6 +18,8 @@ export const S = {
   earlier: 'Earlier',
   /** Under a document with many: the rest of what is about it, folded. */
   more: (n: number) => `${n} more`,
+  /** In the line over a document with many: the persons past the first two. */
+  others: (n: number) => `${n} others`,
   nothing: 'Nothing new',
   dismiss: 'Dismiss',
 };

@@ -6,7 +6,7 @@ changes: [0044, 0152, 0457, 0854, 0876]
 # 0930 · Fewer words everywhere: a budget for each place, plain words, and the rest behind (?) or said with the error
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1014](1014-a-line-earns-its-place.md) and [1108](1108-ten-open-questions-answered.md).
+> Changed by [1014](1014-a-line-earns-its-place.md), [1108](1108-ten-open-questions-answered.md) and [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-19): *"Kuraa's user-facing text is confusing and too verbose. Where possible, people
@@ -87,5 +87,5 @@ log lines and what a component's author reads when a manifest is refused.
 
 - The host's refusals of under a dozen words, and those it was not plain a page shows, were not gone through one by one.
 - The components have no (?) of their own (HelpTip is the core client's): what was cut from them was shortened or
-  dropped, not moved. A (?) in `feature-ui` would give them the place.
+  dropped, not moved. A (?) in `feature-ui` would give them the place. *Done in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).*
 - The wiki's running text still says *kept in step* where it describes syncing in its own words. *Done, with 1105.*

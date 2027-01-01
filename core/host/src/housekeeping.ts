@@ -27,6 +27,13 @@ export const LOOSE_MOST = 32 * 1024 * 1024;
 /** How much is packed at a time where Kuraa does it (looseBatches, 1088): about a second, of what no compression makes smaller. */
 export const BATCH = 16 * 1024 * 1024;
 
+/**
+ * What is gathered of too many packs in one go (1157): the smallest up to this, a second or a few of libgit2's thread,
+ * which every fetch waits for meanwhile. All but the largest at once took as long as the history is large, each time.
+ * The rest have their turn later, should there still be too many.
+ */
+export const GATHER_MOST = 64 * 1024 * 1024;
+
 export interface Gathering {
   /** The repository's objects folder (`.git/objects`). */
   objects: string;
@@ -38,6 +45,8 @@ export interface Gathering {
   write(ids: string[]): string | null;
   /** A pack's file whose index was lost indexed again, its index written beside it (0832): whether it was. */
   index?(packFile: string): boolean;
+  /** What packs gathered for being too many are together at the most, in bytes (GATHER_MOST). */
+  most?: number;
   /** Every pack gathered (but those kept), the largest too: where they hold the same objects again (0956). */
   all?: boolean;
 }
@@ -80,18 +89,45 @@ export function outweighsPacks(objects: string, loose: number): boolean {
 async function weighed(objects: string): Promise<{ id: string; size: number; at: number }[]> {
   const out: { id: string; size: number; at: number }[] = [];
   // eslint-disable-next-line kuraa/read-not-absent -- weighed as less: packed later
-  const list = (dir: string) => readdir(dir).catch(() => [] as string[]);
-  for (const dir of (await list(objects)).filter((d) => HEX2.test(d))) {
-    const files = (await list(join(objects, dir))).filter((f) => HEX38.test(f));
-    // eslint-disable-next-line kuraa/read-not-absent -- packed meanwhile, or weighed as less: packed later
-    out.push(...await Promise.all(files.map((f) => stat(join(objects, dir, f)).then((s) => ({ id: dir + f, size: s.size, at: s.mtimeMs }), () => ({ id: dir + f, size: 0, at: 0 })))));
-  }
+  for (const dir of (await readdir(objects).catch(() => [] as string[])).filter((d) => HEX2.test(d))) out.push(...await weighedIn(objects, dir));
   return out;
 }
 
-/** What the loose objects take up, in bytes: those that are packed for their weight (looseBatches). */
-export async function looseBytes(objects: string): Promise<number> {
-  return (await weighed(objects)).reduce((n, o) => n + (o.size > BATCH ? 0 : o.size), 0);
+/** The same, of one of the 256 folders they are in. */
+async function weighedIn(objects: string, dir: string): Promise<{ id: string; size: number; at: number }[]> {
+  // eslint-disable-next-line kuraa/read-not-absent -- weighed as less: packed later
+  const files = (await readdir(join(objects, dir)).catch(() => [] as string[])).filter((f) => HEX38.test(f));
+  // eslint-disable-next-line kuraa/read-not-absent -- packed meanwhile, or weighed as less: packed later
+  return Promise.all(files.map((f) => stat(join(objects, dir, f)).then((s) => ({ id: dir + f, size: s.size, at: s.mtimeMs }), () => ({ id: dir + f, size: 0, at: 0 }))));
+}
+
+/** The loose objects of one of the 256 folders, as last weighed: what they take up, and when the folder last changed then. */
+export type Weighed = Map<string, { at: number; bytes: number }>;
+/** A folder changed this lately may change again within the same tick of the disk's clock: weighed anew. */
+const SETTLED_MS = 2000;
+
+/**
+ * What the loose objects take up, in bytes: those that are packed for their weight (looseBatches). Asked each time
+ * housekeeping is, after every few commits and every fetch, so each folder is weighed again only where it changed since
+ * (1157): an object is never written over, and one come or gone changes its folder's time.
+ */
+export async function looseBytes(objects: string, before: Weighed = new Map()): Promise<number> {
+  let total = 0;
+  // eslint-disable-next-line kuraa/read-not-absent -- weighed as less: packed later
+  for (const dir of (await readdir(objects).catch(() => [] as string[])).filter((d) => HEX2.test(d))) {
+    // eslint-disable-next-line kuraa/read-not-absent -- gone meanwhile
+    const at = await stat(join(objects, dir)).then((s) => s.mtimeMs, () => null);
+    if (at === null) continue;
+    const known = before.get(dir);
+    if (known?.at === at) {
+      total += known.bytes;
+      continue;
+    }
+    const bytes = (await weighedIn(objects, dir)).reduce((n, o) => n + (o.size > BATCH ? 0 : o.size), 0);
+    if (Date.now() - at > SETTLED_MS) before.set(dir, { at, bytes });
+    total += bytes;
+  }
+  return total;
 }
 
 /**
@@ -165,6 +201,12 @@ function written(objects: string, name: string | null): Pack | null {
   return name ? (packsIn(objects).find((p) => p.name === name) ?? null) : null;
 }
 
+/** The smallest of these packs (smallest first), together no larger than `most`; two at least, and never the largest. */
+function smallest(packs: Pack[], most: number): Pack[] {
+  let bytes = 0;
+  return packs.slice(0, -1).filter((p, i) => (bytes += p.size) <= most || i < 2);
+}
+
 /** Every object in this folder, loose or in a pack its index lists, whether it can be read or not. */
 export function allIds(objects: string): string[] {
   return [...new Set([...looseIds(objects), ...packsIn(objects).flatMap((p) => indexIds(join(objects, 'pack', `${p.name}.idx`)))])];
@@ -172,7 +214,7 @@ export function allIds(objects: string): string[] {
 
 /**
  * Housekeeping where due: loose objects packed once there are more than `looseLimit` (about), and packs
- * gathered into one once there are more than `packLimit` (all but the largest, and those kept). Null where
+ * gathered into one once there are more than `packLimit` (the smallest, as `most` allows). Null where
  * nothing was due.
  */
 export function gather(o: Gathering): Gathered | null {
@@ -184,8 +226,9 @@ export function gather(o: Gathering): Gathered | null {
   const tooManyPacks = (packLimit > 0 && free.length > packLimit) || (!!o.all && free.length > 1);
   if (!tooManyLoose && !tooManyPacks) return null;
   const packDir = join(o.objects, 'pack');
-  // The packs to gather: all but the largest (and those kept), where there are too many; all of them where asked.
-  const gathered = tooManyPacks ? (o.all ? free : free.slice(0, -1)) : [];
+  // The packs to gather: the smallest, where there are too many, as many as GATHER_MOST allows (never the largest, nor
+  // those kept); all of them where asked.
+  const gathered = tooManyPacks ? (o.all ? free : smallest(free, o.most ?? GATHER_MOST)) : [];
   const fromPacks = new Map<string, string[]>(gathered.map((p) => [p.name, indexIds(join(packDir, `${p.name}.idx`))]));
   const loose = looseIds(o.objects);
   const ids = [...new Set([...loose, ...[...fromPacks.values()].flat()])];

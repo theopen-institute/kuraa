@@ -17,6 +17,8 @@ export const S = {
   removeAsk: (url: string) => `Remove the backup at ${url}?`,
   alsoDelete: (site: string) => `Also delete its repository on ${site}`,
   deleteNote: 'Your workspace here is not touched. GitHub keeps a deleted repository for 90 days.',
+  /** Its address rewritten by git's settings here (`insteadOf`): where it goes. */
+  goesTo: (url: string, to: string) => `Git’s settings here send ${url} to ${to} instead.`,
   removeAndDelete: 'Remove and delete',
   /** What git itself said about a sync that did not go through, folded away. */
   details: 'Details',

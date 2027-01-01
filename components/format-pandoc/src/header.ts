@@ -6,31 +6,12 @@
 // document after it stay as they were.
 import { Document, isMap, isScalar, parseDocument } from 'yaml';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
-import { formerFieldName, type DocumentHeader, type DocumentHeaderBlock, type DocumentHeaderFields, type HeaderField, type HeaderWords } from '@kuraa-writer/format-kit';
+import { bibliographyPaths, formerFieldName, type DocumentHeader, type DocumentHeaderBlock, type DocumentHeaderFields, type HeaderField, type HeaderWords } from '@kuraa-writer/format-kit';
 import { pandocTitle, withTitle } from './title.js';
-import { remembered } from './remembered.js';
+import { fieldsRead } from './fields.js';
 import { inMarkup, quoteFor, quotesFor } from './quotes.js';
 
 const HEADER = /^(\uFEFF?)---[ \t]*\r?\n([\s\S]*?)(\r?\n)(---|\.\.\.)([ \t]*)(?:\r?\n|$)/;
-
-/** A header's YAML read as fields, or null where it cannot be read as fields. */
-function fieldsOf(yaml: string): Record<string, unknown> | null {
-  try {
-    const doc = parseDocument(yaml);
-    if (doc.errors.length) return null;
-    if (doc.contents === null) return {};
-    if (!isMap(doc.contents)) return null;
-    const v = doc.toJS() as unknown;
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
-/**
- * The same, kept by the YAML read (0983): as a host starts, the files' list, the links, the details and the
- * workspace's index each read every document's header, and reading YAML is most of what that costs.
- */
-const fieldsRead = remembered(fieldsOf);
 
 /** A copy of what was read, for whoever asked: what is kept is never handed out, as a reader may change what it gets. */
 function copied<T>(v: T): T {
@@ -108,6 +89,10 @@ export function withHeaderBody(text: string, body: string): string {
 
 export const pandocHeader: DocumentHeaderFields = {
   read: readFields,
+  recall(text, fields) {
+    const m = HEADER.exec(text);
+    if (m) fieldsRead.take(m[2]!, fields);
+  },
   write: withHeaderFields,
   body: headerBody,
   withBody: withHeaderBody,
@@ -216,6 +201,8 @@ export const pandocHeaderWords: HeaderWords = {
   discardAsk: 'The header is not valid, so your changes can’t be saved. Discard them?',
   changedMeanwhile: 'Someone changed the header meanwhile. Saving changes only your fields.',
   overwriteAsk: 'Someone changed the header meanwhile. Save yours over theirs?',
+  byHand: 'Options for Pandoc',
+  byHandAbout: 'For when you render this document yourself. Run Pandoc in the document’s folder with these, and it finds the works you cite from your libraries.',
 };
 
 /** The block that holds a Pandoc header: its first block, `front_matter`. */
@@ -245,6 +232,9 @@ export function pandocHeaderBlock(schema: Schema): DocumentHeaderBlock {
   };
 }
 
+/** A word as a shell reads it back: quoted where it has more than plain characters. */
+const shellWord = (word: string) => (/^[\w./@%+:~-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`);
+
 /** A Pandoc type's whole header (`DocumentType.header`), for its schema, with its own fields after Pandoc's. */
 export function pandocHeaderOf(schema: Schema, extra: HeaderField[] = []): DocumentHeader {
   return {
@@ -255,5 +245,8 @@ export function pandocHeaderOf(schema: Schema, extra: HeaderField[] = []): Docum
     // Every document has a title: the sidebar shows it, and filenames are made from it.
     required: ['title'],
     words: pandocHeaderWords,
+    // The header's own files after the workspace's, as Kuraa's renders give them (a key both hold is the header's file's):
+    // named on the command line, a bibliography takes the place of the header's.
+    byHand: (fields, bibliography) => ['--citeproc', ...[bibliography, ...bibliographyPaths(fields)].map((p) => `--bibliography=${shellWord(p)}`)].join(' '),
   };
 }

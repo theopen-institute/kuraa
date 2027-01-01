@@ -6,6 +6,7 @@
 // fields), so a PDF says what the page and a Word file say:
 //
 //   a figure or a table  its caption begins "Figure 1:", "Table 2:"; a figure within a figure's div "(a)";
+//   a block of code      "Listing 1:" and its caption (`lst-cap`) over it (1157);
 //   an equation          its number at its right, as two columns (layout.ts makes them a flex row, a Typst grid, a
 //                        borderless Word table);
 //   a theorem and kin    "Theorem 1 (its name)." before its text, in bold, its text in italic where LaTeX's plain
@@ -35,6 +36,7 @@ export const KINDS: Readonly<Record<string, string>> = Object.freeze({
   fig: 'Figure',
   tbl: 'Table',
   eq: 'Equation',
+  lst: 'Listing',
   sec: 'Section',
   thm: 'Theorem',
   lem: 'Lemma',
@@ -44,9 +46,14 @@ export const KINDS: Readonly<Record<string, string>> = Object.freeze({
   def: 'Definition',
   exm: 'Example',
   exr: 'Exercise',
+  sol: 'Solution',
+  rem: 'Remark',
+  alg: 'Algorithm',
   gls: 'Glossary',
 });
-const THEOREMS = new Set(['thm', 'lem', 'cor', 'prp', 'cnj', 'def', 'exm', 'exr']);
+const THEOREMS = new Set(['thm', 'lem', 'cor', 'prp', 'cnj', 'def', 'exm', 'exr', 'sol', 'rem', 'alg']);
+/** Those whose div's last paragraph is its caption. */
+const CAPTIONED = new Set(['fig', 'tbl', 'lst']);
 /** Those set in italic, as LaTeX's plain theorem style sets them; a definition, example, exercise upright. */
 const ITALIC = new Set(['thm', 'lem', 'cor', 'prp', 'cnj']);
 
@@ -69,6 +76,8 @@ export interface CrossrefOptions {
   lot?: boolean;
   /** Counted within each chapter (the header's `crossref: chapters`: 1115). */
   byChapter?: boolean;
+  /** What the header's `crossref:` calls them (1157: `fig-title`, `fig-prefix`, `title-delim`), as the editor reads it. */
+  words?: unknown;
 }
 
 /** What was done, for the render's notes: references to labels the document has none of. */
@@ -134,14 +143,18 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
     counts.set(kind, n);
     return chapter ? `${chapter}.${n}` : String(n);
   };
+  const own = o.words && typeof o.words === 'object' ? (o.words as Record<string, unknown>) : {};
+  const word = (key: string, otherwise: string) => (typeof own[key] === 'string' ? (own[key] as string) : otherwise);
+  const title = (kind: string) => word(`${kind}-title`, KINDS[kind]!);
+  const delim = word('title-delim', ':');
   const sections: number[] = [];
   const add = (n: Numbered) => {
     if (!found.has(n.id)) found.set(n.id, n);
     return found.get(n.id)!;
   };
   const label = (n: Numbered, withColon: boolean): Inline[] => {
-    const said = n.sub ? `(${n.number.slice(-1)})` : `${KINDS[n.kind]} ${n.number}`;
-    return [{ t: 'Strong', c: words(withColon ? `${said}:` : said) }];
+    const said = n.sub ? `(${n.number.slice(-1)})` : `${title(n.kind)} ${n.number}`;
+    return [{ t: 'Strong', c: words(withColon ? `${said}${delim}` : said) }];
   };
 
   /** The blocks of a list of blocks, numbered, each perhaps made more than one; within a figure's div, `panel`. */
@@ -212,6 +225,15 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
           ]],
         }];
       }
+      case 'CodeBlock': {
+        const c = b.c as [Attr, string];
+        const id = c[0][0];
+        if (kindOf(id) !== 'lst') return [b];
+        const caption = words(c[0][2].find(([k]) => k === 'lst-cap')?.[1] ?? '');
+        const n = add({ id, kind: 'lst', number: next('lst'), sub: false, caption });
+        c[0] = ['', c[0][1], c[0][2].filter(([k]) => k !== 'lst-cap')];
+        return [{ t: 'Div', c: [[id, ['kuraa-listing'], []], [{ t: 'Para', c: [...label(n, caption.length > 0), ...(caption.length ? [{ t: 'Space' }, ...caption] : [])] }, b]] }];
+      }
       case 'Div': {
         const c = b.c as [Attr, Block[]];
         // A glossary's terms (0499): each given its label, to be referred to.
@@ -228,8 +250,8 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
         }
         const id = c[0][0];
         const kind = kindOf(id);
-        if (kind === 'fig' || kind === 'tbl') {
-          // A figure's or table's div: its last paragraph is its caption; a figure's figures, lettered.
+        if (kind && CAPTIONED.has(kind)) {
+          // A figure's, table's or listing's div: its last paragraph is its caption; a figure's figures, lettered.
           const number = next(kind);
           const inner = blocks(c[1], kind === 'fig' ? { number, letters: 0 } : panel);
           const last = inner.at(-1);
@@ -250,7 +272,7 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
             name = (inner[0].c as [number, Attr, Inline[]])[2];
             inner = inner.slice(1);
           }
-          const said: Inline[] = [{ t: 'Strong', c: [...words(`${KINDS[kind]} ${n.number}`), ...(name.length ? [{ t: 'Space' }, { t: 'Str', c: '(' }, ...name, { t: 'Str', c: ')' }] : []), { t: 'Str', c: '.' }] }];
+          const said: Inline[] = [{ t: 'Strong', c: [...words(`${title(kind)} ${n.number}`), ...(name.length ? [{ t: 'Space' }, { t: 'Str', c: '(' }, ...name, { t: 'Str', c: ')' }] : []), { t: 'Str', c: '.' }] }];
           n.caption = name;
           inner = blocks(inner, panel);
           if (ITALIC.has(kind)) inner = inner.map((x) => (x.t === 'Para' || x.t === 'Plain' ? { t: x.t, c: [{ t: 'Emph', c: x.c }] } : x));
@@ -298,10 +320,11 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
               out.push({ t: 'Strong', c: [{ t: 'Str', c: `?@${x.citationId}` }] });
             } else {
               const number = n.sub ? `${n.number.slice(0, -1)} (${n.number.slice(-1)})` : n.number;
+              const prefix = word(`${n.kind}-prefix`, KINDS[n.kind]!);
               // What has no number says itself: a glossary's term (0499), a section's title (1117).
               const text = !n.number
                 ? (JSON.parse(JSON.stringify(n.caption)) as Inline[]).filter((y) => y.t !== 'Note')
-                : words(x.citationMode.t === 'SuppressAuthor' ? number : `${KINDS[n.kind]} ${number}`);
+                : words(x.citationMode.t === 'SuppressAuthor' || !prefix ? number : `${prefix} ${number}`);
               // Typst refuses a link to a label it does not have, and the labels Pandoc gives it are not all there.
               out.push(o.format === 'pdf' ? { t: 'Span', c: [['', [], []], text] } : { t: 'Link', c: [['', [], []], text, [`#${n.id}`, '']] });
             }
@@ -343,7 +366,7 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
     return {
       t: 'BulletList',
       c: items.map((n) => {
-        const said = [...words(`${KINDS[kind]} ${n.number}:`), { t: 'Space' }, ...n.caption.filter((x) => x.t !== 'Note')];
+        const said = [...words(`${title(kind)} ${n.number}${delim}`), { t: 'Space' }, ...n.caption.filter((x) => x.t !== 'Note')];
         return [{ t: 'Plain', c: o.format === 'pdf' ? said : [{ t: 'Link', c: [['', [], []], said, [`#${n.id}`, '']] }] }];
       }),
     };

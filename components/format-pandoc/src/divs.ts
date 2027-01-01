@@ -12,7 +12,7 @@ export { CALLOUTS };
 export type CalloutType = string;
 
 /** The theorem-like kinds, by the prefix of their label, as Quarto has them. */
-export const THEOREM_KINDS = ['thm', 'lem', 'cor', 'prp', 'cnj', 'def', 'exm', 'exr'] as const;
+export const THEOREM_KINDS = ['thm', 'lem', 'cor', 'prp', 'cnj', 'def', 'exm', 'exr', 'sol', 'rem', 'alg'] as const;
 export type TheoremKind = (typeof THEOREM_KINDS)[number];
 
 /** What a div is, from its attributes: a callout, a theorem and its kin, a proof, an epigraph; null for any other. */
@@ -63,6 +63,9 @@ export const DIV_WORDS: Readonly<Record<string, { attrs: string } | { label: The
   definition: { label: 'def' },
   example: { label: 'exm' },
   exercise: { label: 'exr' },
+  solution: { label: 'sol' },
+  remark: { label: 'rem' },
+  algorithm: { label: 'alg' },
   proof: { attrs: 'proof' },
   epigraph: { attrs: 'epigraph' },
   // What the document makes (0499): its references, contents, lists and glossary where they are written.

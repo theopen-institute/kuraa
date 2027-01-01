@@ -3,8 +3,11 @@
 // index.ts; its part for the person's, person-part.ts). A device that synced is told by its person part to every page
 // (`{ type: 'changed' }`, PageContext.onMessage): what shows its marks asks again.
 import type { PageContext } from '@kuraa-writer/page-kit';
-import type { DeviceDocument, DevicePageEdit, DevicePages, DeviceService, DeviceView } from './contract.js';
-import { CAPTURES, DOCUMENT, EDIT, FOLDER_LINK, FOLDER_LINKS, FOLDER_UNLINK, LIBRARY, LIBRARY_FILE, LIBRARY_FOLDER, LIBRARY_MOVE, LIBRARY_RENAME, LIBRARY_RESTORE, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, PAIRED, SEND, TAKE } from './routes.js';
+import type { DeviceDocument, DeviceLibraryEntry, DevicePageEdit, DevicePages, DeviceService, DeviceView } from './contract.js';
+import { CAPTURES, DOCUMENT, EDIT, FILE_PART_BYTES, FOLDER_LINK, FOLDER_LINKS, FOLDER_UNLINK, LIBRARY, LIBRARY_FILE, LIBRARY_FOLDER, LIBRARY_MOVE, LIBRARY_RENAME, LIBRARY_RESTORE, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, PAIRED, SEND, TAKE } from './routes.js';
+
+/** What is said where a file sent in parts came to nothing. */
+const NOT_ADDED = 'The file was not added. Add it again.';
 
 /** Told when the person's settings kept with a credential change here (its settings panel): one set for the page. */
 const settingsListeners = new Set<() => void>();
@@ -50,7 +53,18 @@ export function deviceService(ctx: PageContext): DeviceService {
     restore: (device, ids) => ctx.route(LIBRARY_RESTORE, { body: { device, ids } }),
     move: (device, ids, parent) => ctx.route(LIBRARY_MOVE, { body: { device, ids, parent } }),
     rename: (device, id, name) => ctx.route(LIBRARY_RENAME, { body: { device, id, name } }),
-    addFile: (device, parent, name, file) => ctx.route(LIBRARY_FILE, { query: { device, parent, name }, body: file }),
+    addFile: async (device, parent, name, file) => {
+      const query = { device, parent, name };
+      const bytes = file instanceof Blob ? file : new Blob([file as Uint8Array<ArrayBuffer>]);
+      let added: DeviceLibraryEntry | null = null;
+      if (bytes.size <= FILE_PART_BYTES) added = await ctx.route(LIBRARY_FILE, { query, body: bytes });
+      else {
+        const upload = crypto.randomUUID();
+        for (let start = 0; start < bytes.size; start += FILE_PART_BYTES) added = await ctx.route(LIBRARY_FILE, { query: { ...query, upload, start, size: bytes.size }, body: bytes.slice(start, start + FILE_PART_BYTES) });
+      }
+      if (!added) throw new Error(NOT_ADDED);
+      return added;
+    },
     folderLinks: async () => (await ctx.route(FOLDER_LINKS)).links,
     linkFolder: (device, folder, path) => ctx.route(FOLDER_LINK, { body: { device, folder, path } }),
     unlinkFolder: async (path) => void (await ctx.route(FOLDER_UNLINK, { body: { path } })),

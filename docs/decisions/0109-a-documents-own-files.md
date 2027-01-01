@@ -6,7 +6,7 @@ changes: [0108]
 # 0109 · A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0960](0960-links-to-private-files.md), [1109](1109-ten-more-open-questions-answered.md) and [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
+> Changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0960](0960-links-to-private-files.md), [1109](1109-ten-more-open-questions-answered.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md) and [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).
 <!-- /made -->
 
 **Status: built** (the folder, its permissions and spaces, references written again on a rename or
@@ -129,7 +129,9 @@ The design was reviewed once more before it was built. What it found, and what w
 
 - **Including other documents** (Quarto's `{{< include _methods.qmd >}}`), and the other kinds of
   embedded file (PDF, data, video) with their own handling in the editor: later, each through
-  `references` and the folder.
+  `references` and the folder. *Partly built: a document
+  included, [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md), and a file of any kind kept with a document, [1111](1111-ten-more-open-questions-answered-again.md); left: a PDF, data or a
+  video shown in the text in a way of its own.*
 - **References in the header** (`bibliography: refs.bib`) and in code (`read.csv("data.csv")`) are not
   written again. *Done in [1149](1149-ten-more-open-questions-bibliographies-and-back.md) for the header's bibliography; a name in code is left as written.*
 - **Seeing a document's files** in the app: they are hidden, with nowhere yet to list or remove them

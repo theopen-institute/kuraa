@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-164 not decided and 293 left for later, in 253 records.
+155 not decided and 280 left for later, in 240 records.
 
-- [Writing in the editor](#writing-in-the-editor): 9
+- [Writing in the editor](#writing-in-the-editor): 8
 - [Formats and files](#formats-and-files): 18
-- [Reading and research](#reading-and-research): 65
-- [The window](#the-window): 52
+- [Reading and research](#reading-and-research): 61
+- [The window](#the-window): 46
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
 - [Running code](#running-code): 3
-- [Sync, history and backups](#sync-history-and-backups): 87
-- [Identity, keys and permissions](#identity-keys-and-permissions): 85
+- [Sync, history and backups](#sync-history-and-backups): 80
+- [Identity, keys and permissions](#identity-keys-and-permissions): 84
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 25
-- [Components and the core](#components-and-the-core): 41
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 33
+- [Components and the core](#components-and-the-core): 39
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 32
 - [How Kuraa is made](#how-kuraa-is-made): 27
 
 ## Writing in the editor
@@ -61,12 +61,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([4. Not done](0499-references-contents-and-glossary-where-written.md#4-not-done)):
 
 - No index: of terms with pages: a glossary lists meanings, not where words are used.
-
-### [0501](0501-numbered-figures-tables-and-equations.md) Numbered figures, tables and equations, and references to them
-
-*Later* ([Not done](0501-numbered-figures-tables-and-equations.md#not-done)):
-
-- Quarto's prefixes for other kinds (`lst-` listings, `sol-`, `rem-`), and its options (`crossref:` titles, `fig-prefix`).
 
 ### [1016](1016-the-ways-of-opening-one-list.md) The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed
 
@@ -190,7 +184,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Left for later](0195-the-workspaces-own-bibliography.md#left-for-later)):
 
-- Saying in Document settings, for someone who renders by hand, the flag that gives Pandoc the workspace's bibliography, or offering to name it in the header.
 - A bibliography of its own for a folder or a book, should one workspace hold several projects that must not share keys.
 
 ### [0202](0202-highlights-and-comments-on-pdfs.md) Highlights and comments on PDFs
@@ -309,10 +302,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Kuraa's own folder without the switch: Kuraa adds to its own folder with the switch off when it sends (0181); a drop there could too, through the device's `send`, but a drop anywhere is one rule for now.
 
-*Later* ([Later](0720-files-dropped-on-a-tablets-folder.md#later)):
-
-- Larger files: sent in parts, as Import sends a large file, were 64 MB too little.
-
 ### [0798](0798-codes-that-come-with-a-move.md) Codes that come with a move, and codes found elsewhere
 
 *Later* ([Later](0798-codes-that-come-with-a-move.md#later)):
@@ -372,8 +361,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](1120-others-comments-go-with-their-document.md#not-decided)):
 
-- A comment committed on one device while the document is deleted on another is on no document once the two are merged: it stays, shown greyed in the file list as before, for anyone to delete.
-- A document deleted in the file browser leaves what was beside it where it was (0800), as Kuraa cannot always tell a deletion there from a rename.
 - A document moved to another workspace leaves others' own files that may not go with it, theirs.
 
 ## The window
@@ -471,24 +458,12 @@ not listed. See the [index](README.md) for the records themselves.
 - A browser (a seat, a server's page): Chromium's `DownloadURL` drag takes a file from an address, but the host's file routes need its token in a header, which a download cannot send; and Safari and Firefox have…
 - Windows and Linux: WebView2 and WebKitGTK have drags of their own; each needs its own way in.
 
-### [0481](0481-a-list-number-takes-its-items-look.md) A list's number takes its item's look
-
-*Not decided* ([Not decided](0481-a-list-number-takes-its-items-look.md#not-decided)):
-
-- Exports: Pandoc's HTML, PDF and Word draw the number plain still.
-
 ### [0502](0502-links-to-settings-and-documents-by-id.md) Links to Settings, and to documents by their id
 
 *Later* ([Not now](0502-links-to-settings-and-documents-by-id.md#not-now)):
 
 - Open With in Finder or Explorer (a file outside any workspace opened by the app, its kinds declared to the system): a mechanism of its own, and a question of where such a file opens; not asked for yet.
 - Untried on the devices, as 0391's links were: the parsing and following are tested, the parts of Settings opened have been built and type-checked.
-
-### [0514](0514-the-windows-row.md) The window's row
-
-*Later* ([Left for later](0514-the-windows-row.md#left-for-later)):
-
-- The window's buttons drawn by the page on Windows and Linux, if they are wanted there too.
 
 ### [0527](0527-open-in-another-app.md) Open in another app
 
@@ -519,7 +494,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not done](0685-sections.md#not-done)):
 
-- Starting folded for everyone: the file has room for it when it is asked for.
 - Other surfaces drawing headings: a folder's view (corkboard, outline) draws a section as the folder it is, until one of them has a reason to draw headings.
 
 ### [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) The iPhone's keyboard, and its folders as the app starts
@@ -559,13 +533,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0930-fewer-words-everywhere.md#later)):
 
 - The host's refusals of under a dozen words, and those it was not plain a page shows, were not gone through one by one.
-- The components have no (?) of their own (HelpTip is the core client's): what was cut from them was shortened or dropped, not moved.
-
-### [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) A document's room asked for at once, and a first screen before the page's code has run
-
-*Later* ([Later](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md#later)):
-
-- A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the type kept with the tab would let the asking start with the page.
 
 ### [1023](1023-a-testers-reports-of-24-december.md) A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place
 
@@ -579,12 +546,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A set's last rows kept from one start of the app to the next.
 - What makes typing slow on an older iPhone: its log is needed.
-
-### [1093](1093-a-change-to-your-settings-as-its-steps.md) A change to your settings is what was changed, not the list it is in
-
-*Later* ([Later](1093-a-change-to-your-settings-as-its-steps.md#later)):
-
-- What the audit found that costs time and loses nothing: a look at every loose object each time housekeeping is asked for, and many packs gathered at once in a single call.
 
 ### [1111](1111-ten-more-open-questions-answered-again.md) Ten more open questions, on files, templates and reading
 
@@ -604,7 +565,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1114-notifications-shown-a-mark-its-list-and-one-bar.md#later)):
 
 - A part asking whether its kind is wanted before it works anything out (`ctx.notifications`), when one's work is heavy enough to be worth a point of the kit.
-- Several events about one document said as one line of words (Mateo and Ana commented), the words the raising component's; they are folded under their count meanwhile.
 - A component drawing its own row in the list.
 
 ### [1121](1121-nothing-moves-as-it-opens.md) Nothing moves as it opens: the margin's room, Settings, and what the window's buttons cover
@@ -619,11 +579,12 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A published link that ends on a date (6).
 
-### [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) Twenty more open questions: pictures commented on, and files opened elsewhere
+### [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md) Twenty more open questions: documents included, pictures coded, and devices not reached
 
-*Not decided* ([Not decided](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md#not-decided)):
+*Later* ([Later](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md#later)):
 
-- Coding a place in a picture, as comments have: a code's passages are listed by their words, and a place has none.
+- A render made by Kuraa leaves an include's line as it is: only Quarto puts the document's text there.
+- A place in a picture opened from the list of a code's passages: the picture opens, and the place is not brought into view.
 
 ## Rendering, export and publishing
 
@@ -680,12 +641,6 @@ not listed. See the [index](README.md) for the records themselves.
 - A run made on a device for another person (asked of another device, or a server's that runs for others) is shown as by the device's person, or by the server's name, no longer by the person who asked.
 
 ## Sync, history and backups
-
-### [0049](0049-joining-on-slow-networks.md) Joining keeps its connection, devices find each other again by events, and joining says how it is going
-
-*Later* ([Not done](0049-joining-on-slow-networks.md#not-done)):
-
-- Saying why a device is offline: in Devices (the last error, the kind of network), and keeping the desktop app's log in a file.
 
 ### [0053](0053-reaching-each-other.md) Devices reach each other through each other, over TCP to a server, and over one link per pair of computers; and say how they are connected
 
@@ -918,12 +873,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Why the laptop held the server back after letting it in, which needs the laptop's log of 19–20 Dec.
 - Whether a joining server, which has a public address, should announce the link's topic as well, so that members' devices dial it rather than it them.
 
-### [0968](0968-the-git-program-runs-nothing-a-repository-names.md) The git program runs nothing a repository names, and a site's token goes to that site alone
-
-*Later* ([Later](0968-the-git-program-runs-nothing-a-repository-names.md#later)):
-
-- A repository's `url.<x>.insteadOf` still rewrites a backup's address, for both gits: nothing it can rewrite to runs a program now, and the token goes only to its site, but the backup may go elsewhere than the address…
-
 ### [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers
 
 *Not decided* ([Not decided](0975-the-gate-and-commits-bound-to-their-workspace.md#not-decided)):
@@ -938,7 +887,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0985-a-lost-device-looked-for-in-a-moment.md#not-decided)):
 
-- A time limit on what the page asks of its host.
 - Whether libudx's watch of the interfaces says anything on iOS; step 2's word from the app does not wait on it.
 
 *Later* ([Later](0985-a-lost-device-looked-for-in-a-moment.md#later)):
@@ -1016,35 +964,11 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Two sessions of a document meeting though people in both go on typing: neither gives way until one pauses (0077), so they go by commits meanwhile, and a conflict can be kept that a shared session would not have had.
 
-### [1132](1132-what-was-done-last-given-to-a-server-on-closing.md) What was done last is given to a server before Kuraa closes
-
-*Not decided* ([Not decided](1132-what-was-done-last-given-to-a-server-on-closing.md#not-decided)):
-
-- A computer shut or put to sleep with no word to Kuraa gives nothing: what was not committed yet waits for it.
-
 ### [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) A device that stops keeps only what was edited on it, and edits kept go with a file renamed
 
 *Not decided* ([Not decided](1136-a-device-that-stops-keeps-only-its-own-edits.md#not-decided)):
 
 - A device cut off without stopping (its power gone, the app killed) while it leads still keeps what others typed since the file was last written, and merges it in as the document is next opened there.
-
-### [1138](1138-what-was-not-sent-is-what-was-typed-here.md) What was not sent is what was typed here, never what others typed
-
-*Not decided* ([Not decided](1138-what-was-not-sent-is-what-was-typed-here.md#not-decided)):
-
-- What a page of an earlier version kept is read as it is: a document clicked in then may have others' words carried into it once more, the first time it is opened after the update.
-
-### [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) A document in a space is renamed as any other is
-
-*Not decided* ([Not decided](1139-a-document-in-a-space-is-renamed-as-any-other-is.md#not-decided)):
-
-- Comments lost so before this stay in the space's history, and are not put back by themselves.
-
-### [1141](1141-a-document-both-renamed-alike-merged-as-one.md) A document both renamed alike is merged as one (merge version 14)
-
-*Not decided* ([Not decided](1141-a-document-both-renamed-alike-merged-as-one.md#not-decided)):
-
-- A document the two sides gave different names is two documents, each with all of it.
 
 ### [1142](1142-what-one-side-went-on-with-follows-the-other.md) A comment made as its document is renamed goes with it, and a paragraph typed on in is one
 
@@ -1180,12 +1104,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0929-the-policy-read-checked.md#not-decided)):
 
 - Whether a reread should ask the owner to confirm before it takes effect, rather than be said afterwards.
-
-### [0937](0937-a-testers-seventh-round.md) A tester's seventh round: a server's name, and changes that had no effect
-
-*Later* ([Later](0937-a-testers-seventh-round.md#later)):
-
-- Dismissed lines kept per person, across their devices, if one device's choice proves not enough.
 
 ### [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) Private files sealed in an unsealed workspace: sealing a space's, not the workspace's
 
@@ -1556,7 +1474,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](0906-callout-kinds-components-add.md#later)):
 
-- What the editor and the bar show is read when a box is drawn and when the editor is opened.
 - The page reads formats' own points from the manifests it is passed: Kuraa's own formats.
 
 ### [0926](0926-the-kits-from-kuraas-source.md) The kits from Kuraa's source, until they are on npm
@@ -1591,7 +1508,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](0983-what-links-read-of-each-document-kept-between-starts.md#later)):
 
-- The headers' readings kept between starts too (the file list's titles, the details): each header is still read once at every start.
 - The workspace's index (0196 §7) parses every document on its first asking, kept in memory alone.
 
 ### [1001](1001-a-server-takes-components.md) A server takes components
@@ -1666,12 +1582,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Left](0360-every-transport-let-go-in-the-background.md#left)):
 
 - Tried on the phone: by the owner, with another device on the same network and the DHT out of reach.
-
-### [0774](0774-quitting-leaves-the-dht-at-once.md) Quitting leaves the DHT at once, and says what it waited for
-
-*Later* ([Later](0774-quitting-leaves-the-dht-at-once.md#later)):
-
-- The shell waits up to a second for the closing page to load before it tells the host to stop (shell.rs).
 
 ### [0827](0827-the-host-started-again.md) The desktop app starts its host again when it stops of itself
 

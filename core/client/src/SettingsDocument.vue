@@ -16,11 +16,13 @@
 // permissions (0646, 0656, 0691), whatever its kind: who can read it and who can
 // change it (in fact, of those who read it: 0775), and Change… (the Permissions
 // dialog) where you may change them.
-import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
+import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/format-kit';
 import type { DocumentType, HeaderField, HeaderWords } from '@kuraa-writer/kernel';
 import type { FormatPageContext, HeaderForm, OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import { FIELDS_WORDS, mountHeaderForm, type FieldsSpec, type HeaderFormWords } from '@kuraa-writer/feature-ui/header-form';
 import type { EditorView } from 'prosemirror-view';
+import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 import { useShellState } from './shellState.js';
 import { askConfirm, askText } from './ask.js';
@@ -195,6 +197,22 @@ watch([fieldsMount, () => props.path, () => fields.value?.place] as const, ([el,
 }, { flush: 'post' });
 onBeforeUnmount(() => fieldsForm?.destroy());
 
+// What someone rendering it themselves gives the format's program (1157): where the workspace has a bibliography of its
+// own, which the document's header does not name.
+const byHand = shallowRef<string | null>(null);
+watch(() => [props.path, held.value, props.header?.version, props.view()] as const, async ([path, h]) => {
+  const header = h?.type.header;
+  const has = !!path && !!header?.byHand && !!(await props.api.fileText(WORKSPACE_BIBLIOGRAPHY).catch(() => null));
+  if (path !== props.path || h !== held.value) return;
+  const block = has ? props.view()?.state.doc.firstChild : null;
+  byHand.value = has ? header!.byHand!((block && header!.block?.read(block)) || {}, '../'.repeat(path!.split('/').length - 1) + WORKSPACE_BIBLIOGRAPHY) : null;
+}, { immediate: true });
+const copiedByHand = ref(false);
+watch(byHand, () => (copiedByHand.value = false));
+async function copyByHand() {
+  copiedByHand.value = await navigator.clipboard.writeText(byHand.value ?? '').then(() => true, () => false);
+}
+
 /** Write what was changed, as the window closes: false to keep it open (HeaderForm.commit). */
 const commit = async () => (!form || (await form.commit())) && (!fieldsForm || (await fieldsForm.commit()));
 /** Escape: out of adding a field, if it is adding one (true: it was). */
@@ -216,6 +234,10 @@ defineExpose({ commit, escape });
         <option v-for="f in recent" :key="f.path" :value="f.path">{{ f.name }}</option>
       </select>
     </template>
+    <section v-if="path && held && byHand" class="settings-part" data-testid="settings-by-hand">
+      <h3>{{ held.type.header?.words?.byHand }}<HelpTip v-if="held.type.header?.words?.byHandAbout" :text="held.type.header.words.byHandAbout" :about="held.type.header.words.byHand" /></h3>
+      <div class="pref-row document-by-hand"><code>{{ byHand }}</code><button type="button" @click="copyByHand">{{ copiedByHand ? S.common.copied : S.common.copy }}</button></div>
+    </section>
     <section v-if="path && shared" class="settings-part" data-testid="settings-document-permissions">
       <h3>{{ S.permissions.documentHeading }}</h3>
       <dl v-if="access" class="document-access">
@@ -236,4 +258,5 @@ defineExpose({ commit, escape });
 .document-access { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-6) var(--sp-12); margin: 0 0 var(--sp-8); }
 .document-access dt { color: var(--muted); }
 .document-access dd { margin: 0; }
+.document-by-hand code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: var(--fs-12_5) var(--mono); user-select: text; -webkit-user-select: text; }
 </style>

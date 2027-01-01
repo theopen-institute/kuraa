@@ -6,19 +6,19 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { readCitation } from '../citations.js';
-import { CROSSREF_KINDS, crossrefKind, crossrefNumber, crossrefsOf, tableCaption } from '../crossrefs.js';
+import { CAPTIONED, crossrefKind, crossrefNumber, crossrefsOf, crossrefWordsOf, tableCaption } from '../crossrefs.js';
 import { madeKind } from '../divs.js';
 import { LISTED, madeSignature } from './made.js';
 
 /** A caption line: the number in bold, then the caption. */
-function captionLine(said: string, caption: string, testid: string): HTMLElement {
+function captionLine(said: string, caption: string, testid: string, delim = ''): HTMLElement {
   const line = document.createElement('span');
   line.className = 'format-pandoc-crossref-caption';
   line.contentEditable = 'false';
   line.dataset.testid = testid;
   const n = document.createElement('span');
   n.className = 'format-pandoc-crossref-number';
-  n.textContent = caption ? `${said}:` : said;
+  n.textContent = caption ? `${said}${delim}` : said;
   line.append(n);
   if (caption) line.append(` ${caption}`);
   return line;
@@ -27,25 +27,29 @@ function captionLine(said: string, caption: string, testid: string): HTMLElement
 /** The decorations for a document's numbers. */
 function decorate(doc: PMNode): DecorationSet {
   const refs = crossrefsOf(doc);
+  const { title, delim } = crossrefWordsOf(doc);
   const decos: Decoration[] = [];
   for (const r of refs.values()) {
     const node = doc.nodeAt(r.pos);
     if (!node) continue;
-    const said = r.sub ? `(${r.number.slice(-1)})` : `${CROSSREF_KINDS[r.kind]} ${crossrefNumber(r)}`;
+    const said = r.sub ? `(${r.number.slice(-1)})` : `${title(r.kind)} ${crossrefNumber(r)}`;
     if (r.kind === 'fig' && node.type.name === 'image') {
-      const key = `fig:${r.id}:${said}:${r.caption}`;
-      decos.push(Decoration.widget(r.pos + node.nodeSize, () => captionLine(said, r.caption, `crossref-caption:${r.id}`), { side: 1, key, ignoreSelection: true }));
+      const key = `fig:${r.id}:${said}${delim}${r.caption}`;
+      decos.push(Decoration.widget(r.pos + node.nodeSize, () => captionLine(said, r.caption, `crossref-caption:${r.id}`, delim), { side: 1, key, ignoreSelection: true }));
     } else if (r.kind === 'tbl' && node.type.name === 'table') {
       const at = node.attrs.captionBefore ? r.pos : r.pos + node.nodeSize;
-      decos.push(Decoration.widget(at, () => captionLine(said, r.caption, `crossref-caption:${r.id}`), { side: node.attrs.captionBefore ? -1 : 1, key: `tbl:${r.id}:${said}:${r.caption}`, ignoreSelection: true }));
+      decos.push(Decoration.widget(at, () => captionLine(said, r.caption, `crossref-caption:${r.id}`, delim), { side: node.attrs.captionBefore ? -1 : 1, key: `tbl:${r.id}:${said}${delim}${r.caption}`, ignoreSelection: true }));
+    } else if (r.kind === 'lst' && node.type.name === 'code_block') {
+      // Over its code, as Quarto puts it (1157).
+      decos.push(Decoration.widget(r.pos, () => captionLine(said, r.caption, `crossref-caption:${r.id}`, delim), { side: -1, key: `lst:${r.id}:${said}${delim}${r.caption}`, ignoreSelection: true }));
     } else if (r.kind === 'eq') {
       decos.push(Decoration.node(r.pos, r.pos + node.nodeSize, { class: 'format-pandoc-numbered', style: `--format-pandoc-number: "(${r.number})"`, 'data-testid': `crossref-equation:${r.id}` }));
-    } else if (node.type.name === 'fenced_div' && (r.kind === 'fig' || r.kind === 'tbl')) {
-      // A figure's or table's div: its last paragraph is its caption, numbered before it.
+    } else if (node.type.name === 'fenced_div' && CAPTIONED.has(r.kind)) {
+      // A figure's, table's or listing's div: its last paragraph is its caption, numbered before it.
       const last = node.lastChild;
       if (last?.type.name !== 'paragraph') continue;
       const lastPos = r.pos + node.nodeSize - 1 - last.nodeSize;
-      decos.push(Decoration.node(lastPos, lastPos + last.nodeSize, { class: 'format-pandoc-div-caption', 'data-crossref': `${said}:` }));
+      decos.push(Decoration.node(lastPos, lastPos + last.nodeSize, { class: 'format-pandoc-div-caption', 'data-crossref': `${said}${delim}` }));
     } else if (node.type.name === 'fenced_div') {
       // A theorem and its kin (0498): its view (blockdivs.ts) draws its number, told of it here, so drawn again as it changes.
       decos.push(Decoration.node(r.pos, r.pos + node.nodeSize, { 'data-crossref': said }));
@@ -73,7 +77,7 @@ function decorate(doc: PMNode): DecorationSet {
     if (name === 'citation') {
       const c = readCitation(String(node.attrs.text));
       if (c?.items.some((it) => crossrefKind(it.key))) {
-        decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-crossref': c.items.map((it) => { const r = refs.get(it.key); return r ? r.number || r.caption : '?'; }).join(',') }));
+        decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-crossref': c.items.map((it) => { const r = refs.get(it.key); return r ? `${r.prefix} ${r.number || r.caption}` : '?'; }).join(',') }));
       }
       return false;
     }

@@ -23,4 +23,4 @@ line looked like a mistake. Word, Google Docs and Pages draw it bold.
 ## Not decided
 
 - **Exports.** Pandoc's HTML, PDF and Word draw the number plain still. Matching would take a filter marking such
-  items (and, for Word, the numbering's own run properties); left until it is asked for.
+  items (and, for Word, the numbering's own run properties); left until it is asked for. *Decided against in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).*

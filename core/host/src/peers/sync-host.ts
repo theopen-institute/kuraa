@@ -15,6 +15,13 @@ import type { PastVersionsFacts, PastVersionsSetting } from './letGo.js';
 import type { PersonKeys } from './person.js';
 import type { MemberRecord } from './records.js';
 
+/** What its person dismissed in a workspace's Health, kept in their settings, so on all their devices (1157). */
+export interface DismissedLines {
+  dismissed(workspace: string): Promise<string[]>;
+  /** False where it could not be kept there. */
+  dismiss(workspace: string, change: string): Promise<boolean>;
+}
+
 export interface SyncHost {
   /** The working tree's folder. */
   readonly dir: string;
@@ -38,6 +45,8 @@ export interface SyncHost {
   readonly options: {
     /** Who acts for the person across their workspaces (0613 2G): what is done with a member whose keys are lost (0454), where a hub says; else the peer layer's own. */
     person?: { lostKey(r: MemberRecord): Promise<void> };
+    /** Their settings, for the lines of Health they dismissed; null while not open. A host without them keeps those on this device. */
+    yourDismissed?: () => DismissedLines | null;
   };
 
   /** The branch checked out, or null. */

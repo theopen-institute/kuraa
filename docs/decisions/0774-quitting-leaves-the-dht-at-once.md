@@ -6,7 +6,7 @@ changes: [0131]
 # 0774 · Quitting leaves the DHT at once, and says what it waited for
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1132](1132-what-was-done-last-given-to-a-server-on-closing.md).
+> Changed by [1132](1132-what-was-done-last-given-to-a-server-on-closing.md) and [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-14); built.**
@@ -40,4 +40,4 @@ swarm destroyed so took 1.5 s; destroyed with `force`, which leaves its topics w
 
 - The shell waits up to a second for the closing page to load before it tells the host to stop (shell.rs). Told at
   once, with the page loading meanwhile, a quit would be shorter still; the page would then show steps already under
-  way, which it is told again as each changes (0412).
+  way, which it is told again as each changes (0412). *Done in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).*

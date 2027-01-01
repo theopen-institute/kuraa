@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupKindOn, changeBackups, changeYou, mergeYouFile, readBackups, readYou, stepYou } from '../src/you.js';
+import { backupKindOn, changeBackups, changeYou, dismissChange, mergeYouFile, readBackups, readDismissed, readYou, stepYou } from '../src/you.js';
 
 describe('your settings’ file (0205)', () => {
   it('takes a change made earlier only over what was set before it, step by step (1092, 1093)', () => {
@@ -177,6 +177,21 @@ describe('your settings’ file (0205)', () => {
     const merged = mergeYouFile('', newer, changeYou('', { name: 'Ada' }, 1));
     expect(JSON.parse(merged.text)).toMatchObject({ layout: { value: 'wide', at: 5 }, name: { value: 'Ada', at: 1 } });
     expect(JSON.parse(changeYou(newer, { name: 'Ada' }, 1))).toHaveProperty('layout');
+  });
+});
+
+describe('lines of Health you dismissed (1157)', () => {
+  it('are kept for each workspace, and two devices’ dismissed at once are both kept', () => {
+    const [ws, other] = ['ab'.repeat(16), 'cd'.repeat(16)];
+    const [a, b] = ['1'.repeat(64), '2'.repeat(64)];
+    const mac = dismissChange('', ws, a, 1);
+    const phone = dismissChange(dismissChange('', ws, b, 1), other, a, 1);
+    const both = mergeYouFile('', mac, phone).text;
+    expect(readDismissed(both, ws).sort()).toEqual([a, b]);
+    expect(readDismissed(both, other)).toEqual([a]);
+    // Again, or not a change's ID: as it was.
+    expect(dismissChange(both, ws, a, 9)).toBe(both);
+    expect(dismissChange(both, ws, '../x', 9)).toBe(both);
   });
 });
 

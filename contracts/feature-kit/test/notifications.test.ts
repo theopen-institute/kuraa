@@ -33,6 +33,13 @@ describe('a notification as given (1113 §2)', () => {
     });
   });
 
+  it('keeps how it is said together with others only where it says who and has a place for them', () => {
+    const given = (together: unknown) => notificationGivenOf({ key: 'k', kind: 'comments', title: 'x', at: 1, together })?.together;
+    expect(given({ who: 'Ana', said: '{who} commented', more: 1 })).toEqual({ who: 'Ana', said: '{who} commented' });
+    expect(given({ who: 'Ana', said: 'commented' })).toBeUndefined();
+    expect(given({ said: '{who} commented' })).toBeUndefined();
+  });
+
   it('is none without a key of its own, a kind’s id or a title', () => {
     expect(notificationGivenOf(null)).toBeNull();
     expect(notificationGivenOf({ kind: 'comments', title: 'x' })).toBeNull();

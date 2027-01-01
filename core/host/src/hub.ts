@@ -1316,6 +1316,7 @@ export class Hub implements HubServed, HubParts {
         ...(this.o.deviceBackups ? { deviceBackups: this.o.deviceBackups } : {}),
         // Only while the store is open: before (no identity yet, or opening), none may be added (canManage says so).
         yourBackups: () => (this.you?.host ? this.you : null),
+        yourDismissed: () => (this.you?.host ? this.you : null),
         // The export styles of the person's other workspaces here (0471, step 4): never a server's, whose are other people's.
         // The person's workspaces here, for the parts for them (0629: `kuraa.workspaces`), and the device's own services
         // for the host's side (the system's search): the same.

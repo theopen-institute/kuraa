@@ -6,7 +6,7 @@ changes: [0078, 0293, 0856, 0923]
 # 0937 · A tester's seventh round: a server's name, and changes that had no effect
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0953](0953-a-testers-reports-of-20-december.md) and [1012](1012-the-policy-reviewed-settled-work-judged-once.md).
+> Changed by [0953](0953-a-testers-reports-of-20-december.md), [1012](1012-the-policy-reviewed-settled-work-judged-once.md) and [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-19), from the two reports of 19 December; built.** *"Build both fixes, and add
@@ -54,4 +54,4 @@ Dismiss too. The message is also completely unclear. Be clearer about what it ac
 
 ## Later
 
-- Dismissed lines kept per person, across their devices, if one device's choice proves not enough.
+- Dismissed lines kept per person, across their devices, if one device's choice proves not enough. *Done in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).*

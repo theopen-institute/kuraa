@@ -16,7 +16,7 @@ const HELLO = fileURLToPath(new URL('../../../core/host/test/fixtures/acme-hello
 const CALLOUTS = fileURLToPath(new URL('../../../core/host/test/fixtures/acme-callouts', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
 
-async function withHello(component = HELLO, text = '# Notes\n\nThe tide came in.\n'): Promise<RunningHub & { dir: string }> {
+async function withHello(component = HELLO, text = '# Notes\n\nThe tide came in.\n'): Promise<RunningHub & { dir: string; workspace: string }> {
   const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-client-'));
   const app = join(base, 'app');
   const hub = await startHub({
@@ -28,7 +28,7 @@ async function withHello(component = HELLO, text = '# Notes\n\nThe tide came in.
   });
   const w = await hub.hub.create('Notes');
   writeFileSync(join(w.path, 'notes.md'), text);
-  return Object.assign(hub, { dir: w.path });
+  return Object.assign(hub, { dir: w.path, workspace: w.id });
 }
 
 test('a component’s page part from a package: loaded by the page, sharing its ProseMirror', async ({ page }) => {
@@ -108,6 +108,13 @@ test('a component’s kind of callout (0906): drawn in its colour and named, mad
     await expect(editor.getByTestId('callout:claude')).toHaveCount(2);
     // The file keeps every div as written, the new one as Quarto writes a callout.
     await expect.poll(() => readFileSync(join(hub.dir, 'notes.md'), 'utf8'), { timeout: 10_000 }).toBe(`${start}\n::: {.callout-claude}\nAsked again.\n:::\n`);
+    // Turned off and on with the document open (1157): its boxes as one no component adds, and as its own again.
+    const turned = async (on: boolean) => expect((await page.request.patch(`${hub.url}/w/${hub.workspace}/api/features/acme.callouts`, { headers: { authorization: `Bearer ${hub.token}` }, data: { on, by: { name: 'Ada', email: 'ada@example.org' } } })).status()).toBe(200);
+    await turned(false);
+    await expect(editor.locator('[data-testid="callout:claude"][data-unknown]')).toHaveCount(2);
+    await turned(true);
+    await expect(editor.locator('[data-testid="callout:claude"][data-unknown]')).toHaveCount(0);
+    await expect(editor.getByTestId('callout:claude')).toHaveCount(2);
   } finally {
     await hub.close();
   }

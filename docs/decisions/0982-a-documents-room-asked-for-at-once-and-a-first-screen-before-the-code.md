@@ -41,4 +41,4 @@ the browser tests, none measured on an iPhone.**
   dark: those are read by the page's code. *Done in [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).*
 - Those words are English, not in the person's language. *Done in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*
 - A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the
-  type kept with the tab would let the asking start with the page.
+  type kept with the tab would let the asking start with the page. *Done in [1100](1100-the-page-starts-as-it-was-left.md): the page starts from the file list as it was kept.*

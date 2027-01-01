@@ -33,7 +33,7 @@ import { collectSoon } from './collect.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './base/crypto.js';
 import { absent, readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
-import { allIds, dropObjects, gather, keepOnly, type KeptOnly, LOOSE_LIMIT, looseBatches, looseBytes, looseIds, outweighsPacks, PACK_LIMIT, packedAgain, packLoose, packsIn, packsWithoutIndex, prunePacked } from './housekeeping.js';
+import { allIds, dropObjects, gather, keepOnly, type KeptOnly, LOOSE_LIMIT, looseBatches, looseBytes, looseIds, outweighsPacks, PACK_LIMIT, packedAgain, packLoose, packsIn, packsWithoutIndex, prunePacked, type Weighed } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
@@ -1682,6 +1682,8 @@ export class LibgitRepository implements Repository {
   private prunedAt = 0;
   /** What the last packing of what outweighed the packs left loose, in bytes (packOutweighed, 1088). */
   private leftLoose = 0;
+  /** What each folder of loose objects was last weighed at (looseBytes). */
+  private readonly weighed: Weighed = new Map();
   /** What outweighs the packs being packed, or waiting to be (packSoon). */
   private packingLoose: Promise<void> | null = null;
   private tidying: Promise<boolean> | null = null;
@@ -1735,7 +1737,7 @@ export class LibgitRepository implements Repository {
 
   private async packOutweighed(objects: string): Promise<void> {
     // Packed or taken away while it waited.
-    if (this.tidiedLast || !outweighsPacks(objects, (await looseBytes(objects)) - this.leftLoose)) return;
+    if (this.tidiedLast || !outweighsPacks(objects, (await looseBytes(objects, this.weighed)) - this.leftLoose)) return;
     try {
       if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) {
         try {
@@ -1754,7 +1756,7 @@ export class LibgitRepository implements Repository {
         await new Promise((r) => setTimeout(r, 0));
       }
     } finally {
-      this.leftLoose = await looseBytes(objects);
+      this.leftLoose = await looseBytes(objects, this.weighed);
     }
   }
 
@@ -1789,7 +1791,7 @@ export class LibgitRepository implements Repository {
     // By what they weigh too (1088), not by how many alone; never where the repository says no housekeeping (`gc.auto` 0).
     if (looseLimit > 0) {
       // Less is left loose than was: packed since by others (a fetch's pack, prunePacked), or let go of.
-      const loose = await looseBytes(objects);
+      const loose = await looseBytes(objects, this.weighed);
       this.leftLoose = Math.min(this.leftLoose, loose);
       if (!this.tidiedLast && outweighsPacks(objects, loose - this.leftLoose)) {
         this.packSoon(objects);

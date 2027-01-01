@@ -6,14 +6,18 @@
 /** How many texts' readings are kept: a workspace's documents, and room to spare; a header is short. */
 const MOST = 4000;
 
-/** `read`, its result kept for each of the last `most` texts it was given. */
-export function remembered<T>(read: (text: string) => T, most = MOST): (text: string) => T {
+/** `read`, its result kept for each of the last `most` texts it was given; `take`: one made before, kept as if read now. */
+export function remembered<T>(read: (text: string) => T, most = MOST): { (text: string): T; take(text: string, made: T): void } {
   const kept = new Map<string, T>();
-  return (text) => {
-    if (kept.has(text)) return kept.get(text) as T;
-    const made = read(text);
+  const take = (text: string, made: T) => {
     kept.set(text, made);
     if (kept.size > most) kept.delete(kept.keys().next().value as string);
+  };
+  const ask = (text: string): T => {
+    if (kept.has(text)) return kept.get(text) as T;
+    const made = read(text);
+    take(text, made);
     return made;
   };
+  return Object.assign(ask, { take });
 }

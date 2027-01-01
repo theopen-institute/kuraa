@@ -2,6 +2,8 @@
 // by its name alone, and what it is called there. A tablet takes PDFs and EPUBs; anything else is refused before it
 // is sent, in words.
 
+import { routeError } from '@kuraa-writer/feature-kit';
+
 /** The longest name a document is given on a device. */
 export const MOST_NAME = 200;
 
@@ -30,4 +32,39 @@ export function addedName(fileName: string): string {
   const base = fileName.split(/[\\/]/).pop()!.trim();
   const named = base.replace(/\.(pdf|epub)$/i, '').trim() || base;
   return [...named].slice(0, MOST_NAME).join('').trim() || 'Untitled';
+}
+
+/** How long a file half sent is kept for its next part. */
+const IDLE_MS = 5 * 60_000;
+
+/**
+ * A large file put together from its parts (1157), held here until the last has come. One at a time, as the Devices view
+ * sends them: another begun lets go of the one before, and one whose parts stop coming is let go of.
+ */
+export class FileParts {
+  private now: { upload: string; bytes: Uint8Array; got: number; idle: ReturnType<typeof setTimeout> } | null = null;
+
+  /** A part taken: the whole file with its last, null before. Refused where it is not the part that comes next. */
+  take(upload: string, start: number, size: number, part: Uint8Array): Uint8Array | null {
+    if (start === 0) {
+      this.letGo();
+      this.now = { upload, bytes: new Uint8Array(size), got: 0, idle: setTimeout(() => this.letGo(), IDLE_MS) };
+    }
+    const f = this.now;
+    if (!f || f.upload !== upload || f.got !== start || f.bytes.length !== size || start + part.length > size || !part.length) throw routeError('conflict', 'The file did not arrive whole. Add it again.');
+    f.bytes.set(part, start);
+    f.got += part.length;
+    clearTimeout(f.idle);
+    if (f.got === size) {
+      this.now = null;
+      return f.bytes;
+    }
+    f.idle = setTimeout(() => this.letGo(), IDLE_MS);
+    return null;
+  }
+
+  letGo(): void {
+    if (this.now) clearTimeout(this.now.idle);
+    this.now = null;
+  }
 }

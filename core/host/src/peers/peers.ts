@@ -199,6 +199,8 @@ export interface DeviceInfo {
   via: Via | null;
   /** When it was last connected here (ms since 1970), if ever. */
   lastSeen: number | null;
+  /** When it was last found on, with no connection got through to it, where it has not been connected since (ms since 1970, 1157). */
+  notReached: number | null;
   /** When it last held this device's latest work, as far as this device knows (ms since 1970, 0551); now, while it does. */
   lastSynced: number | null;
   /** What it offers to do (0368): as it says now, connected, or as it last said; empty where it never said. */
@@ -1153,9 +1155,11 @@ export class Peers {
     return this.members.redo(op);
   }
 
-  /** A change that had no effect no longer said in Health, on this device (0937). */
-  dismissClash(op: string): Promise<void> {
-    return this.node.identity.dismissClash(op);
+  /** A change that had no effect no longer said in Health (0937): on all your devices, by your settings, or where they are not kept, on this one. */
+  async dismissClash(op: string): Promise<void> {
+    const ws = await this.node.identity.workspace();
+    if (ws && (await this.host.options.yourDismissed?.()?.dismiss(ws.id, op))) return;
+    await this.node.identity.dismissClash(op);
   }
 
   mayFoundAlone(): Promise<boolean> {
@@ -1305,6 +1309,7 @@ export class Peers {
         release: this.node.releases.get(m.key) ?? null,
         via: this.node.via(m.key),
         lastSeen: this.node.lastSeen(m.key),
+        notReached: this.node.notReached(m.key),
         lastSynced: this.node.lastSynced(m.key),
         offers: this.elsewhere.offersOf(m.key)?.offers ?? [],
         ...(held ?? {}),

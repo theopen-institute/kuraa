@@ -92,6 +92,8 @@ export const RETRIEVE = defineRoute({
       created: z.string(),
       quote: z.string().nullable(),
       at: z.object({ from: z.number(), to: z.number() }).nullable(),
+      /** A place in a picture (1157). */
+      area: z.literal(true).optional(),
       whole: z.boolean(),
       /** Yours (this host's person's): one you may give another code (0609, RECODE). */
       mine: z.boolean().optional(),

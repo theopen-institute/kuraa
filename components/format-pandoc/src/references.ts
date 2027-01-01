@@ -6,6 +6,7 @@
 import { isScalar, isSeq, parseDocument, stringify, type Scalar } from 'yaml';
 import { displayWidth, type Reference } from '@kuraa-writer/format-kit';
 import { headerText } from './header.js';
+import { includeOf } from './includes.js';
 import { parseFragment, positionalTables, unixLines, type MdNode } from './parse.js';
 
 /** After `](`: the target (in angle brackets, or up to a space or the closing parenthesis, balanced), a title, then `)`. */
@@ -66,6 +67,13 @@ function textReferences(source: string): Reference[] {
           const column = table ? positionalColumn(text, table, found.from, found.to) : gridColumn(text, found.from, found.to);
           out.push({ kind: node.type, ...found, ...(column ? { column } : {}) });
         }
+      } else if (node.type === 'paragraph') {
+        // A document included (1157): its name written again in the quotes it has, or in some where it needs them.
+        const inc = includeOf(text.slice(start, end));
+        if (inc) {
+          const quote = /["']/.exec(text[start + inc.from]!)?.[0];
+          out.push({ kind: 'link', from: start + inc.from, to: start + inc.to, target: inc.file, write: (path) => (quote || /\s/.test(path) ? `${quote ?? '"'}${path}${quote ?? '"'}` : path) });
+        }
       } else if (node.type === 'definition') {
         const m = DEFINITION.exec(text.slice(start, end));
         if (m) {
@@ -85,7 +93,7 @@ function textReferences(source: string): Reference[] {
       from,
       to: lines.at(r.to),
       ...(r.column ? { column: r.column.map((end) => ({ ...end, at: lines.at(end.at) })) } : {}),
-      write: (path: string) => markdownTarget(r.target, angled, path),
+      write: r.write ?? ((path: string) => markdownTarget(r.target, angled, path)),
     };
   });
 }

@@ -5,6 +5,10 @@ changes: [0917, 0373]
 ---
 # 0986 · The start's other work after the first screen is answered
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).
+<!-- /made -->
+
 > Changes [0917](0917-the-other-workspaces-ready-as-they-open.md), whose other workspaces opened as soon as the one
 > shown had, and [0373](0373-files-changed-outside-committed.md), whose look for what changed outside the app
 > while it was not running came two seconds after each workspace opened. Goes on from
@@ -61,4 +65,4 @@ The owner's iPhone's `host.log` (0.36, read from the device on 2026-12-21), with
   records): 0981's *Later*.
   *Settled: said in [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) too, and kept there.*
 - The look outside the app made cheaper: a whole workspace's status and its spaces' files hashed at every start, where
-  the index's times would say most are as they were.
+  the index's times would say most are as they were. *Done in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*

@@ -46,4 +46,4 @@ went through a few minutes later, by itself.
 ## Not decided
 
 - A phone back from the background shows its links as they were until they time out (15 seconds without word). Its
-  links could be checked again as it comes to the foreground.
+  links could be checked again as it comes to the foreground. *Done in [0984](0984-back-from-the-background-without-a-wait.md), [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) and [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md).*

@@ -191,8 +191,8 @@ this device* is on.
 ## Later
 
 - A part asking whether its kind is wanted before it works anything out (`ctx.notifications`), when one's work is
-  heavy enough to be worth a point of the kit.
+  heavy enough to be worth a point of the kit. *Decided against in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*
 - Several events about one document said as one line of words (*Mateo and Ana commented*), the words the raising
   component's; they are folded under their count meanwhile. *Done in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).*
-- A component drawing its own row in the list.
+- A component drawing its own row in the list. *Decided against in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*
 - Something put off until later (*Remind me tomorrow*). *Decided against in [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md): the list stays simple.*

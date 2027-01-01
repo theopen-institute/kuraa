@@ -6,7 +6,7 @@ changes: [0041]
 # 0107 · Rendering Markdown without Podman
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0113](0113-typst-sealed-in-webassembly.md) and [0135](0135-a-smaller-desktop-download.md).
+> Changed by [0113](0113-typst-sealed-in-webassembly.md), [0135](0135-a-smaller-desktop-download.md) and [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).
 <!-- /made -->
 
 *Since [0113](0113-typst-sealed-in-webassembly.md):* PDFs are made by Typst's WebAssembly build (typst.ts), sealed in a context with nothing of Node's and given only copies, not by Typst's own program; the app and the server download carry it, the same for every platform.
@@ -103,4 +103,4 @@ it for. A format the engine can't make is still made by the built-in pandoc.
   is its own work.
 - Renderers in Settings' **Components**, with a switch of their own.
   *Done: Pandoc is a component of its own, with its switch in Components ([0426](0426-every-component-sealed.md)).*
-- `.qmd` rendered at all. It still opens as text.
+- `.qmd` rendered at all. It still opens as text. *Done in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*

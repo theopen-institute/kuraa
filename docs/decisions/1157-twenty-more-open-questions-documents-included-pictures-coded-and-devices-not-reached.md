@@ -5,6 +5,10 @@ changes: [0049, 0109, 0195, 0501, 0720, 0774, 0906, 0930, 0937, 0968, 0983, 1093
 ---
 # 1157 · Twenty more open questions: documents included, pictures coded, and devices not reached
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).
+<!-- /made -->
+
 > Twenty more of the questions the records had left to the owner, each answered as it was recommended.
 
 **Status: decided by the owner (2027-01-01): *"yes, do all twenty as you recommend"*: fifteen to build (one of them found
@@ -77,5 +81,5 @@ known limits. Built; untried in the desktop app, on a tablet and on an iPhone.**
 
 ## Later
 
-- A render made by Kuraa leaves an include's line as it is: only Quarto puts the document's text there.
-- A place in a picture opened from the list of a code's passages: the picture opens, and the place is not brought into view.
+- A render made by Kuraa leaves an include's line as it is: only Quarto puts the document's text there. *Done in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*
+- A place in a picture opened from the list of a code's passages: the picture opens, and the place is not brought into view. *Done in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*

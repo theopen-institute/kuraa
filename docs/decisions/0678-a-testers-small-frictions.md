@@ -34,4 +34,4 @@ friction is real, and the answer may be more said, a setting, or the interface c
 
 - **Undo and redo over each other.** A report of the formatting bar's undo and redo overlapping other buttons was
   not reproduced: in the browser, at widths from 1200 to 560 px, with the sidebar put away and with tabs, they stay
-  clear of the pane's back and forward. Left for the device and window it was seen on.
+  clear of the pane's back and forward. Left for the device and window it was seen on. *Settled by [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md): not seen since; opened again if it is.*

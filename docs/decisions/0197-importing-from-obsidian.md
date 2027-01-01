@@ -4,6 +4,10 @@ area: formats
 ---
 # 0197 · Importing from Obsidian
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).
+<!-- /made -->
+
 **Status: built.** An Obsidian vault, or any folder of Markdown notes, becomes a folder of the
 workspace through **Import…**, as it is:
 
@@ -96,7 +100,7 @@ Obsidian and pandoc read alike: headings, emphasis, lists, task lists, tables, f
 
 ### Not yet
 
-- Notes shown inside notes (transclusion), and links to blocks.
+- Notes shown inside notes (transclusion), and links to blocks. *Partly built in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md); left: links to blocks.*
 - Folding of callouts. *Known limit.*
 - Dataview queries and other plugins' blocks, which stay as code blocks. *Known limit.*
 - A shared attachments folder kept as one: each note's files are its own. *Known limit.*

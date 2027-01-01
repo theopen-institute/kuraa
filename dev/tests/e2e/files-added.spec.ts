@@ -225,6 +225,41 @@ test('a file that is not a picture, pasted in a document’s text, is kept with 
   expect(errors).toEqual([]);
 });
 
+test('a file linked by someone else, followed before it has come, is said to be on its way (1149)', async ({ page, browser }) => {
+  const doc = `coming-${Date.now().toString(36)}.md`;
+  write(doc, '---\ntitle: Coming\n---\n\nThe budget: \n');
+  await open(page);
+  await page.getByTestId(`file:${doc}`).click({ timeout: 15_000 });
+  const editor = page.getByTestId('editor');
+  await expect(editor).toContainText('The budget:');
+
+  // Bob's is a device the file has not reached: its host lists none of the document's own files.
+  const context = await browser.newContext();
+  try {
+    const bob = await context.newPage();
+    const without = (v: unknown): unknown => Array.isArray(v) ? v.filter((x) => !String((x as { path?: unknown } | null)?.path ?? x).startsWith(`${doc}.files`)).map(without)
+      : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, without(x)])) : v;
+    await bob.route((url) => (url.pathname === '/api/files' || url.pathname === '/api/tree') && !url.searchParams.has('path'), async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const r = await route.fetch();
+      await route.fulfill({ response: r, json: without(await r.json()) });
+    });
+    await bob.goto(`/?token=${E2E.token}&name=Bob&email=bob%40example.org`);
+    await bob.getByTestId(`file:${doc}`).click({ timeout: 15_000 });
+    await expect(bob.getByTestId('status')).toContainText('Connected');
+
+    await editor.locator('p', { hasText: 'The budget:' }).click();
+    await page.keyboard.press('End');
+    await give(page, [{ name: 'Budget.csv', text: 'item,cost\n' }], { paste: true });
+    const link = bob.getByTestId('editor').locator('a', { hasText: 'Budget.csv' });
+    await expect(link).toBeVisible({ timeout: 15_000 });
+    await link.click({ modifiers: ['ControlOrMeta'] });
+    await expect(bob.getByText('On its way: Budget.csv')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
 test('files dropped on a folder\'s corkboard, below its cards, are added to the folder, and counted there; how far it has come said', async ({ page }) => {
   // 0853: the corkboard took only its own cards, and said "0 documents · 0 words" of a folder of other files.
   const tag = Date.now().toString(36);

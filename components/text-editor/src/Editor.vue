@@ -18,14 +18,14 @@
 // pane's foot; and it gives the shell back the document once it is open (`OpenDocument`), which everything else reads,
 // with its title, icon and conflicts ahead of the host. Who may change the document is its room's (`mayChange`).
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { documentIcon, iconValue, ICON_FIELD, sourceMapOf } from '@kuraa-writer/format-kit';
+import { documentIcon, iconValue, ICON_FIELD, sourceMapOf, workspacePath } from '@kuraa-writer/format-kit';
 import { KURAA_BLOCKS, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room, type WindowMenuItem, splicedText } from '@kuraa-writer/page-kit';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
-import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
+import { DELIBERATE_EDIT, FILES_TOLD, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { caretPlace, openedHere } from './caretPlace.js';
 import { typedSpaces } from './typedSpaces.js';
 import { replacedWords } from './replacedWords.js';
@@ -706,6 +706,13 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     const notify = (text: string, kind: 'info' | 'warn' = 'info') => {
       if (!props.embedded) ctx.notify(text, kind, { document: true });
     };
+    // A link followed: to a file another page put in this document and told of, not here yet, said to be on its way (1149).
+    const followLink = (href: string) => {
+      const to = workspacePath(path, href);
+      const told = to !== null && pm.presence?.told(FILES_TOLD).some((t) => Array.isArray(t) && t.includes(to));
+      if (told && !ctx.files.list().some((f) => f.path === to)) ctx.notify(S.editor.onItsWay(to.slice(to.lastIndexOf('/') + 1)), 'info', { document: true });
+      else ctx.window.openLink(href, path);
+    };
     // Citing (0177), as the slot's provider gives it (0298: the Library's; 0417 §7), handed to the editor module as the
     // service it asks for (0428 §1); none, and nothing is cited.
     const references = ctx.provider('citing')?.();
@@ -736,7 +743,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       cancelled: () => cancelled,
       reopen: () => reopen(),
       redraw: () => void featureTick.value++,
-      openLink: (href) => ctx.window.openLink(href, path),
+      openLink: followLink,
       format: commands,
       isRemote: pm.isRemote,
       together: props.together,
@@ -815,7 +822,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
           if (v.editable && (!(isMac() ? e.metaKey : e.ctrlKey) || e.button !== 0)) return false;
           if (!href || e.button !== 0) return false;
           e.preventDefault();
-          ctx.window.openLink(href, path);
+          followLink(href);
           return true;
         },
       },

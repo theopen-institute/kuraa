@@ -39,6 +39,12 @@ function copied<T>(v: T): T {
   return v;
 }
 
+/** A document's header as YAML, as written, and where in the text it begins; null where there is none. */
+export function headerText(text: string): { yaml: string; at: number } | null {
+  const m = HEADER.exec(text);
+  return m ? { yaml: m[2]!, at: m[0].indexOf('\n') + 1 } : null;
+}
+
 /** The fields in a header's text, or null where they cannot be read as fields. */
 function readFields(text: string): Record<string, unknown> | null {
   const m = HEADER.exec(text);

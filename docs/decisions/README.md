@@ -45,7 +45,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 72 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 71 records
-- [The window](#the-window): 229 records, 4 replaced
+- [The window](#the-window): 230 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 176 records, 3 replaced
@@ -128,7 +128,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) | A causal diagram drawn as other drawing apps draw | done; changed by [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
 | [0791](0791-the-texts-right-click-menu.md) | The text's right-click menu, and no bar beside a selection | done; changed by [0794](0794-a-shown-files-right-click-menu.md), [0987](0987-codes-on-a-phone-as-comments-are.md) |
 | [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md) | A causal diagram's variables as circles, and its editor kept open in WebKit | done |
-| [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) | A picture not here yet, shown on its way | done |
+| [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) | A picture not here yet, shown on its way | done; changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0891](0891-a-testers-fifth-round-typing.md) | A tester's fifth round: what is typed | done; changed by [0920](0920-a-testers-sixth-round.md) |
 | [0904](0904-a-testers-fifth-round-the-editor-group.md) | A tester's fifth round: the editor group | done |
 | [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) | The cursor at the end on opening; folders a drag opened, shut again | done; changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [1006](1006-the-iphones-reports-of-21-december.md), [1111](1111-ten-more-open-questions-answered-again.md) |
@@ -152,7 +152,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0021](0021-document-header.md) | The document header is edited in its own dialog | done |
 | [0106](0106-a-books-own-settings-and-epub.md) | A book's own settings, and EPUB | done; changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) |
 | [0108](0108-images-in-git.md) | Images and other binary files: in git, cleaned on the way in, shown before they are kept | done; changed by [0109](0109-a-documents-own-files.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) |
-| [0109](0109-a-documents-own-files.md) | A document's own files: `report.md.files/`, kept, moved and read with it; references that follow | done; changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0960](0960-links-to-private-files.md), [1109](1109-ten-more-open-questions-answered.md) |
+| [0109](0109-a-documents-own-files.md) | A document's own files: `report.md.files/`, kept, moved and read with it; references that follow | done; changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0960](0960-links-to-private-files.md), [1109](1109-ten-more-open-questions-answered.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0116](0116-importing.md) | Importing Word documents and Scrivener projects | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0123](0123-what-a-document-is-its-type-says.md) | What a document is, its type says | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0185](0185-an-items-pdf-in-a-tab-of-its-own.md) | An item's PDF in a tab of its own, fetched only when asked for | done; changed by [0192](0192-one-page-tabs-and-beside.md), [1131](1131-ten-more-open-questions-built-or-closed.md) |
@@ -232,15 +232,15 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0581](0581-one-kuraa-keeps-a-device-in-step.md) | One Kuraa on a computer keeps a device in step, and the pause grows | done |
 | [0584](0584-tags-in-the-text-made-codes.md) | A tag in the text made a code, when clicked | done |
 | [0589](0589-links-to-concept-maps-made-codes.md) | A link to a concept map made a code, when its # is clicked | done |
-| [0597](0597-khaani-type.md) | A document's Khaani kind in `khaani-type:`, so Khaani's fields can be `khaani-…` | done |
+| [0597](0597-khaani-type.md) | A document's Khaani kind in `khaani-type:`, so Khaani's fields can be `khaani-…` | done; changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0598](0598-an-observations-date-and-location.md) | An observation's date and location | done |
-| [0599](0599-khaani-keeps-each-kind-in-its-folder.md) | Khaani keeps each kind in its folder | done; changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) |
+| [0599](0599-khaani-keeps-each-kind-in-its-folder.md) | Khaani keeps each kind in its folder | done; changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0600](0600-a-khaani-projects-zotero-group.md) | A Khaani project's Zotero group | done |
-| [0602](0602-an-observations-date-from-another-field.md) | An observation's date from another field | done; changed by [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
+| [0602](0602-an-observations-date-from-another-field.md) | An observation's date from another field | done; changed by [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0603](0603-khaani-shown-at-once.md) | Khaani shown at once | done |
 | [0604](0604-observations-by-day-and-a-field-memo-copied.md) | Observations by day, and a field memo begun as a copy | done; changed by [1108](1108-ten-open-questions-answered.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [0605](0605-into-keeps-what-you-read.md) | Into keeps what you read | done |
-| [0606](0606-khaani-dashboard-pared-back.md) | Khaani's dashboard pared back, a page of its own for each line | done; changed by [1033](1033-a-khaanis-favorites.md), [1108](1108-ten-open-questions-answered.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) |
+| [0606](0606-khaani-dashboard-pared-back.md) | Khaani's dashboard pared back, a page of its own for each line | done; changed by [1033](1033-a-khaanis-favorites.md), [1108](1108-ten-open-questions-answered.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0607](0607-items-and-categories-in-place.md) | A shape's items and their categories, managed in place | done; changed by [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md), [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) |
 | [0609](0609-a-khaani-projects-codes-managed.md) | A Khaani project's codes managed | done; changed by [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) |
 | [0612](0612-a-link-said-once-for-a-list.md) | A link said once for a list, and a quieter mark | done |
@@ -259,7 +259,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0810](0810-the-player-a-phone-holds.md) | The player a phone holds | done |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | in progress; changed by [0881](0881-kokoros-model-a-choice-for-the-device.md) |
-| [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) | A Khaani project's codes arranged safely, a merge asked first and undone | done |
+| [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) | A Khaani project's codes arranged safely, a merge asked first and undone | done; changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0873](0873-a-site-linked-whole.md) | A site linked whole: Sites, and Ghost | in progress; changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md), [1085](1085-once-each-and-said-plainly.md), [1086](1086-connections-a-line-each.md), [1108](1108-ten-open-questions-answered.md) |
 | [0881](0881-kokoros-model-a-choice-for-the-device.md) | Kokoro's model, a choice for the device | done |
 | [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) | A link to the outside kept in step only by the computer it was made on | done; changed by [1072](1072-one-place-for-each-answer.md) |
@@ -364,7 +364,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0388](0388-new-documents-at-a-sets-foot.md) | New documents stay at a set's foot | done; changed by [0681](0681-a-sets-new-document-box-at-the-top.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md), [1002](1002-a-testers-reports-of-21-december.md) |
 | [0393](0393-move-to-another-workspace.md) | Move to another workspace | done; changed by [0798](0798-codes-that-come-with-a-move.md) |
 | [0394](0394-workspace-keys.md) | Workspace keys: a number given in Settings, none by default | done; changed by [0532](0532-workspace-keys-by-their-place.md), [0909](0909-the-workspaces-in-the-go-menu.md) |
-| [0395](0395-the-browsers-back-through-places-seen.md) | The browser's Back goes through the places seen | done |
+| [0395](0395-the-browsers-back-through-places-seen.md) | The browser's Back goes through the places seen | done; changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0396](0396-a-formatting-bar-over-the-text.md) | A formatting bar over the text | done; changed by [0525](0525-a-quiet-formatting-bar.md), [0549](0549-no-indent-buttons.md), [0653](0653-typed-in-as-it-opens.md), [0791](0791-the-texts-right-click-menu.md), [0891](0891-a-testers-fifth-round-typing.md) |
 | [0397](0397-undo-for-files.md) | Undo for files | done; changed by [0814](0814-narrower-losses-closed.md), [0989](0989-several-deleted-together.md), [1022](1022-a-testers-reports-of-23-december.md) |
 | [0405](0405-a-theme-saved-as-it-changes.md) | A theme saved as it changes | done |
@@ -426,7 +426,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0590](0590-settings-beside-the-workspace-name.md) | Settings beside the workspace's name | done; changed by [0770](0770-no-settings-in-the-workspace-menu.md) |
 | [0593](0593-search-by-regular-expressions-kept-live.md) | Search by regular expressions, and what it finds kept live | done; changed by [1131](1131-ten-more-open-questions-built-or-closed.md) |
 | [0595](0595-a-match-shown-marked-in-the-middle.md) | A search's match shown marked, in the middle of the page | done |
-| [0608](0608-a-folder-of-a-kind-offered-its-way-back.md) | A folder of a kind is offered only its way back | done |
+| [0608](0608-a-folder-of-a-kind-offered-its-way-back.md) | A folder of a kind is offered only its way back | done; changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0639](0639-read-only-a-quiet-mark.md) | Read only: a quiet mark at the document's top right, not a bar over it | done |
 | [0648](0648-the-room-around-the-text-a-themes.md) | The room around the text, a theme's | done |
 | [0650](0650-changed-rows-settle-once-you-are-done.md) | Changed rows take their places once you are done in the list | done |
@@ -453,7 +453,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) | A tester's fourth round: syncing's words, a table's columns, pastes and folders | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md), [0995](0995-warnings-the-colour-says-what-it-does.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) |
 | [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md) | A notes workspace shown as the notes app shows it | done; changed by [0878](0878-workspace-parameters.md), [1108](1108-ten-open-questions-answered.md) |
 | [0878](0878-workspace-parameters.md) | Workspace parameters | in progress; changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md), [1108](1108-ten-open-questions-answered.md) |
-| [0879](0879-settings-on-a-phone-a-list-then-a-section.md) | Settings on a phone: the list of sections, then a section | done; changed by [0992](0992-back-in-settings-by-a-swipe.md), [1007](1007-a-components-settings-on-its-page.md) |
+| [0879](0879-settings-on-a-phone-a-list-then-a-section.md) | Settings on a phone: the list of sections, then a section | done; changed by [0992](0992-back-in-settings-by-a-swipe.md), [1007](1007-a-components-settings-on-its-page.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) | Workspaces hidden from the menu, and those on your other devices in Settings › You alone | done; changed by [1025](1025-settings-met-again-and-where-each-workspace-is.md) |
 | [0890](0890-a-testers-fifth-round-the-quick-ones.md) | A tester's fifth round: the quick ones | done |
 | [0895](0895-a-testers-fifth-round-later-reports.md) | A tester's fifth round: the later reports, the quick ones | done |
@@ -473,7 +473,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done; changed by [1010](1010-an-identity-retired-without-a-new-rule.md), [1015](1015-the-iphones-reports-of-23-december.md), [1016](1016-the-ways-of-opening-one-list.md) |
 | [1007](1007-a-components-settings-on-its-page.md) | A component's settings on its page: You, Workspace and Host the core's alone; every group folds; a × on a phone | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md), [1009](1009-components-settings-by-topic.md), [1086](1086-connections-a-line-each.md) |
 | [1008](1008-the-main-panels-drawn-by-the-core.md) | You, Document, Workspace and Host are drawn by the core; components give them choices and fields | done; changed by [1086](1086-connections-a-line-each.md) |
-| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | done; changed by [1019](1019-documents-open-as-formatted-text-or-source.md), [1027](1027-a-components-settings-on-its-page-too.md), [1086](1086-connections-a-line-each.md), [1113](1113-notifications-kept-by-the-core-said-by-a-component.md), [1121](1121-nothing-moves-as-it-opens.md) |
+| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | done; changed by [1019](1019-documents-open-as-formatted-text-or-source.md), [1027](1027-a-components-settings-on-its-page-too.md), [1086](1086-connections-a-line-each.md), [1113](1113-notifications-kept-by-the-core-said-by-a-component.md), [1121](1121-nothing-moves-as-it-opens.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [1014](1014-a-line-earns-its-place.md) | A line on screen earns its place: no text that repeats its label, describes the usual, or warns ahead of a confirmation | done |
 | [1022](1022-a-testers-reports-of-23-december.md) | A tester's reports of 23 December: a card opened wherever it is clicked, a move undone to its place, a look for updates shown, who can edit documents | done |
 | [1023](1023-a-testers-reports-of-24-december.md) | A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place | done |
@@ -505,6 +505,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) | Ten more open questions: windows opened again, items moved by keys, and Scrivener's folders with text | done |
 | [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) | Ten more open questions: templates with their pictures, arrows bent, and updates told of | done |
 | [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) | Ten more open questions: TIFF pictures taken in, components from the command line, and a server that does not look | done |
+| [1149](1149-ten-more-open-questions-bibliographies-and-back.md) | Ten more open questions: bibliographies that follow a move, words over time, and Back in Settings | done |
 
 ## Rendering, export and publishing
 

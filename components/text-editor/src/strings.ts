@@ -32,6 +32,8 @@ export const S = messages('editor', {
     moreIcons: message('{n, plural, one {# more icon} other {# more icons}}: type to find one.', 'n'),
   },
   editor: {
+    /** A link followed to a file someone just put in the document, which has not reached this device (1149). */
+    onItsWay: message('On its way: {name}', 'name'),
     /** The editor's feature, as its document tab is named (0423 §2). */
     label: 'Editor',
     /** A component asked for a document's editor that is none (0148). */

@@ -804,6 +804,13 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
    */
   rename(from: string, to: string, o?: { title?: string; message?: string; by?: Person | null }): Promise<void>;
   /**
+   * Several files or folders renamed or moved, each as `rename` does one, in one commit (1149: a step in the history for
+   * what was done as one). Those that cannot be are left where they are: resolves with them, and why, in words for people.
+   * @may workspace.move
+   * @since kuraa.host 6.14
+   */
+  renameAll(moves: readonly { from: string; to: string }[], o?: { message?: string; by?: Person | null }): Promise<{ from: string; why: string }[]>;
+  /**
    * Any file or folder this host's person may change deleted, as the file tree does it (0465, 0397): its own files with
    * it, undoable, its folder's order following, one commit (`message`, else *Delete …*; credited to `by`). Not the
    * repository's, nor the core's own files. Rejects, in words for people, where it cannot be.

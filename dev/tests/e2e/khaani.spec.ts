@@ -29,7 +29,7 @@ test('a new observation from the Quick start opens with the cursor in its text (
   const run = Date.now().toString(36);
   const folder = `khaani-${run}`;
   // A document in it too, as a folder with only its project file in it is not listed.
-  for (const [p, content] of [[`${folder}/.kuraa-khaani.yml`, '# Kuraa Khaani project\n'], [`${folder}/aims.md`, '# Aims\n']]) {
+  for (const [p, content] of [[`${folder}/.kuraa-khaani.yml`, '# Kuraa Khaani project\n'], [`${folder}/aims.md`, '# Aims\n\nWhat the market does.\n']]) {
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content }) })).status).toBe(201);
   }
   const errors: string[] = [];
@@ -40,6 +40,18 @@ test('a new observation from the Quick start opens with the cursor in its text (
   if (!(await page.getByTestId('feature-khaani').isChecked())) await settingsSave(page, 'feature-khaani', true, '/api/features/khaani');
   await page.getByTestId('settings-close').click();
   await page.getByTestId(`folder:${folder}`).click();
+
+  // Its words pressed: how many were written each day, to today, a day pointed at said (1149).
+  const words = page.getByTestId('khaani-words-over-time');
+  await expect(words).toHaveText('5');
+  await words.click();
+  const line = page.getByTestId('khaani-words-line');
+  await expect(line).toContainText('– Today: 5 words');
+  await page.getByTestId('khaani-words').getByRole('listitem').last().hover();
+  await expect(line).toHaveText('Today: 5 words');
+  await expect(page.getByTestId('khaani-words-back')).toBeDisabled();
+  await words.click();
+  await expect(page.getByTestId('khaani-words')).toHaveCount(0);
 
   const quick = page.getByTestId('khaani-quick-observation');
   await quick.fill(`At the market ${run}`);

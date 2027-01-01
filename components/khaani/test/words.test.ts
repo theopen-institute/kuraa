@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysInARow, spokenDay, writtenBetween, type ProjectWordsDay } from '../src/words.js';
+import { daysInARow, spokenDay, wordsByDay, writtenBetween, type ProjectWordsDay } from '../src/words.js';
 
 const days: ProjectWordsDay[] = [
   { date: '2026-12-01', net: 500, added: 500 },
@@ -20,6 +20,13 @@ describe('a Khaani project’s words', () => {
     // Nothing yet today: the run to yesterday still stands.
     expect(daysInARow(days, '2026-12-10')).toBe(3);
     expect(daysInARow(days, '2026-12-11')).toBe(0);
+  });
+
+  it('lists each day of a stretch, those nothing was written on too (1149)', () => {
+    const shown = wordsByDay(days, '2026-12-10', 30);
+    expect(shown).toHaveLength(30);
+    expect(shown[0]!.date).toBe('2026-11-11');
+    expect(shown.slice(-2)).toEqual([{ date: '2026-12-09', words: 30 }, { date: '2026-12-10', words: 0 }]);
   });
 
   it('says a day as a new document’s name says its moment', () => {

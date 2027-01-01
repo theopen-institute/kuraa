@@ -1,8 +1,11 @@
 // What a Pandoc document refers to (0109): its images, links and link
-// definitions, each with where its target is written in the text, for the host
-// to write again when files move. Read from the same Markdown tree the parser
-// starts from, so nothing in code (a fenced block, `inline code`) counts.
+// definitions, and the bibliographies its header names (1149), each with where
+// its target is written in the text, for the host to write again when files
+// move. Read from the same Markdown tree the parser starts from, so nothing in
+// code (a fenced block, `inline code`) counts.
+import { isScalar, isSeq, parseDocument, stringify, type Scalar } from 'yaml';
 import { displayWidth, type Reference } from '@kuraa-writer/format-kit';
+import { headerText } from './header.js';
 import { parseFragment, positionalTables, unixLines, type MdNode } from './parse.js';
 
 /** After `](`: the target (in angle brackets, or up to a space or the closing parenthesis, balanced), a title, then `)`. */
@@ -11,6 +14,33 @@ const INLINE = /^\]\(\s*(<[^<>\n]*>|(?:[^\s()<>\\]|\\.|\((?:[^\s()\\]|\\.)*\))+)
 const DEFINITION = /^\s*\[(?:[^\]\\]|\\.)+\]:\s*(<[^<>\n]*>|\S+)/s;
 
 export function pandocReferences(source: string): Reference[] {
+  return [...bibliographies(source), ...textReferences(source)];
+}
+
+/** The bibliographies a document's header names (1149): one file, or a list of them, each where its name is written. */
+function bibliographies(source: string): Reference[] {
+  const header = headerText(source);
+  if (!header || !/^bibliography\s*:/m.test(header.yaml)) return [];
+  const doc = parseDocument(header.yaml);
+  if (doc.errors.length) return [];
+  const value = doc.get('bibliography', true) as unknown;
+  return (isSeq(value) ? value.items : [value]).flatMap((node): Reference[] => {
+    // A name written over several lines (`>`, `|`) is left as it is: nobody writes a file's name so.
+    if (!isScalar(node) || typeof node.value !== 'string' || !node.range || node.type?.startsWith('BLOCK')) return [];
+    const from = header.at + node.range[0];
+    return [{ kind: 'header', from, to: header.at + node.range[1], target: node.value.trim(), write: (path) => yamlName(path, node.type) }];
+  });
+}
+
+/** A file's name as YAML writes it: in the quotes the one before it had, or in some where it needs them. */
+function yamlName(path: string, was: Scalar['type']): string {
+  if (was === 'QUOTE_SINGLE') return `'${path.replace(/'/g, "''")}'`;
+  const plain = stringify(path, { lineWidth: 0 }).trimEnd();
+  // In a list in brackets, a comma or a bracket would end a name without quotes.
+  return was === 'QUOTE_DOUBLE' || /[,[\]{}]/.test(path) ? JSON.stringify(path) : plain;
+}
+
+function textReferences(source: string): Reference[] {
   let root: MdNode;
   // Read as the document is (0136): its lines ended by line feeds alone, and from after a byte order
   // mark (micromark counts from there); each place found is given as it is in the file.

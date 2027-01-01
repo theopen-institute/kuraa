@@ -401,6 +401,28 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       }
       commit([from, to], w?.message ?? `Rename ${from} to ${to}`, w?.by);
     },
+    // In one commit (1149): those refused, and why.
+    renameAll: async (moves, w) => {
+      check('workspace.move', `renames ${moves.map((m) => m.from).join(', ')}`);
+      const refused: { from: string; why: string }[] = [];
+      const done: string[] = [];
+      for (const { from, to } of moves) {
+        const moving = [...files.keys()].filter((p) => p === from || p.startsWith(`${from}/`) || p.startsWith(`${from}.files/`));
+        const there = [...files.keys()].some((p) => p === to || p.startsWith(`${to}/`));
+        if (!moving.length || there) {
+          refused.push({ from, why: there ? `${to} already exists` : 'No such file or folder' });
+          continue;
+        }
+        for (const p of moving) {
+          const text = files.get(p)!;
+          files.delete(p);
+          files.set(`${to}${p.slice(from.length)}`, text);
+        }
+        done.push(from, to);
+      }
+      if (done.length) commit(done, w?.message ?? `Move ${done.length / 2} files`, w?.by);
+      return refused;
+    },
     remove: async (path, w) => {
       check('workspace.delete', `deletes ${path}`);
       const gone = [...files.keys()].filter((p) => p === path || p.startsWith(`${path}/`) || p.startsWith(`${path}.files/`));

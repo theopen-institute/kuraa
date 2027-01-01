@@ -121,6 +121,12 @@ export const S = {
   inARow: 'Days in a row',
   codesTile: 'Codes',
   wordsHead: 'Words',
+  // The words of each day, opened from their number (1149).
+  wordsEachDay: 'Words written each day',
+  wordsOn: (day: string, x: number) => `${day}: ${plural(x, 'word', 'words')}`,
+  wordsOver: (from: string, to: string, x: number) => `${from} – ${to}: ${plural(x, 'word', 'words')}`,
+  wordsBack: 'The 30 days before',
+  wordsOn30: 'The 30 days after',
   // The Field line as a running list, on the dashboard and its page (0606).
   byDay: 'By day',
   noDay: 'No day',

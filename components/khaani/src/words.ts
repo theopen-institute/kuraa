@@ -16,6 +16,12 @@ export interface ProjectWordsDay {
 export const writtenBetween = (days: readonly ProjectWordsDay[], from: string, to?: string): number =>
   days.reduce((n, d) => (d.date >= from && (!to || d.date <= to) ? n + d.added : n), 0);
 
+/** The words written on each of the `n` days that end with `last`, oldest first: nought on a day nothing was. */
+export function wordsByDay(days: readonly ProjectWordsDay[], last: string, n: number): { date: string; words: number }[] {
+  const written = new Map(days.map((d) => [d.date, d.added]));
+  return Array.from({ length: n }, (_, i) => addDays(last, i - n + 1)).map((date) => ({ date, words: written.get(date) ?? 0 }));
+}
+
 /** Days written in a row, to today: today too where words were written today, else to yesterday (today is not over). */
 export function daysInARow(days: readonly ProjectWordsDay[], today: string): number {
   const written = new Set(days.filter((d) => d.added > 0).map((d) => d.date));

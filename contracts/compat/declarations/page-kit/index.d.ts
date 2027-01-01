@@ -44,7 +44,8 @@ interface SourceMap {
 
 /** A reference in a document's text: where its target is written (`from`–`to`, the characters to replace), and what it says. */
 interface Reference {
-    kind: 'image' | 'link' | 'definition';
+    /** `header`: a file the document's header names, as its bibliography (1149). @since kuraa.format 4.19 */
+    kind: 'image' | 'link' | 'definition' | 'header';
     /** The target's text in the source, from its first character to after its last (angle brackets included, if written). */
     from: number;
     to: number;
@@ -1310,7 +1311,7 @@ declare const POINTS: Readonly<{
     readonly 'shown.places': "1.1";
     readonly 'shown.view': "1.5";
     readonly 'kuraa.file-marks': "1.1";
-    readonly 'shell.menus': "2.3";
+    readonly 'shell.menus': "2.4";
     readonly 'shell.settings': "1.3";
     readonly 'shell.tabs': "2.6";
     readonly 'shell.document-surface': "1.1";
@@ -2930,6 +2931,12 @@ interface ShellMenus {
      * shell.menus 2.3 does not say it.
      */
     fileMenu?(path: string, together?: readonly string[]): FeatureMenuEntry[];
+    /**
+     * Whether a folder (its path without a `/` at the end) is of this component's kind by the folder it is in (1149: one
+     * inside a templates folder, whose documents are templates too). Its menu then offers to make it no other kind.
+     * @since shell.menus 2.4
+     */
+    ofKind?(folder: string): boolean;
 }
 /** `shell.menus` 2.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
 declare const SHELL_MENUS_2: _kuraa_writer_feature_kit.ContributionPoint<ShellMenus>;

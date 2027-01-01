@@ -169,7 +169,7 @@ const inHome = (name: string) => {
 let started = 0;
 const node = (m: Machine, label: string, script: string, args: string[], env: Record<string, string> = {}) =>
   // Each computer called by its own name: Kuraa calls a device by its computer's until told otherwise.
-  runIn(m.ns, `${m.name} ${label}`, 'unshare', ['--uts', 'sh', '-c', 'hostname "$0" && exec "$@"', m.name, 'node', '--import', 'tsx', resolvePath(ROOT, script), ...args], { env: { HOME: join(SIM, m.name), KURAA_TOKEN: TOKEN, KURAA_CATALOGUE_URL: 'off', ...env }, log: join(OUT, 'logs', `${m.name}-${label}-${++started}.log`), cwd: ROOT });
+  runIn(m.ns, `${m.name} ${label}`, 'unshare', ['--uts', 'sh', '-c', 'hostname "$0" && exec "$@"', m.name, 'node', ...(script.endsWith('.ts') ? ['--import', 'tsx'] : []), resolvePath(ROOT, script), ...args], { env: { HOME: join(SIM, m.name), KURAA_TOKEN: TOKEN, KURAA_CATALOGUE_URL: 'off', ...env }, log: join(OUT, 'logs', `${m.name}-${label}-${++started}.log`), cwd: ROOT });
 
 /** On which day each device and server updates, by its name: in the first two thirds of the run. Whoever comes later has the new one. */
 const updates = new Map<string, number>();

@@ -266,6 +266,8 @@ export const shellStrings = {
     /** What waits, and how many more with it (1114 §1): "Update ready +2". */
     waitingAndMore: (first: string, more: number) => `${first} +${more}`,
     /** After the bar's urgent thing, how many more are urgent (1114 §3). */
+    /** The host gives a newer page than this one (1158). */
+    newerPage: 'Kuraa was updated. Load the page again for the new version.',
     andMore: (n: number) => `and ${n} more`,
     /** Something of another workspace, said in this one's window (1114 §2): its name before it. */
     inWorkspace: (workspace: string, what: string) => `${workspace}: ${what}`,

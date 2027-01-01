@@ -475,6 +475,8 @@ export const settingsStrings = {
     device: message('Kuraa {release}', 'release'),
     deviceUnknown: 'its release not known',
     lastSynced: message('last synced {when}', 'when'),
+    traffic: message('{sent} sent, {taken} received', 'sent', 'taken'),
+    trafficSince: message('Sent and received since {when}.', 'when'),
   }, 'kept'),
 
   components: messages('core', {

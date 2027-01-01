@@ -91,6 +91,8 @@ export interface WorkspaceHealth {
    * workspace's, and has not carried its work onto it yet. None where it does not sync.
    */
   apart?: ApartDevice[];
+  /** What went to each device and came from it since the workspace was opened here (1158), by its key. */
+  traffic?: { since: number; devices: { [key: string]: { sent: number; taken: number } } };
 }
 
 /** A reread as Health says it: the people by name (their identities' where no name is known). */
@@ -321,16 +323,17 @@ export async function workspaceHealth(o: {
 }
 
 /** The health of the workspace a host serves, as asked now. */
-export function healthOf(host: Pick<HostPorts, 'dir' | 'git' | 'peers' | 'device' | 'pastVersions'>): Promise<WorkspaceHealth> {
+export async function healthOf(host: Pick<HostPorts, 'dir' | 'git' | 'peers' | 'device' | 'pastVersions'>): Promise<WorkspaceHealth> {
   const peers = host.peers;
   const id = peers?.node.identity;
-  return workspaceHealth({
+  const traffic = peers ? { traffic: { since: peers.node.traffic.since, devices: Object.fromEntries(peers.node.traffic.devices) } } : {};
+  return { ...traffic, ...(await workspaceHealth({
     dir: host.dir,
     repo: host.git,
     peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), settled: () => id.settled(), wholeCopies: () => peers.node.wholeCopies(), fromServers: (since) => id.changesFromServers(since), sealedRefused: () => peers.node.sealedRefused(), sealedDamaged: () => peers.node.sealedDamaged(), logsKept: () => peers.node.logsKept(), reread: () => rereadNamed(id), apart: () => peers.apart() } : null,
     facts: host.device.pastVersions,
     fetched: host.pastVersions.fetched,
-  });
+  })) };
 }
 
 /** A workspace's health in a line, for a report of what went wrong (0936): counts alone, no person nor file named. */

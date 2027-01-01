@@ -25,7 +25,15 @@ export interface ConnectionLostOptions {
   link: () => WorkspaceLink | null;
   /** The host is this app's own, started by it on this device. */
   own: () => boolean;
+  /** The host's address. */
+  baseUrl: () => string;
 }
+
+/**
+ * Whether the host is there, however long it takes to say so (1158): on this device a request it can't take is refused
+ * at once, so one that waits has a host at work, which says nothing on its sockets meanwhile either.
+ */
+const there = (baseUrl: string) => fetch(baseUrl, { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false);
 
 export function useConnectionLost(o: ConnectionLostOptions) {
   const { path } = useShellState();
@@ -39,10 +47,25 @@ export function useConnectionLost(o: ConnectionLostOptions) {
     const link = o.link();
     return link ? !link.reachable : false;
   });
+  const say = () => {
+    offline.value = true;
+    offlineTimer = undefined;
+  };
   /** The time a loss is given, from now. */
   const begin = () => {
     clearTimeout(offlineTimer);
-    offlineTimer = setTimeout(() => ((offline.value = true), (offlineTimer = undefined)), o.own() ? OWN_HOST_GRACE_MS : OFFLINE_GRACE_MS);
+    if (!o.own()) {
+      offlineTimer = setTimeout(say, OFFLINE_GRACE_MS);
+      return;
+    }
+    // This app's own, asked before it is called lost: busy, it answers when it can, and its connections are given the
+    // same time again to be made; lost still after that, it is said.
+    const mine: ReturnType<typeof setTimeout> = setTimeout(() => void there(o.baseUrl()).then((answered) => {
+      if (offlineTimer !== mine) return;
+      if (answered) offlineTimer = setTimeout(say, OWN_HOST_GRACE_MS);
+      else say();
+    }), OWN_HOST_GRACE_MS);
+    offlineTimer = mine;
   };
   const end = () => {
     clearTimeout(offlineTimer);

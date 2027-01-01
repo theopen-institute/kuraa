@@ -96,6 +96,8 @@ export interface OutsideFilesHost {
  */
 export interface OutsideFilesPort {
   held(path: string): boolean;
+  /** Every file of its spaces hashed, those as they were at the last look not read again (hashedFiles.ts, 1158). Absent: each read. */
+  hashedAll?(paths: readonly string[]): Promise<(string | null)[]>;
   /**
    * Whether deletions made outside the app, many at once, are asked of the person before they are committed (0821);
    * not where there is no one to ask (the notes app's host): committed as any.
@@ -362,11 +364,14 @@ export class OutsideFiles {
     }
     const bySpace = new Map<string, string[]>();
     for (const [p, id] of this.host.spaces?.entries() ?? []) if (inScope(p)) bySpace.set(id, [...(bySpace.get(id) ?? []), p]);
+    // Looked at whole (a start), those not changed since the last look are not read again.
+    const all = [...bySpace.values()].flat();
+    const hashed = scope === null && this.port.hashedAll && all.length ? new Map((await this.port.hashedAll(all)).map((h, i) => [all[i]!, h])) : null;
     for (const [id, paths] of bySpace) {
       const ref = this.host.spaces.refOf(id);
       if (!ref) continue;
       const blobs = new Map((await this.host.git.list(ref, { recursive: true, paths, mayFail: true })).map((e) => [e.path, e.oid]));
-      const hashes = await this.host.git.hashFiles(paths);
+      const hashes = hashed ? paths.map((p) => hashed.get(p) ?? null) : await this.host.git.hashFiles(paths);
       paths.forEach((p, i) => {
         if (hashes[i] !== blobs.get(p)) out.push({ path: p, kind: hashes[i] === null ? 'gone' : 'changed' });
       });

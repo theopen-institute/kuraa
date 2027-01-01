@@ -78,6 +78,7 @@ import { deleteFile, othersOwn, renameFile, renameFiles } from './file-moves.js'
 import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
+import { HashedFiles } from './hashedFiles.js';
 import { OutsideFiles } from './outside-files.js';
 import { WorkspaceFolder } from './workspace-folder.js';
 import { checkHistory, doubt, folderLookedAt, fullDue, keepChecked, lastChecked, type HistoryChecked } from './history-check.js';
@@ -450,6 +451,7 @@ export class Host implements HostPorts, HostServed {
     ensureRecord: (turn, path) => this.desk.opener.ensureRecord(turn, path),
     commitSpaceOn: (id, branch, paths, message) => this.commits.commitSpaceOn(id, branch, paths, message),
   });
+  private hashed: HashedFiles | null = null;
   /** Files changed outside the app that no room holds, committed (outside-files.ts, 0373). */
   private readonly outsideFiles: OutsideFiles = new OutsideFiles(this, {
     // A room holds the file: its own, or one a feature keeps beside its document (0082). The room commits it.
@@ -460,6 +462,7 @@ export class Host implements HostPorts, HostServed {
     },
     // A move made in the file browser, done as the app does one (0800).
     moves: new OutsideMoves(this),
+    hashedAll: (paths) => (this.hashed ??= new HashedFiles(this.git, this.dir, () => inState(stateDirIn(this.gitDirPath), 'hashed.json'))).of(paths),
     // Many deleted at once asked of the person first (0821), in the device's list (1113 §5).
     asks: true,
     heldNow: (paths) => this.conditions.heldNow(paths),

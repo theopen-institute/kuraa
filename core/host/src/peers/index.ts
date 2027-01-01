@@ -52,7 +52,7 @@ export { readOn, type ReadOn } from './readOn.js';
 export { checkLine, checkName, readServerLine, type ServerLine } from './serverLine.js';
 export { hexKey, isHexKey, isSignature } from './shapes.js';
 export type { BoxPair } from './spaceKeys.js';
-export type { SyncHost } from './sync-host.js';
+export type { DismissedLines, SyncHost } from './sync-host.js';
 export { compareVersions, heardNewerData, isVersion, kuraaVersion } from './versions.js';
 export { identitiesOf, personOfKey, whoOf } from './who.js';
 export { SIGN_IN_WORDS, formatWords, isPairCode, parseWords, randomWords } from './words.js';

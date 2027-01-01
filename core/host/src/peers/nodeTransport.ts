@@ -24,7 +24,7 @@ import { Announcing } from './announcing.js';
 import { NetworkView } from './network.js';
 import { Connections } from './connections.js';
 import type { ControlMessage, PeerLink } from './link.js';
-import { hereLines, triesLines, watchTry, type Try } from './pair-diagnosis.js';
+import { hereLines, triesLines, watchTry, whenNotReached, type Try } from './pair-diagnosis.js';
 import type { NodeOptions } from './nodeTypes.js';
 
 /** What the transport reaches of the node it is part of (node.ts builds it): each read when asked. */
@@ -98,6 +98,8 @@ export class NodeTransport {
   readonly hintsStore: HintsStore;
   /** A joining node's tries to reach a device through the DHT, each with why it failed: said as a join gives up (0921). */
   readonly tries: Try[] = [];
+  /** When a device of the workspace was last found on, with no connection got through to it (ms since 1970, 1157), by key. */
+  readonly notReached = new Map<string, number>();
 
   /** Hyperswarm and its DHT node, as a transport: let go of and taken up again with the app (0360). */
   private readonly swarmTransport: Transport = {
@@ -278,8 +280,15 @@ export class NodeTransport {
         // A server connects to every member of a workspace, and strangers can connect to it (0112): more than the 64 a
         // device's swarm keeps, so connections no one lets in yet do not stop it reaching members.
         ...(this.o.maxPeers ? { maxPeers: this.o.maxPeers } : {}),
-        // Joining: each try to reach a device kept with why it failed, which Hyperswarm keeps to itself (pair-diagnosis.ts).
-        ...(this.o.joining ? { tried: (publicKey: Buffer, opts: unknown, socket: unknown) => watchTry(this.tries, this.o.report, publicKey, opts, socket) } : {}),
+        // Each try to reach a device: joining, kept with why it failed, which Hyperswarm keeps to itself
+        // (pair-diagnosis.ts); else when one was on and not reached (1157).
+        tried: (publicKey, opts, socket) => {
+          if (this.o.joining) watchTry(this.tries, this.o.report, publicKey, opts, socket);
+          const key = publicKey.toString('hex');
+          whenNotReached(socket, () => void this.ctx.knows(key).then((known) => {
+            if (known) this.notReached.set(key, Date.now());
+          }, () => undefined));
+        },
         closing: () => this.ctx.closing(),
         movedTo: (was, now) => this.ctx.movedTo(was, now),
         wasFor: (to) => this.ctx.wasFor(to),

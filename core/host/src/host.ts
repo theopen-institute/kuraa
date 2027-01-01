@@ -39,7 +39,7 @@ import { DeviceShelves } from './deviceData.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { DeviceWork } from './device-work.js';
 import type { NotKeptLate } from './not-kept.js';
-import { type GateResult, kuraaVersion, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RoomsAcross, type RoomsHost } from './peers/index.js';
+import { type DismissedLines, type GateResult, kuraaVersion, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RoomsAcross, type RoomsHost } from './peers/index.js';
 import type { WorkRun } from './run-work.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
@@ -267,6 +267,8 @@ export interface HostOptions extends PortOptions {
   manageOnline?: boolean;
   /** The person's settings, where their backups are kept (0422): the hub's; none where it keeps none of theirs. */
   yourBackups?: () => BackupStore | null;
+  /** The person's settings, where the lines of Health they dismissed are kept (1157): the hub's; none where it keeps none of theirs. */
+  yourDismissed?: () => DismissedLines | null;
   /**
    * Watch the folder for edits made outside the app (default yes; watch.ts). Not a
    * server's (0099): nothing edits its folder, and on Linux watching takes one

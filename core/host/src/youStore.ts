@@ -27,7 +27,7 @@ import { startHost, type KeptHost } from './host-start.js';
 import type { Turn } from './base/serial.js';
 import { keyId, readSealKey, sealKeys } from './sealing.js';
 import type { YouStep } from '@kuraa-writer/core-routes';
-import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, fillYou, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServerEntries, readServers, readSettingsAllSigned, readWorkspaces, readYou, stepYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SealedEntry, type ServerWrite, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, dismissChange, withLater, entriesText, fillYou, mergeYouFile, readBackups, readDismissed, readEntries, readKeys, readSealed, readServerEntries, readServers, readSettingsAllSigned, readWorkspaces, readYou, stepYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SealedEntry, type ServerWrite, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedFile, keepTaken, readTaken, signKept, storeAllSince, take, takenFile, takenText, type Judge } from './settingsTaken.js';
@@ -927,6 +927,19 @@ export class YouKeeper {
     const r = this.running;
     if (!r) throw this.notKept();
     if (await this.write(r, (before) => changeBackups(before, change, Date.now()), message)) this.o.changed?.();
+  }
+
+  /** The changes whose lines in a workspace's Health you dismissed, on any device of yours (1157). */
+  async dismissed(workspace: string): Promise<string[]> {
+    return this.readable ? readDismissed((await this.judged()).text, workspace) : [];
+  }
+
+  /** One dismissed, committed at once; false where your settings are not open to be written here. */
+  async dismiss(workspace: string, change: string): Promise<boolean> {
+    const r = this.running;
+    if (!r || this.o.readOnly) return false;
+    if (await this.write(r, (before) => dismissChange(before, workspace, change, Date.now()), 'Dismiss a line of a workspace’s Health')) this.o.changed?.();
+    return true;
   }
 
   /** The store, for another computer of yours to copy; null where it is not open here, or not yet shared. */

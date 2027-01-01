@@ -721,12 +721,13 @@ export class PathRules {
     };
   }
 
-  /** Changes that had no effect, in words (clashes.ts), with the day each was made; those dismissed on this device left out (0937). */
+  /** Changes that had no effect, in words (clashes.ts), with the day each was made; those dismissed left out (0937). */
   private async clashes(policy: Policy, names: Map<string, string>, me: string | null, shown: (key: string) => string | null): Promise<ClashInfo[]> {
     const id = this.node.identity;
     const ws = await id.workspace();
     const made = new Map((await id.records()).filter((r) => r.kind === 'policy' && r.workspace === ws?.id).map((r) => [r.subject, r.at]));
-    const dismissed = new Set(await id.dismissedClashes());
+    const yours = ws && this.host.options.yourDismissed?.();
+    const dismissed = new Set([...(await id.dismissedClashes()), ...(yours ? await yours.dismissed(ws.id) : [])]);
     const all = await clashWords(policy, await id.policyEntries(), (key) => id.personOfKey(key), names, me, shown, (op) => made.get(op), await id.refusals());
     return all.filter((c) => !dismissed.has(c.lost));
   }

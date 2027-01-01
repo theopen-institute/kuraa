@@ -130,16 +130,23 @@ export const LIBRARY_FOLDER = defineRoute({
   reply: Entry,
 });
 
-/** The largest file added to a device from here (0720): as much as a route takes. */
-export const MOST_FILE_BYTES = 64 * 1024 * 1024;
+/** The largest file added to a device from here (0720, 1157): held whole by the host while it goes. */
+export const MOST_FILE_BYTES = 256 * 1024 * 1024;
+/** One larger than this is sent to the host in parts of it (1157): a route takes 64 MB at once. */
+export const FILE_PART_BYTES = 32 * 1024 * 1024;
 const NOT_A_FILE = 'That is not a file to add.';
-/** A file of the computer added in a folder of the device (0720): its bytes as they are; it, as listed. */
+const TOO_LARGE = `That is more than ${MOST_FILE_BYTES / 1024 / 1024} MB, the most a file may be.`;
+/**
+ * A file of the computer added in a folder of the device (0720): its bytes as they are; it, as listed. A large one in
+ * parts (1157), one after another: each says which file's it is (`upload`), where it starts and how large the file is;
+ * added with its last, each before it answered null.
+ */
 export const LIBRARY_FILE = defineRoute({
   method: 'POST',
   path: 'library/file',
-  query: z.object({ device: z.string(NOT_A_FILE), parent: z.string(NOT_A_FILE).max(200, NOT_A_FILE), name: z.string(NOT_A_FILE).min(1, NOT_A_FILE).max(1000, NOT_A_FILE) }),
+  query: z.object({ device: z.string(NOT_A_FILE), parent: z.string(NOT_A_FILE).max(200, NOT_A_FILE), name: z.string(NOT_A_FILE).min(1, NOT_A_FILE).max(1000, NOT_A_FILE), upload: z.string().regex(/^[A-Za-z0-9-]{8,64}$/, NOT_A_FILE).optional(), start: z.coerce.number().int().min(0).default(0), size: z.coerce.number().int().min(1).max(MOST_FILE_BYTES, TOO_LARGE).optional() }),
   body: BYTES,
-  reply: Entry,
+  reply: Entry.nullable(),
 });
 
 /** The most things moved or edits written at once: more than a person does between two. */

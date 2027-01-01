@@ -1107,6 +1107,32 @@ export function changeBackups(textOf: string, change: readonly BackupChange[], a
   return stable(e);
 }
 
+// ---------------------------------------------------------------------------
+// Lines of Health you dismissed (1157)
+
+/**
+ * `dismissed:<workspace id>/<change>`: a change to who may do what that had no effect, whose line in the workspace's
+ * Health you dismissed (0937), on whichever device. A setting for each, so that two dismissed at once are both kept.
+ */
+const DISMISSED_PREFIX = 'dismissed:';
+const CHANGE_ID = /^[0-9a-f]{64}$/;
+
+/** The changes whose lines you dismissed in a workspace, by their IDs. */
+export function readDismissed(textOf: string, workspace: string): string[] {
+  const of = `${DISMISSED_PREFIX}${workspace}/`;
+  return Object.entries(entries(textOf)).filter(([k, x]) => k.startsWith(of) && x.value === true && CHANGE_ID.test(k.slice(of.length))).map(([k]) => k.slice(of.length));
+}
+
+/** The file with a change's line dismissed, at `at`. */
+export function dismissChange(textOf: string, workspace: string, change: string, at: number): string {
+  if (!WORKSPACE_ID.test(workspace) || !CHANGE_ID.test(change)) return textOf;
+  const e = entries(textOf);
+  const k = `${DISMISSED_PREFIX}${workspace}/${change}`;
+  if (e[k]?.value === true) return textOf;
+  e[k] = { value: true, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+  return stable(e);
+}
+
 /**
  * The file with what another store of yours had (`had`: one put aside, or a lost identity's, 0752) where this one has
  * nothing of it yet: your settings, and with `backups` those too, as set when the last of them was (1093). What is sealed

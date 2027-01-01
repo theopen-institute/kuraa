@@ -1,0 +1,13 @@
+Kuraa-Release: v0.39.9
+
+Kuraa 0.39.9
+
+Mends the iPhone app, which closed as soon as it was opened in 0.39.8. Nothing else changed.
+
+This version syncs with 0.39.0 to 0.39.8. On a computer or a server it is the same as 0.39.8.
+
+## Fixed
+
+- **Kuraa on an iPhone closed as soon as it was opened** (1114), in 0.39.8, as it set the number on its icon. In 0.39.7 it could close whenever that number changed. If yours does this, install this version over it from TestFlight, without deleting the app first.
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.39.8...v0.39.9

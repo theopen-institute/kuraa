@@ -22,14 +22,16 @@ const DID = ['remembered the winter differently', 'kept a list of the boats', 's
 const AND = ['which changes the second chapter', 'and I should check it', 'though the map says otherwise', 'as Ben suspected', 'before the road was made', 'so the figure needs a note', 'and that is where the story turns', 'if the dates are right'];
 const TITLES = ['Harbour', 'Tide tables', 'Interview', 'The north wall', 'Budget', 'Field day', 'Chapter', 'Outline', 'Methods', 'Letters', 'Ferry log', 'Open questions'];
 
-const LETTERS = 'bcdfghjkmnpqrstvwxz23456789';
+// None that hex is written with, but its digits, and a letter first: a mark of six can stand in someone's key else.
+const FIRST = 'ghjkmnpqrstvwxz';
+const LETTERS = `${FIRST}23456789`;
 /** Marks as they stand in a text. */
 export const MARKS = /\bref ([b-df-hj-kmnp-tv-xz2-9]{6})\b/g;
 export const marksIn = (text: string): string[] => [...text.matchAll(MARKS)].map((m) => m[1]!);
 
 export function mark(r: Rng): string {
-  let m = '';
-  for (let i = 0; i < 6; i++) m += LETTERS[Math.floor(r() * LETTERS.length)];
+  let m = FIRST[Math.floor(r() * FIRST.length)]!;
+  for (let i = 1; i < 6; i++) m += LETTERS[Math.floor(r() * LETTERS.length)];
   return m;
 }
 export const sentence = (r: Rng, m: string) => `${pick(r, WHO)} ${pick(r, DID)}, ${pick(r, AND)} (ref ${m}).`;

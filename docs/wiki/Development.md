@@ -186,18 +186,23 @@ block beginning `join report:`, each way with when it began and how it ended
 ([0996](../decisions/0996-a-joins-wait-and-its-report.md)); a report sent from that device carries the failed ones. Read
 it for the scenario to run, or to add.
 
-**The people sim** ([1119](../decisions/1119-people-simulated.md)). A few people using Kuraa through its page, each in a browser
-on a host of their own, on the network sim's networks with a server, for hours: they write, comment, rename, travel, sleep
-and crash, and each evening what must be true is reckoned (no sentence lost or doubled, every device the same) and an
-episode played (someone new, a second device, a recovery, a server down). It is no test and no gate: it is left running to
-find what no one asked. On a Mac it has a Podman machine of its own (`people`, 6 GB), and keeps the Mac awake meanwhile:
+**The people sim** ([1119](../decisions/1119-people-simulated.md)). A dozen people using Kuraa through its page, about five on at
+once, by turns, each in a browser on a host of their own, on the network sim's networks with two servers, for hours: they
+write, comment, rename, travel, sleep and crash, join, leave, are taken out and come back. Each evening what must be true
+is reckoned (no sentence lost or doubled, every device the same) and an episode played (a second device, a recovery, a
+server down); every third day everyone is called in, every device compared, and each looked through for what its person was
+never to read. It is no test and no gate: it is left running to
+find what no one asked. On a Mac it has a Podman machine of its own (`people`, 7 GB), and keeps the Mac awake meanwhile:
 
 ```sh
 pnpm --filter @kuraa-writer/web build                  # the page it serves
-node dev/people/people.mjs up --hours 8                # begin; --day 20 (minutes in a day), --seed 1, --only episodes
+node dev/people/people.mjs up --hours 8                # begin; --day 20 (minutes in a day), --at-once 5, --meet 3, --seed 1, --only episodes|comings
+node dev/people/people.mjs up --older v0.39.8          # all on a release at first, each updating on a day of their own
 node dev/people/people.mjs status                      # how it stands, and what was found
 node dev/people/people.mjs look Ana                    # her page: a picture, and what it shows
 node dev/people/people.mjs take Ana                    # play her yourself (do Ana <act>), then give Ana
+node dev/people/people.mjs episode leaves              # an episode, or a coming or going, now
+node dev/people/people.mjs rollcall                    # everyone called in and compared now
 node dev/people/people.mjs plant lose                  # a fault made on purpose: the watch must find it
 node dev/people/people.mjs down                        # end it, and its machine
 ```

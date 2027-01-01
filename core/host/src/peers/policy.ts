@@ -162,7 +162,7 @@ export interface PolicyParts {
    * out by someone else (0702, M13) or gone by themselves. Keys revoked by their person are who is who's (who.ts).
    */
   out?: Cuts;
-  /** The removals of people who came back after them (1147), each by itself. */
+  /** The removals of people who came back after them (1148), each by itself. */
   ended?: Map<string, EndedCut[]>;
   /**
    * The spaces removals left to their readers (0959) that no reader has said a cutoff of yet: by the removal (`of`, the
@@ -228,7 +228,7 @@ export class Policy {
   readonly perms: Map<string, Perm>;
   readonly clashes: Clash[];
   readonly out: Cuts;
-  /** The removals of people who came back after them (1147): nothing of theirs is cut by these now. */
+  /** The removals of people who came back after them (1148): nothing of theirs is cut by these now. */
   readonly ended: Map<string, EndedCut[]>;
   /** The spaces removals left to their readers that no reader has said a cutoff of yet (0959): PolicyParts.cutoffsOwed. */
   readonly cutoffsOwed: { of: string; space: string }[];

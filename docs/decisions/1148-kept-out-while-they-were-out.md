@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0066]
 ---
-# 1147 · Kept out while they were out
+# 1148 · Kept out while they were out
 
 > Found by the people sim ([1119](1119-people-simulated.md)) in its night run, with someone taken out while away and invited back.
 

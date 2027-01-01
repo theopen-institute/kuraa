@@ -82,7 +82,7 @@ export interface Judging {
     judged: PolicyEntry[];
     passedOver: Map<string, PassedOver>;
     clashes: Clash[];
-    /** By removal, the operations made knowing that whom it took out was back (1147): the one that put them back, and all after it. */
+    /** By removal, the operations made knowing that whom it took out was back (1148): the one that put them back, and all after it. */
     back: Map<string, Set<string>>;
   };
 }

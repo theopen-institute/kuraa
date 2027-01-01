@@ -50,7 +50,7 @@ export interface Cuts {
   people: Map<string, Cut>;
 }
 
-/** A removal a return has ended (1147): what was made under it is judged as it was then, where that is asked. */
+/** A removal a return has ended (1148): what was made under it is judged as it was then, where that is asked. */
 export interface EndedCut {
   cut: Cut;
   /** The policy operations made knowing of the return: it, and all that came after it. */

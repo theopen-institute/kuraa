@@ -773,7 +773,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0034](0034-signatures-are-people.md) | Signatures are people; every host is one person | done; changed by [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) |
 | [0035](0035-identities-and-signing-keys.md) | Identities vouch for signing keys, one per person per computer | done; changed by [0038](0038-equal-peers.md), [0066](0066-permissions-without-a-centre.md), [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0454](0454-one-place-holds-your-identity.md), [0939](0939-a-keys-first-claim-stands.md) |
 | [0038](0038-equal-peers.md) | Equal peers: every member has the same say | replaced by [0066](0066-permissions-without-a-centre.md) |
-| [0066](0066-permissions-without-a-centre.md) | Who may read and change what, without a centre | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0072](0072-ranks-devices-and-changes-not-kept.md), [0075](0075-review-fixes.md), [0110](0110-the-owner-reads-everything.md), [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md), [0975](0975-the-gate-and-commits-bound-to-their-workspace.md), [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md), [1147](1147-kept-out-while-they-were-out.md) |
+| [0066](0066-permissions-without-a-centre.md) | Who may read and change what, without a centre | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0072](0072-ranks-devices-and-changes-not-kept.md), [0075](0075-review-fixes.md), [0110](0110-the-owner-reads-everything.md), [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md), [0975](0975-the-gate-and-commits-bound-to-their-workspace.md), [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md), [1148](1148-kept-out-while-they-were-out.md) |
 | [0067](0067-permissions-from-the-document.md) | A document's permissions, from its ⋯ menu | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0646](0646-a-documents-permissions-in-its-settings.md) |
 | [0068](0068-people-and-their-computers.md) | People, with their computers; one's own removed by oneself | done; changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0111](0111-people-first.md) |
 | [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done; changed by [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) |
@@ -989,7 +989,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1135](1135-back-by-a-new-link-and-a-link-s-key-used-at-once.md) | Back by a new link at once, and an encrypted workspace opened by its link's key without a restart | done |
 | [1144](1144-back-before-their-leaving-was-heard.md) | Someone back before their leaving was heard stays | done |
 | [1145](1145-told-of-a-removal-while-away.md) | Told of a removal while away | done |
-| [1147](1147-kept-out-while-they-were-out.md) | Kept out while they were out | done |
+| [1148](1148-kept-out-while-they-were-out.md) | Kept out while they were out | done |
 
 ## Hosts, hubs and servers
 

@@ -434,7 +434,7 @@ async function attribute(git: Repository, c: string, ctx: GateContext, message?:
 }
 
 /**
- * Whether a commit was made by someone out of the workspace who has come back since (1147): their removal did not keep
+ * Whether a commit was made by someone out of the workspace who has come back since (1148): their removal did not keep
  * it, and it names no policy made knowing of the return. It counts now, as their work does, but a merge that kept it
  * out while they were out was right to, and stays so: judged as if it had not been, such a merge was its maker's own
  * change to files no one else may change (their comments), and no one joining later could take the history that holds

@@ -562,7 +562,7 @@ describe('the gate, step 4', () => {
     expect(await offered([], true)).toMatch(/does not hold what the link/);
   });
 
-  it('takes a merge that kept out what someone wrote while taken out, once they are back; not one that keeps out anything else of theirs (1147)', async () => {
+  it('takes a merge that kept out what someone wrote while taken out, once they are back; not one that keeps out anything else of theirs (1148)', async () => {
     const r = repo();
     const own = `notes.md.annotations/@${bo.id}.jsonld`;
     mkdirSync(join(r.dir, 'notes.md.annotations'));

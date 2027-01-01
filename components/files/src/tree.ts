@@ -153,12 +153,13 @@ export function lineOf(items: readonly TreeItem[], beside: { path: string; side:
 }
 
 /** What a key does on a row of the tree. */
-export type TreeAction = { kind: 'expand' | 'collapse' | 'open' | 'show' | 'rename' | 'delete' | 'menu' | 'up' | 'down'; path: string };
+export type TreeAction = { kind: 'expand' | 'collapse' | 'open' | 'peek' | 'show' | 'rename' | 'delete' | 'menu' | 'up' | 'down'; path: string };
 
 /**
  * The tree's own keys, those reka-ui's tree has not (it moves with ↑ ↓ Home End, goes into and out of folders with →
- * and ←, which open and close them, and goes to a row by its name's first letters, 0512): Enter (or Space) opens a
- * file or a folder's own text (0147), or opens and closes a folder without (shows a whole one, 0149); F2 renames; Delete deletes; Shift+F10 (or the menu
+ * and ←, which open and close them, and goes to a row by its name's first letters, 0512): Enter opens a
+ * file or a folder's own text (0147), and Space peeks at it (1158); either opens and closes a folder without (shows a
+ * whole one, 0149); F2 renames; Delete deletes; Shift+F10 (or the menu
  * key) shows its menu; Alt+↑ and Alt+↓ move it up and down its folder (0093). Null if the key does nothing here.
  */
 export function treeKey(items: readonly TreeItem[], current: string, key: string, shift = false, alt = false): TreeAction | null {
@@ -169,8 +170,8 @@ export function treeKey(items: readonly TreeItem[], current: string, key: string
     case 'Enter':
     case ' ':
       if (item.whole) return { kind: 'show', path: item.path };
-      if (item.text) return { kind: 'open', path: item.text };
-      return item.folder ? { kind: item.expanded ? 'collapse' : 'expand', path: item.path } : { kind: 'open', path: item.path };
+      if (item.folder && !item.text) return { kind: item.expanded ? 'collapse' : 'expand', path: item.path };
+      return { kind: key === ' ' ? 'peek' : 'open', path: item.text || item.path };
     case 'F2': return { kind: 'rename', path: item.path };
     case 'Delete': return { kind: 'delete', path: item.path };
     case 'F10': return shift ? { kind: 'menu', path: item.path } : null;

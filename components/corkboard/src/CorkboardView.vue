@@ -504,9 +504,15 @@ function arrange(from: string[], at: { path: string; side: 'before' | 'after' })
   void nav.place(from[0]!, folder, placeName(names, moved, before));
 }
 
-/** A key on a card or a row: Shift+Enter chooses it, Alt+↑ and ↓ move it. */
+/** A key on a card or a row: Shift+Enter chooses it, Space on its title peeks at its document (1158), Alt+↑ and ↓ move it. */
 function onItemKey(e: KeyboardEvent, i: Item) {
   if (e.key === 'Enter') chooseBy(i, e);
+  else if (e.key === ' ' && opens(i) && i.kind !== 'folder' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && (e.target as HTMLElement).closest('.corkboard-card-title, .corkboard-row-title button')) {
+    // The title is a button, which Space would press: as it goes down here, and as it comes up in Firefox.
+    e.preventDefault();
+    e.target!.addEventListener('keyup', (up) => up.preventDefault(), { once: true });
+    if (!e.repeat) nav.open(i.path, { in: 'peek' });
+  }
   else nudge(e, i);
 }
 /**

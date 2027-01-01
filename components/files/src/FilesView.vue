@@ -826,10 +826,11 @@ function onRowKey(e: KeyboardEvent) {
     case 'expand': expand(action.path); break;
     case 'collapse': collapse(action.path); break;
     case 'show': nav.showFolder(action.path); break;
-    case 'open': {
+    case 'open':
+    case 'peek': {
       const file = files.value.find((f) => f.path === action.path);
       // A kind Kuraa does not open too: its pane offers to open it in its own app (0301).
-      if (file && !file.cannotOpen) nav.open(action.path);
+      if (file && !file.cannotOpen) nav.open(action.path, action.kind === 'peek' ? { in: 'peek' } : undefined);
       break;
     }
     case 'rename': nav.rename(folder ? `${action.path}/` : action.path); break;

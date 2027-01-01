@@ -46,4 +46,4 @@ time the host saves.
 
 ## Later
 
-- Tried on an iPhone, by the log's line.
+- Tried on an iPhone, by the log's line. *Done: the owner's iPhone has had it since, and none of their reports since is about it ([1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).*

@@ -64,6 +64,11 @@ export interface YouSettings {
    */
   keyNames?: Record<string, string>;
   /**
+   * The devices of yours a recovery took back knowingly (1156), by their signing keys: removed on another device before
+   * it, and not said so on any (1061), as you chose to keep them.
+   */
+  keptKeys?: Record<string, boolean>;
+  /**
    * Which of your servers each browser signs in through (0533): a browser's present key (0174), by key, and its server device's
    * key there, as the app that approved it saw them; that browser shown within its server's row among your devices.
    */
@@ -301,6 +306,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features' | 'featuresIn'>]-?: 
   personFeatures: switched,
   personFeaturesIn: switchedIn,
   keyNames,
+  keptKeys: switchedBy(isHexKey),
   browserServers,
   identityHolder: (v) => (isHexKey(v) ? v : undefined),
   workspaceOrder,

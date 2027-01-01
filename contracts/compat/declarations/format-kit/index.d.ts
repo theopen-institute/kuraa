@@ -795,7 +795,7 @@ declare function versionParts(version: PointVersion): {
 
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.20";
+    readonly 'kuraa.format': "4.21";
     readonly 'kuraa.block': "1.2";
 }>;
 /**
@@ -1039,6 +1039,12 @@ interface WorkspaceFiles {
      * @since kuraa.format 4.12
      */
     changed?(listener: () => void): () => void;
+    /**
+     * Whether other devices' work is still coming in (1156): a file of the workspace's that is not here may be in it, and is
+     * then said to be on its way, not missing. Absent on a page before it.
+     * @since kuraa.format 4.21
+     */
+    arriving?(): Promise<boolean>;
     /** Who made a commit and when (an ISO date), for labels; null if it is not known. */
     commit(hash: string): Promise<{
         author: string;

@@ -68,4 +68,4 @@ it was the log could not tell, as the app's own lines are not in it.
 
 ## Later
 
-- Tried on the iPhone: away for some minutes, with and without a network, then its log's *started again by the app* lines.
+- Tried on the iPhone: away for some minutes, with and without a network, then its log's *started again by the app* lines. *Done: the owner's iPhone has had it since, and none of their reports since is about it ([1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).*

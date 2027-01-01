@@ -43,6 +43,11 @@ export interface CalloutKind {
   /** What it is called where people see it: the box's head where it has no title, and the editor's choices. */
   label: string;
   /**
+   * The same in other languages (`{ fr: 'À retenir', 'pt-BR': 'Dica' }`), by the language's tag: a document in one of
+   * them names the box so. @since format-pandoc.callouts 1.1
+   */
+  labels?: { readonly [language: string]: string };
+  /**
    * Its colour: one of the theme's (gray, brown, orange, yellow, green, blue, purple, pink, red), which follows a light
    * or dark theme, its tint behind the box; or a CSS hex colour (`#c15f3c`), its tint mixed from it.
    */
@@ -134,6 +139,20 @@ function readIcon(icon: unknown): CalloutIcon | null {
   return out;
 }
 
+/**
+ * A kind's label in a document's language (a BCP 47 tag): the one given for it, or for it in general (`pt` for
+ * `pt-PT`), else the kind's own. What is not words of at most 60 characters is passed over.
+ */
+function labelIn(label: string, labels: unknown, language: string | null | undefined): string {
+  if (!language || typeof labels !== 'object' || labels === null) return label;
+  const given = new Map(Object.entries(labels).map(([tag, words]) => [tag.toLowerCase(), words as unknown]));
+  const tag = language.toLowerCase();
+  for (const words of [given.get(tag), given.get(tag.split('-')[0]!)]) {
+    if (typeof words === 'string' && words.trim() && words.trim().length <= 60) return words.trim();
+  }
+  return label;
+}
+
 /** A name as people read it, for a kind no component here adds: `callout-ideas` "Ideas", `callout-to-do` "To do". */
 export const calloutLabelOf = (name: string): string => {
   const words = name.replace(/-+/g, ' ').trim();
@@ -146,10 +165,10 @@ const BUILT_IN: readonly ShownCallout[] = Object.entries(CALLOUTS).map(([name, k
 /**
  * The callout kinds there are, from the components' contributions to `format-pandoc.callouts` (as `contributions`
  * gives them: each with the component it is from): each checked, and one that will not do left out, saying why. A name
- * two components give is the first's.
+ * two components give is the first's. `language`: the document's, its kinds called so where they have a name in it (1.1).
  * @since format-pandoc.callouts 1.0
  */
-export function readCallouts(contributed: readonly { from: string; value: unknown }[]): Callouts {
+export function readCallouts(contributed: readonly { from: string; value: unknown }[], language?: string | null): Callouts {
   const kinds = [...BUILT_IN];
   const problems: CalloutProblem[] = [];
   for (const { from, value } of contributed) {
@@ -171,7 +190,7 @@ export function readCallouts(contributed: readonly { from: string; value: unknow
       else {
         const icon = given.icon === undefined ? null : readIcon(given.icon);
         if (given.icon !== undefined && !icon) problem('Its icon can’t be drawn, so the default is used.');
-        kinds.push({ name, label: given.label.trim(), colour: given.colour, ...(icon ? { icon } : {}), from });
+        kinds.push({ name, label: labelIn(given.label.trim(), given.labels, language), colour: given.colour, ...(icon ? { icon } : {}), from });
       }
     }
   }

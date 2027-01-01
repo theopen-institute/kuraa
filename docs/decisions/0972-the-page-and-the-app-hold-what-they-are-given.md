@@ -6,7 +6,7 @@ changes: [0196, 0446, 0613, 0683, 0792, 0811]
 # 0972 · The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md), [1006](1006-the-iphones-reports-of-21-december.md) and [1106](1106-small-open-items-the-easy-ones.md).
+> Changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md), [1006](1006-the-iphones-reports-of-21-december.md), [1106](1106-small-open-items-the-easy-ones.md) and [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
 <!-- /made -->
 
 > Changes how an EPUB's chapters are scrubbed ([0792](0792-what-the-architecture-review-of-15-december-found.md) A6),
@@ -110,8 +110,8 @@ served). Not run: the iPhone app (its page's address changed with the page that 
   (`components/import-notion/src/recognize.ts`), a zip offered to Import (`components/import/src/choose.ts`), and a
   theme's zip, bounded by each file but not by their number (`core/client/src/theme.ts`). The office helper's bounds
   would fit them.
-  Partly built in [1106](1106-small-open-items-the-easy-ones.md): a theme's zip is bounded as a whole; left: the
-  importers' zips.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md) for a theme's zip, and in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)
+  for the importers'.*
 - A diagram's label that is CSS text (`url(https://…)` written as words) is refused with the rest; and a Mermaid of a
   later version may bring other ways to load a picture. Drawing diagrams in a frame of their own, under a policy that
   lets no picture from the web load, would close the class whatever Mermaid adds. *Known limit.*

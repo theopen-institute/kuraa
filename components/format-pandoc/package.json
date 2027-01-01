@@ -24,7 +24,7 @@
     "provides": {
       "format-pandoc.extension": "1.0",
       "format-pandoc.page": "1.0",
-      "format-pandoc.callouts": "1.0"
+      "format-pandoc.callouts": "1.1"
     }
   },
   "exports": {

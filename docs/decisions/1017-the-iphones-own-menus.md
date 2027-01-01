@@ -42,5 +42,5 @@ Switched off as any component is: Settings › Components › System pop-up menu
 ## Later
 
 - Tried on the iPhone: a long press in the file tree let go, held and moved; ⋯ with the keyboard up; a menu near each
-  edge.
+  edge. *Done: the owner's iPhone has had it since, and none of their reports since is about it ([1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).*
 - The desktop app's ⋯ as the system's, once its menus draw headings and notes (macOS has them since 14).

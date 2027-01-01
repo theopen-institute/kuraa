@@ -6,6 +6,7 @@ import { anchorNotes, itemFiles, linkInline, markInline, planScrivener, projectF
 import { documentText, isoDate, writePlan, type PlannedFolder } from '../src/plan.js';
 import { readPage, resolvedIn, textOf } from '@kuraa-writer/annotations/contract';
 import { scrivenerWants } from '../src/choose.js';
+import { tooMuchIn } from '../src/contract.js';
 import type { ConvertedFile } from '@kuraa-writer/host-kit';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -316,5 +317,11 @@ describe('a Word document’s comments (0199)', () => {
     expect(page.filter((i) => i.target === first.id).map((i) => [i.motivation, textOf(i)])).toEqual([['replying', 'This one.'], ['replying', 'Thanks.\n\n— Ed, in Word'], ['moderating', 'resolved']]);
     expect([...resolvedIn(page)]).toEqual([first.id]);
     expect(page.find((i) => textOf(i).startsWith('An answer'))).toMatchObject({ motivation: 'commenting', target: '../coast.md' });
+  });
+
+  it('a .zip that would unpack to more than can be imported is refused before it is unpacked (1156)', () => {
+    const holding = (...sizes: number[]) => (filter: (f: { originalSize: number }) => boolean) => sizes.forEach((originalSize) => expect(filter({ originalSize })).toBe(false));
+    expect(tooMuchIn(holding(5_000_000, 900_000_000))).toBeNull();
+    expect(tooMuchIn(holding(1_500_000_000, 1_500_000_000))).toContain('more than can be imported');
   });
 });

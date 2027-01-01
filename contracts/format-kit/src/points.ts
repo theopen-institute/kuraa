@@ -47,7 +47,8 @@ export const POINTS = Object.freeze({
   // kuraa.format 4.18 (1147): a TIFF picture cleaned by a shown type (`CleanedType`).
   // kuraa.format 4.19 (1149): a file a document's header names among its references (`Reference.kind` 'header').
   // kuraa.format 4.20 (1152): the areas of a picture (`FilePlaces.areas`), which comments are made on.
-  'kuraa.format': '4.20', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
+  // kuraa.format 4.21 (1156): whether work from other devices is still coming in (`WorkspaceFiles.arriving`).
+  'kuraa.format': '4.21', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
   // A block renderer: a drawing made of a code block's text (Mermaid's).
   // kuraa.block 1.2 (0475): what it needs fetched first (`needs`, given as `downloads`), and the block changed from its
   // drawing (`edit`).

@@ -39,4 +39,4 @@ lower left, put away by a sheet as before ([0349](0349-what-a-sweep-at-a-phones-
 ## Later
 
 - Untried on an iPhone: the button's place under the clock with the page reaching up there, and the grip beside iOS's
-  own swipe back from the left edge.
+  own swipe back from the left edge. *Done: the owner's iPhone has had it since, and none of their reports since is about it ([1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).*

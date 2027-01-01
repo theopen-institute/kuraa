@@ -446,7 +446,7 @@ export interface Repository {
    */
   unpack(ids: string[], from: Repository): Promise<void>;
   /** git's smart HTTP, for one request (http-backend): pushes run the hooks in `hooks`. */
-  serveHttp(env: Record<string, string>, o: { hooks: string }): Served;
+  serveHttp(env: Record<string, string>, o: { hooks: string }): Promise<Served>;
 }
 
 /** What a pack taken in may make (takePack): each in bytes, none where left out. */

@@ -25,7 +25,7 @@ export type { KeyNaming } from './keyRecords.js';
 export { PastVersionsFacts, PastVersionsSetting, letGoListFor, madeWhole, openedListFor, pastVersionsHealth, unaccountedFor, type LetGoItem, type PastVersionsHealth, type WholeCopies } from './letGo.js';
 export { PROTOCOL } from './link.js';
 export { askMeetingAt, askMeetingPoint, meetKeyAt, together, type MeetingAnswer, type MeetingPoint, type Met, type MetAt } from './meeting.js';
-export type { ClaimShown, LinkInfo } from './members.js';
+export { sameName, type ClaimShown, type LinkInfo } from './members.js';
 export type { PeerNode } from './node.js';
 export { checkReached, unreadableOf } from './objectCheck.js';
 export { offeredFor, offeredList, offeredWord, offeredWords, offersForMe, type Offer, type OfferedFor } from './offers.js';

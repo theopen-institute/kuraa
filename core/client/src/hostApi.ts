@@ -86,11 +86,7 @@ async function* streamed(res: Response, baseUrl: string): AsyncGenerator<unknown
         }
         if ('error' in line) {
           over = true;
-          // TRANSITION(1000, until 0.39): `{ error: { code, message } }`, as hosts before 1000 K7 sent it
-          // (failureOf reads it).
-          const old = line.error as unknown as { code?: string } | string;
-          const code = typeof old === 'string' ? line.code : old.code;
-          throw ApiError.of(ROUTE_ERRORS[code as keyof typeof ROUTE_ERRORS] ?? 500, line, '');
+          throw ApiError.of(ROUTE_ERRORS[line.code as keyof typeof ROUTE_ERRORS] ?? 500, line, '');
         }
         yield line.chunk;
       }
@@ -383,6 +379,8 @@ export class HostApi {
   /** A new file; `private` (0687): read by its maker alone (and the owner, who reads everything: 0110). */
   createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.call(FILES.create, { body: { path, content, ...(o.private ? { private: true as const } : {}), by: credited() } }); }
   /** Rename or move a file or folder; for a document, `title` also gives it a new title (`to` may then equal `from`). */
+  /** Whether other devices' work is still coming in (1156); no, where the host cannot say. */
+  arriving() { return this.call(FILES.arriving).then((r) => r.arriving, () => false); }
   /** Files and folders copied into a folder ('' the top) of the workspace (1111): where each copy is. */
   copyFiles(paths: string[], folder: string) { return this.call(FILES.copy, { body: { paths, folder, by: credited() } }); }
   renameFile(from: string, to: string, title?: string) { return this.call(FILES.move, { body: { from, to, title, by: credited() } }); }

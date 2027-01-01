@@ -14,7 +14,7 @@ import { isNote, isEntry, isSignOutPlaced, logOrder, logState, placesDevices, po
 export const ORDERED_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs']);
 
 /**
- * What an order begins its policy with: the genesis in it. TRANSITION(0915, until 0.39): a workspace from before holds
+ * What an order begins its policy with: the genesis in it. A workspace from before 0915 holds
  * a genesis of the old form and the start its devices followed, its genesis now (readEntry): the start of the least ID
  * from the first genesis, else that genesis.
  */

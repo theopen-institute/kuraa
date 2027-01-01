@@ -2167,7 +2167,7 @@ export class LibgitRepository implements Repository {
     }
   }
 
-  serveHttp(env: Record<string, string>, o: { hooks: string }): Served {
+  serveHttp(env: Record<string, string>, o: { hooks: string }): Promise<Served> {
     return this.other('Serving git over HTTP').serveHttp(env, o);
   }
 }

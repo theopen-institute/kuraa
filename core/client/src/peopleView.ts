@@ -197,6 +197,19 @@ export function rolesFor(i: Info, p: Someone): RoleChoice[] {
 }
 
 /**
+ * Those who lost their identity, by it, named as who they are now (0686, 0689: *Bo (now Ada)*), from each identity
+ * that took a lost one's place. `names`: what each is called, where not by their name alone.
+ */
+export function continuedNames(people: readonly { id: string; name: string | null; continues?: { id: string; name: string | null } }[], names: { readonly [id: string]: string } = {}): { [id: string]: string } {
+  const out: { [id: string]: string } = {};
+  for (const p of people) {
+    const now = names[p.id] ?? p.name?.trim();
+    if (p.continues && now) out[p.continues.id] ??= S.people.continuedAs(p.continues.name?.trim() || now, now);
+  }
+  return out;
+}
+
+/**
  * Whether you may remove a person's computer (lost, stolen or retired): it is yours (1041: removed by its own person,
  * everywhere). Never this computer: another says so of it.
  */

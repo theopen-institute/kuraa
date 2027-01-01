@@ -66,10 +66,24 @@ function keptReadings(saved: Json | null): [string, { mark: string; read: DocRea
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const looksLikeFolder = (p: string) => !nameOf(p).includes('.');
 
-/** The id and title a document's header gives it now (its room's text, else its file's); null for no id, or what has no header. */
+/** What the file of another's fields beside it ends with (0766: `report.pdf.files/fields.yml`). */
+const FIELDS_BESIDE = '.files/fields.yml';
+/** The file whose fields a file holds, or null where it holds none's. */
+const fieldsOf = (path: string): string | null => (path.endsWith(FIELDS_BESIDE) ? path.slice(0, -FIELDS_BESIDE.length) : null);
+
+/** The id and title of a file shown as it is (a PDF, 1156), by its fields beside it; null for none. */
+async function carriedBeside(ctx: WorkspaceContext, path: string): Promise<Carried | null> {
+  if ((await ctx.read(`${path}${FIELDS_BESIDE}`)) === null) return null;
+  const fields = await ctx.fields(path);
+  const id = documentIdIn(fields);
+  return id === null ? null : { id, title: typeof fields?.title === 'string' ? fields.title : null };
+}
+
+/** The id and title a document's header gives it now (its room's text, else its file's), or a file's its fields beside it; null for no id. */
 async function carriedBy(ctx: WorkspaceContext, path: string, text?: string): Promise<Carried | null> {
   const type = ctx.typeOf(path);
-  if (!type?.header || ctx.belongsTo(path) !== null) return null;
+  if (ctx.belongsTo(path) !== null) return null;
+  if (!type?.header) return carriedBeside(ctx, path);
   const t = text ?? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES }));
   const id = t === null ? null : documentIdIn(type.header.read(t));
   return id === null ? null : { id, title: type.header.title?.read(t!) ?? null };
@@ -200,6 +214,12 @@ export const linksFeature = defineHost({
       }
       return { ...l, headings, aliases };
     };
+    /** A file as read now, noted under it; a file of another's fields, as that one (a PDF's id, 1156). */
+    const noteNow = async (given: string) => {
+      const path = fieldsOf(given) ?? given;
+      if (ctx.typeOf(path)?.header || ctx.belongsTo(path) !== null) return note(path, await reading(path));
+      note(path, { carried: await carriedBeside(ctx, path), headings: null });
+    };
     /** A document as read now: its id and title, and its headings (any reworded kept as aliases, on this device). */
     const note = (path: string, r: { carried: Carried | null; headings: Heading[] | null; imported?: Imported | null }) => {
       ids.set(path, r.carried);
@@ -235,7 +255,8 @@ export const linksFeature = defineHost({
       imports.clear();
       book.clear();
       const paths = await ctx.list();
-      for (const path of paths) note(path, await reading(path));
+      // A file with no header is looked at only where it has fields beside it: theirs, on the list too.
+      for (const path of paths) if (ctx.typeOf(path)?.header || fieldsOf(path) !== null) await noteNow(path);
       // What was read of documents no longer here is let go of.
       const here = new Set(paths);
       for (const path of [...readings.keys()]) if (!here.has(path) && readings.delete(path)) readingsChanged = true;
@@ -245,7 +266,7 @@ export const linksFeature = defineHost({
       // A folder renamed or deleted outside the app is said as the folder alone: everything is read again.
       if (paths.some(looksLikeFolder)) return readAll();
       return then(async () => {
-        for (const path of paths) note(path, await reading(path));
+        for (const path of paths) await noteNow(path);
         saveReadings();
       });
     };
@@ -264,7 +285,7 @@ export const linksFeature = defineHost({
       if (paths.some(looksLikeFolder)) return readAll();
       return then(async () => {
         const before = ids.lookup().ids;
-        for (const path of paths) note(path, await reading(path));
+        for (const path of paths) await noteNow(path);
         for (const path of paths) {
           const id = ids.idOf(path);
           const of = id ? before[id] : undefined;

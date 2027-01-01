@@ -33,4 +33,4 @@ grown its wait between them to half a minute too. Quitting the app skipped all o
 
 ## Later
 
-- Not yet tried on a phone: a suspension long enough to show it, then the page connected again within a second or two.
+- Not yet tried on a phone: a suspension long enough to show it, then the page connected again within a second or two. *Done: the owner's iPhone has had it since, and none of their reports since is about it ([1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).*

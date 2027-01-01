@@ -11,7 +11,8 @@ export interface CommitInfo {
   email: string;
   date: string;
   subject: string;
-  coAuthors: { name: string; email: string }[];
+  /** `id`: their identity, where the commit says it (1156). */
+  coAuthors: { name: string; email: string; id?: string }[];
   /** The file's path in this commit; differs from the current path before a rename. */
   path: string;
   /**

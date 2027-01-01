@@ -22,6 +22,12 @@ describe('callout kinds components add', () => {
     expect(c.of('note')).toEqual({ name: 'note', label: 'Note', colour: 'blue', from: null });
   });
 
+  it('calls a kind by its name in the document’s language, where it gives one (1156)', () => {
+    const given = [kinds('acme.assistant', { name: 'keep', label: 'Keep', colour: 'green', labels: { fr: 'À retenir', 'pt-BR': 'Guarde', pt: 'Reter', de: 7, es: 'x'.repeat(61) } })];
+    const called = (language?: string | null) => readCallouts(given, language).of('keep').label;
+    expect(['fr', 'fr-CA', 'PT-br', 'pt-PT', 'de', 'es', 'it', null, undefined].map(called)).toEqual(['À retenir', 'À retenir', 'Guarde', 'Reter', 'Keep', 'Keep', 'Keep', 'Keep', 'Keep']);
+  });
+
   it('draws a kind no component here adds as a box of its own: named by its class, in grey', () => {
     expect(BUILT_IN_CALLOUTS.of('claude')).toEqual({ name: 'claude', label: 'Claude', colour: 'gray', from: null, unknown: true });
     expect(BUILT_IN_CALLOUTS.of('to-do')).toMatchObject({ label: 'To do', unknown: true });

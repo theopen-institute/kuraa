@@ -7,7 +7,7 @@ replaces: [0746, 0819]
 # 0915 · The genesis carries its state
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1020](1020-the-log-begun-again-in-place.md).
+> Changed by [1020](1020-the-log-begun-again-in-place.md) and [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
 <!-- /made -->
 
 > Changes [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), whose fresh start follows a genesis as a second
@@ -95,4 +95,5 @@ this bump only if it is built before 0.34 ships.
 
 ## Later
 
-- The transition (the old forms read, the carry, the first checkpoint reaching the start) goes at 0.36.
+- The transition (the old forms read, the carry, the first checkpoint reaching the start) goes at 0.36. *Settled by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md): the old forms stay read, as
+  workspaces in use still begin with them.*

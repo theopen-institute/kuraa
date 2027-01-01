@@ -16,6 +16,28 @@
 import { contributionPoint } from '@kuraa-writer/feature-kit';
 import type { FolderCompile } from '@kuraa-writer/compile/contract';
 
+/** The most a .zip chosen to import is unpacked to, all its files together. */
+const MOST_UNPACKED = 2_000_000_000;
+/** The most files in it. */
+const MOST_FILES = 100_000;
+
+/**
+ * Why a .zip is not unpacked to import, in words, or null where it may be (1156): more in it than can be imported at
+ * once. Told before any of it is unpacked, by the sizes the .zip gives: `list` goes through its files with the filter it
+ * is given, which takes none (`(filter) => unzipSync(bytes, { filter })`), through several .zips where they are one
+ * import. @since import.sources 1.1
+ */
+export function tooMuchIn(list: (filter: (file: { originalSize: number }) => boolean) => void): string | null {
+  let bytes = 0;
+  let files = 0;
+  list((file) => {
+    bytes += file.originalSize;
+    files += 1;
+    return false;
+  });
+  return bytes > MOST_UNPACKED || files > MOST_FILES ? 'This .zip holds more than can be imported at once. Unzip it, and import its folder.' : null;
+}
+
 /** A document's details (0094), as its header keeps them. */
 export interface Details {
   synopsis?: string;

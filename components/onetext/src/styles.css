@@ -6,6 +6,8 @@
 .onetext-alone > .onetext-head { opacity: 0; transition: opacity 0.2s; }
 .onetext-alone > .onetext-head:is(:hover, :focus-within) { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .onetext-alone > .onetext-head { transition: none; } }
+/* The formatting bar of the one worked in (1156), at the top of what is shown, clear of Back and Forward and of ⋯. */
+.onetext-bar { position: sticky; top: 0; z-index: 14; --format-bar-start: var(--sp-76); }
 /* What goes over the text (find's bar, 1115): no room of its own, at the top of what is shown as the text is scrolled. */
 .onetext-over { position: sticky; top: 0; z-index: 20; height: 0; }
 /* Room at its right for the window's ⋯ (1155), there or not, so that nothing moves as it comes. */

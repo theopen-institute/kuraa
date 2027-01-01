@@ -8,7 +8,9 @@
 // files and folders chosen together in the file tree (0150), in its order. At the
 // seam between one document and the next, what components offer to do there
 // (`onetext.seams`, 0192: Join), shown as it is pointed at. Each editor is given the documents shown (`together`, 1115),
-// so that find finds in them all, its bar at the top of the view, by its keys wherever the focus is (1116). With the page
+// so that find finds in them all, its bar at the top of the view, by its keys wherever the focus is (1116). The formatting
+// bar is over them all too, the one's worked in (1156); and an editor only read is taken down again once it is far from
+// the screen, its height kept. With the page
 // alone (composition mode, 1131), its head is seen only as it is pointed at.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
@@ -69,7 +71,8 @@ const above = computed(() => {
 });
 const views = computed(() => tab.folderViews());
 
-// The editors: each document's, made as it comes near the screen, kept until it goes from the folder or this view closes.
+// The editors: each document's, made as it comes near the screen, and let go of far from it (below), or as it goes from
+// the folder or this view closes.
 const root = ref<HTMLElement | null>(null);
 const editors = new Map<string, EmbeddedEditor>();
 const targets = new Map<string, HTMLElement>();
@@ -80,6 +83,12 @@ const opening = ref(new Set<string>());
 // use change, as this view, yours, may be drawn before the host has said that the workspace's text editor is on (1097).
 // Until it is, the documents' titles alone.
 const embed = computed(() => ctx.service(EDITOR_EMBED));
+/** Where the formatting bar of the one worked in goes (1156). */
+const bar = ref<HTMLElement | null>(null);
+/** The height of each one let go of, kept until it is open again, so that nothing moves. */
+const heights = ref(new Map<string, number>());
+/** Those the cursor has been in: never let go of, as what was done in them could no longer be undone. */
+const workedIn = new Set<string>();
 /** What goes over an editor's top right (find's bar), for all of them: at the top of what the view shows. */
 const over = ref<HTMLElement | null>(null);
 /** The documents shown, as each one's editor is given them (1115). */
@@ -99,7 +108,12 @@ function make(path: string): EmbeddedEditor | null {
     editors.set(path, e);
     made.value = new Set([...made.value, path]);
     opening.value = new Set([...opening.value, path]);
-    void e.opened.then(() => (opening.value = new Set([...opening.value].filter((p) => p !== path))));
+    void e.opened.then(() => {
+      opening.value = without(opening.value, path);
+      heights.value.delete(path);
+    });
+    // Until one is worked in, the first made has the bar: it is there from the start, as a document's own is.
+    if (!last && editors.size === 1) e.bar?.(bar.value);
     return e;
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
@@ -107,7 +121,25 @@ function make(path: string): EmbeddedEditor | null {
   }
 }
 
+const without = (paths: ReadonlySet<string>, path: string) => new Set([...paths].filter((p) => p !== path));
+/** An editor taken down; whether its document is still shown, its place is left. */
+function unmake(path: string) {
+  editors.get(path)?.destroy();
+  editors.delete(path);
+  made.value = without(made.value, path);
+}
+/** Far from the screen (1156): one only read, open, and not being found in (find's bar is over them all), let go of. */
+function letGo(path: string) {
+  const e = editors.get(path);
+  const el = targets.get(path);
+  if (!e?.view() || !el || workedIn.has(path) || editors.size === 1 || over.value?.firstElementChild) return;
+  heights.value.set(path, el.offsetHeight);
+  unmake(path);
+}
+
 let observer: IntersectionObserver | null = null;
+/** Tells of those come far from the screen: several screens of it, so that reading back and forth makes none again. */
+let far: IntersectionObserver | null = null;
 /** What scrolls the view: its nearest ancestor that scrolls (found by its look, not by the core's class names). */
 function scrollerOf(el: HTMLElement | null): HTMLElement | null {
   for (let at = el?.parentElement ?? null; at; at = at.parentElement) {
@@ -119,10 +151,14 @@ function scrollerOf(el: HTMLElement | null): HTMLElement | null {
 function target(path: string, el: Element | null) {
   const was = targets.get(path);
   if (el === was) return;
-  if (was) observer?.unobserve(was);
+  if (was) {
+    observer?.unobserve(was);
+    far?.unobserve(was);
+  }
   if (el) {
     targets.set(path, el as HTMLElement);
     observer?.observe(el);
+    far?.observe(el);
   } else targets.delete(path);
 }
 onMounted(() => {
@@ -134,7 +170,16 @@ onMounted(() => {
       if (path) make(path);
     }
   }, { root: scrollerOf(root.value), rootMargin: '800px 0px' });
-  for (const el of targets.values()) observer.observe(el);
+  far = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const path = (e.target as HTMLElement).dataset.path;
+      if (path && !e.isIntersecting) letGo(path);
+    }
+  }, { root: scrollerOf(root.value), rootMargin: '5000px 0px' });
+  for (const el of targets.values()) {
+    observer.observe(el);
+    far.observe(el);
+  }
 });
 // The editor come: those near the screen are said again, and made.
 watch(embed, (now) => {
@@ -149,11 +194,11 @@ watch(embed, (now) => {
 // A document gone from the folder (moved, deleted): its editor taken down.
 watch(list, (now) => {
   const here = new Set(now.map((s) => s.path));
-  for (const [path, e] of [...editors]) {
+  for (const path of [...editors.keys()]) {
     if (here.has(path)) continue;
-    e.destroy();
-    editors.delete(path);
-    made.value = new Set([...made.value].filter((p) => p !== path));
+    unmake(path);
+    heights.value.delete(path);
+    workedIn.delete(path);
     if (last !== path) continue;
     last = null;
     tab.worksIn?.(null);
@@ -173,7 +218,9 @@ tab.editorCommands((feature, id) => {
 function onFocus(e: FocusEvent) {
   const path = (e.target as HTMLElement).closest<HTMLElement>('[data-onetext]')?.dataset.path;
   if (!path || path === last) return;
+  for (const [p, e] of editors) e.bar?.(p === path ? bar.value : null);
   last = path;
+  workedIn.add(path);
   // The window's ⋯ menu, word count and panels are about the one the cursor is in (1155).
   tab.worksIn?.(editors.get(path)?.document?.() ?? null);
 }
@@ -186,6 +233,7 @@ onBeforeUnmount(() => {
   stopChange();
   stopAlone();
   observer?.disconnect();
+  far?.disconnect();
   for (const e of editors.values()) e.destroy();
   editors.clear();
 });
@@ -229,6 +277,7 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <div ref="root" :class="['onetext-view', { 'onetext-alone': alone }]" data-testid="one-text" @keydown.capture="onKey" @focusin="onFocus">
+    <div ref="bar" class="onetext-bar" />
     <div ref="over" class="onetext-over" />
     <header class="onetext-head">
       <nav class="onetext-crumbs" :aria-label="S.crumbs">
@@ -261,8 +310,8 @@ function onKey(e: KeyboardEvent) {
           </div>
           <button type="button" class="onetext-open" :title="S.open(s.title)" :aria-label="S.open(s.title)" :data-testid="`one-text-open:${s.path}`" @click="nav.open(s.path, { in: openIn($event) })">↗</button>
           <!-- Until its editor is made: its title, holding its place. The editor is drawn into the element below, which this view leaves alone. -->
-          <div v-if="!made.has(s.path)" class="onetext-waiting" aria-hidden="true"><span class="onetext-waiting-title">{{ s.title }}</span><span v-if="embed" class="onetext-waiting-note">{{ S.opening }}</span></div>
-          <div :ref="(el) => target(s.path, el as Element | null)" :class="['onetext-mount', { 'onetext-opening': opening.has(s.path) }]" data-onetext :data-path="s.path" />
+          <div v-if="!made.has(s.path) && !heights.has(s.path)" class="onetext-waiting" aria-hidden="true"><span class="onetext-waiting-title">{{ s.title }}</span><span v-if="embed" class="onetext-waiting-note">{{ S.opening }}</span></div>
+          <div :ref="(el) => target(s.path, el as Element | null)" :class="['onetext-mount', { 'onetext-opening': opening.has(s.path) }]" data-onetext :data-path="s.path" :style="heights.has(s.path) ? { minHeight: `${heights.get(s.path)}px` } : undefined" />
         </template>
       </li>
     </ol>

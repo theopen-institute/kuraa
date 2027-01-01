@@ -75,4 +75,4 @@ out again what is listed and here, unless a branch has it now (`letGoRound`, `dr
 
 ## Later
 
-- **How long fetched versions are kept, as a setting**, if asked for: 30 days for now.
+- **How long fetched versions are kept, as a setting**, if asked for: 30 days for now. *Decided against in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md): 30 days, and they can be let go of at once.*

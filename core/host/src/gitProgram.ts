@@ -45,6 +45,13 @@ const THEIRS = new Set(['system', 'global', 'command']);
 const GOES_BY = { sslverify: 'true', proxy: '', extraheader: '', cookiefile: '', curloptresolve: '' };
 const GOING = `^(http\\.(.*\\.)?(${Object.keys(GOES_BY).join('|')})|remote\\..*\\.proxy)$`;
 
+/**
+ * What a filter runs as files are checked out or looked at (1156), each with the value that runs nothing: a push to
+ * this host checks its files out (`updateInstead`), by the filters the repository's settings name.
+ */
+const FILTERS_BY = { smudge: '', clean: '', process: '', required: 'false' };
+const FILTERS = `^filter\\..*\\.(${Object.keys(FILTERS_BY).join('|')})$`;
+
 /** A text as sh reads it as one word. */
 const quoted = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
@@ -135,16 +142,17 @@ export class GitProgram {
   }
 
   /**
-   * The repository's own settings of where a request goes (GOES_BY; 0968), each answered under its own name, as one for
-   * an address beats a general one wherever it is said: said to be nothing, then as the person's own settings have it,
-   * for that name or in general. By the environment, which takes a name with an `=` in it as a command line does not.
+   * The repository's own settings of these names (GOES_BY, 0968; FILTERS_BY, 1156), each answered under its own name, as
+   * one for an address beats a general one wherever it is said: said to be nothing (`nothing`, by a name's last part),
+   * then as the person's own settings have it, for that name or the general one (`general`). By the environment, which
+   * takes a name with an `=` in it as a command line does not.
    */
-  private async goingAsTheirs(env: Record<string, string>): Promise<void> {
-    const { theirs, repositorys } = await this.settings(GOING, env);
+  private async asTheirs(env: Record<string, string>, pattern: string, nothing: Record<string, string>, general?: (key: string) => string): Promise<void> {
+    const { theirs, repositorys } = await this.settings(pattern, env);
     const said = [...new Set(repositorys.map(([name]) => name))].flatMap((name) => {
-      const key = name.slice(name.lastIndexOf('.') + 1) as keyof typeof GOES_BY;
-      const own = [name, `http.${key}`].map((n) => theirs.filter(([k]) => k === n)).find((found) => found.length) ?? [];
-      return [GOES_BY[key], ...own.map(([, value]) => value)].map((value) => [name, value] as const);
+      const key = name.slice(name.lastIndexOf('.') + 1);
+      const own = [name, ...(general ? [general(key)] : [])].map((n) => theirs.filter(([k]) => k === n)).find((found) => found.length) ?? [];
+      return [nothing[key] ?? '', ...own.map(([, value]) => value)].map((value) => [name, value] as const);
     });
     let n = Number(env.GIT_CONFIG_COUNT ?? process.env.GIT_CONFIG_COUNT ?? 0);
     for (const [name, value] of said) {
@@ -160,7 +168,7 @@ export class GitProgram {
     const env: Record<string, string> = { ...o.env };
     const confined = o.confined ? confine(env) : [];
     const reaching = await this.reaching(env, o.login);
-    await this.goingAsTheirs(env);
+    await this.asTheirs(env, GOING, GOES_BY, (key) => `http.${key}`);
     const r = await this.git.run([...confined, ...reaching, ...args], {
       allowFail: true,
       env,
@@ -212,7 +220,9 @@ export class GitProgram {
     return before.some((p) => !after.has(p));
   }
 
-  serveHttp(env: Record<string, string>, o: { hooks: string }): Served {
+  async serveHttp(env: Record<string, string>, o: { hooks: string }): Promise<Served> {
+    // What a push checks out goes through the person's own filters (Git LFS's), never one the repository names (1156).
+    await this.asTheirs(env, FILTERS, FILTERS_BY);
     const child = this.git.spawn(['-c', 'http.receivepack=true', '-c', 'http.uploadpack=true', '-c', `core.hooksPath=${o.hooks}`, 'http-backend'], env);
     return Object.assign(child, { stop: () => killGroup(child) }) as unknown as Served;
   }

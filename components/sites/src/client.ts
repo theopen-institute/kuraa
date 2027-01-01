@@ -28,7 +28,11 @@ export const sitesClient = definePage('sites', (ctx) => ({
       mount(element, frame) {
         // Left out until its part is loaded and says there is something.
         frame.show?.(false);
-        const app = createApp(SitesSettings, { ctx, show: frame.show });
+        element.dataset.waiting = '';
+        const app = createApp(SitesSettings, { ctx, show: (on: boolean) => {
+          delete element.dataset.waiting;
+          frame.show?.(on);
+        } });
         app.mount(element);
         return () => app.unmount();
       },

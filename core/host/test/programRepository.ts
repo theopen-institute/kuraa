@@ -870,7 +870,7 @@ export class ProgramRepository implements Repository {
     }).dropped;
   }
 
-  serveHttp(env: Record<string, string>, o: { hooks: string }): Served {
+  serveHttp(env: Record<string, string>, o: { hooks: string }): Promise<Served> {
     return this.program.serveHttp(env, o);
   }
 }

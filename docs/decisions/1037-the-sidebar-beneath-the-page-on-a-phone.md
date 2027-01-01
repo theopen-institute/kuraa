@@ -25,4 +25,4 @@ on an older iPhone was understood; the owner does not think the two are related.
 
 ## Later
 
-- Tried on an iPhone, the older one too.
+- Tried on an iPhone, the older one too. *Done: the owner's iPhone has had it since, and none of their reports since is about it ([1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).*

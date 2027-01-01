@@ -24,7 +24,7 @@
       "import.plans": "1.0"
     },
     "uses": {
-      "import.sources": "1.0"
+      "import.sources": "1.1"
     }
   },
   "exports": {

@@ -254,7 +254,7 @@ test('a file linked by someone else, followed before it has come, is said to be 
     const link = bob.getByTestId('editor').locator('a', { hasText: 'Budget.csv' });
     await expect(link).toBeVisible({ timeout: 15_000 });
     await link.click({ modifiers: ['ControlOrMeta'] });
-    await expect(bob.getByText('On its way: Budget.csv')).toBeVisible();
+    await expect(bob.getByTestId('notice').getByText('On its way: Budget.csv')).toBeVisible();
   } finally {
     await context.close();
   }

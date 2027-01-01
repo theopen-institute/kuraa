@@ -155,6 +155,13 @@ interface CalloutKind {
     /** What it is called where people see it: the box's head where it has no title, and the editor's choices. */
     label: string;
     /**
+     * The same in other languages (`{ fr: 'À retenir', 'pt-BR': 'Dica' }`), by the language's tag: a document in one of
+     * them names the box so. @since format-pandoc.callouts 1.1
+     */
+    labels?: {
+        readonly [language: string]: string;
+    };
+    /**
      * Its colour: one of the theme's (gray, brown, orange, yellow, green, blue, purple, pink, red), which follows a light
      * or dark theme, its tint behind the box; or a CSS hex colour (`#c15f3c`), its tint mixed from it.
      */
@@ -224,13 +231,13 @@ declare const isCalloutColour: (colour: unknown) => colour is string;
 /**
  * The callout kinds there are, from the components' contributions to `format-pandoc.callouts` (as `contributions`
  * gives them: each with the component it is from): each checked, and one that will not do left out, saying why. A name
- * two components give is the first's.
+ * two components give is the first's. `language`: the document's, its kinds called so where they have a name in it (1.1).
  * @since format-pandoc.callouts 1.0
  */
 declare function readCallouts(contributed: readonly {
     from: string;
     value: unknown;
-}[]): Callouts;
+}[], language?: string | null): Callouts;
 /** Quarto's callouts alone: where no component adds any, or none could be asked (a page before 0906). @since format-pandoc.callouts 1.0 */
 declare const BUILT_IN_CALLOUTS: Callouts;
 /**

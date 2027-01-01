@@ -5,6 +5,10 @@ changes: [0109, 0395, 0597, 0599, 0602, 0606, 0608, 0843, 0879, 0882, 1009]
 ---
 # 1149 · Ten more open questions: bibliographies that follow a move, words over time, and Back in Settings
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
+<!-- /made -->
+
 > Ten more of the questions the records had left to the owner, each answered as it was recommended.
 
 **Status: decided by the owner (2026-12-31): *"yes"*, to building the first six and closing the last four as no. Built;
@@ -56,4 +60,4 @@ untried on a phone and in the desktop app.**
 ## Later
 
 - A file linked by someone who has since closed the document is said not to be in the workspace until it comes, as a
-  picture is (0882).
+  picture is (0882). *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*

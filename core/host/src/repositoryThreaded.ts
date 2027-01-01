@@ -445,7 +445,7 @@ export class ThreadedRepository {
     this.program?.close();
   }
 
-  serveHttp(env: Record<string, string>, o: { hooks: string }): Served {
+  serveHttp(env: Record<string, string>, o: { hooks: string }): Promise<Served> {
     if (!this.program) throw new NotHere('Serving git over HTTP');
     return this.program.serveHttp(env, o);
   }

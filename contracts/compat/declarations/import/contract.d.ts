@@ -1,6 +1,15 @@
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
 import { FolderCompile } from '../compile/contract.js';
 
+/**
+ * Why a .zip is not unpacked to import, in words, or null where it may be (1156): more in it than can be imported at
+ * once. Told before any of it is unpacked, by the sizes the .zip gives: `list` goes through its files with the filter it
+ * is given, which takes none (`(filter) => unzipSync(bytes, { filter })`), through several .zips where they are one
+ * import. @since import.sources 1.1
+ */
+declare function tooMuchIn(list: (filter: (file: {
+    originalSize: number;
+}) => boolean) => void): string | null;
 /** A document's details (0094), as its header keeps them. */
 interface Details {
     synopsis?: string;
@@ -185,5 +194,5 @@ declare const SOURCES: _kuraa_writer_feature_kit.ContributionPoint<ImportSource>
 /** `import.plans` 1.x, a contribution point: the host's point: the folder what was sent makes. */
 declare const PLANS: _kuraa_writer_feature_kit.ContributionPoint<ImportPlanner>;
 
-export { PLANS, SOURCES };
+export { PLANS, SOURCES, tooMuchIn };
 export type { Details, ImportPlanner, ImportQuestion, ImportSource, ImportedComment, Offered, PlanInput, PlanResult, Planned, PlannedDocument, PlannedFile, PlannedFolder, Recognized, SourceEntry };

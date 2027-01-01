@@ -286,7 +286,7 @@ export class Saving {
         // what features keep beside it, new with it (0082). Known so until that commit is made: one tried again after a
         // failure (git's index locked, the disk full) goes there too, not where a file in no space goes.
         const space = rec.madeInSpace;
-        committed = space ? await this.host.commitIntoSpace(turn, space, [rec.path, ...companions], withTrailers(text, people, extra), [], [], { at: st, always }) : await this.host.commitPaths(turn, [rec.path, ...companions], text, people, extra, { at: st, always });
+        committed = space ? await this.host.commitIntoSpace(turn, space, [rec.path, ...companions], text, people, extra, { at: st, always }) : await this.host.commitPaths(turn, [rec.path, ...companions], text, people, extra, { at: st, always });
         rec.madeCommitted();
         for (const c of companions) rec.companions.delete(c);
       } else {
@@ -307,7 +307,7 @@ export class Saving {
         }
         // Never for more readers than it was opened for, or made for (0066): its space's, whatever its branch has now.
         const opened = { space: rec.madeInSpace ?? rec.openedIn, at: st, always };
-        committed = await this.port.commits().commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.port.commits().trailersHere())]), opened);
+        committed = await this.port.commits().commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.port.commits().trailersHere(people))]), opened);
         rec.fileSeen(now);
         rec.editsTaken();
         // This person's own files written from the room before the branch was switched (0082): onto its branch too, and
@@ -315,7 +315,7 @@ export class Saving {
         for (const c of companions) {
           const abs = this.host.resolvePath(c);
           const own = (await isThereAsync(abs)) ? await readFile(abs, 'utf8') : null;
-          if (own !== null) committed = (await this.port.commits().commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.port.commits().trailersHere())]), { ...opened, always: false })) ?? committed;
+          if (own !== null) committed = (await this.port.commits().commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.port.commits().trailersHere(people))]), { ...opened, always: false })) ?? committed;
           if (await this.host.git.has(`HEAD:${c}`)) await this.host.git.checkoutFiles('HEAD', [c]);
           else await this.host.features.removeOwn(c);
           rec.companions.delete(c);

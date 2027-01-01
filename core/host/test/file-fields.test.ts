@@ -48,6 +48,21 @@ describe('a file’s fields (0766)', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it('gives a PDF an id as a document is given one, its fields and their comments as they were, and a copy of it none (1156)', async () => {
+    await write('smith.pdf', '# Read for chapter 2\nstatus: Read\n');
+    const set = (path: string) => api('/api/documents/header', { method: 'POST', body: JSON.stringify({ path, fields: { 'kuraa-document-id': 'k7f3q2' }, by: ANA }) });
+    expect((await set('smith.pdf')).status).toBe(200);
+    expect(readFileSync(join(dir, 'smith.pdf.files/fields.yml'), 'utf8')).toBe('# Read for chapter 2\nstatus: Read\nkuraa-document-id: k7f3q2\n');
+    writeFileSync(join(dir, 'jones.pdf'), '%PDF-1.4\n');
+    expect((await set('jones.pdf')).status).toBe(200);
+    expect(readFileSync(join(dir, 'jones.pdf.files/fields.yml'), 'utf8')).toBe('kuraa-document-id: k7f3q2\n');
+    // An Office file's own properties are not looked through for ids: refused, and the link made by its path.
+    expect((await set('report.docx')).status).toBe(400);
+    const r = await api('/api/files/copy', { method: 'POST', body: JSON.stringify({ paths: ['smith.pdf'], folder: '', by: ANA }) });
+    expect(r.status).toBe(201);
+    expect((await read('smith-2.pdf')).body.fields).toEqual({ status: 'Read' });
+  });
+
   it('keeps a PDF’s beside it, as typed, committed and credited; none takes the file away', async () => {
     expect(await read('smith.pdf')).toEqual({ status: 200, body: { place: 'beside', where: 'in smith.pdf.files/fields.yml', fields: {}, text: null } });
     const yaml = '# Read for chapter 2\nstatus: Read\nauthor:\n  - Smith\n  - Jones\n';

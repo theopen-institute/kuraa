@@ -68,3 +68,43 @@ test('composition mode: the page alone, typewriter scrolling, the words at its f
   await expect(page.locator('.app')).not.toHaveClass(/\bpage-alone\b/);
   await expect(page.locator('.composition-fading')).toHaveCount(0);
 });
+
+test('the page alone in Source view, the cursor in it, and for an earlier version (1156)', async ({ page }) => {
+  const path = `runs/alone-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: '---\ntitle: Alone\n---\n\nThe tide was low.\n' }),
+  });
+  expect(res.status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('editor')).toContainText('The tide was low.');
+  const alone = page.locator('.app');
+
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('toggle-source').click();
+  const source = page.getByTestId('source-editor');
+  await expect(source).toContainText('The tide was low.');
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-composition').click();
+  await expect(alone).toHaveClass(/\bpage-alone\b/);
+  await expect(source).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(alone).not.toHaveClass(/\bpage-alone\b/);
+  await source.click();
+  await page.keyboard.press(`${MOD}+Alt+p`);
+  await expect(alone).toHaveClass(/\bpage-alone\b/);
+  await page.keyboard.press(`${MOD}+Alt+p`);
+  await expect(alone).not.toHaveClass(/\bpage-alone\b/);
+
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('document-menu').getByRole('menuitemcheckbox', { name: 'History' }).click();
+  await page.getByTestId('history').locator('li').last().click();
+  await expect(page.getByTestId('past-version')).toContainText('The tide was low.');
+  await page.keyboard.press(`${MOD}+Alt+p`);
+  await expect(alone).toHaveClass(/\bpage-alone\b/);
+  await expect(page.getByTestId('past-version')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(alone).not.toHaveClass(/\bpage-alone\b/);
+});

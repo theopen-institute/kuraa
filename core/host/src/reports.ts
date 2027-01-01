@@ -232,11 +232,9 @@ export async function sendReport(origin: string, packed: Buffer, f: typeof fetch
     } catch (e) {
       throw new ReportNotSent(`${new URL(origin).host} did not answer (${(e as Error).message}).`);
     }
-    // Its refusal in words: a server's component's (1001: `{ error: { code, message } }`), or one before it (`{ error }`).
-    const body = (await r.json().catch(() => null)) as { error?: string | { message?: string } } | null;
+    const body = (await r.json().catch(() => null)) as { error?: unknown } | null;
     if (r.status === 404) throw new ReportNotSent(`${new URL(origin).host} takes no reports.`);
-    const said = typeof body?.error === 'string' ? body.error : body?.error?.message;
-    if (!r.ok) throw new ReportNotSent(`${new URL(origin).host}: ${said ?? r.statusText}`);
+    if (!r.ok) throw new ReportNotSent(`${new URL(origin).host}: ${typeof body?.error === 'string' ? body.error : r.statusText}`);
     return body;
   };
   const { key } = ((await asked('/reports/key')) ?? {}) as { key?: unknown };

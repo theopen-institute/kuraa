@@ -168,7 +168,7 @@ describe('the page’s keys, in one place (1000 S8)', () => {
   it('leave the page alone by Escape before the editor has it, but not under a menu (0120)', () => {
     const keys = makePageKeys();
     const alone = ref(true);
-    withShellState(testShellState({ keys }), () => usePageAlone({ pageAlone: alone, setPageAlone: (on) => (alone.value = on), view: () => null, shown: () => true }));
+    withShellState(testShellState({ keys }), () => usePageAlone({ pageAlone: alone, setPageAlone: (on) => (alone.value = on), view: () => null, shown: () => true, focus: () => undefined }));
     const editor = vi.fn();
     open = true;
     press(keys, key('Escape'), editor);

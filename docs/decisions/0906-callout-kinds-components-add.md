@@ -5,6 +5,10 @@ changes: [0498, 0146, 0428]
 ---
 # 0906 · Callout kinds components add
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
+<!-- /made -->
+
 **Status: built.** A tester writing an assistant component asked to add a callout kind of their own: a "Claude" box
 beside Quarto's note, tip, warning, caution and important. The owner approved it (2026-12-18).
 
@@ -73,7 +77,7 @@ the editor draws and makes, beside one no component adds).
 
 ## Later
 
-- A kind's label in other languages: a component gives one label, in its own words, for now.
+- A kind's label in other languages: a component gives one label, in its own words, for now. *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*
 - What the editor and the bar show is read when a box is drawn and when the editor is opened. A component turned on
   while a document is open names its boxes there once they are drawn again; the bar's **Box** offers its kinds the
   next time the document is opened.

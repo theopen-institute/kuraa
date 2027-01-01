@@ -4,7 +4,8 @@
 // 2B); what follows it the same for every one (committed).
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { HostFeatures } from './features.js';
-import { type Peers, POLICY_TRAILER, WORKSPACE_TRAILER } from './peers/index.js';
+import { type Peers, POLICY_TRAILER, sameName, WORKSPACE_TRAILER } from './peers/index.js';
+import { PERSON_TRAILER } from './history.js';
 import type { Repository } from './repository.js';
 import { signCommitObject } from './signing.js';
 import { isThereAsync } from './base/files.js';
@@ -42,13 +43,20 @@ export class Committer {
 
   /**
    * The trailers a commit signed here carries for the gate (peers/gate.ts): the policy it is made under (0066; none where
-   * there is none), and the workspace it is made in (0975), so that it counts as its maker's in no other. None where no
-   * devices sync, as nothing is signed there.
+   * there is none), and the workspace it is made in (0975), so that it counts as its maker's in no other; and the
+   * identity of each it is credited to (`people`) whose name is one person's here (1156), for History to say who they
+   * are now. None where no devices sync, as nothing is signed there.
    */
-  async trailersHere(): Promise<string[]> {
+  async trailersHere(people: readonly PresenceUser[] = []): Promise<string[]> {
     if (!this.host.peers) return [];
-    const policy = await this.host.peers.node.identity.policy();
-    return [...(policy.founded && policy.heads.length ? [`${POLICY_TRAILER}: ${policy.heads.join(' ')}`] : []), `${WORKSPACE_TRAILER}: ${this.host.peers.node.ws.id}`];
+    const { identity } = this.host.peers.node;
+    const policy = await identity.policy();
+    const known = people.length ? await identity.people() : [];
+    const ids = people.flatMap((u) => {
+      const named = known.filter((p) => p.name.trim() && sameName(p.name) === sameName(u.name));
+      return named.length === 1 ? [`${PERSON_TRAILER}: ${named[0]!.key} ${creditName(u.name)}`] : [];
+    });
+    return [...ids, ...(policy.founded && policy.heads.length ? [`${POLICY_TRAILER}: ${policy.heads.join(' ')}`] : []), `${WORKSPACE_TRAILER}: ${this.host.peers.node.ws.id}`];
   }
 
   /** Sign a commit object with this device's signing key (spaces' commits; there are spaces only where devices sync). */
@@ -105,11 +113,11 @@ export class Committer {
     // Never in the middle of a git operation, or with no branch checked out.
     await this.host.requireWritable(o.at);
     // A space's files, in its own history (0066); the rest, the workspace's own.
-    const full = withTrailers(message, coAuthors, [...extra, ...(await this.trailersHere())]);
+    const full = withTrailers(message, coAuthors, [...extra, ...(await this.trailersHere(coAuthors))]);
     const spaced = await this.commitSpaces(paths, full, o);
     paths = spaced.rest;
     if (!paths.length) return spaced.commit;
-    const said = o.onBase ? withTrailers(o.onBase.message, coAuthors, [...o.onBase.extra, ...(await this.trailersHere())]) : full;
+    const said = o.onBase ? withTrailers(o.onBase.message, coAuthors, [...o.onBase.extra, ...(await this.trailersHere(coAuthors))]) : full;
     // A path neither here nor in git (a merge took it away while its room was open) has nothing to commit, and git would refuse it.
     // Git is asked only about paths gone from the working tree (a move's old path, a deleted file): most commits have none.
     // Each looked at without stopping the host: resolved first, in order (as a refused one is said), then looked at together.
@@ -212,7 +220,7 @@ export class Committer {
     await this.host.requireWritable(o.at);
     const branch = o.at ? o.at.branch : await this.branchName();
     if (!branch) throw new Error('No branch is checked out');
-    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, [...extra, ...(await this.trailersHere())]), (raw) => this.signRaw(raw), o.always ? { always: true } : {});
+    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, [...extra, ...(await this.trailersHere(coAuthors))]), (raw) => this.signRaw(raw), o.always ? { always: true } : {});
     if (commit) this.committed(commit, paths, `${message} (in a space)`, { checkedOut: true });
     return commit;
   }
@@ -260,6 +268,9 @@ export function creditFor<P extends { name: string; email: string }>(by: P | nul
   return by && (by.name.trim() || by.email.trim()) ? [by] : [];
 }
 
+/** A name as a commit's trailer has it: one line, without what an address is written in. */
+const creditName = (name: string): string => oneLine(name.replace(/[<>]/g, '')).trim();
+
 /** A commit message with its trailers: co-authors (those with a name or an email; `<>` where there is none), then any others, each once. */
 /** What the workspace's own commit says in place of a commit's message and trailers (committer.commitPaths, `onBase`). */
 export interface OnBase {
@@ -271,7 +282,7 @@ export function withTrailers(message: string, coAuthors: PresenceUser[], extra: 
   // Only the host's own trailers are trailers (0136): a name is one line, and no line of the message's own
   // words (a named version's, a file's name) reads as one.
   const trailers = coAuthors
-    .map((u) => ({ name: oneLine(u.name.replace(/[<>]/g, '')).trim(), email: u.email.replace(/[<>\s\p{Cc}\p{Zl}\p{Zp}]/gu, '') }))
+    .map((u) => ({ name: creditName(u.name), email: u.email.replace(/[<>\s\p{Cc}\p{Zl}\p{Zp}]/gu, '') }))
     .filter((u) => u.name || u.email)
     .map((u) => `Co-authored-by: ${u.name || u.email} <${u.email}>`);
   const unique = [...new Set([...trailers, ...extra])];

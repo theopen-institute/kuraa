@@ -3007,6 +3007,10 @@ interface SettingsPanel {
      * @since shell.settings 1.1
      */
     varies?: ('workspace' | 'device')[];
+    /**
+     * Draws it in `element`. While it waits for an answer before it can say what it holds, it says so with `data-waiting` on
+     * what it has drawn so far (or on `element`), and what comes after it in Settings is not shown until it has its place.
+     */
     mount(element: HTMLElement, panel: SettingsPanelFrame): () => void;
 }
 /** `shell.settings` 1.x, a contribution point: the shell's settings (0417 §1): `contribute(SHELL_SETTINGS, { place, label, mount })`. @since shell.settings 1.0 */

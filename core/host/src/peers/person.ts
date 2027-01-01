@@ -799,7 +799,7 @@ export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = 
 
 /** The keys a recovery here took back knowingly (`undo`), beside the identity: what personInfo does not say as removed before (1061). */
 const undoneFile = (file: string) => join(dirname(file), 'recovery-undone.json');
-async function undoneKeys(file: string): Promise<string[]> {
+export async function undoneKeys(file: string): Promise<string[]> {
   const text = await readIfThere(undoneFile(file));
   try {
     const v: unknown = text === null ? [] : JSON.parse(text);
@@ -1095,9 +1095,10 @@ async function xwingUnnamed(p: Person | null, signing: string, file: string): Pr
 
 /**
  * You on this computer, as the app shows it: its signing key, your identity if here, and your keys `known` to
- * workspaces, with what they know of each (`about`, 0433).
+ * workspaces, with what they know of each (`about`, 0433); `kept`: those a recovery took back knowingly, as your settings
+ * say from any device of yours (1156).
  */
-export async function personInfo(known: string[] = [], about: KeysKnown = { keys: [], cut: [] }, file = personFile(), o: { removedSaid?: boolean } = {}): Promise<PersonInfo> {
+export async function personInfo(known: string[] = [], about: KeysKnown = { keys: [], cut: [] }, file = personFile(), o: { removedSaid?: boolean; kept?: readonly string[] } = {}): Promise<PersonInfo> {
   const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
   const p = await readPerson(file);
   const revoked = new Set((await revokedKeys(revokedFile(file))).map((r) => r.key));
@@ -1106,7 +1107,7 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   // This computer's always, removed or not (0433: the first of your devices, said to be removed).
   const keys = [...new Set([signing, ...(p ? known : [])])].filter((k) => k === signing || !revoked.has(k));
   const of = new Map(about.keys.map((k) => [k.key, k]));
-  const undone = new Set(await undoneKeys(file));
+  const undone = new Set([...(await undoneKeys(file)), ...(o.kept ?? [])]);
   const passed = new Set((about.passed ?? []).filter((k) => !undone.has(k)));
   return {
     signing,

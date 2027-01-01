@@ -249,8 +249,8 @@ describe('what the review of the host found', () => {
       // A client that goes away in the middle of a download: the backend is stopped, not left writing to nobody.
       const started: ChildProcess[] = [];
       const serve = running.host.git.serveHttp.bind(running.host.git);
-      running.host.git.serveHttp = (...a: Parameters<typeof serve>) => {
-        const child = serve(...a);
+      running.host.git.serveHttp = async (...a: Parameters<typeof serve>) => {
+        const child = await serve(...a);
         started.push(child as unknown as ChildProcess);
         return child;
       };
@@ -278,10 +278,16 @@ describe('what the review of the host found', () => {
       writeFileSync(join(clone, 'pushed.md'), '# Pushed\n');
       await gitAsync(clone, 'add', '-A');
       await gitAsync(clone, '-c', 'user.name=Bo', '-c', 'user.email=bo@example.org', 'commit', '-q', '-m', 'Pushed');
+      // What the repository's settings name to run on files checked out is not run for a push (1156).
+      const ran = join(clone, '..', `${clone.split('/').pop()}-ran`);
+      await gitAsync(dir, 'config', 'filter.theirs.smudge', `touch '${ran}'; cat`);
+      await gitAsync(dir, 'config', 'filter.theirs.required', 'true');
+      writeFileSync(join(dir, '.git/info/attributes'), '*.md filter=theirs\n');
       let told = 0;
       running.host.onRefsChanged(() => told++);
       await gitAsync(clone, 'push', '-q', 'origin', 'main');
       expect(file('pushed.md')).toBe('# Pushed\n');
+      expect(existsSync(ran)).toBe(false);
       await until(() => told > 0, 3000, 'the push to be told of');
     } finally {
       process.off('uncaughtException', caught);

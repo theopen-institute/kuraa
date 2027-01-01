@@ -36,7 +36,7 @@ const said = new Set<string>();
  */
 export function calloutsOf(ctx: EditorContext | undefined): Callouts {
   if (!ctx?.contributions) return BUILT_IN_CALLOUTS;
-  const callouts = readCallouts(ctx.contributions(CALLOUT_KINDS));
+  const callouts = readCallouts(ctx.contributions(CALLOUT_KINDS), ctx.language?.());
   for (const p of callouts.problems) {
     const line = `[format-pandoc] ${p.from}: its callout kind${p.name ? ` "${p.name}"` : ''} is not used: ${p.says}`;
     if (said.has(line)) continue;

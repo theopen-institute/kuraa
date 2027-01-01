@@ -77,3 +77,4 @@ The two ways work was lost at a beginning are mended in [1059](1059-nothing-lost
 - The box key, to which nothing is sealed since 0871, still made and stored; a statement as a device told by it.
 - A term ended with no one named folded into passing the role on (1053's Later).
 - Old forms read with no marker, or past theirs: `node dev/scripts/transitions.mjs --due`.
+  *Partly built in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md): what nothing can still send is gone; left: what a device not yet seen on a later version may need.*

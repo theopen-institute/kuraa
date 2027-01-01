@@ -7,7 +7,7 @@ import type { KeyEvent } from './kel.js';
 import type { SecretPair } from '../base/keys.js';
 import type { SigningKey } from '../signer.js';
 import {
-  createPerson, deleteKeys, handoverWord, identityHome, keepOwnVouch, nameBackupXwingWith, ownRevocation, personInfo, readPerson, recoverPerson, recoveryJudged, recoveryLine, recoverySaved, recoveryState,
+  createPerson, deleteKeys, handoverWord, identityHome, keepOwnVouch, nameBackupXwingWith, ownRevocation, personInfo, readPerson, recoverPerson, recoveryJudged, recoveryLine, recoverySaved, recoveryState, undoneKeys,
   renamePerson, revokeKey, sayName, signingFile, signingKey, vouchedHere, type KeysKnown, type Person, type Vouched,
 } from './person.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
@@ -64,7 +64,9 @@ export class PersonKeys {
   readonly takeFromServer = (offer: ServerMoveOffer, made: { to: SecretPair; next: SecretPair }) => takeFromServer(offer, made, this.file);
   readonly keepOwnVouch = (v: Vouched) => keepOwnVouch(v, this.file);
   readonly sayName = () => sayName(this.file);
-  readonly personInfo = (known: string[] = [], about?: KeysKnown, o?: { removedSaid?: boolean }) => personInfo(known, about, this.file, o);
+  readonly personInfo = (known: string[] = [], about?: KeysKnown, o?: { removedSaid?: boolean; kept?: readonly string[] }) => personInfo(known, about, this.file, o);
+  /** The keys a recovery here took back knowingly (1061). */
+  readonly undoneKeys = () => undoneKeys(this.file);
   readonly identityHome = () => identityHome(this.file);
   readonly deleteKeys = () => deleteKeys(this.file);
 }

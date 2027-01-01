@@ -5,6 +5,10 @@ changes: [0454, 0883, 1057]
 ---
 # 1061 · Out, or back in, without a word: said
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
+<!-- /made -->
+
 **Status: done (2026-12-28).** The two items [1057](1057-the-reviews-of-27-december.md) left under *Not decided*,
 both a device whose standing changed with nothing said to anyone.
 
@@ -38,4 +42,4 @@ in. *Built* (`PeersInfo.joinRefused`; `join-refused.test.ts`).
 ## Later
 
 - A recovery made knowingly over a removal is said on your other devices too, until the device is removed or you
-  recover there: the choice is kept only where it was made.
+  recover there: the choice is kept only where it was made. *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*

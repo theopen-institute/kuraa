@@ -22,7 +22,7 @@ import type { RunDescription } from './run-environment.js';
 import { documentHistory } from './history.js';
 import { z } from 'zod';
 import { body, checked, given, opaque, passOver, personOf } from './input.js';
-import { readFileFields, writeFileFields } from './file-fields.js';
+import { readFileFields, setBesideFields, writeFileFields } from './file-fields.js';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { personChanged } from './person-acts.js';
@@ -328,6 +328,7 @@ const runRoutes: Route[] = [
 ];
 
 const fileRoutes: Route[] = [
+  served(FILES.arriving, async ({ host }) => ({ arriving: host.peers?.arriving ?? false })),
   served(FILES.tree, async ({ host }) => fileTree(host)),
 
   // A document's header fields set (0096: a corkboard's synopsis, an outline's
@@ -343,6 +344,11 @@ const fileRoutes: Route[] = [
     const fields = b.fields;
     if (!(await exists(host.resolvePath(path)))) throw new HttpError(404, 'No such file');
     if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not change ${path}`);
+    // A file with no header keeps its fields beside it (0766): set there.
+    if (!host.typeFor(path)?.header) {
+      await setBesideFields(host, path, fields, personOf(b.by));
+      return { path, commit: null };
+    }
     // Committed with the header changes asked for while it waited its turn (0540): boxes ticked one after another.
     const commit = await host.setHeaderCommitted(path, fields, personOf(b.by));
     return { path, commit };

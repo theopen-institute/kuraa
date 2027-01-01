@@ -23,6 +23,12 @@ export function coAuthors(message: string): CommitPerson[] {
 }
 
 /**
+ * The identity of someone a commit is credited to (1156), in its trailers, by the name it credits them by: who they are
+ * now, where they lost that identity and another took its place, is the page's to say (`continues`).
+ */
+export const PERSON_TRAILER = 'Kuraa-Person';
+
+/**
  * A file made as a copy of another (0604), in its commit's trailers, as a move is (`Kuraa-Moved`, merging.ts): the file
  * copied and the copy, each as JSON. What reads the history counts the copy against it, not as all new.
  */
@@ -131,7 +137,8 @@ function subjectAndBody(message: string): { subject: string; body: string } {
 /** A commit as a document's history lists it, the document at `path` in it. */
 function commitInfo(c: Commit, path: string): CommitInfo {
   const { subject, body } = subjectAndBody(c.message);
-  const coAuthors = [...body.matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1]!, email: m[2]! }));
+  const ids = new Map([...body.matchAll(new RegExp(`^${PERSON_TRAILER}: ([0-9a-f]{64}) (.+)$`, 'gm'))].map((m) => [m[2]!.trim(), m[1]!]));
+  const coAuthors = [...body.matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1]!, email: m[2]!, ...(ids.has(m[1]!) ? { id: ids.get(m[1]!)! } : {}) }));
   // Saves the host made on its own, merges it made, or commits made otherwise (named versions, outside).
   const kind = c.author.email === MERGE_AUTHOR.email ? 'merge' : /^Kuraa-Kind:\s*autosave\s*$/im.test(body) ? 'autosave' : 'commit';
   return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path, kind, ...(kind === 'autosave' ? { parts: partsSaid(subject) } : {}) };

@@ -61,5 +61,7 @@ describe('Your devices, as the app shows them (1061)', () => {
     await recoverPerson((await recoveryLine(file))!, [phone], file, [ipad]);
     expect(p.id).toBe((await personInfo([], about, file)).identity!.id);
     expect(await said()).toEqual([phone]);
+    // And as your settings say of one kept on another device of yours (1156).
+    expect((await personInfo([phone, ipad], about, file, { kept: [phone] })).keys.some((k) => k.removedBefore)).toBe(false);
   });
 });

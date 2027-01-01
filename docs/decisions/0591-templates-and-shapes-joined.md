@@ -4,6 +4,10 @@ area: components
 ---
 # 0591 · Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
+<!-- /made -->
+
 Joins [0211](0211-templates.md) (templates: the text a document starts from) and [0586](0586-shapes.md) (shapes: what a
 kind of document must hold), which 0586 §8 meant to join (*"a template may name the shape it is of, so New from
 template… still checks what it makes"*) and which were built apart.
@@ -84,7 +88,7 @@ offered a template Observation), and in the shapes page's counts.
 ## Not yet
 
 - **A template refreshed for its shape**: a template's text brought up to a shape that changed, by the shape's repairs
-  applied there, from the shapes page.
+  applied there, from the shapes page. *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*
 - **Several shapes applying to one draft by where it is**: the first that requires anything begins it; the others'
   findings say what is missing. *Answered in the item itself, and built so.*
 - A component's shapes offered in New from template…, where a component wants it.

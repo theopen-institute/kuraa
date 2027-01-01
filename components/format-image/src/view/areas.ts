@@ -1,12 +1,17 @@
 // The places in a picture, as its view offers them (1152; FilePlaces, 0202): it has no text, and its places are areas of
 // it, in parts of its width and height, or a spot. One is chosen by a click (a spot) or, with a mouse or a pen, a drag
-// (an area): a finger's drag moves the picture. Only while something listens, as where comments are on. What is marked
+// (an area): a finger's drag moves the picture; or by keys (1156): Enter puts a spot in the middle of what is shown, the
+// arrows move it, and with Shift make it an area. Only while something listens, as where comments are on. What is marked
 // is drawn over the picture by its view (ImageFile.vue), larger and smaller with it.
 import { shallowRef } from 'vue';
 import type { AreaMark, FileArea, FilePlaces } from '@kuraa-writer/format-kit';
 
 /** How far a press moves before it is a drag, in the screen's pixels. */
 const DRAG = 4;
+
+/** How far an arrow moves what is chosen, in parts of the picture; and which way each goes. */
+const STEP = 0.01;
+const ARROWS: { readonly [key: string]: readonly [number, number] } = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] };
 
 const within = (n: number) => Math.min(1, Math.max(0, n));
 
@@ -79,6 +84,29 @@ export function pictureAreas(picture: () => HTMLElement | null, pane: () => HTML
     choose(chosen.value ? null : { ...pointIn(el.getBoundingClientRect(), { x: e.clientX, y: e.clientY }), w: 0, h: 0 });
   }
 
+  /** A place chosen, or moved, by a key (1156); whether the key was one of these. */
+  function byKey(e: Pick<KeyboardEvent, 'key' | 'shiftKey'>): boolean {
+    const a = chosen.value;
+    const way = ARROWS[e.key];
+    if (!choosing.size) return false;
+    if (e.key === 'Enter' && !a) {
+      const box = picture()?.getBoundingClientRect();
+      const seen = pane()?.getBoundingClientRect();
+      if (!box || !seen) return false;
+      const middle = (from: number, to: number, start: number, end: number) => (Math.max(from, start) + Math.min(to, end)) / 2;
+      choose({ ...pointIn(box, { x: middle(box.left, box.right, seen.left, seen.right), y: middle(box.top, box.bottom, seen.top, seen.bottom) }), w: 0, h: 0 });
+      return true;
+    }
+    if (!a || !way) return false;
+    const [dx, dy] = way;
+    const moved = e.shiftKey
+      ? { ...a, w: Math.min(1 - a.x, Math.max(0, a.w + dx)), h: Math.min(1 - a.y, Math.max(0, a.h + dy)) }
+      : { ...a, x: Math.min(1 - a.w, Math.max(0, a.x + dx)), y: Math.min(1 - a.h, Math.max(0, a.y + dy)) };
+    choose(moved);
+    places.areas!.reveal(moved);
+    return true;
+  }
+
   const places: FilePlaces = {
     text: '',
     fragment: () => null,
@@ -109,7 +137,7 @@ export function pictureAreas(picture: () => HTMLElement | null, pane: () => HTML
     },
   };
   return {
-    places, marks, chosen, down, move, up, click, choose,
+    places, marks, chosen, down, move, up, click, choose, byKey,
     /** The picture drawn at another size, or elsewhere: what is chosen is told again, where it now is. */
     moved: () => {
       if (chosen.value && !press) tell();

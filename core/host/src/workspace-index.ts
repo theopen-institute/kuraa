@@ -6,8 +6,9 @@
 // Kept in this process's memory, never in the workspace.
 import { hashing } from './base/crypto.js';
 import type { Node as PMNode } from 'prosemirror-model';
-import { documentIdIn, documentIdOf, workspacePath, type DocumentType, type Reference } from '@kuraa-writer/kernel';
+import { documentIdIn, documentIdOf, fieldsFileOf, workspacePath, type DocumentType, type Reference } from '@kuraa-writer/kernel';
 import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa-writer/host-kit';
+import { fieldsFromYaml } from './file-fields.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 
 /** The most of a document read for the index: larger ones are listed by their path alone. */
@@ -150,7 +151,8 @@ export class WorkspaceIndex {
       document: async (path) => ((await this.files.isListed(path)) ? this.entry(path) : null),
       linksTo: async (path) => {
         const all = await this.documents();
-        const id = all.find((d) => d.path === path)?.id ?? null;
+        // A file shown as it is (a PDF) carries its id in its fields beside it (1156).
+        const id = all.find((d) => d.path === path)?.id ?? (await this.files.read(fieldsFileOf(path)).then((b) => (b ? documentIdIn(fieldsFromYaml(b.toString('utf8'))) : null), () => null));
         return all.filter((d) => d.path !== path && d.links.some((l) => l.path === path || (id !== null && l.id === id)));
       },
     };

@@ -9,7 +9,7 @@ import { unzipSync } from 'fflate';
 import type { Contributed } from '@kuraa-writer/feature-kit';
 import type { PickedFile } from '@kuraa-writer/platform-kit';
 import type { DroppedItem } from '@kuraa-writer/page-kit';
-import type { ImportSource, Offered, SourceEntry } from './contract.js';
+import { tooMuchIn, type ImportSource, type Offered, type SourceEntry } from './contract.js';
 
 export interface Chosen {
   kind: 'word' | 'scrivener' | 'source';
@@ -103,6 +103,8 @@ export async function fromPickedFile(f: PickedFile, sources: Sources = []): Prom
 
 /** A .zip with a Scrivener project in it (its .scriv folder anywhere, or the project's files at its top), or what a source knows of it. */
 export async function fromZip(name: string, bytes: Uint8Array, sources: Sources = []): Promise<Choice> {
+  const problem = tooMuchIn((filter) => unzipSync(bytes, { filter }));
+  if (problem) return { problem };
   const all = unzipSync(bytes, { filter: (f) => !f.name.endsWith('/') && !f.name.startsWith('__MACOSX/') });
   const paths = Object.keys(all);
   const scrivx = paths.find((p) => /\.scrivx$/i.test(p) && !/conflicted copy/i.test(p)) ?? paths.find((p) => /\.scrivx$/i.test(p));

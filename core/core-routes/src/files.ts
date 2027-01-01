@@ -86,6 +86,8 @@ export interface Deleted {
 export const FILES = {
   /** The workspace's files. `shown`: the page's own workspace's, which its hub opens first the next time it starts. */
   tree: coreRoute({ method: 'GET', path: '/api/tree', query: wire<{ shown?: '1' }>(), reply: wire<Tree>() }),
+  /** Whether other devices' work is still coming in (1156): a file named here and not found may be in it. */
+  arriving: coreRoute({ method: 'GET', path: '/api/arriving', reply: wire<{ arriving: boolean }>() }),
   /** A document's header fields set, open or not (0096), committed as the person's. */
   header: coreRoute({
     method: 'POST',

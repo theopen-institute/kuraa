@@ -44,7 +44,11 @@ export const devicesClient = definePage('devices', (ctx) => ({
       mount(element, frame) {
         // Left out until its part is loaded and says there is something.
         frame.show?.(false);
-        const app = createApp(FolderLinksHere, { ctx, show: frame.show });
+        element.dataset.waiting = '';
+        const app = createApp(FolderLinksHere, { ctx, show: (on: boolean) => {
+          delete element.dataset.waiting;
+          frame.show?.(on);
+        } });
         app.mount(element);
         return () => app.unmount();
       },

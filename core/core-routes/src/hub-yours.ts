@@ -48,6 +48,8 @@ export type YouSettings = {
   featuresIn?: Record<string, Record<string, Record<string, Json | null> | null>>;
   /** Names for keys of yours no device names (0454: a browser's present key), by key; shown among your devices. */
   keyNames?: Record<string, string>;
+  /** The devices of yours a recovery took back knowingly (1156), by their signing keys. */
+  keptKeys?: Record<string, boolean>;
   /** Which server each browser signs in through (0533): a browser's present key, by key, and its server device's key there. */
   browserServers?: Record<string, string>;
   /** The device keeping your identity (0454), by its signing key: a word your devices say to each other, not a proof. */

@@ -5,7 +5,7 @@ area: people
 # 0689 · Continuity carried further
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md) and [0869](0869-a-claim-leaves-once-it-is-held.md).
+> Changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md), [0869](0869-a-claim-leaves-once-it-is-held.md) and [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
 <!-- /made -->
 
 > Follows [0686](0686-a-new-identity-takes-a-lost-ones-place.md) (a new identity takes a lost one's place) and
@@ -49,7 +49,7 @@ never more"), and the operations people could already make.
 ## Not decided
 
 - **History.** Versions name their authors by the commits' author and co-author strings, which carry no identity: a
-  lost identity's commits show the name it went by. A commit trailer naming the identity would let it say who they are now.
+  lost identity's commits show the name it went by. A commit trailer naming the identity would let it say who they are now. *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*
 - **Presence.** Carets and monograms use the name each client gives itself, the new identity's own: nothing to carry. *Dropped: nothing to carry.*
 - **The founder's word without the founder.** An admin present cannot make admins; a workspace whose founder is away
   for good is founded again once more. *Settled by [0753](0753-recovery-made-simple.md): anyone may claim ownership,

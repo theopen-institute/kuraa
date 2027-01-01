@@ -238,7 +238,7 @@ function readList(v: unknown): ListView {
 /** The views shown in the list's place, each with the property it is by: a board's choice (1116), a calendar's date (1117). */
 const SHOWN_BY = { board: 'group', calendar: 'date' } as const;
 type ShownView = keyof typeof SHOWN_BY;
-const viewType = (v: unknown): ShownView | null => {
+export const viewType = (v: unknown): ShownView | null => {
   const { type } = obj(v);
   return type === 'board' || type === 'calendar' ? type : null;
 };
@@ -253,9 +253,9 @@ const BOTH_KEPT = /^<{7}(?: .*)?\n((?:(?!\|{7}|={7}).*\n)*)(?:\|{7}.*\n(?:(?!={7
 /**
  * A set's file with one version of each place two devices changed at once, the first (1026): the marks are no YAML, so
  * what they were in, a list's sort say, was passed over, and the file written afresh at its next change. The first on
- * every device, as every device makes the merge alike; the next change of the set leaves no marks.
+ * every device, as every device makes the merge alike; the next change of the set leaves no marks. None are made since merge version 14 (1087, ./merge.ts).
  */
-const settled = (text: string): string => text.replace(BOTH_KEPT, '$1');
+export const settled = (text: string): string => text.replace(BOTH_KEPT, '$1');
 
 /** A folder's set as its file says; what it does not say well is passed over. */
 export function readSet(folder: string, text: string): DocumentSet {

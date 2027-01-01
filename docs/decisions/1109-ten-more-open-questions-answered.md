@@ -11,8 +11,7 @@ changes: [0082, 0109, 0111, 0133, 0211, 0464, 0632, 0765, 0960, 0968, 1087]
 
 > Ten more of the questions the records had left to the owner, each answered as it was recommended.
 
-**Status: decided by the owner (2026-12-30): *"Do all ten as you recommend"*. Built, but for a set's file merged by its
-settings (6), which goes with the next merge version.**
+**Status: decided by the owner (2026-12-30): *"Do all ten as you recommend"*. Built.**
 
 ## What is decided
 
@@ -40,7 +39,7 @@ settings (6), which goes with the next merge version.**
    beside. What components keep there for themselves is not listed (its fields, the Inspector's notes): taking those away
    is not taking away a file. It does not say which of them the text still names. *Built.*
 6. **The Sets component merges its own file, and options both sides added to a column are both kept**
-   ([1087](1087-a-sets-file-merged-by-its-settings.md)). Still to go with the next `MERGE_VERSION`, not alone.
+   ([1087](1087-a-sets-file-merged-by-its-settings.md)). *Built, with merge version 14.*
 7. **Devices not used for three months are folded** under one line, in Settings › You and in a person's view
    ([0111](0111-people-first.md), [0464](0464-offered-from-devices-still-about.md)), with Remove beside each where it may
    be removed. Nothing is removed by itself. The device keeping your identity is never folded, nor one never seen from

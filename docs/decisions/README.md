@@ -48,13 +48,13 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 228 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 175 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 176 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 220 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 81 records
 - [How Kuraa is made](#how-kuraa-is-made): 64 records
-- [Open](#open): 62 records proposed, decided or in progress
+- [Open](#open): 61 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -593,7 +593,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0151](0151-the-git-a-server-runs.md) | The git a server runs | done |
 | [0158](0158-merges-and-filenames-in-any-script.md) | Merges and filenames in any script | done; changed by [0946](0946-file-names-in-the-titles-own-script.md) |
 | [0208](0208-what-a-kuraa-must-know.md) | What a Kuraa must know to change a workspace | done; changed by [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) |
-| [0222](0222-kuraa-makes-its-own-merges.md) | Kuraa makes its own merges (merge version 8) | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0960](0960-links-to-private-files.md), [1141](1141-a-document-both-renamed-alike-merged-as-one.md) |
+| [0222](0222-kuraa-makes-its-own-merges.md) | Kuraa makes its own merges (merge version 8) | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0960](0960-links-to-private-files.md), [1141](1141-a-document-both-renamed-alike-merged-as-one.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md) |
 | [0224](0224-git-through-an-interface.md) | Git through an interface of Kuraa's own | done |
 | [0227](0227-libgit2-in-the-host.md) | libgit2 in the host | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0769](0769-packs-that-leave-past-versions-out.md) |
 | [0229](0229-the-merger-of-three.md) | Of three devices, work a merger holds is left to it | done; changed by [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) |
@@ -702,7 +702,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) | A merger that merges nothing is passed over | done |
 | [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) | Pairing words of your own go through your relays, and a link with no server says so | done; changed by [0876](0876-the-invite-and-move-pages-say-less.md) |
 | [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | in progress; changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md), [1079](1079-a-phone-open-for-seconds-still-syncs.md), [1081](1081-history-read-through-a-little-at-a-time.md) |
-| [0892](0892-merge-version-12-fewer-conflicts-kept.md) | Merge version 12: fewer conflicts kept for nothing | done; changed by [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md), [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) |
+| [0892](0892-merge-version-12-fewer-conflicts-kept.md) | Merge version 12: fewer conflicts kept for nothing | done; changed by [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md), [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md) |
 | [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md) | Merge version 13: a change both made taken once where a word repeats | done |
 | [0896](0896-behind-since-the-oldest-work-it-lacks.md) | Behind since the oldest work it lacks | done |
 | [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) | A fetch waits to be let in, and a refusal says why | done; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md) |
@@ -731,12 +731,12 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1068](1068-a-history-put-back-as-a-folder.md) | A history whose folder is gone put back as a folder | done |
 | [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md), [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
 | [1081](1081-history-read-through-a-little-at-a-time.md) | A device's history read through a little at a time, and all at once only where its disk is in doubt | done |
-| [1087](1087-a-sets-file-merged-by-its-settings.md) | A set's file merged by its settings, the later choice kept | decided; changed by [1109](1109-ten-more-open-questions-answered.md), [1141](1141-a-document-both-renamed-alike-merged-as-one.md) |
+| [1087](1087-a-sets-file-merged-by-its-settings.md) | A set's file merged by its settings, the later choice kept | done; changed by [1109](1109-ten-more-open-questions-answered.md), [1141](1141-a-document-both-renamed-alike-merged-as-one.md) |
 | [1088](1088-settings-written-as-something-changes.md) | Your settings smaller, and written as something changes, not by the clock | done; changed by [1093](1093-a-change-to-your-settings-as-its-steps.md), [1106](1106-small-open-items-the-easy-ones.md) |
 | [1089](1089-only-what-is-checked-is-deleted.md) | Only what is checked is deleted, and in one way | done |
 | [1091](1091-a-device-that-let-versions-go-holds-not-all.md) | A device that let past versions go does not hold all of your work | done |
 | [1110](1110-your-settings-on-random-histories.md) | Your settings on random histories, and what does not hold | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
-| [1125](1125-what-the-people-sim-found-mended.md) | What the people sim found, mended: words kept as the leading device goes, and thirteen more | done; changed by [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md), [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) |
+| [1125](1125-what-the-people-sim-found-mended.md) | What the people sim found, mended: words kept as the leading device goes, and thirteen more | done; changed by [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md), [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md) |
 | [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) | A DHT node kept once, and a meeting place announced as someone comes | done |
 | [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) | A conflict is a set of versions, never one within another | done |
 | [1128](1128-a-server-joins-sealed-at-once-and-the-welcome-keeps-asking.md) | A server joins a sealed workspace at once, and the welcome keeps asking for your workspaces | done |
@@ -746,6 +746,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) | A document in a space is renamed as any other is | done |
 | [1140](1140-what-was-asked-or-written-last-is-kept.md) | What was written last goes before you leave, and what was asked for is copied after a stop | done |
 | [1141](1141-a-document-both-renamed-alike-merged-as-one.md) | A document both renamed alike is merged as one (merge version 14) | done |
+| [1142](1142-what-one-side-went-on-with-follows-the-other.md) | A comment made as its document is renamed goes with it, and a paragraph typed on in is one | done |
 
 ## Identity, keys and permissions
 
@@ -1383,7 +1384,6 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [1041](1041-a-persons-key-and-three-acts.md) | A person's key, and three acts: a device joins a person, a person or a server joins a workspace | decided; changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1056](1056-a-workspaces-secret-that-stays.md), [1058](1058-what-only-fraud-asked-for-taken-out.md) |
 | [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md), [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
 | [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress; changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
-| [1087](1087-a-sets-file-merged-by-its-settings.md) | A set's file merged by its settings, the later choice kept | decided; changed by [1109](1109-ten-more-open-questions-answered.md), [1141](1141-a-document-both-renamed-alike-merged-as-one.md) |
 | [1094](1094-the-last-screen-shown-as-the-app-starts.md) | The last screen shown as the iPhone app starts, and its page loaded while the host gets ready | in progress; changed by [1096](1096-no-picture-of-the-last-screen.md) |
 | [1109](1109-ten-more-open-questions-answered.md) | Ten more open questions answered | in progress; changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md) |
 | [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) | Notifications: kept by the core, said by a component, reaching a phone that sleeps | in progress; changed by [1142](1142-ten-more-open-questions-templates-arrows-and-updates.md) |

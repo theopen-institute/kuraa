@@ -1,5 +1,5 @@
 ---
-status: decided
+status: done
 area: sync
 changes: [0142, 0247, 1026]
 ---
@@ -9,7 +9,8 @@ changes: [0142, 0247, 1026]
 > Changed by [1109](1109-ten-more-open-questions-answered.md) and [1141](1141-a-document-both-renamed-alike-merged-as-one.md).
 <!-- /made -->
 
-**Status: decided by the owner (2026-12-29), not built.** To go with the next change of `MERGE_VERSION`, not alone:
+**Status: decided by the owner (2026-12-29), built.** It goes with `MERGE_VERSION` 14
+([1141](1141-a-document-both-renamed-alike-merged-as-one.md)), not alone:
 devices on two versions could merge the same commits differently, so between them only one makes merges (0038). Who
 merges it, and what becomes of a column's options, answered since, by [1109](1109-ten-more-open-questions-answered.md).
 
@@ -25,19 +26,30 @@ nothing said, and four days on the marks were still in the file.
 
 1. **A set's file is merged by its settings**, as `.kuraa/features.json` is, and never left with marks. What one side
    alone changed is taken; two different settings changed are both taken. A property is met by its key, a view by its
-   type. A sort is one setting, its key and its order together: half of each would be a sort no one chose.
+   type. A sort is one setting, its key and its order together: half of each would be a sort no one chose. *Built.*
 2. **One setting changed differently on both sides is the later change's.** It is a choice of how a list is shown, not
-   writing: nothing is lost that a click does not bring back, so nothing is asked and no conflict is counted.
+   writing: nothing is lost that a click does not bring back, so nothing is asked and no conflict is counted. *Built.*
 3. **Later is said by the last commit on each side, since what both started from, that changed the file**, merges left
    out; not by the newest commit of each side. Here the side with the older sort had the newer commit (08:12, a report
    ticked done), and would have won. At the same time, or where no commit is known (a merge of merge bases), it is the
-   first in the order of their text, so every device makes the merge alike.
+   first in the order of their text, so every device makes the merge alike. *Built: a type asks for
+   it (`DocumentType.mergeByTime`) and is told of each side (`MergeSide.changed`, kuraa.format 4.17); a file moved is
+   looked for under its old name too.*
 4. **Where a side's file cannot be read as YAML**, it is merged by its lines, as now. One with marks from before is read
-   as 1026 reads it, which stays.
+   as 1026 reads it, which stays. *Built.*
 5. **The Sets component merges its own file** (1109), as a document type merges its documents: what a setting is, and
-   which list holds a property's options, is the component's to know. The merge's version is said with the types' (`mergeSignature`).
+   which list holds a property's options, is the component's to know. The merge's version is said with the types' (`mergeSignature`). *Built: `components/sets/src/merge.ts`, by a type
+   of its own, on every device that has Sets, whether or not a workspace has it on.*
 6. **Options both sides added to a column are both kept** (1109): those both have in the order both keep, then one
-   side's, then the other's, the later change's last. One taken away on a side, and left as it was on the other, goes.
+   side's, then the other's, the later change's last. One taken away on a side, and left as it was on the other, goes. *Built;
+   columns and a list's conditions the same way. A condition is met by its key and how it compares.*
+7. **Which view is shown is one setting**: a board chosen on one device and a calendar on the other show the later
+   chosen, the other view kept. *Built.*
+
+## What to know
+
+- Comments written by hand in the file are both sides' where the lines they changed do not meet. Where they do, the file
+  is one side's with what differs set in it, and the other's new comments go.
 
 ## Not decided
 

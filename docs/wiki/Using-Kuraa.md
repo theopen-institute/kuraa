@@ -784,7 +784,8 @@ a document with it, and those with no date are listed below ([1117](../decisions
 
 The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
-([0142](../decisions/0142-document-sets.md)).
+([0142](../decisions/0142-document-sets.md)). Changed by two people while apart, each keeps what they changed; of one
+setting both changed, such as the sort, the later is kept ([1087](../decisions/1087-a-sets-file-merged-by-its-settings.md)).
 
 ## Kuraa Khaani
 

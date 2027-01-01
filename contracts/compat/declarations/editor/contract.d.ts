@@ -12,6 +12,11 @@ interface MergeSide {
     by: string;
     /** The commit it came from, if any. */
     commit?: string;
+    /**
+     * When it last changed the file, in seconds, since what both started from: told to a type that asks
+     * (`DocumentType.mergeByTime`), where it is known. @since kuraa.format 4.17
+     */
+    changed?: number;
 }
 interface MergeResult {
     text: string;
@@ -298,6 +303,11 @@ interface DocumentType {
      * them makes the merges they share; see the host's merging.ts).
      */
     merge?(base: string, a: string, b: string, sides: [MergeSide, MergeSide]): MergeResult;
+    /**
+     * Its `merge` is told when each side last changed the file (`MergeSide.changed`), for a file of settings, where the
+     * later choice is kept: read from history for each file merged, so not asked for by documents. @since kuraa.format 4.17
+     */
+    mergeByTime?: boolean;
     /** How many conflicts a merge left in this text (with `merge`); without it, git's markers are counted. */
     conflicts?(text: string): number;
     /**

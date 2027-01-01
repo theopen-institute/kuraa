@@ -107,13 +107,13 @@ function device(files: Map<string, ReadEntries>, name: string, workspaces: Recor
 describe('what was read, carried between a person’s devices (1113 §3)', () => {
   it('dismissed on one device is gone on another, which names the workspace its own way; nothing written back', async () => {
     const files = new Map<string, ReadEntries>();
+    // A comment's time is its own, one on every device: read from the clock on each, a millisecond on, it is a newer one.
+    const at = Date.now();
     // The same workspace (its own id `ab12`), called `notes` on the Mac and `field-notes` on the phone.
     const mac = device(files, 'mac', { ab12: 'notes' });
     const phone = device(files, 'phone', { ab12: 'field-notes' });
-    // When Ben replied: the same on both, whenever each worked it out.
-    const at = Date.now();
-    mac.list.raise('comments', 'notes', { key: 'c1', kind: 'comments', title: 'Ana replied', at: Date.now() });
-    phone.list.raise('comments', 'field-notes', { key: 'c1', kind: 'comments', title: 'Ana replied', at: Date.now() });
+    mac.list.raise('comments', 'notes', { key: 'c1', kind: 'comments', title: 'Ana replied', at });
+    phone.list.raise('comments', 'field-notes', { key: 'c1', kind: 'comments', title: 'Ana replied', at });
     phone.list.raise('comments', 'field-notes', { key: 'c2', kind: 'comments', title: 'Ben replied', at });
     mac.carrier.look();
     await mac.carrier.settled();

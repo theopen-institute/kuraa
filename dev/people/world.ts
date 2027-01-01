@@ -13,7 +13,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
-import { join } from 'node:path';
+import { basename, join, resolve as resolvePath } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Net, type Machine, type Router } from '../netsim/net.js';
 import { runIn, stopAll, type Run } from '../netsim/proc.js';
@@ -171,7 +171,7 @@ const node = (m: Machine, label: string, script: string, args: string[], env: Re
   // Each computer called by its own name: Kuraa calls a device by its computer's until told otherwise.
   runIn(m.ns, `${m.name} ${label}`, 'unshare', ['--uts', 'sh', '-c', 'hostname "$0" && exec "$@"', m.name, 'node', '--import', 'tsx', resolvePath(ROOT, script), ...args], { env: { HOME: join(SIM, m.name), KURAA_TOKEN: TOKEN, KURAA_CATALOGUE_URL: 'off', ...env }, log: join(OUT, 'logs', `${m.name}-${label}-${++started}.log`), cwd: ROOT });
 
-/** On which day each device and server updates, by its name: in the first two thirds of the run, some of them never. */
+/** On which day each device and server updates, by its name: in the first two thirds of the run. Whoever comes later has the new one. */
 const updates = new Map<string, number>();
 const updated = new Set<string>();
 /**
@@ -183,12 +183,12 @@ function kuraa(m: Machine, label: string, role: 'host' | 'server', args: string[
   if (OLDER && on !== undefined && day < on) return node(m, label, join(OLDER, 'kuraa-host.mjs'), [...(role === 'server' ? ['server'] : []), ...args], env);
   if (on !== undefined && label === role && !updated.has(m.name)) {
     updated.add(m.name);
-    log(m.name, 'is updated', { said: `from ${OLDER!.split('/').at(-1)}` });
+    log(m.name, 'is updated', { said: `from ${basename(OLDER!)}` });
   }
   return node(m, label, role === 'server' ? 'apps/kuraa/src/main.ts' : 'apps/kuraa/src/host-cli.ts', args, env);
 }
 /** The page a computer's Kuraa serves: its own version's. */
-const page = (name: string) => join(OLDER && day < (updates.get(name) ?? 0) ? join(OLDER, 'web') : join(ROOT, 'apps/web/dist'));
+const page = (name: string) => (OLDER && day < (updates.get(name) ?? 0) ? join(OLDER, 'web') : join(ROOT, 'apps/web/dist'));
 
 async function startHost(b: Body): Promise<void> {
   b.host = kuraa(b.machine, 'host', 'host', ['--workspaces', join(SIM, b.p.name, 'Workspaces'), '--port', String(PORT), '--static', page(b.p.name), ...BOOTSTRAP]);
@@ -366,7 +366,7 @@ class Place {
     net.plug(this.machine, yes);
   }
   async command(...args: string[]): Promise<{ run: Run; lines: string[] }> {
-    const run = node(this.machine, args[0]!, 'apps/kuraa/src/main.ts', args);
+    const run = kuraa(this.machine, args[0]!, 'server', args);
     return { run, lines: run.lines };
   }
   /** A workspace brought to it, by the link its person made. */
@@ -378,6 +378,7 @@ class Place {
   }
 }
 const servers = places.map((s) => new Place(s));
+if (OLDER) for (const name of [...bodies.map((b) => b.p.name), ...servers.map((s) => s.name)]) updates.set(name, 1 + Math.floor(rngOf(SEED * 77 + updates.size)() * Math.max(1, (DAYS * 2) / 3)));
 const serverOf = (name: string) => servers.find((s) => s.name === name)!;
 
 // Turns: whose devices are on. One change of them at a time.

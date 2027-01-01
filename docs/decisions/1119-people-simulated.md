@@ -50,6 +50,10 @@ long time on poor networks, and it leaves only what a report says.
 - **Each evening those on are reckoned; every few days, everyone** (`--meet`): called in by turns, twice round, until
   every device can have what every other wrote. Then no copy may differ from another, and each device and server is
   looked through, its history too, for any sentence written where its person was no reader.
+- **Two versions in one world** (`--older v0.39.8`): all begin on a release, as it was published (its server's package, host
+  and page), and each device and server updates on a day of its own, in the first two thirds of the run. So what people
+  have while some are on the old one and some on the new is lived through before a release, its merges above all
+  ([0038](0038-equal-peers.md)): a run before each release that changes how devices merge or sync begins so.
 - **What is watched**: that all devices agree once all is quiet; that each sentence is in every copy, once; that a page
   shows what its disk has; the page's errors, alerts that stay, a page that freezes or says it is not connected when it
   is; a host that dies; how long joins take; that whoever is out reads nothing written after. An act that cannot be done
@@ -102,6 +106,5 @@ no one: as designed, so no one tries it there.
 
 - Someone with a browser alone, brought into a workspace by the server's owner (Your servers › People), and writing there.
 - The desktop app itself, and the phone's host under Bare, for one of the people.
-- Two versions of Kuraa in one world, one person updating before another.
 - Days that are months: the devices' clocks set ahead (dev/tests/trials/clock.mjs).
 - A Linux computer of its own, for more people and longer runs.

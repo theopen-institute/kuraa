@@ -195,6 +195,7 @@ find what no one asked. On a Mac it has a Podman machine of its own (`people`, 7
 ```sh
 pnpm --filter @kuraa-writer/web build                  # the page it serves
 node dev/people/people.mjs up --hours 8                # begin; --day 20 (minutes in a day), --at-once 5, --meet 3, --seed 1, --only episodes|comings
+node dev/people/people.mjs up --older v0.39.8          # all on a release at first, each updating on a day of their own
 node dev/people/people.mjs status                      # how it stands, and what was found
 node dev/people/people.mjs look Ana                    # her page: a picture, and what it shows
 node dev/people/people.mjs take Ana                    # play her yourself (do Ana <act>), then give Ana

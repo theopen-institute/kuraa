@@ -5,6 +5,8 @@
 //   node dev/people/people.mjs up [--hours 8] [--day 20] [--seed 1] [--at-once 5] [--meet 3] [--only episodes|comings]   begin a run (the web
 //                                                                     client built already): so many devices on together,
 //                                                                     everyone called in every so many days
+//        [--older v0.39.8]                                          all on this release at first (its server's package,
+//                                                                     fetched), each updating on a day of their own
 //   node dev/people/people.mjs status                                 how it stands, and what was found
 //   node dev/people/people.mjs look <who>                             a picture of their page, and what it shows
 //   node dev/people/people.mjs take|give <who>                        play them yourself; give them back to the script
@@ -37,6 +39,10 @@ const say = (m) => stderr.write(`people: ${m}\n`);
 const podman = (a, o = {}) => execFileSync('podman', [...via, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...o });
 const has = (a) => spawnSync('podman', [...via, ...a], { stdio: 'ignore' }).status === 0;
 const [what, ...rest] = argv.slice(2);
+if (rest.includes('--older') && !/^v\d+\.\d+\.\d+$/.test(rest[rest.indexOf('--older') + 1] ?? '')) {
+  say('--older takes a release, v0.39.8 say');
+  exit(2);
+}
 
 function up() {
   if (!existsSync(join(ROOT, 'apps/web/dist/index.html'))) {
@@ -69,6 +75,16 @@ function up() {
   const files = execFileSync('git', ['ls-files', '-z', '-co', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\0').filter((f) => f && existsSync(join(ROOT, f)));
   if (there) podman(['rm', '-f', '-t', '1', BOX]);
   podman(['run', '-d', '--privileged', '--init', '--name', BOX, '-v', 'kuraa-people-work:/work', '-v', `${OUT}:/out`, image, 'sleep', 'infinity']);
+  // A release for them to be on at first: its server's package, a host and a server in one with the page it serves.
+  const older = rest.includes('--older') ? rest[rest.indexOf('--older') + 1] : null;
+  if (older) {
+    const name = `kuraa-server-${older.slice(1)}-linux-${process.arch}.tar.gz`;
+    const kept = join(ROOT, 'node_modules/.cache/people');
+    mkdirSync(kept, { recursive: true });
+    if (!existsSync(join(kept, name))) execFileSync('gh', ['release', 'download', older, '-p', name, '-D', kept], { cwd: ROOT, stdio: 'inherit' });
+    podman(['exec', '-i', BOX, 'bash', '-c', 'mkdir -p "/work/older/$0" && tar -xzf - -C "/work/older/$0" --strip-components=1 --no-same-owner', older], { input: readFileSync(join(kept, name)) });
+    rest[rest.indexOf('--older') + 1] = `/work/older/${older}`;
+  }
   say(`sending the checkout (${files.length} files and the web client)…`);
   const tar = spawnSync('bash', ['-c', `tar -cf - --null -T - apps/web/dist | podman ${via.join(' ')} exec -i ${BOX} bash -c 'mkdir -p /work/src && tar -xf - -C /work/src --no-same-owner'`], { cwd: ROOT, input: files.join('\0'), stdio: ['pipe', 'inherit', 'inherit'] });
   if (tar.status !== 0) exit(1);

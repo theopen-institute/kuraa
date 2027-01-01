@@ -15,4 +15,9 @@ if [ "$(cat /work/installed 2>/dev/null)" != "$want" ]; then
   echo "$want" > /work/installed
 fi
 rm -rf /sim && mkdir -p /sim
+# What uses the machine's memory, every ten seconds: a machine with none left stands still and can say nothing by then.
+(while sleep 10; do
+  echo "$(date -u +%T) $(free -m | awk '/^Mem/ { print "free " $7 " of " $2 " MB" }')"
+  ps -eo rss,etimes,args --sort=-rss | awk 'NR > 1 && NR < 10 { printf "  %5d MB %6d s  ", $1 / 1024, $2; for (i = 3; i < 12 && i <= NF; i++) printf "%s ", substr($i, 1, 60); print "" }'
+done) > /out/memory.log 2>&1 &
 exec node --import tsx dev/people/world.ts "$@"

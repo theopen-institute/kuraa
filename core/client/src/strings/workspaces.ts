@@ -14,6 +14,17 @@ export const workspacesStrings = {
     renamed: (name: string) => `Renamed to ${quote(name)} for everyone.`,
   }, 'workspaceName'),
 
+  /** Settings › Workspace's Files (1154): how the workspace treats its files. */
+  workspaceFiles: messages('core', {
+    title: 'Files',
+    naming: 'Title documents by their file names',
+    namingAbout: 'Documents have no title line.',
+    newest: 'List the newest files first',
+    newestAbout: 'Except in folders you have arranged yourself.',
+    search: 'Keep search above the files',
+    reads: (type: string) => `Open .txt files as ${type}`,
+  }, 'workspaceFiles'),
+
   addWorkspace: messages('core', {
     title: 'Add a workspace',
     /** Only a new one, made for something of a component's (1086: a site), and its button where a server did not take it. */
@@ -30,6 +41,8 @@ export const workspacesStrings = {
     repositoryAddress: 'Address',
     repositoryPlaceholder: 'https://github.com/you/notes',
     needsAddress: 'Paste the address of a git repository.',
+    /** Under the address, where a token for its site is kept (1154): as a personal backup. */
+    backUpThere: 'Back up my work there',
     copyButton: 'Copy',
     copyingButton: 'Copying…',
     /** A link for a workspace this computer has a copy of, founded again (0688): whether that copy continues there. */
@@ -148,6 +161,8 @@ export const workspacesStrings = {
     joiningAgain: (from: string | undefined) => (from ? `Workspace from ${from}` : 'Workspace from a link'),
     joiningAgainWaits: (waits: string) => `Joining again… ${waits}`,
     gaveUpJoining: (from: string | undefined, why: string) => `${why}${/[.!?]$/.test(why) ? '' : '.'} The workspace from ${from ?? 'the link'} was not joined: ask for a new link.`,
+    /** A workspace that could not be added after the page's connection was cut (1154), once it is back. */
+    notAdded: (why: string) => `A workspace could not be added. ${why}`,
     /**
      * A copy still waiting for its history (0846), and what for, as far as this device can tell (the trial of 0868): said
      * under the workspace's name and in this menu, until it has come.

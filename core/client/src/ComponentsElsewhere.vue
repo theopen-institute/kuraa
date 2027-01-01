@@ -8,7 +8,7 @@
 // Your components (0925): added from a git repository (its branch followed, an update offered as it gets a newer commit),
 // a zip file (updated from another) or a folder, each saying where it came from; an update in use when the app starts
 // again, as a removal is.
-import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { ComponentInfo, HubApi } from './api.js';
 import type { ComponentFrom, ComponentSource } from './hubHostSettings.js';
 import { ago } from './labels.js';
@@ -24,6 +24,8 @@ const props = defineProps<{
   form: HostSettingsForm;
   /** The component whose row is brought into view (1143: from the notification of its update). */
   at?: string;
+  /** A repository to add from, filled in where it is added (1152): of a component your server has on for you. */
+  offered?: { url: string; branch?: string; folder?: string } | null;
 }>();
 
 const view = props.form.view;
@@ -38,6 +40,13 @@ const notice = ref('');
 const picking = shallowRef(false);
 /** The git form, open (0925 §1). */
 const git = ref<{ url: string; branch: string; folder: string } | null>(null);
+const gitForm = useTemplateRef<HTMLElement>('gitForm');
+watch(() => canAdd.value && props.offered, async (o) => {
+  if (!o) return;
+  git.value = { url: o.url, branch: o.branch ?? '', folder: o.folder ?? '' };
+  await nextTick();
+  gitForm.value?.scrollIntoView({ block: 'center' });
+}, { immediate: true, flush: 'post' });
 /** What a row is doing: checking, updating. */
 const doing = ref<{ id: string; what: 'check' | 'update' } | null>(null);
 const zipInput = ref<HTMLInputElement | null>(null);
@@ -145,11 +154,12 @@ async function check(force: boolean, id?: string) {
   }
 }
 
-async function update(id: string) {
+/** Updated; or held to a version of its repository's from now on, or to its branch again (null), where one is chosen (1155). */
+async function update(id: string, version?: string | null) {
   error.value = '';
   doing.value = { id, what: 'update' };
   try {
-    view.value = await props.hub.hostSettings.updateComponent(id);
+    view.value = await props.hub.hostSettings.updateComponent(id, version);
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -182,7 +192,9 @@ const brings = (c: ComponentInfo) => c.brings.map((b) => S.elsewhere.brings[b] ?
 /** Sentences one after another, a space between: built here, as Vue's template drops a space that begins a part. */
 const line = (...parts: (string | null)[]) => parts.filter(Boolean).join(' ');
 const points = (p: { [point: string]: string } | undefined) => Object.entries(p ?? {}).map(([id, v]) => `${id} ${v}`);
-const from = (s: ComponentSource) => s.kind === 'git' ? S.elsewhere.fromGit(s.url, s.branch, s.commit) + (s.folder ? `/${s.folder}` : '') : s.kind === 'zip' ? S.elsewhere.fromZip(s.name) : S.elsewhere.fromFolder;
+const from = (s: ComponentSource) => s.kind === 'git' ? S.elsewhere.fromGit(s.url, s.branch, s.commit, s.tag) + (s.folder ? `/${s.folder}` : '') : s.kind === 'zip' ? S.elsewhere.fromZip(s.name) : S.elsewhere.fromFolder;
+/** The versions to choose from, the one held to among them though its repository has it no more. */
+const withHeld = (versions: string[], held: string | undefined) => (held && !versions.includes(held) ? [held, ...versions] : versions);
 const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
 </script>
 
@@ -217,7 +229,7 @@ const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
         <!-- Where it came from, and how it stands against it (0925 §7). -->
         <p v-if="c.source" class="menu-facts elsewhere-source" data-testid="component-source">{{ from(c.source) }}</p>
         <p v-if="c.update && 'problem' in c.update" class="elsewhere-problem" data-testid="component-update-problem">{{ S.elsewhere.notOffered(c.update.problem) }}</p>
-        <p v-else-if="c.source?.kind === 'git' && !c.update && c.checked && !c.updated" class="menu-facts" data-testid="component-up-to-date">{{ S.elsewhere.upToDate(ago(c.checked)) }}</p>
+        <p v-else-if="c.source?.kind === 'git' && !c.source.tag && !c.update && c.checked && !c.updated" class="menu-facts" data-testid="component-up-to-date">{{ S.elsewhere.upToDate(ago(c.checked)) }}</p>
         <div v-if="c.updated" class="elsewhere-removed">
           <span class="menu-facts" data-testid="component-updated">{{ S.elsewhere.updated(c.updated) }}</span>
           <button v-if="shell.restartHost || shell.restartApp" type="button" data-testid="component-restart" :disabled="restarting" @click="restart()">{{ restarting ? S.elsewhere.restarting : S.elsewhere.restart }}</button>
@@ -228,6 +240,13 @@ const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
           <span class="menu-facts" data-testid="component-removed">{{ S.elsewhere.removed }}</span>
           <button v-if="shell.restartHost || shell.restartApp" type="button" data-testid="component-restart" :disabled="restarting" @click="restart()">{{ restarting ? S.elsewhere.restarting : S.elsewhere.restart }}</button>
         </div>
+        <label v-if="mine(c) && c.id && c.source?.kind === 'git' && !c.updated && c.versions?.length" class="elsewhere-version">
+          {{ S.elsewhere.keepAt }}
+          <select :value="c.source.tag ?? ''" :disabled="!!doing" :data-testid="`component-version:${c.id}`" @change="update(c.id, ($event.target as HTMLSelectElement).value || null)">
+            <option value="">{{ S.elsewhere.newest(c.source.branch) }}</option>
+            <option v-for="v in withHeld(c.versions, c.source.tag)" :key="v" :value="v">{{ v }}</option>
+          </select>
+        </label>
         <div v-if="mine(c) && c.id" class="menu-actions">
           <template v-if="c.source?.kind === 'git' && !c.updated">
             <button v-if="c.update && 'version' in c.update" type="button" class="primary" :disabled="!!doing" :data-testid="`component-update:${c.id}`" @click="update(c.id)">
@@ -247,7 +266,7 @@ const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
     <p v-if="error" class="elsewhere-problem" role="alert" data-testid="component-add-error">{{ error }}</p>
     <p v-if="notice" class="menu-facts" role="status" data-testid="component-added">{{ notice }}</p>
     <!-- Three ways in (0925 §1): a git repository first, a zip file, a folder. -->
-    <form v-if="canAdd && git" class="elsewhere-git" data-testid="component-git" @submit.prevent="addGit">
+    <form v-if="canAdd && git" ref="gitForm" class="elsewhere-git" data-testid="component-git" @submit.prevent="addGit">
       <label><span>{{ S.elsewhere.gitUrl }}<HelpTip :text="S.elsewhere.gitAbout" :about="S.elsewhere.gitUrl" /></span> <input v-model="git.url" type="url" required :placeholder="S.elsewhere.gitUrlPlaceholder" data-testid="component-git-url" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
       <label>{{ S.elsewhere.gitBranch }} <input v-model="git.branch" type="text" :placeholder="S.elsewhere.gitBranchPlaceholder" data-testid="component-git-branch" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
       <label>{{ S.elsewhere.gitFolder }} <input v-model="git.folder" type="text" :placeholder="S.elsewhere.gitFolderPlaceholder" data-testid="component-git-folder" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
@@ -272,6 +291,7 @@ const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
 .elsewhere-head { display: flex; gap: var(--sp-8); align-items: baseline; flex-wrap: wrap; }
 .elsewhere-removed { display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; }
 .elsewhere-source { overflow-wrap: anywhere; }
+.elsewhere-version { display: flex; gap: var(--sp-8); align-items: center; font-size: var(--fs-13); }
 .elsewhere-git { display: grid; gap: var(--sp-6); }
 .elsewhere-git label { display: grid; gap: var(--sp-2); font-size: var(--fs-13); }
 .elsewhere-problem { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }

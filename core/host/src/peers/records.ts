@@ -50,7 +50,7 @@ import { signHex, type Role, type SigningKey } from '../signer.js';
 import { backupXwingHolds } from './backupXwing.js';
 import { personKeyText } from '@kuraa-writer/kernel/signed';
 
-export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'continues' | 'founded' | 'joined' | 'fork' | 'xwing' | 'backup-xwing' | 'moved' | 'person-key' | 'person-key-for' | 'secret-for';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'continues' | 'founded' | 'joined' | 'fork' | 'handed' | 'xwing' | 'backup-xwing' | 'moved' | 'person-key' | 'person-key-for' | 'secret-for';
 
 export interface MemberRecord {
   v: 1;
@@ -179,6 +179,10 @@ export interface MemberRecord {
    *
    * fork (1070): a fork of this workspace's family that its maker knows of, being in both: `subject`, its ID; `from`, the
    * workspace it was forked from; `person`, who made it; `made`, when, as its own beginning says (forksKnown.ts).
+   *
+   * handed (1152): the fork `subject`, a claim of ownership made in its owner's place, handed back to that owner under
+   * their new identity, `person`: said in it as it is, and told its family as a fork is. A device from before reads it
+   * as no known kind.
    */
   places?: [string, string, 'admin' | 'member'][];
   /** founded (0753): the claim contests the owner's place rather than reclaiming it. */
@@ -435,6 +439,8 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('joined'), subject: forkNamed, person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),
   // A fork someone in both told this workspace of (1070): its ID, the workspace it is of, who made it, and when.
   anyRecord.extend({ kind: z.literal('fork'), subject: z.string().regex(WORKSPACE_ID), from: z.string().regex(WORKSPACE_ID), person: hexKey, made: z.int().nonnegative() }),
+  // A claim handed back to the owner it was made in the place of (1152): the fork's ID, and the owner's new identity.
+  anyRecord.extend({ kind: z.literal('handed'), subject: z.string().regex(WORKSPACE_ID), person: hexKey }),
   // Its maker (0918): the person, and in one made before 1067 a statement's number (entrySigned checks them against the operation's signature).
   anyRecord.extend({ kind: z.literal('policy'), op: signedOp, parents: z.array(z.string()), signer: z.string(), proof: signature, n: z.int().positive().optional() }).refine((r) => r.n === undefined || r.person !== undefined),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads, n: z.int().positive().optional(), under: hexKey.optional() }),

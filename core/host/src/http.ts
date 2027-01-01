@@ -7,7 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { constants } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { STATE_KEY, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts } from './host-ports.js';
 import type { RequestGate } from './origins.js';
@@ -29,7 +29,7 @@ import { personChanged } from './person-acts.js';
 import { hostGate, sharedPeers, type HostGate } from './host-gates.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type CoreAnswer, type Route as RouteOf, type Served } from './http-core.js';
-import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type BackupsHere, type CompanionFile, type ComponentsInfo, type CoreRoute, type DeviceOffer, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
+import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type BackupsHere, type CompanionFile, type ComponentsInfo, type CoreRoute, type DeviceOffer, type RoomInfo, type Synced, type WorkspaceParameters } from '@kuraa-writer/core-routes';
 import { StaticFiles } from './static-files.js';
 import { pageStartLine } from './startTimeline.js';
 import { personRoutes } from './person-routes.js';
@@ -38,7 +38,7 @@ import { exists } from './base/files.js';
 import { copyInto } from './file-copies.js';
 import { checkPortable, commitRestored, deleteFile, lexists, othersOwn, renameFile } from './file-moves.js';
 import { nothingWritten } from './nothing-written.js';
-import { renderRoutes } from './render-routes.js';
+import { renderRoutes, sendMadeFrom } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
 import { accountRoutes } from './account-routes.js';
@@ -73,6 +73,7 @@ export interface HostServed {
   describe(rec: RoomRecord): RoomInfo;
   ensureName(): Promise<void>;
   rename(raw: unknown, by?: PresenceUser): Promise<string>;
+  setParameters(change: unknown, by?: PresenceUser): Promise<WorkspaceParameters>;
   fork(o?: { reclaims?: boolean; offer?: boolean }): Promise<void>;
   readonly work: Pick<DeviceWork, 'runningFor' | 'stopElsewhere'>;
   whoRuns(languages: string[]): Promise<string | null>;
@@ -199,6 +200,12 @@ const workspaceRoutes: Route[] = [
     return { name: await host.rename(b.name, personOf(b.by) ?? undefined) };
   }),
 
+  // How the workspace behaves, changed for everyone (0878, 1154): a commit too.
+  served(WORKSPACE.parameters, async ({ host, body: read }) => {
+    const b = await read(body({ set: z.record(z.string(), z.unknown()), by: opaque }));
+    return { parameters: await host.setParameters(b.set, personOf(b.by) ?? undefined) };
+  }),
+
   // How the page's start went (0981), said in the log beside the host's own.
   served(WORKSPACE.started, async ({ host, body: read }) => {
     const b = await read(body({ origin: z.number(), marks: z.record(z.string().max(24), z.number()) }));
@@ -267,6 +274,16 @@ const runRoutes: Route[] = [
     const path = host.relPath(query(PathIn).path);
     // With the runs this host asked other devices for (0368): the page's to stop, though it was loaded since.
     return { runs: await host.runsOf(path), pending: await host.pendingOf(path), session: host.runner.session(path), asked: host.askedOf(path) };
+  }),
+
+  // The files a run's output was made from, put together as they were (0081, 1155), as a zip.
+  served(RUNS.madeFrom, async (c) => {
+    const { path: asked, id } = c.query(PathIn.extend({ id: given('id') }));
+    const path = c.host.relPath(asked);
+    const run = (await c.host.runsOf(path)).find((r) => r.id === id);
+    if (!run) throw new HttpError(404, 'This output is no longer here.');
+    if (!run.madeFrom) throw new HttpError(404, 'This output does not say what it was made from: run it again.');
+    return sendMadeFrom(c, run.madeFrom, `${basename(path).replace(/\.[^.]*$/, '')}-run-made-from`);
   }),
 
   served(RUNS.run, { body: { max: PART_BODY } }, async ({ host, body: read }) => {

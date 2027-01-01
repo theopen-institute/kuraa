@@ -4,6 +4,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
@@ -109,5 +111,34 @@ describe('a workspace from a repository (0788)', () => {
     expect(((await none.json()) as { error: string }).error).toMatch(/nothing in it yet/);
     expect(folders()).toEqual(before);
     expect(existsSync(join(root, 'nothing'))).toBe(false);
+
+    // Refused to one still there to be told: not said again from the list. One whose connection was cut meanwhile (1154):
+    // said from it, with why, and kept for a start after this one.
+    type Said = { gaveUp?: { why: string; added?: true }[] };
+    const said = async () => ((await (await call('/hub/api/workspaces')).json()) as Said).gaveUp;
+    expect(await said()).toBeUndefined();
+    let asked!: () => void;
+    const reached = new Promise<void>((r) => (asked = r));
+    let answer!: () => void;
+    const slow = createServer((_req, res) => {
+      answer = () => void res.writeHead(404).end();
+      asked();
+    });
+    await new Promise<void>((r) => slow.listen(0, '127.0.0.1', r));
+    try {
+      const cut = new AbortController();
+      const waiting = call('/hub/api/workspaces/repository', { method: 'POST', body: JSON.stringify({ url: `http://127.0.0.1:${(slow.address() as AddressInfo).port}/ada/gone` }), signal: cut.signal }).catch(() => null);
+      await reached;
+      cut.abort();
+      await waiting;
+      // The hub has its connection closed before the repository answers.
+      await new Promise((r) => setTimeout(r, 200));
+      answer();
+      await expect.poll(said, { timeout: 20_000 }).toEqual([{ id: expect.any(String), why: expect.stringMatching(/\S/), added: true }]);
+    } finally {
+      slow.closeAllConnections();
+      slow.close();
+    }
+    expect(folders()).toEqual(before);
   });
 });

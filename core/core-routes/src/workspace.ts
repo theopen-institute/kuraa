@@ -40,6 +40,9 @@ export const DEFAULT_PARAMETERS: Readonly<WorkspaceParameters> = Object.freeze({
 /** The parameters as a kind or a workspace's file sets them: each may be left to its default. */
 export type ParametersSet = Partial<WorkspaceParameters>;
 
+/** What is changed of them in Settings (1154): those given alone; of `reads`, the extensions given (null: no longer read so). */
+export type ParametersChange = Partial<Omit<WorkspaceParameters, 'reads'>> & { reads?: Record<string, string | null> };
+
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
   name: string;
@@ -131,6 +134,8 @@ export const WORKSPACE = {
   info: coreRoute({ method: 'GET', path: '/api/workspace', reply: wire<WorkspaceInfo>() }),
   /** The workspace renamed for everyone (0061): committed, and synced to every device. */
   rename: coreRoute({ method: 'PATCH', path: '/api/workspace/name', body: wire<{ name: string; by: Asker }>(), reply: wire<{ name: string }>() }),
+  /** How the workspace behaves, changed for everyone (0878, 1154): committed and synced as its name is. */
+  parameters: coreRoute({ method: 'PATCH', path: '/api/workspace/parameters', body: wire<{ set: ParametersChange; by: Asker }>(), reply: wire<{ parameters: WorkspaceParameters }>() }),
   /**
    * How the page's start went, for the host's log (0981): its steps in milliseconds from when it began to load
    * (`origin`, a time in milliseconds), told once a page, when its first document is ready or it has waited long enough.

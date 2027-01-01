@@ -951,6 +951,21 @@ test('a set’s columns under its documents’ titles, changed there: Done check
   await expect(page.getByTestId('set-page-input-priority').locator('select')).toHaveValue('high');
   await expect(page.getByTestId('set-page-field-notes')).toHaveCount(0);
 
+  // The arrow keys between the title, the line and the text (1154), nothing in it changed on the way.
+  await page.locator('.editor-title').click();
+  await page.keyboard.press('ArrowDown');
+  await expect(done).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('.editor-title')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.type('Now: ');
+  await expect(page.locator('.ProseMirror > p').first()).toHaveText('Now: Invert pages.');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.ProseMirror > p').first()).toHaveText('Invert pages.');
+  await page.keyboard.press('ArrowUp');
+  await expect(done).toBeFocused();
+
   // Checked there: into the header, as the list would write it.
   await done.check();
   await expect.poll(() => withoutId(readIn(`${folder}/dark.md`))).toBe('---\ntitle: Dark mode\npriority: high\ndone: true\n---\n\nInvert pages.\n');

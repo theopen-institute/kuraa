@@ -9,7 +9,7 @@
 //                 does not know it; on a hub ?w=<workspace>), remembered
 //                 for this tab so reloads work; or #once=… (the desktop app's Open in
 //                 Browser, 0976), a code good once that the page trades for the hub's
-import { askConnectTo, knownHost, webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady, type WindowOpens } from '@kuraa-writer/client';
+import { askConnectTo, knownHost, webPlatform, webShell, type FirstWords, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady, type WindowOpens } from '@kuraa-writer/client';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { ONCE_PARAM } from '@kuraa-writer/kernel/once';
 import { makePlatform, reportFor, type Platform } from '@kuraa-writer/platform-kit';
@@ -74,6 +74,8 @@ export async function resolveShell(): Promise<ResolvedShell> {
         // Those there were as the app last quit, opened again (1137).
         ...(bridge.windowsBefore ? { windowsBefore: () => bridge.windowsBefore!() } : {}),
         ...(bridge.windowShows ? { windowShows: (o: WindowOpens) => bridge.windowShows!(o) } : {}),
+        // The words of its own first and closing pages (1155).
+        ...(bridge.keepWords ? { keepWords: (words: FirstWords | null) => bridge.keepWords!(words) } : {}),
         // What it offers of the platform's services (0369): its spell checker, its voices, as it reports them.
         platform: platformOf(),
       },

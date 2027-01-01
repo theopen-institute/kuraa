@@ -5,6 +5,10 @@ changes: [0445, 0487]
 ---
 # 0788 · A workspace from a repository
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-14), from a tester's report; built.** *"Should be an option to pull from
 GitHub repo"*, a tester wrote under Add a workspace, whose ways were a new folder, an invite link and an existing
 folder. Two wishes read in it: a workspace of one's own back from its backup on GitHub, on a computer where the list of
@@ -31,4 +35,4 @@ in Kuraa.
 
 ## Not decided
 
-- Offering, once it is copied, to keep the repository as the workspace's personal backup (with a token that may push).
+- Offering, once it is copied, to keep the repository as the workspace's personal backup (with a token that may push). *Done in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*

@@ -37,6 +37,7 @@
       "shell.surfaces": "2.0"
     },
     "uses": {
+      "kuraa.format": "4.20",
       "search.properties": "1.0",
       "kuraa.moved-in": "1.0"
     },

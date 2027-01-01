@@ -4,6 +4,10 @@ area: research
 ---
 # 0251 · A tablet's marks on a Zotero PDF, written to Zotero as its own annotations
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
+<!-- /made -->
+
 > Extends [0191](0191-outside-data-viewed-copied-or-linked.md): a link between two outside sources, which no
 > workspace holds (its *Not decided*: linking a Zotero item's PDF, a reMarkable PDF with its marks). Uses
 > [0177](0177-reference-libraries.md) (Zotero) and [0181](0181-devices.md) (reMarkable) as they are, each given a
@@ -376,6 +380,7 @@ between, is not found whole by the glyphs drawn next to each other.
   The map's *made on* is for this.
 - **Opening the item from a PDF's bar** in the Devices view: it names the item, but the Library's page for it is
   another feature's (0236's `shownAt` is a linked document's banner's, the core's).
+  *Done in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).*
 - **Always on: a server.** A seat (0170) can hold its person's key and pairing (0206), and is one of their computers;
   but a seat stops 15 minutes after it was last used, so a server would need a keeper per seat that runs while no one
   is signed in, and saying at pairing that the server's operator can read the pairing (a reMarkable pairing reaches

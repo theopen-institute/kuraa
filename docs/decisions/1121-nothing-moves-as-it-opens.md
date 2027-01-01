@@ -6,7 +6,7 @@ changes: [0343, 0565, 0987, 1009, 1036]
 # 1121 · Nothing moves as it opens: the margin's room, Settings, and what the window's buttons cover
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).
+> Changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
 <!-- /made -->
 
 **Status: built (2026-12-31); untried in the desktop app and on an iPhone.** Four of the owner's reports in App Testing.
@@ -44,4 +44,4 @@ changes: [0343, 0565, 0987, 1009, 1036]
   answered.
 - On a computer, the formatting bar comes with the live editor and moves the text 44px down from where the preview had it.
   *Done in [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md): its room is kept.*
-- Edit › Select All chosen from the menu with the mouse, in a title, is still the browser's.
+- Edit › Select All chosen from the menu with the mouse, in a title, is still the browser's. *Done in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*

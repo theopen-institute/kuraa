@@ -4,6 +4,10 @@ area: run
 ---
 # 0081 · What an output was made from
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
+<!-- /made -->
+
 > Adds to [0041](0041-rendering.md) (renders), [0024](0024-out-of-date-outputs.md) and
 > [0058](0058-shared-outputs.md) (runs) and [0066](0066-permissions-without-a-centre.md) (spaces).
 
@@ -42,5 +46,5 @@ long as it stood; the record of commits says the same with none of that.
 
 ## Not yet
 
-- Runs have the record, but nothing in the app offers their files yet.
+- Runs have the record, but nothing in the app offers their files yet. *Done in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*
 - Making an output again from the zip is by hand: unzip, open, render. *Known limit.*

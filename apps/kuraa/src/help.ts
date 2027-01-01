@@ -69,6 +69,7 @@ export function serverTopics(run = 'kuraa server', base = 'server'): HelpTopic[]
             ['--web-port <number>, --web-host <address>', 'Where it listens (default 443 on every address; behind a proxy 4323 on 127.0.0.1).'],
             ['--web-origin <https://…>', 'Where its pages are, if not https://<web-domain>.'],
             ['--name <name>', 'What it is called to people (default: the domain).'],
+            ['--source <https://…>', 'If you changed Kuraa’s code: where your source is. Its pages link there in place of Kuraa’s repository, as the AGPL asks.'],
             ['--static <folder>', 'The web client (default: the one it came with).'],
             ['--device-memory <MB>', 'The memory each person’s server device, a process of its own, may take for its work (default: a quarter of the computer’s, between 512 and 2048).'],
             ['--push-key <file.p8>, --push-key-id <id>, --push-team <team>', `The wake relay, for whoever holds the app’s push key: phones woken by the devices they sync with. All three together: its component’s options (server-push), which they win over; ${by('components server-push')} sets them too, kept.`],

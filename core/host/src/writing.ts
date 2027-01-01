@@ -102,7 +102,7 @@ export function safeImageName(name: string, ext: string): string {
 
 const TOO_LARGE_IMAGE = 'The image is larger than 20 MB, the limit.';
 
-async function readBytes(req: IncomingMessage, max: number, tooLarge = TOO_LARGE_IMAGE): Promise<Buffer> {
+export async function readBytes(req: IncomingMessage, max: number, tooLarge = TOO_LARGE_IMAGE): Promise<Buffer> {
   const declared = Number(req.headers['content-length'] ?? 0);
   if (declared > max) throw new HttpError(413, tooLarge);
   const chunks: Buffer[] = [];
@@ -275,7 +275,7 @@ export async function addImageToFolder(host: WritingHost, folder: string, name: 
   throw new HttpError(409, `Too many images named ${base} in ${dir || 'the top of the workspace'}.`);
 }
 
-const TOO_LARGE_FILE = 'The file is larger than 50 MB, the limit.';
+export const TOO_LARGE_FILE = 'The file is larger than 50 MB, the limit.';
 
 /**
  * Whether a file added to a folder is an image a document may show (0108), cleaned and held to the images' limit here:

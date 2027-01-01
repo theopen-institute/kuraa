@@ -1,5 +1,6 @@
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
 import { Json } from '../feature-kit/index.js';
+import { FileArea } from '../format-kit/index.js';
 import { EditorState } from 'prosemirror-state';
 import { EditorView, Decoration } from 'prosemirror-view';
 import { Node } from 'prosemirror-model';
@@ -27,7 +28,10 @@ interface TextPosition {
     start: number;
     end: number;
 }
-/** What an annotation is about: a passage (its quote, and its place in code points), the document, or another annotation. */
+/**
+ * What an annotation is about: a passage (its quote, and its place in code points), an area of a picture (1152), the
+ * document, or another annotation.
+ */
 type About = {
     kind: 'passage';
     exact: string;
@@ -35,6 +39,9 @@ type About = {
     suffix: string;
     start: number | null;
     end: number | null;
+} | {
+    kind: 'area';
+    area: FileArea;
 } | {
     kind: 'document';
 } | {
@@ -81,6 +88,14 @@ declare function toCodePoints(text: string, offset: number): number;
 declare function fromCodePoints(text: string, points: number): number;
 /** The selectors naming a passage of a text (JavaScript offsets): its quote with what is around it, and its place in code points. */
 declare function selectorsFor(text: string, from: number, to: number): Json[];
+/**
+ * An area of a picture as an annotation names it (1152): a W3C media fragment, in hundredths of its width and height, so
+ * that it is the same place in the picture at any size. A spot has no width and no height.
+ * @since annotations.kinds 1.4
+ */
+declare function areaSelector(a: FileArea): {
+    [key: string]: Json;
+};
 /** What an annotation is about, from its target (`doc`: the document's name as the file writes it, relative or not). */
 declare function aboutOf(item: Item): About | null;
 /**
@@ -429,5 +444,5 @@ declare function lineIcon(path: string, cls: string): SVGElement;
 /** An action under the title: its icon (a line drawing, paths in a 16×16 box), and its label, said in full to a screen reader and as its tooltip. */
 declare function topAction(icon: string, label: string, full: string, testid: string, run: () => void): HTMLElement;
 
-export { CONTEXT, EXTENSION, HOST_KINDS, INLINE_CLASS, KINDS, SENT_FROM, SHOWN, SUFFIX, aboutOf, annotationsDocOf, annotationsOf, authorIn, authorOf, button, codeOf, creator, creatorColourOf, creatorOf, describePages, el, findPassage, fromCodePoints, imageOf, isInline, isPage, isPoint, kindOf, lineIcon, mergePages, namesOf, overlaps, ownedBy, readPage, resolvedIn, resolvingOf, screenAt, select, selectorsFor, sentBack, shownText, textForFinding, textOf, toCodePoints, topAction, touchScreen, viewLink, when, whoMade, writePage };
+export { CONTEXT, EXTENSION, HOST_KINDS, INLINE_CLASS, KINDS, SENT_FROM, SHOWN, SUFFIX, aboutOf, annotationsDocOf, annotationsOf, areaSelector, authorIn, authorOf, button, codeOf, creator, creatorColourOf, creatorOf, describePages, el, findPassage, fromCodePoints, imageOf, isInline, isPage, isPoint, kindOf, lineIcon, mergePages, namesOf, overlaps, ownedBy, readPage, resolvedIn, resolvingOf, screenAt, select, selectorsFor, sentBack, shownText, textForFinding, textOf, toCodePoints, topAction, touchScreen, viewLink, when, whoMade, writePage };
 export type { About, AnnotatedDocument, AnnotatedFile, ClientKind, HostKind, Item, KindEditor, Names, Passage, PeopleContext, RoomAnnotation, ScreenBox, Shown, Store, TextPosition, TextQuote, TopPart, ViewLinkDocument, Whose };

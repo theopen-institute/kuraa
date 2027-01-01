@@ -6,7 +6,7 @@ changes: [0191, 0417]
 # 0873 · A site linked whole: Sites, and Ghost
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md), [1085](1085-once-each-and-said-plainly.md), [1086](1086-connections-a-line-each.md) and [1108](1108-ten-open-questions-answered.md).
+> Changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md), [1085](1085-once-each-and-said-plainly.md), [1086](1086-connections-a-line-each.md), [1108](1108-ten-open-questions-answered.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
 <!-- /made -->
 
 > Widens [0191](0191-outside-data-viewed-copied-or-linked.md)'s link to a new kind of source, a site, as
@@ -139,7 +139,7 @@ kind's.
 ## Not decided
 
 - Whether a document of a linked place should be read only in the editor, as its banner says, rather than written over
-  at the next change there.
+  at the next change there. *Settled by [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md): read only.*
 - Whether drafts belong in a backup by default, or only on the person's word.
   *Settled by the owner (2026-12-30): only when asked for, in [1108](1108-ten-open-questions-answered.md).*
 - Members: whether at all, and where (step 3).

@@ -53,6 +53,8 @@ export interface Notice {
   actions?: { label: string; run: () => void; testid?: string }[];
   /** Fades though it has actions (0397: Undo after a delete), as information does; a while longer, to reach them. */
   fades?: boolean;
+  /** Stays its time though news comes (1154: Undo after a delete): the news is shown after it. A warning takes its place. */
+  holds?: boolean;
   /** About the open document (a version of it saved, a link in it that leads nowhere): gone when another is opened. */
   document?: boolean;
 }

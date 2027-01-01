@@ -5,7 +5,7 @@ area: process
 # 0965 · Each copy of Kuraa carries its licences
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).
+> Changed by [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) and [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-20), from [0267](0267-acknowledgments-in-settings.md)'s open item (the full
@@ -79,8 +79,8 @@ out), not the app's Rust crates', not Node's.
 - **Settings › Acknowledgments linking to the list** (0267): it is at `LICENSES.txt` beside the page, in a built copy
   only (not under `pnpm dev`), so a link is shown where a request for it answers.
   *Done: "All licences", beside "Source code", shown where asking for `LICENSES.txt` beside the page gives a text.*
-- **Kuraa Notes** (the Mac's and the iPhone's apps, 0601) carries no list yet: its host's packages, Bare, libgit2.
-- **The standard text for a package that carries no licence file**, from SPDX's, where its licence is one of those.
+- **Kuraa Notes** (the Mac's and the iPhone's apps, 0601) carries no list yet: its host's packages, Bare, libgit2. *Done in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*
+- **The standard text for a package that carries no licence file**, from SPDX's, where its licence is one of those. *Done in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*
 - **Only what a copy holds**: the bundlers' own accounts (esbuild's metafile, as the Bare host already keeps; Vite's)
   would list the packages bundled, not all that are depended on.
 - **What a copy fetches when asked** (Mermaid, LibreOffice, Kokoro's model and ONNX Runtime on a computer, DAGitty;

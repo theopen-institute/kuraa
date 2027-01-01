@@ -11,7 +11,7 @@
 //
 // Before the file leaves through the device, the text open here is written to it (`writeOpen`), so the other app reads
 // what is on the page.
-import type { Platform } from '@kuraa-writer/platform-kit';
+import type { Platform, PlatformFile } from '@kuraa-writer/platform-kit';
 import type { HostApi } from './api.js';
 import { isMac, isWindows } from './keys.js';
 import { S } from './strings.js';
@@ -33,6 +33,21 @@ export function openInWay(path: string, opensFiles: boolean, platform: Platform)
   const share = platform.get('share');
   if (share?.can({ files: [{ name: nameOf(path), data: new Uint8Array() }] })) return 'share';
   return null;
+}
+
+/**
+ * The device's services as components are given them (1152): where the host is on this computer and opens files, a file
+ * offered to its apps (`open.file`) by Kuraa's own list of them (`offer`), which the app's or the browser's cannot do
+ * there. `opensFiles` and the device's own are looked at each time it is asked for.
+ */
+export function withOpenIn(own: () => Platform, opensFiles: () => boolean, offer: (file: PlatformFile) => Promise<void>): () => Platform {
+  let over: Platform | null = null;
+  return () => {
+    const device = own();
+    const open = device.get('open');
+    if (!opensFiles() || open?.file || !open) return device;
+    return (over ??= Object.freeze({ ...device, get: ((name) => (name === 'open' ? { link: (url: string) => open.link(url), file: offer } : device.get(name))) as Platform['get'] }));
+  };
 }
 
 /**

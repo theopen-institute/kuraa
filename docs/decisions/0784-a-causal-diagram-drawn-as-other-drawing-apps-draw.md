@@ -6,7 +6,7 @@ changes: [0475]
 # 0784 · A causal diagram drawn as other drawing apps draw
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) and [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).
+> Changed by [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-14); built.** The owner: *"the interface for dagitty isn't very good. Look at
@@ -76,6 +76,7 @@ variable again, so that dagitty.net shows the whole of a model pasted into it.
 
 - Code and drawing side by side (**Both**, in the proposal): the block's header switches between them (0475 §3); showing
   both at once is the core's to do, for every renderer that edits.
+  *Decided against in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).*
 
 ## Later
 

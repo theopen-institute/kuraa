@@ -19,7 +19,7 @@ import { EDITOR_FOOTER, type FooterLine, type ShownView } from '@kuraa-writer/ed
 import { contributedTo, folderTextFrom, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Provider, type Slot } from './pointsInUse.js';
 import { activeFeatures, chosenOn, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, providesPoint, type ActiveFeature, type FeatureApp, type ShellWindow, type RunningFeature } from './features.js';
 import type { DeviceFeatures } from './featureScopes.js';
-import type { HubApi } from './hubApi.js';
+import type { ComponentSet, HubApi } from './hubApi.js';
 import type { Refusal } from './surfaces.js';
 import { editorLayer } from './editorLayer.js';
 import { explain } from './errors.js';
@@ -73,7 +73,7 @@ export interface FeatureHostOptions {
   /** The open workspace, as a person's exceptions name it (0657). */
   workspaceKey?: () => string | null;
   /** What the server keeping your identity sets for you (0699): its components, on or off, at first or always. */
-  serverSets?: () => { name: string; components: Readonly<Record<string, Readonly<{ on: boolean; fixed: boolean }>>> } | undefined;
+  serverSets?: () => { name: string; components: Readonly<Record<string, Readonly<ComponentSet>>> } | undefined;
   person(): Person;
   /** The name a render's file gives as its author where the document names none (0458): yours, unless you turned it off. */
   author?(): string | null;
@@ -500,6 +500,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       return null;
     }
   }
+  /** Whether the system draws the page's menus here (1154): its own Paste in one is done by it, files and all. */
+  const systemMenus = () => !!provider('popupMenus');
   /** A moment a person may feel (0369, step 4: haptics), the core's or a feature's: every part in use told of it (`onMoment`). */
   function moment(m: Moment): void {
     for (const fn of [...momentListeners]) {
@@ -704,7 +706,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, commandKey, typedKeys, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, ofKind, fileMarks, help, shownFile, shownMenu, offerActions, openLink, restoreKeeps, ownHeaderFields,
+    documentMenu, documentFooter, drawMenu, systemMenus, featureCommandList, moment, fileMenu, ofKind, fileMarks, help, shownFile, shownMenu, offerActions, openLink, restoreKeeps, ownHeaderFields,
     navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages, documentTabs, documentSurfaceOwners, documentSurfaceOffered,
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,
     // Which file is a folder's own text (0147), as components are told it: for the way back from a document (0574).

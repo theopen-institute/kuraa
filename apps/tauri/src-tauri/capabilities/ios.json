@@ -6,6 +6,7 @@
   "windows": ["main"],
   "remote": { "urls": ["http://127.0.0.1:*"] },
   "permissions": [
+    "allow-keep-words",
     "allow-spelling",
     "allow-learn-word",
     "allow-haptic",

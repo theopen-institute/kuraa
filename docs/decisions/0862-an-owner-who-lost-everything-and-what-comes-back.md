@@ -6,7 +6,7 @@ changes: [0738, 0753, 0806, 0744]
 # 0862 · An owner who lost everything, and what comes back
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0919](0919-the-reactions-in-one-place.md), [0924](0924-every-health-line-said-plainly.md) and [0979](0979-a-handover-the-identitys-own-act.md).
+> Changed by [0919](0919-the-reactions-in-one-place.md), [0924](0924-every-health-line-said-plainly.md), [0979](0979-a-handover-the-identitys-own-act.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-17); built.** Asked which open items matter most, then to weigh ways to settle
@@ -63,6 +63,7 @@ Read against the code, the item was smaller than the open list made it:
 
 - Whether a claim handed back should say so to those who stay (the `founded` record still shows it as made in the
   owner's place, contesting it).
+  *Done in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md): told by whoever is in both.*
 
 ## Later
 

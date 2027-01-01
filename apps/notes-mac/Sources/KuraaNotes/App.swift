@@ -133,10 +133,12 @@ struct KuraaNotesApp: App {
       // Below About, where Kuraa's own is (0051).
       CommandGroup(after: .appInfo) {
         Button("Check for Updates…") { updater.checkForUpdates(nil) }.disabled(!updates.canCheck)
+        if let licences { Button("Licences") { NSWorkspace.shared.open(licences) } }
       }
       CommandMenu("Sync") {
         Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said))
         if let when = host.syncedSaid() { Text(when) }
+        if !host.notKept.isEmpty { Button(host.notKeptSaid) { host.sheet = .notKept } }
         Divider()
         Button("Invite a Device…") { host.sheet = .invite }.disabled(!host.ready)
         Button("Join a Workspace…") { host.sheet = .join }.disabled(bundlesFolder == nil || host.joining != nil)
@@ -328,6 +330,10 @@ struct NotesView: View {
             Text(when)
             Divider()
           }
+          if !host.notKept.isEmpty {
+            Button(host.notKeptSaid) { host.sheet = .notKept }
+            Divider()
+          }
           Button("Invite a Device…") { host.sheet = .invite }.disabled(!host.ready)
           Button("Join a Workspace…") { host.sheet = .join }.disabled(bundlesFolder == nil || host.joining != nil)
           Divider()
@@ -370,6 +376,7 @@ struct NotesView: View {
       case .invite: InviteSheet(host: host)
       case .join: JoinSheet(host: host)
       case .yours: YoursSheet(host: host)
+      case .notKept: NotKeptSheet(host: host)
       }
     }
     .background(

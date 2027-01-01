@@ -8,6 +8,7 @@
 // better (its own folder dialog, its menus); those are optional here, and the
 // client falls back to its own where the shell has none.
 
+import type { FirstWords } from './firstWords.js';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { Platform, PlatformCall, PlatformListen, PlatformReport } from '@kuraa-writer/platform-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from '@kuraa-writer/core-routes';
@@ -106,6 +107,8 @@ export interface Shell {
   windowsBefore?(): Promise<WindowOpens[]>;
   /** What this window, one of its own, shows now (1137): what it is opened with again. */
   windowShows?(o: WindowOpens): void;
+  /** The words of the app's own first and closing pages in the language chosen (1155), for the next time they show; null, their own English. */
+  keepWords?(words: FirstWords | null): void;
   /**
    * What this device offers (0369): the app's services as it reports them (the system's spell checker and voices, the
    * desktop app's on a Mac), and the browser's own. None: it offers nothing.
@@ -300,6 +303,8 @@ export interface ShellBridge {
   /** Those there were as the app last quit, and what this one shows now (1137). */
   windowsBefore?(): Promise<WindowOpens[]>;
   windowShows?(o: WindowOpens): void;
+  /** The words of its own first and closing pages, kept (1155). */
+  keepWords?(words: FirstWords | null): void;
 }
 
 /**

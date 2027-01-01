@@ -160,11 +160,11 @@ component that names it.
 
 | Contract | What it gives | Where |
 |---|---|---|
-| `@kuraa-writer/annotations/contract` | `annotations.kinds` (a kind of annotation: comments, codes; what it has on a passage, shown in another kind's card there, `beside`, since 1.3), the annotations' files (W3C Web Annotations), `findPassage`, and the kinds' small kit for drawing | page and host |
+| `@kuraa-writer/annotations/contract` | `annotations.kinds` (a kind of annotation: comments, codes; what it has on a passage, shown in another kind's card there, `beside`, since 1.3; a spot or an area of a picture, `areaSelector`, since 1.4), the annotations' files (W3C Web Annotations), `findPassage`, and the kinds' small kit for drawing | page and host |
 | `@kuraa-writer/code/contract` | The service point `code.runner` (`CODE_RUNNER`: a document's runner for a room, the session of a document, the chunks' drawers), and `lateRunner`, a runner held before Running code is in use and become its as it comes | page |
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
-| `@kuraa-writer/devices/contract` | `devices.kinds` (a provider contract: a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service point `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the service points `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), in the page | page and host |
+| `@kuraa-writer/devices/contract` | `devices.kinds` (a provider contract: a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service point `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the service points `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), and the contribution point `devices.item-pages` (`ITEM_PAGES`: a library's own page for an item, opened from a PDF on a device), in the page | page and host |
 | `@kuraa-writer/format-pandoc/contract` | `format-pandoc.callouts` (`CALLOUT_KINDS`: a kind of callout, and `readCallouts`, the one reading of them, the editor's and the renders'); `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`), and the service point `format-pandoc.page` (`PANDOC_PAGE`, `PandocPage`: the header's form and the Source view's look for a type built on Pandoc's, drawn by format-pandoc's page half) | page and host |
 | `@kuraa-writer/files/contract` | `files.rows` (what a drop onto a document's row in the file tree does), and what a tree's drag carries | page |
 | `@kuraa-writer/import/contract` | `import.sources` and `import.plans`: what Import… recognizes, and the folder it plans from it | page and host |
@@ -579,6 +579,10 @@ an option: an image, a program is code, and its owner's alone.
 
 A format may have options too ([1109](../decisions/1109-ten-more-open-questions-answered.md)), set on its page there the same way, or by `--option <its type's id>.<option>=<value>`:
 its service reads them, as they are then, with its context's `options()` (`kuraa.format` 4.15).
+
+A service that keeps files open writes one, and lets go of it, when another app is about to open it (its session's
+`handOver`). A view of a picture offers spots and areas of it, for comments, by its places' `areas`. Both are of
+`kuraa.format` 4.20 ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)).
 
 A workspace file it reads itself (a lock file, its package manifest) is read with `readWorkspaceFile` (or
 `readWorkspaceFileSync`) from `@kuraa-writer/run-kit/node`, confined as the host confines every workspace path: never

@@ -6,7 +6,7 @@ changes: [0341, 0910]
 # 0982 · A document's room asked for at once, and a first screen before the page's code has run
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).
+> Changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
 <!-- /made -->
 
 > Changes [0341](0341-a-release-commit-checked-for-its-version.md), step 7, whose wait for the host to say which
@@ -39,6 +39,6 @@ the browser tests, none measured on an iPhone.**
 
 - The words before the app is drawn are in the system's light or dark, not the person's theme or own choice of light or
   dark: those are read by the page's code. *Done in [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).*
-- Those words are English, not in the person's language.
+- Those words are English, not in the person's language. *Done in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*
 - A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the
   type kept with the tab would let the asking start with the page.

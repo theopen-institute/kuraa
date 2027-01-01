@@ -37,7 +37,7 @@ import { backupNamed } from './backupKey.js';
 import { personKeyPlace } from './personKey.js';
 
 /** The records a maker's share counts (revoke-key never: 0793): of who people are, and checkpoints (0974). */
-export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'fork', 'xwing', 'backup-xwing', 'person-key', 'checkpoint']);
+export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'fork', 'handed', 'xwing', 'backup-xwing', 'person-key', 'checkpoint']);
 
 /**
  * Checkpoints said with one signing key (0974): far more than a chain places, as each places at least one of the order's
@@ -68,8 +68,8 @@ export function makerOf(r: MemberRecord): string | null {
   if (r.kind === 'backup-xwing') return `i:${r.subject}`;
   if (r.kind === 'signs') return `k:${r.subject}`;
   if (r.kind === 'continues' || r.kind === 'founded' || r.kind === 'joined') return `k:${r.signer}`;
-  // The forks a device told of (1070): in a share of the device's own, so they push out nothing said of people.
-  if (r.kind === 'fork') return `d:${r.by}`;
+  // The forks a device told of (1070), and those handed back (1152): in a share of the device's own, so they push out nothing said of people.
+  if (r.kind === 'fork' || r.kind === 'handed') return `d:${r.by}`;
   return null;
 }
 

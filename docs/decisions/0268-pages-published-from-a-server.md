@@ -239,4 +239,4 @@ Each step is a merge of its own.
 - **Review before a comment is shown** (`reviewed`): a member's `moderating` annotation approving it.
 - **Search engines**, a publication's own address (`/p/my-essay`), a book compiled from a folder (0093)
   published as one. (A link that ends on a date: [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md)'s Later.)
-- **Copying a visitor's comment into the workspace** for good, as a member's, so it outlives the server.
+- **Copying a visitor's comment into the workspace** for good, as a member's, so it outlives the server. (Waits for visitors' comments, step 4.)

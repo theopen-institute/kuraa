@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // A document's icon chosen (0413), or a folder's (1131): an emoji (emoji-picker-element, its data in the app, so it works
 // offline, found by the words of the page's language: emojiWords.ts), one of
-// the app's icons (Lucide's, searched by name), or none. Says what was chosen, as the header writes it, or null for
+// the app's icons (Lucide's, searched by name and by what each means: 1155), or none. Says what was chosen, as the header writes it, or null for
 // none; closing it says nothing. Drawn in a dialog of the window's (`ctx.window.dialog`, 0423 step 4: its box the
 // `.modal.icon-picker`), which pickIcon.ts opens, closed by Escape, a press around it, or Close.
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import { icons, loadIcons, type NamedIcon } from '@kuraa-writer/feature-ui/icons';
 import { emojiWords } from './emojiWords.js';
 import { S } from './strings.js';
@@ -33,24 +33,24 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => picker?.removeEventListener('emoji-click', onEmoji));
 
-function showIcons() {
+/** What each icon means, by its name, as Lucide says it (dev/scripts/lucide-tags.mjs): read when icons are first shown. */
+const meanings = shallowRef<Readonly<Record<string, string>>>({});
+async function showIcons() {
   tab.value = 'icons';
   void loadIcons();
+  meanings.value = (await import('./lucide-tags.json')).default;
 }
-const found = computed<NamedIcon[]>(() => {
-  const set = icons.value;
-  if (!set) return [];
+/** The icons every word typed is found in, those whose name has them all first. */
+const all = computed<NamedIcon[]>(() => {
+  const list = icons.value?.list ?? [];
   const words = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const list = words.length ? set.list.filter((i) => words.every((w) => i.name.includes(w))) : set.list;
-  return list.slice(0, MOST);
+  if (!words.length) return list;
+  const named = list.filter((i) => words.every((w) => i.name.includes(w)));
+  const meant = list.filter((i) => !named.includes(i) && words.every((w) => i.name.includes(w) || meanings.value[i.name]?.includes(w)));
+  return [...named, ...meant];
 });
-const more = computed(() => {
-  const set = icons.value;
-  if (!set) return 0;
-  const words = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const n = words.length ? set.list.filter((i) => words.every((w) => i.name.includes(w))).length : set.list.length;
-  return Math.max(0, n - MOST);
-});
+const found = computed(() => all.value.slice(0, MOST));
+const more = computed(() => all.value.length - found.value.length);
 </script>
 
 <template>

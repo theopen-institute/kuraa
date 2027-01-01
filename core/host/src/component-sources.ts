@@ -12,6 +12,7 @@ import valid from 'semver/functions/valid.js';
 import type { ComponentSource } from '@kuraa-writer/core-routes';
 import { hashing } from './base/crypto.js';
 import { absent, isThereFollowing, writeAtomic } from './base/files.js';
+import { serialQueue } from './base/serial.js';
 import { branchToTake, repositoryAddress } from './fromRepository.js';
 import { NON_INTERACTIVE } from './git.js';
 import type { Login, Repository } from './repository.js';
@@ -101,22 +102,37 @@ export async function unpackZip(bytes: Uint8Array, into: string): Promise<string
 /** Where a repository is kept between fetches, by its address. */
 const cacheOf = (componentsDir: string, url: string) => join(componentsDir, SOURCES, 'git', `${hashing('sha256').update(url).digest('hex').slice(0, 24)}.git`);
 
-/** A repository's branch as fetched: the branch, and the commit at its tip. */
+/** A repository as fetched: the branch followed, or the tag held to (1155), the commit there, and every tag it has. */
 export interface Fetched {
   repo: Repository;
   url: string;
   branch: string;
+  tag?: string;
   commit: string;
+  /** The repository's tags, newest version first, those that are no version last. */
+  versions: string[];
 }
 
+/** The most of a repository's tags offered to choose from. */
+const VERSIONS_MOST = 100;
+
 /**
- * A repository's branches fetched into the copy the host keeps of it (beside the components, by its address), with
- * the sign-in Kuraa keeps for its site where it keeps one (0285). `branch`: the one followed; none, main, else master,
- * else the first by name (fromRepository.ts).
+ * A repository's branches and tags fetched into the copy the host keeps of it (beside the components, by its
+ * address), with the sign-in Kuraa keeps for its site where it keeps one (0285). `at.branch`: the one followed, or a
+ * tag's name to hold to that (1155); none, main, else master, else the first by name (fromRepository.ts). `at.tag`:
+ * the tag held to, whatever branches there are.
  */
-export async function fetchRepository(componentsDir: string, rawUrl: unknown, branch: string | undefined, login?: (url: string) => Promise<Login | null>, tokensAt?: TokensAt): Promise<Fetched> {
+export function fetchRepository(componentsDir: string, rawUrl: unknown, at: { branch?: string; tag?: string }, login?: (url: string) => Promise<Login | null>, tokensAt?: TokensAt): Promise<Fetched> {
   const url = repositoryAddress(rawUrl);
   const dir = cacheOf(componentsDir, url);
+  // One at a time into a copy: two at once (one asked for, one the host began by itself) both move its branches, and one fails.
+  let turn = turns.get(dir);
+  if (!turn) turns.set(dir, (turn = serialQueue()));
+  return turn(() => fetchInto(dir, url, at, login, tokensAt));
+}
+const turns = new Map<string, ReturnType<typeof serialQueue>>();
+
+async function fetchInto(dir: string, url: string, at: { branch?: string; tag?: string }, login?: (url: string) => Promise<Login | null>, tokensAt?: TokensAt): Promise<Fetched> {
   const repo = repositoryAt(dir);
   if (!isThereFollowing(dir)) {
     await mkdir(dir, { recursive: true });
@@ -124,14 +140,28 @@ export async function fetchRepository(componentsDir: string, rawUrl: unknown, br
     await repo.setSetting('core.symlinks', 'false');
     await repo.addRemote('origin', url);
   }
-  const f = await syncGitOf(repo, login, false, tokensAt).fetch('origin', ['+refs/heads/*:refs/remotes/origin/*'], { timeoutMs: 10 * 60_000, env: NON_INTERACTIVE });
+  const f = await syncGitOf(repo, login, false, tokensAt).fetch('origin', ['+refs/heads/*:refs/remotes/origin/*', '+refs/tags/*:refs/tags/*'], { timeoutMs: 10 * 60_000, env: NON_INTERACTIVE });
   if (!f.ok) throw new Error(`Could not fetch ${url}: ${f.said.trim().split('\n').slice(-2).join(' ') || 'it did not answer'}`);
   const branches = (await repo.refs('refs/remotes/origin/')).map((r) => r.name.slice('refs/remotes/origin/'.length)).filter((b) => b && b !== 'HEAD');
-  const chosen = branch?.trim() || branchToTake(branches);
+  const versions = newestFirst((await repo.refs('refs/tags/')).map((r) => r.name.slice('refs/tags/'.length)).filter(Boolean)).slice(0, VERSIONS_MOST);
+  const named = at.branch?.trim();
+  const tag = at.tag ?? (named && !branches.includes(named) && (await repo.resolve(`refs/tags/${named}^{commit}`)) ? named : undefined);
+  if (tag !== undefined) {
+    const commit = await repo.resolve(`refs/tags/${tag}^{commit}`);
+    if (!commit) throw new Error(`${url} has no version ${tag} any more`);
+    return { repo, url, branch: (named !== tag && named) || branchToTake(branches) || 'main', tag, commit, versions };
+  }
+  const chosen = named || branchToTake(branches);
   if (!chosen) throw new Error(`${url} has nothing in it yet: no branch to add`);
   const commit = await repo.resolve(`refs/remotes/origin/${chosen}`);
   if (!commit) throw new Error(`${url} has no branch ${chosen}${branches.length ? `: it has ${branches.slice(0, 8).join(', ')}` : ''}`);
-  return { repo, url, branch: chosen, commit };
+  return { repo, url, branch: chosen, commit, versions };
+}
+
+/** Tags with the newest version first (semver, `v` before it or not), then those that are none, by name. */
+export function newestFirst(tags: string[]): string[] {
+  const versions = tags.filter((t) => valid(t)).sort((a, b) => compare(b, a));
+  return [...versions, ...tags.filter((t) => !valid(t)).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))];
 }
 
 /** The folder in a repository a component is in, as given: its parts, or why it is none. */
@@ -208,6 +238,12 @@ export async function putUpdate(componentsDir: string, id: string, staged: strin
   await mkdir(join(componentsDir, UPDATES), { recursive: true });
   await rename(staged, to);
   await writeAtomic(pendingFile(componentsDir, id), `${JSON.stringify(s, null, 2)}\n`);
+}
+
+/** An update waiting for a restart given up: what is in use stays. */
+export async function dropUpdate(componentsDir: string, id: string): Promise<void> {
+  await rm(pendingFile(componentsDir, id), { force: true });
+  await rm(updateDir(componentsDir, id), { recursive: true, force: true });
 }
 
 /** The version of an update waiting for a restart, or null where none waits. */

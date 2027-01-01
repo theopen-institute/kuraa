@@ -590,16 +590,23 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     });
   };
 
-  /** Each linked document here, by its link: from what was last written, where it is still there. */
-  const linkedHere = async (): Promise<{ l: SiteLink; doc: Here }[]> => {
+  /** Each linked document here, by its link, and whether this computer keeps it in step: from what was last written, where it is still there. */
+  const linkedHere = async (): Promise<{ l: SiteLink; doc: Here; keptHere: boolean }[]> => {
     const { seen, here } = await readKept();
     // By the link made here alone (0967): another declaring the same site has none of its documents. With none, the
     // files are not listed: every page asks this every few seconds, and a listing is git's look at the whole workspace.
-    const mine = [...(known ?? await read()).values()].filter((l) => here[keyOf(l)] === l.path);
-    if (!mine.length) return [];
+    const links = [...(known ?? await read()).values()];
+    const mine = links.filter((l) => here[keyOf(l)] === l.path);
+    const out: { l: SiteLink; doc: Here; keptHere: boolean }[] = [];
+    // A link kept in step elsewhere (1152): its documents by their headers, as the core has read them, one for each site.
+    // Shown only, as where it is kept: what is written in one here is written over as the site next changes.
+    for (const l of new Map(links.filter((x) => !(keyOf(x) in here)).map((x) => [keyOf(x), x])).values()) {
+      const found = (await ctx.service(LINKED_DOCUMENTS_SERVICE)?.find([documentField(l.kind)]).catch(() => [])) ?? [];
+      for (const d of found) if (fieldIn(d.fields, siteField(l.kind)) === l.site && !l.left.includes(d.value)) out.push({ l, doc: { id: d.value, path: d.path }, keptHere: false });
+    }
+    if (!mine.length) return out;
     const files = new Set(await ctx.list());
-    const out: { l: SiteLink; doc: Here }[] = [];
-    for (const l of mine) for (const [id, s] of Object.entries(seen[keyOf(l)]?.docs ?? {})) if (files.has(s.path)) out.push({ l, doc: { id, path: s.path } });
+    for (const l of mine) for (const [id, s] of Object.entries(seen[keyOf(l)]?.docs ?? {})) if (files.has(s.path)) out.push({ l, doc: { id, path: s.path }, keptHere: true });
     return out;
   };
 
@@ -608,16 +615,16 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     statuses: async () => {
       const me = ctx.me();
       const out: OutsideLinkView[] = [];
-      for (const { l, doc } of await linkedHere()) {
+      for (const { l, doc, keptHere } of await linkedHere()) {
         const label = labelOf(l.kind);
         const other = !!(l.by && whose(me, l.by) === 'other');
         const s = statuses.get(l.path);
         out.push({
           path: doc.path, field: documentField(l.kind), source: label, label: `Linked to ${l.name || l.site}`,
           about: `A document of your ${label} site ${l.name ? `${l.name} (${l.site})` : l.site}, linked with ${shownPlace(l.path)}. Read only here.`,
-          name: null, both: false, by: byView(me, l.by, !other), keptHere: !other,
-          state: other ? 'elsewhere' : s?.state === 'in-step' || s?.state === 'filling' ? 'in-step' : s?.state === 'problem' ? 'problem' : 'waiting',
-          ...(s?.why.length ? { why: s.why } : {}), ...(s?.at ? { at: s.at } : {}),
+          name: null, both: false, by: byView(me, l.by, keptHere && !other), keptHere: keptHere && !other,
+          state: other || !keptHere ? 'elsewhere' : s?.state === 'in-step' || s?.state === 'filling' ? 'in-step' : s?.state === 'problem' ? 'problem' : 'waiting',
+          ...(s?.why.length ? { why: s.why } : other || keptHere ? {} : { why: elsewhereWhy(l.by) }), ...(s?.at ? { at: s.at } : {}),
         });
       }
       return out;

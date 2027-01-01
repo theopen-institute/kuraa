@@ -139,6 +139,7 @@ export const S = {
     notYet: 'not synced yet',
     stopped: 'Not syncing',
     notWritten: (n: number) => `${n} not written`,
+    item: 'Show in the Library',
     unlink: 'Unlink',
     unlinkTitle: (source: string) => `Stop writing its marks to ${source}`,
     same: (title: string, source: string, library: string) => `The same PDF as ${title} in ${source} (${library})`,

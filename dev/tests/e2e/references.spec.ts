@@ -29,7 +29,7 @@ const withoutId = (text: string) => text.replace(/^kuraa-document-id: ["']?[a-z0
 const KEY = 'good-key-1234';
 
 const MINE: ReferenceItem[] = [
-  { id: 'http://refs.test/items/HALL', citationKey: null, notes: 1, files: [{ key: 'PDF00001', title: 'Full text', type: 'application/pdf', name: 'hall-2017.pdf', kind: 'stored' }, { key: 'LNK00001', title: 'Publisher’s page', type: '', name: null, kind: 'link', url: 'https://example.org/hall' }], csl: { type: 'article-journal', title: 'The City as a Refuge', author: [{ family: 'Hall', given: 'Ann' }], issued: { 'date-parts': [[2017]] }, abstract: 'Not for the workspace.' } },
+  { id: 'http://refs.test/items/HALL', citationKey: null, notes: 1, files: [{ key: 'PDF00001', title: 'Full text', type: 'application/pdf', name: 'hall-2017.pdf', kind: 'stored' }, { key: 'LNK00001', title: 'Publisher’s page', type: '', name: null, kind: 'link', url: 'https://example.org/hall' }, { key: 'SNAP0001', title: 'Snapshot', type: 'text/html', name: 'hall.html', kind: 'stored' }], csl: { type: 'article-journal', title: 'The City as a Refuge', author: [{ family: 'Hall', given: 'Ann' }], issued: { 'date-parts': [[2017]] }, abstract: 'Not for the workspace.' } },
   { id: 'http://refs.test/items/OKAF', citationKey: 'okafor2020borders', collections: ['C1'], csl: { type: 'book', title: 'Borders', author: [{ family: 'Okafor', given: 'Ngozi' }], issued: { 'date-parts': [[2020]] } } },
 ];
 const GROUP: ReferenceItem[] = [
@@ -40,6 +40,7 @@ const GROUP: ReferenceItem[] = [
     csl: { type: 'book', title: `Volume ${i}`, author: [{ family: `Zyx${String(i).padStart(3, '0')}`, given: 'Q' }], issued: { 'date-parts': [[1990]] } },
   })),
 ];
+const OWN_ID = 'http://refs.test/items/OWNN';
 const NOTE_ID = 'http://refs.test/items/NOTE';
 /** The notes Zotero would have been sent. */
 const ADDED_NOTES: { parent: string | null; html: string }[] = [];
@@ -84,6 +85,11 @@ const sourceOf = (ctx: PersonContext): ReferenceSource => ({
       // Hall's PDF, a real one of one page (0179).
       async file(item, key) { return item === MINE[0]!.id && key === 'PDF00001' ? { bytes: tinyPdf('Hello from the PDF'), type: 'application/pdf', name: 'hall-2017.pdf' } : null; },
       async fileStream(item, key) {
+        // A page kept as it was (1155).
+        if (key === 'SNAP0001') {
+          const page = new TextEncoder().encode('<!doctype html><title>Hall</title><h1>Refuge, as it was</h1><script>document.body.textContent = "ran"</script>');
+          return { type: 'text/html', name: 'hall.html', size: page.length, body: (async function* () { yield page; })() };
+        }
         if (item !== MINE[0]!.id || key !== 'PDF00001') return null;
         PDF_COMING.asked++;
         const bytes = tinyPdf('Hello from the PDF');
@@ -113,6 +119,8 @@ const sourceOf = (ctx: PersonContext): ReferenceSource => ({
       },
       // Hall's one note, read through the real conversion from Zotero's HTML.
       async notes(item) {
+        // The group's one note, no item's (1155).
+        if (library === 'lib/2' && item === null) return [{ id: OWN_ID, parent: null, title: 'On method', version: 1 }];
         if (library !== 'lib/1' || item !== MINE[0]!.id) return [];
         return [{ id: NOTE_ID, parent: item, title: 'Reading notes', version: 4 }, ...(BLANK_NOTE.made ? [{ id: BLANK_ID, parent: item, title: noteTitle(BLANK_NOTE.html), version: BLANK_NOTE.version }] : [])];
       },
@@ -120,6 +128,10 @@ const sourceOf = (ctx: PersonContext): ReferenceSource => ({
         if (library === 'lib/1' && id === BLANK_ID && BLANK_NOTE.made) {
           const read = noteToMarkdown(BLANK_NOTE.html, keyOf);
           return { note: { id, parent: MINE[0]!.id, title: noteTitle(BLANK_NOTE.html), version: BLANK_NOTE.version }, markdown: read.markdown, shown: read.shown, cites: read.cites, lost: read.lost, why: [] };
+        }
+        if (library === 'lib/2' && id === OWN_ID) {
+          const read = noteToMarkdown('<div data-schema-version="9"><h1>On method</h1><p>Walk first.</p></div>', keyOf);
+          return { note: { id, parent: null, title: 'On method', version: 1 }, markdown: read.markdown, shown: read.shown, cites: read.cites, lost: read.lost, why: [] };
         }
         if (library !== 'lib/1' || id !== NOTE_ID) return null;
         const read = noteToMarkdown(ZOTERO_NOTE.html, keyOf);
@@ -491,6 +503,27 @@ test('a note edited in place, in a window over the page: what is typed reaches Z
   await expect(win).toBeHidden();
 });
 
+test('a note that is no item’s opens as a page of its own, and a saved web page as a page (1155)', async ({ page }) => {
+  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
+  await choose('refs', 'lib/2', { on: true });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await showView(page, 'library:library');
+  const library = page.getByTestId('library-view');
+  await library.getByTestId('library-choose').selectOption({ label: 'Refuge group' });
+  await library.getByTestId('library-collections-toggle').click();
+  await library.getByTestId('library-own-notes').click();
+  await library.getByTestId(`library-note:${OWN_ID}`).getByTestId('library-note-open').click();
+  const own = page.getByTestId('note-page');
+  await expect(own.getByRole('heading', { name: 'On method', level: 2 })).toBeVisible();
+  await expect(own.getByTestId('text-editor')).toContainText('Walk first.');
+
+  // An item's snapshot, from its page: drawn, nothing in it run.
+  await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+  await library.getByTestId('library-item:http://refs.test/items/HALL').getByRole('button', { name: /Hall/ }).click();
+  await page.getByTestId('item-page').getByTestId('item-show:SNAP0001').click();
+  await expect(page.frameLocator('[data-testid="webpage-frame"]').getByRole('heading')).toHaveText('Refuge, as it was');
+});
+
 test('a new note started from an item’s page (0239): empty in Zotero, opened in place, what is typed reaching it, then its title in the list', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
@@ -559,6 +592,9 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   // Its files: the PDF kept at the library, and a web page.
   await expect(item.getByTestId('item-file:PDF00001')).toContainText('Full text');
   await expect(item.getByTestId('item-file:LNK00001').getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://example.org/hall');
+  // Open in… (1152) is only where the host, or the device, opens files: this one does not.
+  await expect(item.getByTestId('item-save:PDF00001')).toBeVisible();
+  await expect(item.getByTestId('item-open-in:PDF00001')).toHaveCount(0);
   // Its PDF neither shown nor fetched until asked for.
   await expect(page.getByTestId('pdf-view')).toHaveCount(0);
   const asked = PDF_COMING.asked;
@@ -634,6 +670,43 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await words.click({ button: 'right', position: { x: 6, y: 6 } });
   await page.getByTestId('pdf-quote').click();
   await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8'), { timeout: 15_000 }).toMatch(/To be a note\. “Hello from” \[@\S+, p\. 1\]/);
+});
+
+test('a library item’s PDF opened in another app, where the host opens files: a copy of it, by its own name (1152)', async ({ page }) => {
+  // As a host on this computer answers: what is kept to open, and the apps. Nothing is opened here.
+  const kept: { name: string | null; bytes: string }[] = [];
+  const opened: string[] = [];
+  const COPY = `${'ab'.repeat(8)}/hall-2017.pdf`;
+  await page.route('**/api/workspace', async (r) => {
+    const was = await r.fetch();
+    await r.fulfill({ response: was, json: { ...(await was.json()), opensFiles: true } });
+  });
+  await page.route('**/api/open-copy*', async (r) => {
+    kept.push({ name: new URL(r.request().url()).searchParams.get('name'), bytes: r.request().postDataBuffer()?.subarray(0, 5).toString('latin1') ?? '' });
+    await r.fulfill({ json: { copy: COPY } });
+  });
+  await page.route('**/api/open-file*', async (r) => {
+    const q = new URL(r.request().url()).searchParams;
+    if (r.request().method() === 'POST') opened.push(`${q.get('copy')} in ${q.get('app')}`);
+    await r.fulfill({ json: { how: 'app', apps: [{ id: '/Reader.app', name: 'Reader', default: true }], chooser: false, others: false } });
+  });
+  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await showView(page, 'library:library');
+  const library = page.getByTestId('library-view');
+  await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+  await library.getByTestId('library-item:http://refs.test/items/HALL').getByRole('button', { name: /Hall/ }).click();
+  await page.getByTestId('item-page').getByTestId('item-open-in:PDF00001').click();
+  const dialog = page.getByTestId('open-in-dialog');
+  // The rest of it sent, where the library still has it coming.
+  await expect(async () => {
+    PDF_COMING.rest();
+    await expect(dialog.getByRole('heading')).toHaveText('Open “hall-2017.pdf” in', { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await dialog.getByTestId('open-in-app:Reader').click();
+  await expect(dialog).toHaveCount(0);
+  expect(kept).toEqual([{ name: 'hall-2017.pdf', bytes: '%PDF-' }]);
+  expect(opened).toEqual([`${COPY} in /Reader.app`]);
 });
 
 test('an item read beside the Library goes along when another workspace is chosen from Into ▾, and stays in the one left; chosen from the header’s menu, it does not (0605)', async ({ page }) => {

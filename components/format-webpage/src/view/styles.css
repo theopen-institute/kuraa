@@ -1,0 +1,5 @@
+/* The web page format's look (1155; 0428 §5): its page half's `styles`; every class format-webpage…. */
+.format-webpage-root { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+/* A page is made for a light window: shown on white, whatever the app's colours are. */
+.format-webpage-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; color-scheme: light; }
+.format-webpage-note { margin: 0; padding: var(--sp-12) var(--sp-16); font-size: var(--fs-13); color: var(--muted); }

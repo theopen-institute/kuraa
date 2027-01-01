@@ -32,6 +32,7 @@ import RemovalView from './RemovalView.vue';
 import { mayClaim as mayClaimHere, type Who } from './peopleView.js';
 import WorkspaceHealth from './WorkspaceHealth.vue';
 import WorkspaceCards from './WorkspaceCards.vue';
+import WorkspaceFiles from './WorkspaceFiles.vue';
 import WorkspaceKept from './WorkspaceKept.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import { seesHealth, useHealthFacts } from './workspaceHealth.js';
@@ -49,9 +50,12 @@ const props = defineProps<{
   features: readonly FeatureStatus[];
   /** The component whose card was asked for (0183), if one was. */
   cardAt?: { id: string } | null;
+  /** What a new document is made as here, and who you are: for how the workspace treats its files (1154). */
+  documents: { id: string; label: string } | null;
+  by: { name: string; email: string };
 }>();
 /** `you`: Settings › You, where a device removed from another of yours signs in again (0433). */
-const emit = defineEmits<{ remove: []; delete: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: []; switch: [id: string]; component: [id: string]; yourServer: [key: string] }>();
+const emit = defineEmits<{ remove: []; delete: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: []; switch: [id: string]; component: [id: string]; yourServer: [key: string]; behaves: [] }>();
 /** A person's or server's own view, open in the section's place (0111); the rest stays, hidden. */
 const member = ref<Who | null>(null);
 /** A recent removal's own view (0072), by its policy entry, open in the section's place the same way. */
@@ -136,6 +140,8 @@ async function claimed() {
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <!-- Privacy (0914): whether it is sealed, and whether its owner reads everything; changed there where it can be. -->
       <PrivacySection :api="api" @changed="loadPeers" />
+      <!-- How it treats its files (0878, 1154), for everyone in it. -->
+      <WorkspaceFiles :api="api" :workspace="workspace" :documents="documents" :by="by" @changed="emit('behaves')" />
       <!-- What components have of yours for it alone (1086): its links to your sites, your backups of it. -->
       <WorkspaceCards :api="api" :parts="parts" :features="features" :at="cardAt ?? null" @open="(id) => emit('component', id)" />
       <WorkspaceKept v-if="health" :api="api" :facts="facts" @changed="() => { void loadHealth(); void loadPeers(); }" />

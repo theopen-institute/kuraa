@@ -5,7 +5,7 @@ area: interface
 # 0393 · Move to another workspace
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0798](0798-codes-that-come-with-a-move.md).
+> Changed by [0798](0798-codes-that-come-with-a-move.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
 <!-- /made -->
 
 Move to… ([0312](0312-move-to.md)) moved a file or folder only within its workspace. It now offers the host's other
@@ -59,7 +59,8 @@ A move cut off between 3 and 4 leaves two copies, never none.
 
 ## Not decided here
 
-A drag from the file list onto another workspace in the workspace menu; a move between two devices' workspaces.
+A drag from the file list onto another workspace in the workspace menu (*decided against in
+[1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)*); a move between two devices' workspaces.
 Several chosen files at once (0150) are built since: [0542](0542-several-moved-together.md). Folders' orders within a moved folder go with it (their files are in it); its place
 in the order of the folder it lands in is the top, as for anything new there (0306).
 

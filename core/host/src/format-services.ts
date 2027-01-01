@@ -127,6 +127,18 @@ export class FormatServices {
     return opened;
   }
 
+  /**
+   * A file (each under a folder; '' all) about to be used by another program (1152): every session that has it open
+   * writes what was changed in it, and with `close` lets go of it.
+   */
+  async handOver(path: string, o: { close: boolean }): Promise<void> {
+    for (const { ready } of [...this.sessions.values()]) {
+      // One that never opened has no file open.
+      const session = await ready.catch(() => null);
+      await session?.handOver?.(path, o);
+    }
+  }
+
   /** A file of the type written whole and committed, in its space, credited to `by`. */
   private async write(type: string, path: string, bytes: Uint8Array, o: { message: string; by?: { name: string; email: string } | null }): Promise<void> {
     const rel = this.host.relPath(path);

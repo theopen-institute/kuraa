@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EVERY_LIBRARY, libraryKey, libraryOptions } from '../src/libraries.js';
+import { routeError } from '@kuraa-writer/feature-kit';
+import { EVERY_LIBRARY, libraryKey, libraryOptions, outsideLibrary } from '../src/libraries.js';
 
 const labels = { every: 'Every library of yours', unreached: (name: string) => `${name} (not reached)` };
 const zotero = {
@@ -30,5 +31,23 @@ describe('a project’s library offered (0600)', () => {
     const options = libraryOptions([zotero], now, labels);
     expect(options[1]).toEqual({ key: libraryKey(now), label: 'Lost group (not reached)', library: now, unreached: true });
     expect(libraryOptions([zotero], { source: 'zotero', id: 'groups/2', name: 'Aging Project' }, labels).some((o) => o.unreached)).toBe(false);
+  });
+});
+
+describe('a source typed by hand (1152)', () => {
+  const at = 'https://www.zotero.org/groups/2/items/ABCD';
+  const refs = (item: () => Promise<{ source: { id: string }; library: { id: string } }>) => ({ sources: async () => [zotero], item });
+  const project = { source: 'zotero', id: 'groups/2' };
+
+  it('is outside the project’s library where it is an item of another, or no item at all', async () => {
+    expect(await outsideLibrary(refs(async () => ({ source: { id: 'zotero' }, library: { id: 'groups/2' } })), project, at)).toBe(false);
+    expect(await outsideLibrary(refs(async () => ({ source: { id: 'zotero' }, library: { id: 'groups/3' } })), project, at)).toBe(true);
+    expect(await outsideLibrary(refs(async () => { throw routeError('not-found', 'None has it.'); }), project, at)).toBe(true);
+    expect(await outsideLibrary(refs(async () => { throw new Error('asked of no one'); }), project, 'Haraway 1988')).toBe(true);
+  });
+
+  it('is not said where the library is not reached, or could not be asked', async () => {
+    expect(await outsideLibrary(refs(async () => { throw routeError('not-found', 'None has it.'); }), { source: 'zotero', id: 'groups/99' }, at)).toBe(false);
+    await expect(outsideLibrary(refs(async () => { throw new Error('offline'); }), project, at)).rejects.toThrow('offline');
   });
 });

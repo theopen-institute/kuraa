@@ -21,6 +21,7 @@
 // truth; the position says where to look first. Annotations of kinds this
 // version does not know are kept, and written back as they were.
 import type { Json } from '@kuraa-writer/feature-kit';
+import type { FileArea } from '@kuraa-writer/format-kit';
 
 /** The folder beside a document, and each person's file's extension. */
 export const SUFFIX = '.annotations';
@@ -44,9 +45,13 @@ export interface TextPosition {
   end: number;
 }
 
-/** What an annotation is about: a passage (its quote, and its place in code points), the document, or another annotation. */
+/**
+ * What an annotation is about: a passage (its quote, and its place in code points), an area of a picture (1152), the
+ * document, or another annotation.
+ */
 export type About =
   | { kind: 'passage'; exact: string; prefix: string; suffix: string; start: number | null; end: number | null }
+  | { kind: 'area'; area: FileArea }
   | { kind: 'document' }
   | { kind: 'annotation'; id: string };
 
@@ -214,6 +219,25 @@ export function selectorsFor(text: string, from: number, to: number): Json[] {
   ];
 }
 
+const MEDIA_FRAGMENTS = 'http://www.w3.org/TR/media-frags/';
+
+/**
+ * An area of a picture as an annotation names it (1152): a W3C media fragment, in hundredths of its width and height, so
+ * that it is the same place in the picture at any size. A spot has no width and no height.
+ * @since annotations.kinds 1.4
+ */
+export function areaSelector(a: FileArea): { [key: string]: Json } {
+  const percent = (n: number) => String(Number((n * 100).toFixed(3)));
+  return { type: 'FragmentSelector', conformsTo: MEDIA_FRAGMENTS, value: `xywh=percent:${[a.x, a.y, a.w, a.h].map(percent).join(',')}` };
+}
+
+/** The area a media fragment names; null where it names none, or one that is not in the picture. */
+function areaIn(value: unknown): FileArea | null {
+  const m = typeof value === 'string' ? /^xywh=percent:([\d.]+),([\d.]+),([\d.]+),([\d.]+)$/.exec(value) : null;
+  const [x, y, w, h] = m ? m.slice(1).map((n) => Number(n) / 100) : [];
+  return x !== undefined && [x, y, w, h].every((n) => n! >= 0 && n! <= 1) ? { x, y: y!, w: w!, h: h! } : null;
+}
+
 /** What an annotation is about, from its target (`doc`: the document's name as the file writes it, relative or not). */
 export function aboutOf(item: Item): About | null {
   const t = item.target;
@@ -222,6 +246,9 @@ export function aboutOf(item: Item): About | null {
   const selectors = Array.isArray(t.selector) ? t.selector : isObject(t.selector) ? [t.selector] : [];
   const quote = selectors.find((s) => isObject(s) && s.type === 'TextQuoteSelector') as TextQuote | undefined;
   const place = selectors.find((s) => isObject(s) && s.type === 'TextPositionSelector') as TextPosition | undefined;
+  const part = quote ? undefined : selectors.find((s) => isObject(s) && s.type === 'FragmentSelector' && s.conformsTo === MEDIA_FRAGMENTS);
+  const area = areaIn(isObject(part) ? part.value : null);
+  if (area) return { kind: 'area', area };
   if (!quote || typeof quote.exact !== 'string') return typeof t.source === 'string' && t.source.startsWith('urn:') ? { kind: 'annotation', id: t.source } : { kind: 'document' };
   const num = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
   return { kind: 'passage', exact: quote.exact, prefix: typeof quote.prefix === 'string' ? quote.prefix : '', suffix: typeof quote.suffix === 'string' ? quote.suffix : '', start: num(place?.start), end: num(place?.end) };

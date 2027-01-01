@@ -5,7 +5,7 @@
   },
   "host-kit": {
     "points": {
-      "kuraa.host": "6.14",
+      "kuraa.host": "6.16",
       "kuraa.host.person": "1.1",
       "kuraa.server": "1.0",
       "server.web": "1.1",
@@ -13,7 +13,7 @@
       "kuraa.host.credentials": "1.2",
       "kuraa.host.downloads": "1.3",
       "kuraa.linked-documents": "1.0",
-      "kuraa.workspace-index": "1.0",
+      "kuraa.workspace-index": "1.1",
       "kuraa.runs": "1.0",
       "kuraa.rendered": "1.0",
       "kuraa.document-types": "1.0",
@@ -50,7 +50,7 @@
       "kuraa.file-marks": "1.1",
       "shell.menus": "2.4",
       "shell.settings": "1.3",
-      "shell.tabs": "2.6",
+      "shell.tabs": "2.7",
       "shell.document-surface": "1.1",
       "shell.views": "1.6",
       "shell.popup-menus": "1.0",
@@ -65,7 +65,7 @@
       "kuraa.renders": "1.2",
       "kuraa.tools": "1.0",
       "kuraa.code": "2.0",
-      "kuraa.running": "1.0",
+      "kuraa.running": "1.1",
       "kuraa.publications": "1.0",
       "kuraa.sync-state": "1.4",
       "kuraa.rooms": "2.2",
@@ -147,7 +147,7 @@
   },
   "format-kit": {
     "points": {
-      "kuraa.format": "4.19",
+      "kuraa.format": "4.20",
       "kuraa.block": "1.2"
     },
     "served": {}
@@ -170,13 +170,13 @@
       "editor.plugins": "1.6",
       "editor.overTitle": "1.1",
       "editor.underTitle": "1.0",
-      "editor.embed": "1.2"
+      "editor.embed": "1.3"
     },
     "served": {}
   },
   "annotations": {
     "points": {
-      "annotations.kinds": "1.3"
+      "annotations.kinds": "1.4"
     },
     "served": {}
   },
@@ -209,7 +209,8 @@
       "devices.kinds": "1.3",
       "devices.connections": "1.0",
       "devices.devices": "1.3",
-      "devices.pdf-links": "1.0"
+      "devices.pdf-links": "1.0",
+      "devices.item-pages": "1.0"
     },
     "served": {}
   },

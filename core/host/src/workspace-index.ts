@@ -6,7 +6,7 @@
 // Kept in this process's memory, never in the workspace.
 import { hashing } from './base/crypto.js';
 import type { Node as PMNode } from 'prosemirror-model';
-import { documentIdIn, documentIdOf, workspacePath, type DocumentType } from '@kuraa-writer/kernel';
+import { documentIdIn, documentIdOf, workspacePath, type DocumentType, type Reference } from '@kuraa-writer/kernel';
 import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa-writer/host-kit';
 import type { WorkspaceFiles } from './workspace-files.js';
 
@@ -37,12 +37,15 @@ function read(type: DocumentType, doc: PMNode, from: string): Pick<IndexedDocume
 
 /**
  * The workspace paths a document refers to (0109: its images', links' and definitions' targets, as `rewriteReferences`
- * reads each from where the document is), each once; null where its type finds none it can read.
+ * reads each from where the document is), and what names each; null where its type finds none it can read.
  */
-function referredTo(type: DocumentType, text: string, from: string): string[] | null {
+function referredTo(type: DocumentType, text: string, from: string): { path: string; kind: Reference['kind'] }[] | null {
   if (!type.references) return null;
   try {
-    return [...new Set(type.references(text).map((r) => workspacePath(from, r.target)).filter((p): p is string => p !== null))];
+    return type.references(text).flatMap((r) => {
+      const path = workspacePath(from, r.target);
+      return path === null ? [] : [{ path, kind: r.kind }];
+    });
   } catch {
     return null;
   }
@@ -78,7 +81,7 @@ export class WorkspaceIndex {
       const bytes = await this.files.read(path).catch(() => null);
       text = bytes && bytes.length <= MOST ? bytes.toString('utf8') : undefined;
     }
-    const doc: IndexedDocument = { path, title: null, id: null, fields: {}, headings: [], links: [] };
+    const doc: IndexedDocument = { path, title: null, id: null, fields: {}, headings: [], links: [], shows: [] };
     const refs = text !== undefined ? referredTo(type, text, path) : null;
     if (text !== undefined) {
       try {
@@ -87,11 +90,13 @@ export class WorkspaceIndex {
         doc.fields = fields;
         doc.id = documentIdIn(fields);
         Object.assign(doc, read(type, type.parse(text).doc, path));
+        // What it shows (1154): what its images name. (Not one written by reference, whose definition does not say what it is for.)
+        doc.shows = [...new Set((refs ?? []).filter((r) => r.kind === 'image').map((r) => r.path))];
       } catch (e) {
         this.log(`the workspace's index could not read ${path}: ${(e as Error).message}`);
       }
     }
-    this.entries.set(path, { stamp, doc, refs });
+    this.entries.set(path, { stamp, doc, refs: refs && [...new Set(refs.map((r) => r.path))] });
     return doc;
   }
 

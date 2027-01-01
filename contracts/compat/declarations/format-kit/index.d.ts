@@ -795,7 +795,7 @@ declare function versionParts(version: PointVersion): {
 
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.19";
+    readonly 'kuraa.format': "4.20";
     readonly 'kuraa.block': "1.2";
 }>;
 /**
@@ -1339,6 +1339,45 @@ interface FilePlaces {
      * @since kuraa.format 4.11
      */
     menuItems?(): FileMenuItem[];
+    /**
+     * The areas of a picture (1152), where the file is one: its places are these, and its `text` is empty. A mark of one is
+     * clicked, and found on the screen, as a passage's is (`onMarkClick`, `markRect`).
+     * @since kuraa.format 4.20
+     */
+    areas?: FileAreas;
+}
+/**
+ * An area of a picture (1152), in parts of its width and height (0 to 1) from its top left; a spot, where it has no width
+ * and no height. @since kuraa.format 4.20
+ */
+interface FileArea {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+/** An area marked over a picture: its id (its layer's to give), and how it looks. @since kuraa.format 4.20 */
+interface AreaMark {
+    id: string;
+    area: FileArea;
+    /** #rrggbb. */
+    color: string;
+    /** Said when the pointer rests on it. */
+    title?: string;
+}
+/** What a picture's view does with areas of it (`FilePlaces.areas`, 1152). @since kuraa.format 4.20 */
+interface FileAreas {
+    /**
+     * Be told of the area the person chooses, and where it is on the screen (again as it moves there); null: none now. One
+     * can be chosen only while something listens. Returns how to stop.
+     */
+    onChoose(fn: (area: FileArea | null, rect: DOMRect | null) => void): () => void;
+    /** Choose an area; null: none. */
+    choose(area: FileArea | null): void;
+    /** Mark areas: all of one layer's at once (a feature's id), in place of what it marked before. */
+    mark(layer: string, marks: AreaMark[]): void;
+    /** Bring one into view. */
+    reveal(area: FileArea): void;
 }
 /**
  * An item of a shown file's own in its right-click menu (0794: `FilePlaces.menuItems`): its words and what it does,
@@ -1464,4 +1503,4 @@ declare function defineFormat<F extends Format>(format: F): F;
 declare function isFormat(v: unknown): v is Format;
 
 export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, DOC_SCHEME, FORMAT_API_MINOR, FORMAT_API_VERSION, ICON_FIELD, IMAGE_DETAILS, IMAGE_MIME, MAX_IMAGE_BYTES, ORIGINAL, POINTS, SERVED, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, diff3, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, hunksBy, iconValue, interchangeOf, isBlockRenderer, isFormat, matches, matchesBy, mergeWords, relativeTarget, serviceToken, sniffImage, sourceMapOf, untitledName, versionParts, wordTokens, workspacePath };
-export type { Acknowledgment, AcknowledgmentGroup, BlockDrawing, BlockEditOptions, BlockEditing, BlockRenderOptions, BlockRenderer, CleanedImage, CleanedType, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentIcon, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, EditorUi, FileIcon, FileMenuItem, FilePlaces, FileSelection, Format, FormatMenuItem, FormatPage, FormatPageContext, FormatType, FormatView, FormatViewContext, HeaderField, HeaderForm, HeaderFormContext, HeaderWords, HighlightLanguage, HighlightStream, ImageDetail, ImageToAdd, ImageType, MergeResult, MergeSide, NodeAttributes, OpenDocumentHeader, PageLayer, ParsedDocument, PassageMark, PointVersion, Reference, ServiceOffer, ServiceToken, ShownGlyph, ShownGlyphPage, ShownPage, ShownProperties, ShownText, ShownType, SourceMap, Spelling, WorkspaceFiles };
+export type { Acknowledgment, AcknowledgmentGroup, AreaMark, BlockDrawing, BlockEditOptions, BlockEditing, BlockRenderOptions, BlockRenderer, CleanedImage, CleanedType, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentIcon, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, EditorUi, FileArea, FileAreas, FileIcon, FileMenuItem, FilePlaces, FileSelection, Format, FormatMenuItem, FormatPage, FormatPageContext, FormatType, FormatView, FormatViewContext, HeaderField, HeaderForm, HeaderFormContext, HeaderWords, HighlightLanguage, HighlightStream, ImageDetail, ImageToAdd, ImageType, MergeResult, MergeSide, NodeAttributes, OpenDocumentHeader, PageLayer, ParsedDocument, PassageMark, PointVersion, Reference, ServiceOffer, ServiceToken, ShownGlyph, ShownGlyphPage, ShownPage, ShownProperties, ShownText, ShownType, SourceMap, Spelling, WorkspaceFiles };

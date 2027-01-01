@@ -266,6 +266,12 @@ describe('what runs code', () => {
     expect(first).toMatchObject({ engine: 'echo', basis: { steps: [] } });
     // What its code could read, as it ran (0081): the workspace's commit, and nothing changed since.
     expect(first.madeFrom).toEqual({ commit: git(dir, 'rev-parse', 'HEAD'), spaces: [], uncommitted: [] });
+    // And those files had again, as a zip (1155); of a run that is not there, none.
+    const zip = await api(`/api/runs/made-from?path=doc.Rmd&id=${first.id}`);
+    expect(zip.status).toBe(200);
+    expect(zip.headers.get('content-disposition')).toBe('attachment; filename=doc-run-made-from.zip');
+    expect(Buffer.from(await zip.arrayBuffer()).subarray(0, 2).toString()).toBe('PK');
+    expect((await api('/api/runs/made-from?path=doc.Rmd&id=none')).status).toBe(404);
     const second = await run(1, 'b');
     expect(second.basis).toEqual({ session: first.basis!.session, steps: [step(0, 'a')], at: null });
     // Running a chunk again in the same version replaces its earlier step. Part of a
@@ -290,9 +296,9 @@ describe('formats', () => {
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
     expect(tree.files).toContainEqual(expect.objectContaining({ path: 'doc.Rmd', type: 'rmarkdown' }));
     const ws = (await (await api('/api/workspace')).json()) as { types: { id: string }[] };
-    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'epub', 'office']);
+    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'epub', 'webpage', 'office']);
     const p = (await (await api('/api/components')).json()) as { formats: { id: string }[]; environments: unknown[]; allows: unknown };
-    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'epub', 'office']);
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'epub', 'webpage', 'office']);
     expect(p.formats[0]).not.toHaveProperty('on');
     expect(p.environments).toEqual([]); // no feature that runs code loaded
     // Nothing runs here, and nothing is allowed it.
@@ -308,7 +314,7 @@ describe('formats', () => {
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
     expect(tree.files).toContainEqual({ path: 'doc.Rmd', type: 'text' });
     const p = (await (await api('/api/components')).json()) as { formats: { id: string }[] };
-    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'text', 'pdf', 'image', 'epub', 'office']);
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'text', 'pdf', 'image', 'epub', 'webpage', 'office']);
   });
 
   /** A workspace with a PDF in it: bytes that are not UTF-8, as a PDF's second line usually is. */

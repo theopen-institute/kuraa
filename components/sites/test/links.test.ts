@@ -254,6 +254,16 @@ describe('a site linked to a place (0873)', () => {
     expect(theirs.host.commits).toEqual([]);
   });
 
+  it('shows the documents of a link kept in step elsewhere read only too, as they are written over from there (1152)', async () => {
+    const link = { kind: 'ghost', site: SITE, name: 'The Daily', 'kuraa-linked-by': 'Bo', 'kuraa-linked-by-id': 'someone-else', left: ['p9'] };
+    const from = (id: string, site = SITE) => `---\ntitle: "T"\nkuraa-ghost-document: ${JSON.stringify(id)}\nkuraa-ghost-site: ${JSON.stringify(site)}\n---\n\nText.\n`;
+    const theirs = setup({ files: { [LINK_FILE]: JSON.stringify(link), 'Posts/p1.md': from('p1'), 'Posts/p9.md': from('p9'), 'Other/x.md': from('p1', 'https://other.example.org'), 'mine.md': '---\ntitle: "M"\n---\n\nMine.\n' } });
+    const outside = theirs.part.contributes!.find((c) => c.point.id === 'kuraa.outside-links')!.contribution as OutsideLinks;
+    const banners = await outside.statuses();
+    expect(banners).toEqual([expect.objectContaining({ path: 'Posts/p1.md', both: false, keptHere: false, state: 'elsewhere', by: { name: 'Bo', you: false } })]);
+    expect(theirs.site.asked).toEqual([]);
+  });
+
   it('keeps in step only a link made on this computer (0967): another member’s declaration, naming no one or this person, asks nothing of the site', async () => {
     for (const named of [{}, { 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME }]) {
       const forged = setup({ files: { 'Notes/idea.md': 'x', [`Blog/${LINK_FILE}`]: JSON.stringify({ kind: 'ghost', site: SITE, ...named }) } });

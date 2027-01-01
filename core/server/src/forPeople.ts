@@ -3,12 +3,13 @@
 //
 // - Components for you (a person's, 0417 §10), each by its id: on or off at first (their own choice above it), or always
 //   on or off (their app offers them no switch while this server keeps their identity). One not named: as they choose.
+//   One that is not part of Kuraa with where it was added from (1152), so an app without it can offer it.
 // - Limits on what it keeps of theirs (0697): how many of the workspaces they own, and how much room those take. Checked
 //   here, as one is handed over: past either, it is refused; one kept already is kept, as it grows.
 // - Which of the workspaces it keeps were handed over by whom (`keptFor`, by the workspace's own id), counted for those
 //   limits.
 import { readFile } from 'node:fs/promises';
-import { writePrivate, type ComponentSet, type ServerForPeopleShown, type ServerPerson } from '@kuraa-writer/host';
+import { componentSetOf, writePrivate, type ComponentSet, type ServerForPeopleShown, type ServerPerson } from '@kuraa-writer/host';
 
 export type { ComponentSet };
 type ForPeopleShown = ServerForPeopleShown;
@@ -93,9 +94,9 @@ export class ForPeople {
     if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > COMPONENTS_MOST) throw new ForPeopleRefused(`At most ${COMPONENTS_MOST} components, by id`);
     const out: Record<string, ComponentSet> = {};
     for (const [id, s] of Object.entries(v as Record<string, unknown>)) {
-      const c = s as Partial<ComponentSet> | null;
-      if (!COMPONENT_ID.test(id) || !c || typeof c.on !== 'boolean') throw new ForPeopleRefused(`Not a component as set: ${id.slice(0, 100)}`);
-      out[id] = { on: c.on, fixed: c.fixed === true };
+      const c = componentSetOf(s);
+      if (!COMPONENT_ID.test(id) || !c) throw new ForPeopleRefused(`Not a component as set: ${id.slice(0, 100)}`);
+      out[id] = c;
     }
     return out;
   }

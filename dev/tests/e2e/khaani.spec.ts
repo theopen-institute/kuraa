@@ -519,3 +519,38 @@ test('a document of no kind is given one under its title; the Concepts page list
   await expect(page.locator('.khaani-categories')).toHaveText(/At home\s*1/);
   for (const p of readdirSync(join(E2E.dir, folder), { recursive: true, encoding: 'utf8' }).filter((n) => /\.(md|yml)$/.test(n))) await api(`/api/files?path=${encodeURIComponent(`${folder}/${p}`)}`, { method: 'DELETE' });
 });
+
+test('an item dragged by its handle from one concept map to another, in the pane beside (1155)', async ({ page }) => {
+  const run = Date.now().toString(36);
+  const folder = `khaani-drag-${run}`;
+  const text = async (p: string) => (await api(`/api/files?path=${encodeURIComponent(p)}`)).text();
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await openComponents(page, 'workspace');
+  if (!(await page.getByTestId('feature-khaani').isChecked())) await settingsSave(page, 'feature-khaani', true, '/api/features/khaani');
+  await page.getByTestId('settings-close').click();
+  const map = (title: string, items: string) => `---\ntitle: ${title}\nkhaani-type: concept-map\n---\n\n## Observations\n\n## Arguments\n\n${items}\n\n## Next steps\n`;
+  for (const [path, content] of [
+    [`${folder}/.kuraa-khaani.yml`, '# Kuraa Khaani project\n'],
+    [`${folder}/Concept maps/trust.md`, map(`Trust ${run}`, '- Trust is slow\n- Trust is owed')],
+    [`${folder}/Concept maps/care.md`, map(`Care ${run}`, '- Care is work')],
+  ]) expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
+
+  await page.getByTestId(`folder:${folder}`).click();
+  // From the project's page: one beside it, then the other in its place.
+  await page.getByRole('button', { name: `Care ${run}`, exact: true }).first().click({ modifiers: ['Alt'] });
+  await expect(page.locator('.ProseMirror', { hasText: 'Care is work' })).toBeVisible();
+  await page.getByRole('button', { name: `Trust ${run}`, exact: true }).first().click();
+  const trust = page.locator('.ProseMirror', { hasText: 'Trust is owed' });
+  const care = page.locator('.ProseMirror', { hasText: 'Care is work' });
+  await expect(trust.getByTestId('shape-item-handle')).toHaveCount(2);
+  await expect(care.getByTestId('shape-item-handle')).toHaveCount(1);
+  await trust.locator('li', { hasText: 'Trust is slow' }).hover();
+  await trust.locator('li', { hasText: 'Trust is slow' }).getByTestId('shape-item-handle').dragTo(care.locator('li', { hasText: 'Care is work' }), { targetPosition: { x: 40, y: 4 } });
+
+  await expect(care.locator('li')).toHaveCount(2);
+  await expect(care).toContainText('Trust is slow');
+  await expect(trust.locator('li')).toHaveCount(1);
+  await expect.poll(() => text(`${folder}/Concept maps/trust.md`), { timeout: 15_000 }).not.toContain('Trust is slow');
+  await expect.poll(() => text(`${folder}/Concept maps/care.md`), { timeout: 15_000 }).toContain('- Trust is slow');
+});

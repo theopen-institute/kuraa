@@ -52,6 +52,8 @@
 .library-notes { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: var(--sp-2); }
 .library-note-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-10); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); font-size: var(--fs-13); }
 .library-note-row:hover { background: var(--selected); }
+.library-note-open { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.library-note-open:hover { text-decoration: underline; }
 .library-note-name { flex: 1 1 12em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-note-do { flex: none; display: flex; gap: var(--sp-10); margin-left: auto; }
 .library-note-linked { flex-basis: 100%; font-size: var(--fs-11); overflow-wrap: anywhere; }
@@ -118,6 +120,8 @@
 .library-note-body .editor-title-block { display: none; }
 .library-note-body .editor-prose > .editor-title-block + * { margin-top: 0; }
 .library-note-window { display: flex; flex-direction: column; width: min(760px, 92vw); height: min(80vh, 900px); }
+/* A note on its own, in a tab (1155): the page's width, clear of Back and Forward at its top. */
+.library-note-page { display: flex; flex-direction: column; width: 100%; max-width: 760px; height: 100%; margin: 0 auto; }
 .library-note-head { display: flex; align-items: flex-start; gap: var(--sp-12); padding: var(--sp-14) var(--sp-18) var(--sp-8); border-bottom: 1px solid var(--border); }
 .library-note-title { flex: 1; min-width: 0; }
 .library-note-title h2 { margin: 0; font-size: var(--fs-17); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

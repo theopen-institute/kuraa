@@ -11,7 +11,12 @@
 .code-chunk-output { border-top: 1px solid var(--border); background: var(--surface); font-size: var(--fs-13); }
 .code-chunk-output.code-chunk-pending .code-chunk-outputs { opacity: 0.45; }
 .code-chunk-meta { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-3) var(--sp-8); font: 11px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); }
-.code-chunk-meta .code-chunk-clear { margin-left: auto; padding: 0 var(--sp-5); }
+.code-chunk-meta-end { margin-left: auto; display: inline-flex; gap: var(--sp-4); }
+.code-chunk-meta-end .code-chunk-button { padding: 0 var(--sp-5); }
+/* Seldom wanted: seen as the output is pointed at (always, on a touch screen). */
+.code-chunk-files { opacity: 0; }
+.code-chunk-output:hover .code-chunk-files, .code-chunk-files:focus-visible { opacity: 1; }
+@media (hover: none) { .code-chunk-files { opacity: 1; } }
 .code-chunk-stale { color: var(--warn); }
 .code-chunk-button.code-chunk-rebuild { color: var(--warn); }
 /* How its output stands (0842): a dot before Run, filled when up to date, hollow when not run; and "kept". */

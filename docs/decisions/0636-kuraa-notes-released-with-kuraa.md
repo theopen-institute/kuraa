@@ -86,4 +86,4 @@ The Mac app needs nothing new: Kuraa's Developer ID and API key sign and notariz
 - Whether Kuraa Notes for Mac updates itself, as Kuraa does (its own `latest.json` in its release, and Sparkle or a
   check of its own), or is updated by downloading it again. For now, by downloading it again. *Settled by
   [0872](0872-kuraa-notes-for-mac-updates-itself.md): Sparkle, from an appcast in the `notes-updates` release.*
-- Whether it is on the Mac App Store, in place of the Developer ID download.
+- Whether it is on the Mac App Store, in place of the Developer ID download. *Decided against in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md): the download updates itself.*

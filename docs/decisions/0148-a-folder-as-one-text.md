@@ -5,7 +5,7 @@ area: interface
 # 0148 · A folder as one text
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1097](1097-a-service-asked-for-as-components-change.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) and [1131](1131-ten-more-open-questions-built-or-closed.md).
+> Changed by [1097](1097-a-service-asked-for-as-components-change.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), [1131](1131-ten-more-open-questions-built-or-closed.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
 <!-- /made -->
 
 **Status: built.** A component, **One text** (`@kuraa/onetext`, on by default): a folder view, **Text**, beside the
@@ -76,12 +76,12 @@ Its host half only names it: what it shows is navigation's, and each document is
 ## Not yet
 
 - Selecting across documents, and find and replace across them (each document finds in itself).
-  *Partly built in [1115](1115-ten-more-open-questions-books-fields-and-gestures.md); left: selecting across documents.*
+  *Done in [1115](1115-ten-more-open-questions-books-fields-and-gestures.md): finding. Decided against in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md): selecting across documents, each an editor of its own.*
 - Undo across documents: ⌘Z undoes in the document the cursor is in. *Known limit.*
 - The ⋯ menu, the word count and the panels for the document the cursor is in (they are the open
   document's; ↗ opens it on its own for them); Composition mode over the Text view.
-  *Partly built in [1131](1131-ten-more-open-questions-built-or-closed.md); left: the ⋯ menu, the word count and the panels.*
+  *Done in [1131](1131-ten-more-open-questions-built-or-closed.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*
 - A selection of documents (a search's results, a collection) as one text, not only a folder's.
-  *Partly built in [0150](0150-files-chosen-together.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md); left: a collection as one text.*
+  *Done in [0150](0150-files-chosen-together.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).*
 - Rooms taken down again as they are scrolled far away; features turned on or off while the view is
   open reaching the editors already made (they are made with the features as they are then).

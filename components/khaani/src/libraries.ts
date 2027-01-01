@@ -10,6 +10,27 @@ export interface LibrarySource {
   libraries: { id: string; name: string }[];
 }
 
+/** What of the Library's service says whether an item is in a library. */
+export interface LibraryItems {
+  sources(): Promise<LibrarySource[]>;
+  item(id: string): Promise<{ source: { id: string }; library: { id: string } }>;
+}
+
+/**
+ * Whether what a reading response says it reads is not in its project's library (1152): an item of another, or no item at
+ * all. Never said of a library this writer's key does not reach, in which nothing can be looked for.
+ */
+export async function outsideLibrary(refs: LibraryItems, library: { source: string; id: string }, source: string): Promise<boolean> {
+  const reached = (await refs.sources()).some((s) => s.id === library.source && s.libraries.some((l) => l.id === library.id));
+  if (!reached) return false;
+  // No item at all where the Library says so; where it could not be asked, that is the caller's to hear.
+  const item = /^https?:\/\//.test(source) ? await refs.item(source).catch((e: unknown) => {
+    if ((e as { code?: unknown } | null)?.code === 'not-found') return null;
+    throw e;
+  }) : null;
+  return !item || item.source.id !== library.source || item.library.id !== library.id;
+}
+
 /** A library offered: by a key of its own, its name as shown, and itself (null: every library of the writer's). */
 export interface LibraryOption {
   key: string;

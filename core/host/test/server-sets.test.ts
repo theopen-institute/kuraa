@@ -2,7 +2,7 @@
 // a component set always so, so everywhere (your switches and exceptions for it set aside); one set at first, so where
 // you never switched it. And what a server says is read as that alone.
 import { describe, expect, it } from 'vitest';
-import { setsOf, setsOnServerDevice, withServerSets } from '../src/serverSets.js';
+import { componentSetOf, setsOf, setsOnServerDevice, withServerSets } from '../src/serverSets.js';
 
 describe('what the server keeping your identity sets for you (0699)', () => {
   it('laid over your settings: always so over your switches; at first, under them', () => {
@@ -24,6 +24,14 @@ describe('what the server keeping your identity sets for you (0699)', () => {
     expect(setsOf({ components: { library: { on: false, fixed: true }, words: { on: 'yes' }, khaani: { on: true } } })).toEqual({ components: { library: { on: false, fixed: true }, khaani: { on: true, fixed: false } } });
     expect(setsOf(null)).toBeNull();
     expect(setsOf({ components: [] })).toBeNull();
+  });
+
+  it('reads where one that is not part of Kuraa is from (1152): a web address alone, with no one’s password in it', () => {
+    const from = (git: unknown, label: unknown = 'Tides') => componentSetOf({ on: true, label, git });
+    expect(from({ url: 'https://github.com/ada/tides.git', branch: 'built', folder: 'dist' })).toEqual({ on: true, fixed: false, label: 'Tides', git: { url: 'https://github.com/ada/tides.git', branch: 'built', folder: 'dist' } });
+    for (const url of ['http://example.org/x', 'https://ada:secret@example.org/x', 'file:///etc', 'ssh://git@example.org/x', 7]) expect(from({ url })).toEqual({ on: true, fixed: false, label: 'Tides' });
+    expect(from(null, 3)).toEqual({ on: true, fixed: false });
+    expect(componentSetOf({ label: 'Tides' })).toBeNull();
   });
 
   it('where reports go (0936): theirs where you named none; read only as an address', () => {

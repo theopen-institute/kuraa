@@ -5,7 +5,7 @@ area: research
 # 0179 · An item of a reference library, whole, in the main area
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0185](0185-an-items-pdf-in-a-tab-of-its-own.md), [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md) and [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).
+> Changed by [0185](0185-an-items-pdf-in-a-tab-of-its-own.md), [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md), [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
 <!-- /made -->
 
 **Status: built.** Clicking an item in the Library (the sidebar's view of your reference libraries,
@@ -88,5 +88,5 @@ not one the page shows (a PDF, an image, plain text), only a download, by its na
 ## Not decided
 
 - Zotero's annotations on a PDF (its highlights and notes, items of their own): not shown over it. *Done in [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).*
-- Snapshots (web pages kept as HTML): saved, not shown, as anything else not a PDF or an image.
-- A page for a note on its own (not an item's): such notes are read in the sidebar as before.
+- Snapshots (web pages kept as HTML): saved, not shown, as anything else not a PDF or an image. *Done in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*
+- A page for a note on its own (not an item's): such notes are read in the sidebar as before. *Done in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*

@@ -369,7 +369,8 @@ kuraa.example.org {
 (`--trust-proxy 10.0.0.0/8`, `--trust-proxy fd00::/8`; given again for more), whose word for the browser's
 address it takes, through a chain of such proxies too (it counts tries at signing in by that address, an IPv6
 one by its /64 and by its /48: [0969](../decisions/0969-the-servers-limits-against-strangers.md)); `--name`, what it is called to
-people (or set from the app); `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
+people (or set from the app); `--source`, where your source is if you changed Kuraa's code, which its pages then link
+to, as the AGPL asks ([1154](../decisions/1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md)); `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
 
@@ -493,7 +494,8 @@ keeps on their own computers too, such as **Personal backup** or the **reMarkabl
 should not push to git sites or keep tablets' pairings for them: **As they choose**, **On at first** or
 **Off at first** (their own switch still changes it), or **Always on** or **Always off** (their Kuraa offers no switch
 for it while the server keeps their identity, and says so in Settings › Components). Their Kuraa follows a change within
-seconds where it is open. On their own computers this is kept by their Kuraa, not enforced; on the server it is the
+seconds where it is open. One you added yourself, which is not part of Kuraa, is named to them with the git repository it is
+from: a Kuraa without it lists it at the top of Components, with **Add…** ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)). On their own computers this is kept by their Kuraa, not enforced; on the server it is the
 server's own word. Two limits, shown where accounts are on, are the server's own: **Workspaces kept for each person** and **Room for each person**, counted over the
 workspaces each person hands it as theirs (Keep their workspaces on this server, above); past either, it takes no
 more of theirs, and keeps syncing those it has. Admins see these; only the owner changes them.

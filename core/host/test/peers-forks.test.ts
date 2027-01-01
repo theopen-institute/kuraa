@@ -215,6 +215,8 @@ describe('a workspace founded again (0688, 0689)', () => {
     // Given once, and no longer Bo's to hand on.
     await until(async () => !(await b.host.peers!.node.identity.links()).some((l) => l.owner), 15_000, 'the link’s hand-back let go of');
     expect((await b.host.peers!.people()).handBack).toBeUndefined();
+    // And said in it, for whoever is in the workspace it was made in too (1152).
+    await until(async () => (await b.host.peers!.forksKnown()).at(-1)?.handed === adaNew, 15_000, 'the claim said handed back');
     await until(async () => (await n.host.peers!.node.policy()).policy.owner === adaNew, 30_000, 'Ada’s new computer sees her its owner');
   }, 120_000);
 });

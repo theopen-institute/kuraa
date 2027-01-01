@@ -178,13 +178,14 @@ export function tabNavigation(app: NavigationApp, events: NavigationEvents): Tab
 }
 
 /** What a folder's tab is given (0096; 0417 §1: `shell.tabs`): the folder it shows, the views it may switch to, and navigation's. */
-export function folderTab(app: NavigationApp, events: NavigationEvents, shown: { folder: string; key: string; views: () => { key: string; label: string }[]; selection?: string[] | null; editorCommands: FolderTabFrame['editorCommands'] }): FolderTabFrame {
+export function folderTab(app: NavigationApp, events: NavigationEvents, shown: { folder: string; key: string; views: () => { key: string; label: string }[]; selection?: string[] | null; editorCommands: FolderTabFrame['editorCommands']; worksIn: NonNullable<FolderTabFrame['worksIn']> }): FolderTabFrame {
   return {
     folder: () => shown.folder,
     selection: () => shown.selection ?? null,
     viewKey: () => shown.key,
     folderViews: () => shown.views(),
     editorCommands: (run) => shown.editorCommands(run),
+    worksIn: (document) => shown.worksIn(document),
     navigation: tabNavigation(app, events),
   };
 }
@@ -219,7 +220,7 @@ export interface LinkAnswers {
 /** Its devices and people, asked of a host for its link: never refused, saying instead whether it was reached. */
 export function peersForLink(api: HostApi): Promise<LinkPeers> {
   // Answered, but refused (not allowed here, say): reachable all the same.
-  return api.peers().then((info) => ({ info }), (e: unknown) => ({ reachable: e instanceof ApiError && e.status > 0 }));
+  return api.peersNow().then((info) => ({ info }), (e: unknown) => ({ reachable: e instanceof ApiError && e.status > 0 }));
 }
 
 /**

@@ -29,9 +29,10 @@
     },
     "uses": {
       "kuraa.runs": "1.0",
-      "kuraa.running": "1.0",
+      "kuraa.running": "1.1",
       "kuraa.rooms": "2.1",
-      "kuraa.code": "2.0"
+      "kuraa.code": "2.0",
+      "platform.save": "1.0"
     },
     "provides": {
       "code.runner": "1.0"

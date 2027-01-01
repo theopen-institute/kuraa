@@ -6,7 +6,7 @@ changes: [0196, 0905]
 # 0925 · Your components, from a git repository or a zip file
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0944](0944-components-released-on-their-own.md), [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) and [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
+> Changed by [0944](0944-components-released-on-their-own.md), [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md), [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-19); built.** The owner: *"Installing and updating from a git repo should be a
@@ -64,7 +64,7 @@ and adding the new one.
 - **Updated without a restart.** Taking out what one component brought, and putting in its new version's, while the
   host runs (as a component an author is making is loaded again, 0196 step 11) needs the host to keep, for each
   component of the folder, what it brought. Not worth it until restarts are felt. *Known limit.*
-- **A tag followed instead of a branch**, and a version chosen from the repository's tags.
+- **A tag followed instead of a branch**, and a version chosen from the repository's tags. *Done in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*
 - **Told without opening Settings**: an update offered said where the person will see it, and checked for in the
   background. *Done in [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).*
 - **The `kuraa` command** adding, checking and updating components, for a server with no page open on it.

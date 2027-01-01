@@ -135,6 +135,8 @@ export function useWindowRow(o: WindowRowOptions) {
   /** The only pane's document, or file shown as it is (0764), where the row has its ⋯ (0564): whether its menu is open. */
   const rowMenu = computed(() => {
     const v = rowPane.value;
+    // In a folder's text, that of the document the cursor is in (1155).
+    if (v?.tab?.kind === 'folder') return o.paneApp().openSync && !editingSettings.value ? { open: !!docMenu.value } : null;
     return v && v.path && (v.type ? !v.mismatch : !!v.shownMount) && !editingSettings.value && !v.pane.viewing ? { open: v.active && !!docMenu.value } : null;
   });
   /** Whose window this is, where several people are signed in (0479): at the page's top right, in ⋯'s place (0565, 0568). */

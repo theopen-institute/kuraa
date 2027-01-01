@@ -25,8 +25,11 @@ function button(label: string, title: string, onClick: () => void, className: st
   return b;
 }
 
-/** Draw a chunk's run controls and output, kept as it changes, until stopped. `keyLabel` shows keys as this system does. */
-export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => string): () => void {
+/**
+ * Draw a chunk's run controls and output, kept as it changes, until stopped. `keyLabel` shows keys as this system does;
+ * `saveFiles` saves the files a run's output was made from (1155).
+ */
+export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => string, saveFiles?: (run: CodeRun) => void): () => void {
   const { actions, output } = chunk;
   // The elements the editor gives bare (0423 step 5): classed here, as their look is this component's (styles.css).
   actions.classList.add('code-chunk-actions');
@@ -102,7 +105,10 @@ export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => stri
     meta.append(el('span', undefined, describeRun(last)));
     if (stale) meta.append(Object.assign(el('span', 'code-chunk-stale', S.run.codeChanged), { title: S.run.codeChangedTitle }));
     else if (marker) meta.append(Object.assign(el('span', marker.quiet ? 'code-chunk-again' : 'code-chunk-stale code-chunk-upstream', marker.text), { title: marker.title }));
-    meta.append(button('×', S.run.clear, () => chunk.clear(), 'clear'));
+    const end = el('span', 'code-chunk-meta-end');
+    if (saveFiles && last.madeFrom) end.append(button(S.run.files, S.run.filesTitle, () => saveFiles(last), 'files'));
+    end.append(button('×', S.run.clear, () => chunk.clear(), 'clear'));
+    meta.append(end);
     if (shown?.id !== last.id) {
       const body = el('div', 'code-chunk-outputs');
       const rendered = renderOutputs(last.outputs);

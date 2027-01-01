@@ -295,6 +295,7 @@ export function fakeRunning(o: FakeRunningOptions = {}): FakeRunning {
       told.tell();
     },
     runs: async (path) => ({ runs: [], pending: [], session: { path, engine: null, environment: null, state: 'none', message: null, id: null, steps: [] }, ...o.runs?.[path] }),
+    madeFrom: async (path, run) => new Blob([`${path} ${run}`], { type: 'application/zip' }),
     run: async (request) => {
       asked.push({ call: 'run', path: request.path, request });
       if (o.refuse) throw new Error(o.refuse);

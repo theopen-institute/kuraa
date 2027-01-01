@@ -1,10 +1,11 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef } from '@kuraa-writer/run-kit';
+import { askAgain } from './askAgain.js';
 import { inLane } from './openingLane.js';
 import { lastOr } from './lastAnswers.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, ROUTE_ERRORS, RouteError, codeOfStatus, failureOf, isBytes, isStream, pathWith, queryString, type FeatureSettings, type Json, type RouteDef, type RouteErrorCode, type StreamLine } from '@kuraa-writer/feature-kit';
-import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
+import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type KeptDrawing, type OutsideLinkView, type ParametersChange, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -34,6 +35,12 @@ export const wentOf = (e: unknown): { to: string | null } | null => (e instanceo
 
 /** The host not reached at all (0): said as every call says it. */
 const unreached = (baseUrl: string, err: unknown) => new ApiError(0, `Cannot reach the host at ${baseUrl}: ${(err as Error).message}`);
+
+/** An answer's JSON; cut off on its way, the host not reached, as before it began. */
+const jsonOf = (baseUrl: string, res: Response): Promise<unknown> =>
+  res.json().catch((e: Error) => {
+    throw e instanceof SyntaxError || e.name === 'AbortError' ? e : unreached(baseUrl, e);
+  });
 
 /**
  * A stream's chunks as they come (0907): a line of JSON each (`StreamLine`), read from the response as it arrives, on
@@ -191,9 +198,16 @@ export class HostApi {
   /**
    * A core route asked as its definition says (0831 R10e): its params in its path, its query, its body as JSON (or
    * bytes, as their type says, else as bytes); its reply as JSON, the response itself where it is bytes, nothing where
-   * it says none. Fails as every request here does (req).
+   * it says none. Fails as every request here does (req); a reading of this device's own host, only once it was asked
+   * again for a while (1153).
    */
   protected call<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<CoreReply<D>> {
+    const { signal } = (input ?? {}) as { signal?: AbortSignal };
+    return askAgain(this.baseUrl, def.method, () => this.callOnce(def, ...([input] as CallInput<D>)), signal);
+  }
+
+  /** The same asked once, failing at once: for what asks whether the host is there. */
+  private callOnce<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<CoreReply<D>> {
     // A reading asked again while the same one is on its way shares its answer, each its own copy (0911): a page's
     // parts starting together ask for the same thing, and on a slow line each asking costs a round trip. Anything
     // else asked forgets those on their way, as it may change what they would say.
@@ -232,7 +246,7 @@ export class HostApi {
     });
     if (isBytes(def.reply)) return res as CoreReply<D>;
     if (!def.reply) return undefined as CoreReply<D>;
-    return (await res.json()) as CoreReply<D>;
+    return (await jsonOf(this.baseUrl, res)) as CoreReply<D>;
   }
 
   /**
@@ -251,6 +265,8 @@ export class HostApi {
   async renameWorkspace(name: string, by: { name: string; email: string }) {
     return (await this.call(WORKSPACE.rename, { body: { name, by } })).name;
   }
+  /** How the workspace behaves, changed for everyone (0878, 1154): what is given of it. */
+  async setParameters(set: ParametersChange, by: Asker) { return (await this.call(WORKSPACE.parameters, { body: { set, by } })).parameters; }
   /** `shown`: the page's own workspace's, which its hub opens first the next time it starts. */
   tree(shown = false) { return shown ? this.first(FILES.tree, { query: { shown: '1' } }) : this.call(FILES.tree, { query: {} }); }
   /** A folder's order (0093): its files' and folders' names as arranged ('' the top level; none: by name). */
@@ -311,7 +327,7 @@ export class HostApi {
       const body = await res.clone().json().catch(() => undefined);
       return (await this.recovered(res, body, headers, ask)) ?? res;
     };
-    return ask({});
+    return askAgain(this.baseUrl, method, () => ask({}), o.signal);
   }
   /** Keep an image beside a document (in images/ next to it); its path, and its address relative to the document. */
   uploadImage(doc: string, name: string, image: Blob, by: { name: string; email: string }) {
@@ -338,16 +354,18 @@ export class HostApi {
   /** How a workspace file would be opened in this computer's own app (0301): in its app, or its folder shown (one that would run). */
   openFileHow(path: string) { return this.call(OPENING.how, { query: { path } }); }
   /** Open a workspace file in this computer's own app for its kind, or show it in its folder (0301). */
-  openFile(path: string) { return this.call(OPENING.open, { query: { path } }); }
+  openFile(path: string, copy?: string) { return this.call(OPENING.open, { query: copy ? { copy } : { path } }); }
+  /** A file that is not the workspace's (1152: a PDF of a library) kept as a copy on this computer: what the calls about opening one take as `copy`. */
+  copyToOpen(name: string, data: Blob | Uint8Array<ArrayBuffer>) { return this.call(OPENING.copy, { query: { name }, body: data as Blob }).then((r) => r.copy); }
   /**
    * Open in… (0527): how it would be opened, and the apps on this computer that open it, the default first; `chooser`
    * where the system shows its own instead (Windows), `others` where the other apps installed can be listed.
    */
-  openWithApps(path: string) { return this.call(OPENING.how, { query: { path, apps: '1' } }); }
+  openWithApps(path: string, copy?: string) { return this.call(OPENING.how, { query: { ...(copy ? { copy } : { path }), apps: '1' } }); }
   /** Every app installed on this computer (1131: Other app…). */
-  allApps(path: string) { return this.call(OPENING.how, { query: { path, apps: 'all' } }).then((r) => r.apps ?? []); }
+  allApps(path: string, copy?: string) { return this.call(OPENING.how, { query: { ...(copy ? { copy } : { path }), apps: 'all' } }).then((r) => r.apps ?? []); }
   /** The file opened in one of those apps (its id), or `chooser`, the system's own Open with dialog (0527). */
-  openFileWith(path: string, app: string) { return this.call(OPENING.open, { query: { path, app } }); }
+  openFileWith(path: string, app: string, copy?: string) { return this.call(OPENING.open, { query: { ...(copy ? { copy } : { path }), app } }); }
   /** A text open here written to its file now, before the file is handed to another app (0527). */
   async writeOpen(path: string) { await this.call(OPENING.writeOpen, { query: { path } }); }
   /** A file or folder dragged out of the page into another app (0469): where it is on this computer, its open texts written first. */
@@ -386,6 +404,8 @@ export class HostApi {
   downloadTool(id: string) { return this.call(TOOLS.download, { body: { id } }); }
   removeTool(id: string) { return this.call(TOOLS.remove, { body: { id } }); }
   peers() { return this.call(PEERS.status); }
+  /** The same asked once: what the connection to the host is told by (navigation.ts's peersForLink), so said at once where it is lost. */
+  peersNow() { return this.callOnce(PEERS.status); }
   peerLinks() { return this.call(PEERS.links).then((r) => r.links); }
   /** An invite link: for one person (`once`) or anyone, lasting `hours` (null: no expiry). Turns syncing on if it is not. */
   /** Who may change a file (0066). */
@@ -558,6 +578,10 @@ export class HostApi {
   sync() { return this.call(WORKSPACE.sync); }
   runs(path: string) { return this.call(RUNS.list, { query: { path } }); }
   run(req: RunRequest) { return this.call(RUNS.run, { body: req }); }
+  /** The files a run's output was made from, as they were, in a zip (0081, 1155). */
+  async runMadeFrom(path: string, id: string): Promise<Blob> {
+    return (await this.call(RUNS.madeFrom, { query: { path, id } })).blob();
+  }
   interruptRuns(path: string) { return this.call(RUNS.interrupt, { body: { path } }); }
   restartRuns(path: string) { return this.call(RUNS.restart, { body: { path } }); }
   packages(engine: string) { return this.call(RUNS.packages, { query: { engine } }).then((r) => r.packages); }
@@ -662,11 +686,13 @@ export class HostApi {
       if (again) return again;
       throw ApiError.of(res.status, said, res.statusText);
     };
-    const res = await ask(headers);
-    if (isBytes(def.reply)) return res;
-    if (isStream(def.reply)) return streamed(res, this.baseUrl);
-    if (!def.reply) return undefined;
-    return res.json();
+    return askAgain(this.baseUrl, def.method, async () => {
+      const res = await ask(headers);
+      if (isBytes(def.reply)) return res;
+      if (isStream(def.reply)) return streamed(res, this.baseUrl);
+      if (!def.reply) return undefined;
+      return jsonOf(this.baseUrl, res);
+    }, input.signal);
   }
   clearRuns(path: string, chunk?: ChunkRef) { return this.call(RUNS.clear, { body: { path, chunk } }); }
 }

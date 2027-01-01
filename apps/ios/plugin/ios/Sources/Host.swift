@@ -443,8 +443,8 @@ final class KuraaHost {
       }
     }
     guard let worklet else { return }
-    // In front (the person opened it as the round came): nothing to wake.
-    guard UIApplication.shared.applicationState != .active else { return }
+    // In front, or coming to it (the person opened it as the round came; 1153): nothing to wake, its page needs the host.
+    guard UIApplication.shared.applicationState == .background else { return }
     // Kept running for a reading aloud (0811): it syncs as it would in front, and is not suspended under the reading.
     guard !(readingHolds && !suspended) else {
       appLog.info("woken to sync while reading aloud: the host is running already")
@@ -498,7 +498,10 @@ final class KuraaHost {
     }
   }
 
-  /** Back: the host resumed (Bare's resume), and started anew if its page no longer answers. */
+  /**
+   * Back: the host resumed (Bare's resume), and started anew if its page no longer answers. Told as the app begins to
+   * come to the front and again once it is active (1153): the second finds it resumed, and does nothing.
+   */
   func toForeground() {
     inBackground = false
     // How long the app was away (0984), by the clock: the page keeps its connections after a moment away.

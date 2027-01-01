@@ -6,7 +6,7 @@ import { isUtf8 } from 'node:buffer';
 import type { CommitInfo } from '@kuraa-writer/core-routes';
 import type { CommitPerson, FeatureHistory, FileAt, FileChange, HistoryCommit } from '@kuraa-writer/host-kit';
 import type { HostPorts } from './host-ports.js';
-import { MERGE_AUTHOR } from './merging.js';
+import { MERGE_AUTHOR, saysMoved } from './merging.js';
 import { VERSION_OF_TRAILER, partsSaid } from './messages.js';
 import { isoTime, type Commit, type Repository } from './repository.js';
 
@@ -88,15 +88,20 @@ export function gitHistory(git: Repository, most = LOG_MOST): FeatureHistory {
         const todo = ids.filter((id) => !m.known.has(id));
         if (!todo.length) return;
         const changed = await git.changesOf(todo, { renames: true });
-        // The copies each commit that added a file says it made (0604): only those commits' messages read.
-        const adding = todo.filter((id) => (changed.get(id) ?? []).some((c) => c.new && !c.old && !c.from));
+        // What each says of itself: the copies it made (0604), and that it is a move (0222), where all it changed is the
+        // move's (1154).
         const copies = new Map<string, Map<string, string>>();
-        if (adding.length) for (const c of await git.commits(adding)) copies.set(c.oid, copiesIn(c.message));
+        const moves = new Set<string>();
+        for (const c of await git.commits(todo)) {
+          copies.set(c.oid, copiesIn(c.message));
+          if (saysMoved(c.message)) moves.add(c.oid);
+        }
         for (const id of todo) {
           m.known.set(id, (changed.get(id) ?? []).map((c): FileChange => {
             const change: FileChange = { from: c.from ?? (c.old ? c.path : null), to: c.new ? c.path : null };
             const copiedFrom = change.from === null && change.to !== null ? copies.get(id)?.get(change.to) : undefined;
-            return copiedFrom ? { ...change, copiedFrom } : change;
+            const moved = change.from !== null && change.to !== null && (moves.has(id) || (change.from !== change.to && !!c.old && c.old.oid === c.new?.oid));
+            return { ...change, ...(copiedFrom ? { copiedFrom } : {}), ...(moved ? { moved } : {}) };
           }));
         }
       });

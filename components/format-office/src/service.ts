@@ -102,6 +102,8 @@ class OfficeSession implements FormatServiceSession {
   private readonly docs = new Map<string, OpenDocument>();
   private readonly viewers = new Map<string, OpenDocument>();
   private readonly opening = new Map<string, Promise<OpenDocument>>();
+  /** Why a viewer's document was closed under it (1152), said as it next asks: it may have been between two questions as it was told. */
+  private readonly closedFor = new Map<string, string>();
   private readonly engine: HostOfficeEngine;
   private readonly unhook: (() => void)[] = [];
   private readonly sweep: NodeJS.Timeout;
@@ -283,7 +285,11 @@ class OfficeSession implements FormatServiceSession {
   private viewerOf(id: string | null): { d: OpenDocument; v: Viewer } {
     const d = id ? this.viewers.get(id) : undefined;
     const v = d && id ? d.viewers.get(id) : undefined;
-    if (!d || !v) throw Object.assign(new Error('That document is no longer open. Open it again.'), { status: 410 });
+    if (!d || !v) {
+      const why = id && this.closedFor.get(id);
+      if (why) this.closedFor.delete(id);
+      throw Object.assign(new Error(why || 'That document is no longer open. Open it again.'), { status: 410 });
+    }
     v.seen = Date.now();
     return { d, v };
   }
@@ -441,6 +447,32 @@ class OfficeSession implements FormatServiceSession {
     }
     this.docs.clear();
     this.firstViews.clear();
+  }
+
+  /**
+   * A file about to be used by another program (1152): saved where it was changed, and with `close` closed here, its
+   * viewers told, as LibreOffice and the other app would otherwise each save their own text.
+   */
+  async handOver(path: string, o: { close: boolean }): Promise<void> {
+    const named = (p: string) => !path || p === path || p.startsWith(`${path}/`);
+    await Promise.all([...this.opening].filter(([p]) => named(p)).map(([, opened]) => opened.catch(() => undefined)));
+    for (const d of [...this.docs.values()].filter((x) => named(x.path))) {
+      if (!o.close) {
+        await this.save(d, false);
+        continue;
+      }
+      await this.save(d, false);
+      const why = 'it was opened in another app.';
+      this.sayAll(d, SAID.GONE, { message: why });
+      for (const id of d.viewers.keys()) {
+        this.viewers.delete(id);
+        this.closedFor.set(id, why);
+      }
+      d.viewers.clear();
+      if (d.closeTimer) clearTimeout(d.closeTimer);
+      // What was typed in that moment saved too, as it closes.
+      await this.closeDocument(d);
+    }
   }
 
   async close(): Promise<void> {

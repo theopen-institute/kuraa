@@ -283,7 +283,7 @@ export interface HostRooms {
   dropRoom(turn: Turn, path: string, to?: string | null): Promise<void>;
   dropRoomsUnder(turn: Turn, folder: string, to?: string | null): Promise<void>;
   liveTextOf(path: string): Promise<string | undefined>;
-  writeOpen(path: string): Promise<void>;
+  writeOpen(path: string, o?: { close?: boolean }): Promise<void>;
   begunFrom(path: string): string | undefined;
 }
 

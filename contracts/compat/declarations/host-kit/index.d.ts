@@ -1617,6 +1617,11 @@ interface FileChange {
      * history counts it against that file as it was in this commit, not as all new. @since kuraa.host 6.3
      */
     copiedFrom?: string;
+    /**
+     * Changed by a move alone: the file moved or renamed with its text as it was, or what the app changed in it as it moved
+     * this file or another (its title, the links to what moved). @since kuraa.host 6.15
+     */
+    moved?: true;
 }
 /** A file at a commit, for FeatureHistory.read: `before`, in the commit's first parent instead. */
 interface FileAt {
@@ -2127,6 +2132,15 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
      * @since kuraa.host 6.12
      */
     stamp(path: string): Promise<string | null>;
+    /**
+     * When a file was made and last changed on this device's disk (ISO moments), for one the history says nothing of yet:
+     * a copy made here (a clone's, a sync's) is as old as its copying. Null where there is no such file (as `read`'s).
+     * @since kuraa.host 6.16
+     */
+    fileTimes(path: string): Promise<{
+        created: string;
+        modified: string;
+    } | null>;
     /**
      * A file shown as it is (0198: a PDF) as text, where its format reads one (0213): its text as places in it are
      * counted (0202: what its view brings into view; a PDF's, its pages' text one after another), and where each of its
@@ -2859,6 +2873,8 @@ interface IndexedDocument {
         id: string | null;
         path: string | null;
     }[];
+    /** The workspace's files it shows, its pictures and what else is put in it as one is, by path, each once. Absent from an older core. @since kuraa.workspace-index 1.1 */
+    shows?: string[];
 }
 /** The core's `workspace-index` service (WORKSPACE_INDEX_SERVICE). */
 interface WorkspaceIndexService {
@@ -3008,7 +3024,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.14";
+    readonly 'kuraa.host': "6.16";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";
@@ -3016,7 +3032,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.host.credentials': "1.2";
     readonly 'kuraa.host.downloads': "1.3";
     readonly 'kuraa.linked-documents': "1.0";
-    readonly 'kuraa.workspace-index': "1.0";
+    readonly 'kuraa.workspace-index': "1.1";
     readonly 'kuraa.runs': "1.0";
     readonly 'kuraa.rendered': "1.0";
     readonly 'kuraa.document-types': "1.0";

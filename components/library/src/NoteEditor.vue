@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A note edited in place (decision 0177, step 3), in a window over the page:
+// A note edited in place (decision 0177, step 3), in a window over the page, or, a note on its own (1155), in a tab:
 // the note is in Zotero only, and this is its editor, the core's editor of text
 // that is not a file (its own undo, no room: one person's, never co-edited
 // live). Saved a few seconds after typing stops, and on closing, from the
@@ -9,20 +9,26 @@
 // Keep in the workspace too… links a document to it (both ways).
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import type { EditorReferences } from './contract.js';
-import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_EMBED, type TextEditorHandle } from '@kuraa-writer/editor/contract';
-import { editing } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceNoteEditing, ReferenceService } from './contract.js';
 import { REFERENCE_SERVICE } from './contract.js';
 
-// Its feature's context, and its window's frame (the open document, closing it).
-const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
+const props = defineProps<{
+  ctx: PageContext;
+  /** The note, by its address. */
+  id: string | null;
+  /** The document it is opened from: one linked to it goes in the same folder. */
+  beside: () => string | null;
+  /** Its window closed; none in a tab, which has its own ×. */
+  close?: () => void;
+}>();
 const SAVE_AFTER_MS = 3000;
 
 const refs: ReferenceService | undefined = props.ctx.service(REFERENCE_SERVICE) ?? undefined;
 
-const id = editing.value;
+const { id } = props;
 const info = shallowRef<ReferenceNoteEditing | null>(null);
 const failed = ref<string | null>(null);
 /** How what is here stands with Zotero. */
@@ -136,7 +142,6 @@ onBeforeUnmount(() => {
   // What is not yet in Zotero goes as the window closes (and is kept on this computer until it has).
   if (state.value === 'unsent') void save();
   editor?.destroy();
-  editing.value = null;
 });
 
 const said = computed(() => S.noteState[state.value]);
@@ -147,9 +152,9 @@ async function keepInWorkspace() {
   if (!refs || !id) return;
   await save();
   try {
-    const p = props.surface.document?.path() ?? null;
+    const p = props.beside();
     const r = await refs.linkNote(id, p && p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '');
-    props.surface.close();
+    props.close?.();
     props.ctx.files.open(r.path);
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
@@ -158,7 +163,7 @@ async function keepInWorkspace() {
 </script>
 
 <template>
-  <div class="library-note-window" data-testid="note-window">
+  <div :class="close ? 'library-note-window' : 'library-note-page'" :data-testid="close ? 'note-window' : 'note-page'">
     <header class="library-note-head">
       <div class="library-note-title">
         <h2>{{ (heading ?? info?.note.title) || S.untitledNote }}</h2>
@@ -169,7 +174,7 @@ async function keepInWorkspace() {
         </p>
       </div>
       <span class="library-note-state" :class="`library-note-state-${state}`" data-testid="note-state">{{ said }}</span>
-      <button type="button" class="library-note-close" :aria-label="S.close" data-testid="note-close" @click="surface.close()">×</button>
+      <button v-if="close" type="button" class="library-note-close" :aria-label="S.close" data-testid="note-close" @click="close()">×</button>
     </header>
     <p v-if="failed" class="library-note-warn" role="alert">{{ failed }}</p>
     <p v-for="w in info?.why ?? []" :key="w" class="library-note-warn" data-testid="note-why">{{ w }}</p>

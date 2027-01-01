@@ -116,12 +116,28 @@ test('a PDF’s comments and highlights in the Comments panel, each opened at it
     await expect(panel).toContainText('Which winter?');
     await expect(panel).toContainText('tidal flats');
 
+    // The newest first, and in the file's order again (1155): kept in this browser.
+    await panel.getByTestId('pdf-comments-order').click();
+    await expect(panel.getByTestId('pdf-comments-order')).toHaveText('In the file’s order');
+    expect(await page.evaluate(() => localStorage.getItem('kuraa:comments-newest'))).toBe('1');
+    await panel.getByTestId('pdf-comments-order').click();
+    await expect(panel.getByTestId('pdf-comments-order')).toHaveText('Newest first');
+
     // Opened from the panel: the PDF at its passage, its thread open.
     const mark = shown.locator('.format-pdf-mark-comment').first();
     await expect(mark).not.toBeInViewport();
     await panel.locator('.annotations-quote', { hasText: 'tidal flats' }).click();
     await expect(page.getByTestId('pdf-thread-card')).toContainText('Which winter?');
     await expect(mark).toBeInViewport();
+
+    // Replied to in the panel (1152).
+    await panel.getByTestId('pdf-comments-reply-begin').click();
+    const box = panel.getByTestId('pdf-comments-reply-text');
+    await expect(box).toBeFocused();
+    await box.fill('The winter of 2019.');
+    await box.press('Enter');
+    await expect(panel.getByTestId('pdf-comments-reply')).toContainText('The winter of 2019.');
+    await expect(box).toHaveCount(0);
   } finally {
     await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on: false, by: ADA }) });
   }

@@ -68,12 +68,14 @@ describe('reading a book', () => {
   });
 
   it('keeps where it was left in its own shape, passing over any other', () => {
-    expect(placeOf(undefined)).toEqual({ cfi: undefined, flow: 'paginated', size: 100 });
-    expect(placeOf({ cfi: 'epubcfi(/6/4!/4/2/1:0)', flow: 'scrolled', size: 140 })).toEqual({ cfi: 'epubcfi(/6/4!/4/2/1:0)', flow: 'scrolled', size: 140 });
+    const asItIs = { cfi: undefined, flow: 'paginated', size: 100, font: 'book', width: 'medium', colours: 'app' };
+    expect(placeOf(undefined)).toEqual(asItIs);
+    const left = { cfi: 'epubcfi(/6/4!/4/2/1:0)', flow: 'scrolled', size: 140, font: 'serif', width: 'wide', colours: 'sepia' };
+    expect(placeOf(left)).toEqual(left);
     // A PDF's page and zoom, a size that is no step, an address that is no CFI.
-    expect(placeOf({ page: 3, zoom: 1.5 })).toEqual({ cfi: undefined, flow: 'paginated', size: 100 });
-    expect(placeOf({ cfi: 'javascript:1', flow: 'sideways', size: 999 })).toEqual({ cfi: undefined, flow: 'paginated', size: 100 });
-    expect(placeOf('epubcfi(/6/4)')).toEqual({ cfi: undefined, flow: 'paginated', size: 100 });
+    expect(placeOf({ page: 3, zoom: 1.5 })).toEqual(asItIs);
+    expect(placeOf({ cfi: 'javascript:1', flow: 'sideways', size: 999, font: 'toString', width: 7, colours: 'green' })).toEqual(asItIs);
+    expect(placeOf('epubcfi(/6/4)')).toEqual(asItIs);
   });
 
   it('tells a locked book from one whose fonts are only obfuscated', () => {
@@ -92,6 +94,9 @@ describe('reading a book', () => {
     expect(css).toContain('font-size: 120%');
     expect(css).toContain('color: rgb(230, 230, 230)');
     expect(css).toContain('color-scheme: dark');
+    // The book's own font, unless another is chosen (1152).
+    expect(css).not.toContain('font-family');
+    expect(bookStyles({ size: 100, color: 'black', scheme: 'light', font: 'sans' })).toContain('font-family: system-ui, sans-serif !important');
   });
 });
 

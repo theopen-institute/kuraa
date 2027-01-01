@@ -17,6 +17,9 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 const boxFile: ShownType = { shown: true, id: 'box', version: 1, label: 'Boxes', match: (p) => /[^/]\.box$/.test(p), mediaType: 'application/octet-stream' };
 const opened: FormatServiceContext[] = [];
 let closed = 0;
+/** What the service was told is about to be used by another program (1152), and why it could not write it. */
+const handed: [string, boolean][] = [];
+let cannotWrite: string | null = null;
 const fetchedDownload: FormatDownload = {
   id: 'boxmaker', label: 'Box maker', description: 'Makes boxes.', version: '1.0', downloadBytes: 1000,
   present: async () => null, fetch: async () => undefined, remove: async () => undefined,
@@ -39,6 +42,10 @@ const boxes: FormatService = {
         { method: 'GET', path: 'other', handle: () => ({ bytes: new Uint8Array([1, 2, 3]), type: 'text/html' }) },
         { method: 'GET', path: 'gone', handle: () => { throw Object.assign(new Error('That is not open here any more.'), { status: 410 }); } },
       ],
+      handOver: async (path, o) => {
+        handed.push([path, o.close]);
+        if (cannotWrite) throw new Error(cannotWrite);
+      },
       close: () => void closed++,
     };
   },
@@ -65,6 +72,8 @@ describe('format services (0219)', () => {
     git(dir, 'commit', '-q', '-m', 'Initial');
     opened.length = 0;
     closed = 0;
+    handed.length = 0;
+    cannotWrite = null;
     running = await startHost({ dir, types: [...standardTypes, boxFile], formatServices: [['box', boxes]], manifests: [boxesManifest(['workspace.edit', 'network'])] });
   });
 
@@ -90,6 +99,19 @@ describe('format services (0219)', () => {
     const other = await api('/api/formats/box/other');
     expect(other.headers.get('content-type')).toBe('application/octet-stream');
     expect(other.headers.get('content-disposition')).toBe('attachment');
+  });
+
+  it('hands a file over to another program (1152): written first, let go of where it may be changed there, refused where it could not be written', async () => {
+    // Nothing is opened to be handed over.
+    await running.host.writeOpen('a.box', { close: true });
+    expect(opened).toHaveLength(0);
+    await post('/api/formats/box/echo', null);
+    await running.host.writeOpen('a.box', { close: true });
+    await running.host.writeOpen('');
+    expect(handed).toEqual([['a.box', true], ['', false]]);
+    cannotWrite = 'the disk is full';
+    await expect(running.host.writeOpen('a.box', { close: true })).rejects.toThrow('the disk is full');
+    await running.host.writeOpen('a.box');
   });
 
   it('refuses a route it does not have, a type nothing serves, and passes on a status of its own', async () => {

@@ -240,6 +240,8 @@ export interface FakeHostOptions extends FakeBaseOptions {
   fileFields?: { [path: string]: { [field: string]: Json } };
   history?: FeatureHistory;
   edited?: EditedDocument[];
+  /** When files were made and last changed (`fileTimes`), by path; none, not known. */
+  fileTimes?: { [path: string]: { created: string; modified: string } };
   deviceData?: DeviceDataShelf | null;
   convert?(name: string, bytes: Uint8Array, o?: { comments?: boolean }): ConvertedFile | Promise<ConvertedFile>;
   folderText?(folder: string, names: readonly string[]): string | null;
@@ -312,6 +314,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
     live: async (path) => o.live?.[path] ?? null,
     // Its text stands for it: another once it is changed.
     stamp: async (path) => files.get(path) ?? null,
+    fileTimes: async (path) => o.fileTimes?.[path] ?? null,
     exportStyles: async () => o.exportStyles ?? [],
     otherWorkspaces: {
       styles: async () => {

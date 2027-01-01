@@ -75,6 +75,7 @@ export const S = {
   written: (x: number, one: string, many: string) => `${n(x)} ${(x === 1 ? one : many).toLowerCase()}`,
   source: 'Reads',
   noSource: 'No source yet',
+  sourceOutside: (library: string) => `Its source is not in ${library}`,
   code: 'Code',
   argument: 'Argument',
   map: (categories: number, locations: number, args: number, done: number, plans: number) =>

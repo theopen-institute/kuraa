@@ -9,7 +9,7 @@
 // took itself for a browser's, and Settings › You offered to point the phone's app at another host (the tester's
 // "Host" card), and the welcome did not ask the device's name (0332). Kept for the tab, so a reload keeps it.
 import type { ShellBridge, ShellConfig } from '@kuraa-writer/client';
-import { definePlatform, platformTold } from './platform.js';
+import { definePlatform, invoke, platformTold } from './platform.js';
 
 window.__kuraaShell = {
   emit(event, value) {
@@ -59,6 +59,8 @@ if (config) {
     openFolder: async () => undefined,
     leave: async () => location.reload(),
     home: async () => location.reload(),
+    // The first page's words in the language chosen (1155), for the next start.
+    keepWords: (words) => void invoke('keep_words', { words }).catch(() => undefined),
   };
   Object.defineProperty(window, 'kuraa', { value: Object.freeze(bridge), configurable: false, writable: false });
 }

@@ -6,7 +6,7 @@ changes: [0082, 0343, 0396]
 # 0791 · The text's right-click menu, and no bar beside a selection
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0794](0794-a-shown-files-right-click-menu.md) and [0987](0987-codes-on-a-phone-as-comments-are.md).
+> Changed by [0794](0794-a-shown-files-right-click-menu.md), [0987](0987-codes-on-a-phone-as-comments-are.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
 <!-- /made -->
 
 Changes [0082](0082-annotations.md)'s actions beside a selection, [0396](0396-a-formatting-bar-over-the-text.md)'s
@@ -75,6 +75,7 @@ floating bar is web editors' (Medium's, Notion's), which have no right-click men
   right-click menu there too is for another record. *Done in [0794](0794-a-shown-files-right-click-menu.md)*
 - Whether the text's menu should offer formatting (a Format submenu) for whoever hides the formatting bar: the system's
   pop-up menus have no submenus yet.
+  *Decided against in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).*
 
 ## Tested
 

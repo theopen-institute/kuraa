@@ -5,7 +5,7 @@ area: research
 # 0214 · Reading PDFs: where you were, and their comments in the panel
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).
+> Changed by [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
 <!-- /made -->
 
 **Status: built.** Two things for reading a PDF in the workspace for long. It opens where you left it in its tab, at
@@ -51,3 +51,4 @@ says when it has brought a place into view (it may return a promise), both at 1.
   *Decided against in [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md): a document's place is this device's too.*
 - **A PDF's comments in Recent comments' order, and replying from the panel.** The panel lists; the thread, opened
   from it, is where to reply.
+  *Done in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*

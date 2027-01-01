@@ -112,6 +112,8 @@ const props = defineProps<{
   /** The open document's header as its surface gives it (`OpenDocument.header`), for the form Document settings draws. */
   documentHeader: () => OpenDocumentHeader | null;
   workspace: WorkspaceInfo | null;
+  /** What a new document is made as in the open workspace (1154). */
+  documents?: { id: string; label: string } | null;
   canRemoveWorkspace: boolean;
   /** The host copies folders (its owner's): Duplicate… (0914). */
   canDuplicateWorkspace?: boolean;
@@ -165,6 +167,8 @@ const emit = defineEmits<{
   /** How a format's documents open, chosen as your default: as formatted text, or in the Source view (1019). */
   editing: [format: string, on: boolean];
   renameWorkspace: [];
+  /** How the open workspace treats its files was changed (1154): read it again. */
+  workspaceBehaves: [];
   removeWorkspace: [];
   /** Delete this workspace… (0545): on all your computers. */
   deleteWorkspace: [];
@@ -253,6 +257,8 @@ const hostForm = useHostSettings(props.hub, props.canChangeSettings, () => emit(
 const available = ref<ComponentsAvailable | null>(null);
 /** Whether Components shows its whole list (0592, step 3): components from elsewhere beneath it only then, not under a page or Needs attention. */
 const componentsListed = ref(true);
+/** A component your server has on for you, asked to be added from Components' list (1152): its repository, for Your components' form. */
+const componentOffered = shallowRef<{ url: string; branch?: string; folder?: string } | null>(null);
 /** What each section is called in the list, with what it is about now beneath. */
 const nav = computed(() => SETTINGS_GROUPS.map((g) => ({ id: g.id, sections: g.sections.filter((id) => id === section.value || !topicOf(id) || topics.value.some((t) => t === id)).map((id) => ({
   id,
@@ -485,11 +491,14 @@ function onEscape() {
             :hub="hub"
             :hub-workspace="hubWorkspace ?? null"
             :workspace="workspace"
+            :documents="documents ?? null"
+            :by="{ name: settings.name, email: settings.email }"
             :can-remove="canRemoveWorkspace"
             :parts="featureParts ?? []"
             :features="[...(features ?? []), ...(scopedFeatures ?? [])]"
             :card-at="workspaceAt"
             @component="openComponent"
+            @behaves="emit('workspaceBehaves')"
             @you="section = 'you'"
             @your-server="(key) => emit('yourServer', key)"
             @switch="chooseWorkspace"
@@ -550,10 +559,11 @@ function onEscape() {
             @list="section = 'components'"
             @you="show('you')"
             @workspace="showWorkspaceCard"
+            @add="(from) => (componentOffered = { ...from })"
           />
           <SettingsAcknowledgments v-if="section === 'acknowledgments'" :hub="hub" />
           <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; at the foot of the Device tab (0614). -->
-          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsListed" :hub="hub" :shell="shell" :form="hostForm" :at="componentsAt?.added" />
+          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsListed" :hub="hub" :shell="shell" :form="hostForm" :at="componentsAt?.added" :offered="componentOffered" />
         </div>
       </div>
 

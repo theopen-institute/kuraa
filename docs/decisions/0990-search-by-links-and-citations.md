@@ -6,7 +6,7 @@ changes: [0218]
 # 0990 · Search by links and citations
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+> Changed by [1106](1106-small-open-items-the-easy-ones.md) and [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 **Status: built.** Settles 0218's *Other contributors*, for links and citations: `links-to:` and `linked-from:` from
@@ -43,7 +43,7 @@ contract, and the Library depending on it in turn would make the two depend on e
 ## Later
 
 - **A document's own files.** The pictures and files a document shows. Not in the workspace's index yet, so not as
-  small as links.
+  small as links. *Done in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*
 - **Citations in the index.** `cites:` parses each document with an `@` at each search that asks. Where that is slow,
   the workspace's index could keep each document's keys, as it keeps its links (a reader of citations in a type's
   semantics, 0428). *Done in [1106](1106-small-open-items-the-easy-ones.md).*

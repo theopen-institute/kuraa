@@ -119,7 +119,7 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
       command: 'components',
       group: 'Running',
       summary: 'The components added to this computer’s host: add one, look for newer versions, update, remove',
-      usage: ['components', 'components add <address | folder | zip file> [--branch <branch>] [--folder <path>]', 'components check', 'components update [<id> [<zip file>]]', 'components remove <id>'],
+      usage: ['components', 'components add <address | folder | zip file> [--branch <branch or version>] [--folder <path>]', 'components check', 'components update [<id> [<zip file>]] [--branch <branch or version>]', 'components remove <id>'],
       about: [
         'What Settings › Components does, for a host with no page open on it. With nothing, it lists the components added: each one’s id, version and where it came from.',
         'A component is added from a git repository’s branch, a folder or a zip file, already built. Add only one you trust: it runs as part of Kuraa. A private repository is asked with the sign-in Kuraa keeps on this computer for its site.',
@@ -128,7 +128,7 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
       ],
       options: [{
         flags: [
-          ['--branch <branch>', 'With add: the repository’s branch to follow (default: its own default).'],
+          ['--branch <branch or version>', 'With add: the repository’s branch to follow (default: its own default), or a version of it (a tag) to keep. With update: the version to keep from now on, or its branch to follow it again.'],
           ['--folder <path>', 'With add: the component’s folder in the repository, where it is not at its top.'],
           ['--settings <file>', 'The host’s settings file, where it was started with one: its Components folder is beside it.'],
         ],

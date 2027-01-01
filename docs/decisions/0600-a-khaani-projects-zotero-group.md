@@ -4,6 +4,10 @@ area: research
 ---
 # 0600 · A Khaani project's Zotero group
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
+<!-- /made -->
+
 Extends [0570](0570-kuraa-khaani.md)'s Quick start (**New reading response**) and its step 3 (reading responses from
 Zotero), using the Library's `library.references` ([0177](0177-reference-libraries.md), 0298).
 
@@ -72,6 +76,7 @@ be had. Optional, so its other callers (a note's @) are as they were; `library.r
 ## Not decided
 
 - **Reading responses already linked to items outside the group** are left as they are, and not marked. A next step
-  (*Reads an item outside Seminar readings*) could say so, if the owner wants the group enforced after the fact.
-- **The `source:` field typed by hand** under a reading response's title is not checked against the group.
+  (*Reads an item outside Seminar readings*) could say so, if the owner wants the group enforced after the fact. *Done in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*
+- **The `source:` field typed by hand** under a reading response's title is not checked against the group. *Done in
+  [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).*
 - **Several groups for a project** (a class's group and a writer's own library): one for now, as asked.

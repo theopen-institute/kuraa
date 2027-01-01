@@ -261,6 +261,11 @@ export interface FileChange {
    * history counts it against that file as it was in this commit, not as all new. @since kuraa.host 6.3
    */
   copiedFrom?: string;
+  /**
+   * Changed by a move alone: the file moved or renamed with its text as it was, or what the app changed in it as it moved
+   * this file or another (its title, the links to what moved). @since kuraa.host 6.15
+   */
+  moved?: true;
 }
 
 /** A file at a commit, for FeatureHistory.read: `before`, in the commit's first parent instead. */
@@ -751,6 +756,12 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
    * @since kuraa.host 6.12
    */
   stamp(path: string): Promise<string | null>;
+  /**
+   * When a file was made and last changed on this device's disk (ISO moments), for one the history says nothing of yet:
+   * a copy made here (a clone's, a sync's) is as old as its copying. Null where there is no such file (as `read`'s).
+   * @since kuraa.host 6.16
+   */
+  fileTimes(path: string): Promise<{ created: string; modified: string } | null>;
   /**
    * A file shown as it is (0198: a PDF) as text, where its format reads one (0213): its text as places in it are
    * counted (0202: what its view brings into view; a PDF's, its pages' text one after another), and where each of its

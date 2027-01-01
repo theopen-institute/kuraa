@@ -502,6 +502,10 @@ export const settingsStrings = {
     onlyEditor: 'The only editor in use. Turn another on first.',
     /** A component the server keeping your identity set always on or off (0699). */
     setByServer: (server: string) => `Set by ${server || 'your server'}`,
+    /** What a server has on for its people that their Kuraa does not have (1152). */
+    serverMissing: (server: string) => `Set by ${server || 'your server'}, not in this Kuraa`,
+    serverMissingAsk: 'Ask whoever runs the server where to get it.',
+    serverMissingAdd: 'Add…',
     /** A feature the workspace has on that this host lacks (0201). */
     featureMissing: 'On for this workspace, but this host doesn’t have it.',
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */
@@ -737,15 +741,17 @@ export const settingsStrings = {
     /** Adding from a git repository (0925): its address, the branch followed, the folder in it. */
     gitUrl: 'Address',
     gitUrlPlaceholder: 'https://github.com/you/component',
-    gitBranch: 'Branch',
+    gitBranch: 'Branch or version',
     gitBranchPlaceholder: 'main, else master',
     gitFolder: 'Folder in it',
     gitFolderPlaceholder: 'its top',
-    gitAbout: 'The branch must hold the built component, as Kuraa builds nothing. A private repository is fetched with the token saved for its site, in Personal backup.',
+    gitAbout: 'A branch is followed; a version (a tag) is kept. It must hold the built component, as Kuraa builds nothing. A private repository is fetched with the token saved for its site, in Personal backup.',
     gitAdd: 'Add',
     cancel: 'Cancel',
     /** Where it came from (0925 §7). */
-    fromGit: (url: string, branch: string, commit: string) => `From ${url.replace(/^https?:\/\//, '').replace(/\.git$/, '')}, branch ${branch}, at ${commit.slice(0, 7)}`,
+    fromGit: (url: string, branch: string, commit: string, version?: string) => `From ${url.replace(/^https?:\/\//, '').replace(/\.git$/, '')}, ${version ? `version ${version}` : `branch ${branch}`}, at ${commit.slice(0, 7)}`,
+    keepAt: 'Version',
+    newest: (branch: string) => `Newest on ${branch}`,
     fromZip: (name: string) => `From a zip file, ${name}`,
     fromFolder: 'From a folder',
     /** How it stands against its repository (0925 §5). */

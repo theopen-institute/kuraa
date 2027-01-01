@@ -1,7 +1,7 @@
 // A set's documents' histories (0166), for its innate columns: when each was
 // made and last changed, and who was credited with each, from the workspace's
 // history (WorkspaceContext.history, 0125) and what is open in rooms here and not
-// committed yet. Host side; asked only for a set that shows such a column.
+// committed yet; for a document in no commit, its file's own times (1155). Host side; asked only for a set that shows such a column.
 import type { CommitPerson, EditedDocument, WorkspaceContext, FileChange, HistoryCommit, Serial } from '@kuraa-writer/host-kit';
 import type { FileHistory, Stamp } from './values.js';
 
@@ -14,8 +14,8 @@ const utc = (date: string): string => (Number.isNaN(Date.parse(date)) ? date : n
 
 /**
  * Each document's first and last change, from the commits newest first and what each changed. A document is
- * followed back through its renames (a move counts as a change) to the commit that added it; one whose adding is not
- * in the history has, as made, the oldest change found. With `people`, also everyone credited with any change of it
+ * followed back through its renames to the commit that added it; one whose adding is not in the history has, as made,
+ * the oldest change found. A move is no change (1154): of itself, or of another whose links in it follow. With `people`, also everyone credited with any change of it
  * (Search's `by:`, 0203), newest first.
  */
 export function historiesFrom(paths: readonly string[], log: readonly HistoryCommit[], changes: (id: string) => readonly FileChange[], o: { people?: boolean } = {}): Map<string, FileHistory> {
@@ -31,15 +31,17 @@ export function historiesFrom(paths: readonly string[], log: readonly HistoryCom
       if (now === undefined) continue;
       stamp ??= { date: utc(c.date), by: names(credited(c)) };
       const h = out.get(now)!;
-      h.modified ??= stamp;
       h.created = stamp;
-      if (h.people) for (const n of stamp.by) if (!h.people.includes(n)) h.people.push(n);
+      if (!f.moved) h.modified ??= stamp;
+      if (h.people && !f.moved) for (const n of stamp.by) if (!h.people.includes(n)) h.people.push(n);
       followed.delete(f.to!);
       // Changed or moved: followed to where it was before; added: made here, no further back.
       if (f.from !== null) moves.push([f.from, now]);
     }
     for (const [from, now] of moves) followed.set(from, now);
   }
+  // Only ever moved, as far as the history goes: last changed when it was made.
+  for (const h of out.values()) h.modified ??= h.created;
   return out;
 }
 
@@ -51,7 +53,8 @@ export function withEdited(histories: Map<string, FileHistory>, edited: readonly
     const stamp = { date: now.toISOString(), by: names(e.people) };
     h.modified = stamp;
     if (h.people) h.people = [...new Set([...stamp.by, ...h.people])];
-    if (e.before === null && !h.created) h.created = stamp;
+    // One in no commit, whose file says when it was made but not by whom: by those writing it.
+    if (e.before === null) h.created = h.created ? { ...h.created, by: h.created.by.length ? h.created.by : stamp.by } : stamp;
   }
   return histories;
 }
@@ -72,7 +75,14 @@ export class Histories {
 
   async of(paths: readonly string[]): Promise<Map<string, FileHistory>> {
     const log = await this.known();
-    return withEdited(historiesFrom(paths, log, (id) => this.changed.get(id) ?? []), await this.ctx.edited());
+    const histories = historiesFrom(paths, log, (id) => this.changed.get(id) ?? []);
+    await Promise.all([...histories].filter(([, h]) => !h.created).map(async ([path, h]) => {
+      const times = await this.ctx.fileTimes(path);
+      if (!times) return;
+      h.created = { date: times.created, by: [] };
+      h.modified = { date: times.modified, by: [] };
+    }));
+    return withEdited(histories, await this.ctx.edited());
   }
 
   /** What every commit changed read now, for a set to be shown soon. */

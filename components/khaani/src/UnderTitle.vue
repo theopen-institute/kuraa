@@ -3,12 +3,15 @@
 // and for an observation (0604) the field memos written from it, each opened at a click, and ＋ Field memo, a new one
 // begun as a copy of it (its second draft: its body, under a header of the field memo's own, `from` linking back to it),
 // opened to be rewritten. For a document of the project with no kind yet, the kinds to choose from (1147), as the dashboard
-// lists them, where the person may change it; once of one, Shapes says it, and changes it (0594).
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+// lists them, where the person may change it; once of one, Shapes says it, and changes it (0594). For a reading response,
+// that what it says it reads is not in the project's library (1152, 0600), where it is not: typed by hand, it may be anything.
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import type { TitleDocument } from '@kuraa-writer/editor/contract';
+import { REFERENCE_SERVICE } from '@kuraa-writer/library/contract';
 import FavoriteStar from './FavoriteStar.vue';
-import { isKind, KIND, KIND_FIELD, KINDS, titleFrom, type Kind } from './method.js';
+import { outsideLibrary } from './libraries.js';
+import { isKind, KIND, KIND_FIELD, KINDS, titleFrom, type Kind, type ProjectLibrary } from './method.js';
 import { FAVORITE, NEW_DOCUMENT, SET_KIND, WRITTEN_FROM } from './routes.js';
 import { S } from './strings.js';
 
@@ -20,18 +23,22 @@ const stemOf = (p: string) => p.slice(p.lastIndexOf('/') + 1).replace(/\.[^.]+$/
 /** Its kind, as its header says now. */
 const kind = ref<unknown>(null);
 const title = ref('');
+/** What a reading response says it reads. */
+const reads = ref('');
 const readOnly = ref(false);
 function read() {
   readOnly.value = doc.readOnly();
   const h = doc.header();
   kind.value = h?.get(KIND_FIELD) ?? null;
+  const s = h?.get('source');
+  reads.value = kind.value === 'reading-response' && typeof s === 'string' ? s.trim() : '';
   const t = h?.get('title');
   title.value = typeof t === 'string' && t.trim() ? t.trim() : stemOf(doc.path());
 }
 const isObservation = computed(() => kind.value === 'observation');
 
 /** Its project, whether it is a favorite of it, and what has been written from it there (the host's). */
-const found = shallowRef<{ folder: string | null; favorite?: boolean | undefined; unkinded?: boolean | undefined; written: { path: string; title: string; kind: string }[] } | null>(null);
+const found = shallowRef<{ folder: string | null; favorite?: boolean | undefined; unkinded?: boolean | undefined; library?: ProjectLibrary | null | undefined; written: { path: string; title: string; kind: string }[] } | null>(null);
 const memos = computed(() => (found.value?.written ?? []).filter((w) => w.kind === 'field-memo'));
 let asked = 0;
 async function load() {
@@ -43,6 +50,18 @@ async function load() {
     // The host busy, or Khaani's host half not there: the line says nothing until it can.
   }
 }
+
+/** The project's library, where what is read is not in it; said only where this writer's key reaches it, so that it can be known. */
+const outside = ref<string | null>(null);
+const refs = ctx.service(REFERENCE_SERVICE);
+let checking = 0;
+async function check() {
+  const n = ++checking;
+  const library = found.value?.library;
+  const is = !!refs && !!library && !!reads.value && await outsideLibrary(refs, library, reads.value).catch(() => false);
+  if (n === checking) outside.value = is ? library.name : null;
+}
+watch([reads, () => found.value?.library], () => void check());
 
 /** Made a favorite, or no longer one: shown so at once, put back where it could not be. */
 async function setFavorite(path: string, favorite: boolean) {
@@ -106,6 +125,7 @@ onBeforeUnmount(() => {
 <template>
   <div v-if="isKind(kind) && found?.folder != null" class="khaani-memos" :data-kind="kind" data-testid="khaani-under-title">
     <FavoriteStar :p="{ setFavorite }" :d="{ path: doc.path(), favorite: !!found.favorite }" />
+    <span v-if="outside" class="khaani-warn" data-testid="khaani-source-outside">{{ S.sourceOutside(outside) }}</span>
     <template v-if="isObservation">
       <span>{{ S.fieldMemosOf }}</span>
       <template v-for="(m, i) in memos" :key="m.path">

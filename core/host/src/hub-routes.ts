@@ -27,7 +27,7 @@ import { tradeOnce, type OnceCodes } from './once-codes.js';
 import { serveComponentFile } from './component-packages.js';
 import { COMPONENT_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
 import { identityAct, kuraaVersion, type PersonKeys } from './peers/index.js';
-import type { ServerSettingsChange } from './serverAdmin.js';
+import { COMPONENT_SET, type ServerSettingsChange } from './serverAdmin.js';
 import { CONSOLE_MOST, ReportNotSent, WHAT_MOST } from './reports.js';
 import type { HubReports } from './hub-reports.js';
 import type { YouKeeper } from './youStore.js';
@@ -132,7 +132,7 @@ export interface HubParts {
   /** The forks of the workspaces here (hub-forks.ts): those one knows of. */
   readonly forks: Pick<HubForks, 'of'>;
   /** Joining and copying (hub-joins.ts): a workspace joined by a link, or copied from a repository, and how a join goes. */
-  readonly joining: Pick<HubJoins, 'join' | 'fromRepository' | 'joinStatus'>;
+  readonly joining: Pick<HubJoins, 'join' | 'fromRepository' | 'joinStatus' | 'saidLater'>;
   /** Your servers and what is given to them (hub-servers.ts); a server device's, as its page may know them. */
   readonly giving: Pick<HubServers, 'yourServers' | 'deviceServers' | 'giveToServer' | 'workspacesForServer' | 'giveWorkspace' | 'ungiveWorkspace'>;
   /** Your workspaces as this device holds and offers them (hub-yours.ts): listed, asked for by a server device, one copied here. */
@@ -209,6 +209,9 @@ function refused(res: ServerResponse, status: number, error: string): typeof SEN
   send(res, status, { error });
   return SENT;
 }
+
+/** Whether whoever asked is no longer there for the answer: their connection closed before it. */
+const gone = (res: ServerResponse) => () => res.destroyed && !res.writableFinished;
 
 /** A route's gates for a request, in the order they are checked. */
 export function gatesOf(r: Pick<HubRoute, 'gate'>, url: URL): Gate[] {
@@ -515,10 +518,10 @@ const ownerRoutes: HubRoute[] = [
     }
   }),
   // A workspace from a git repository by its address (0788): one of your backups, that workspace; else a copy of it.
-  served(HUB_WORKSPACES.fromRepository, ['owner', 'add'], async ({ parts, own, body: read }) => {
-    const b = await read(body({ url: z.string().max(2000), progress: z.string().regex(JOIN_ID).optional().catch(undefined) }));
-    const { added, yours } = await parts.joining.fromRepository(b.url, b.progress);
-    return withStatus(201, { workspace: own.shown(added), ...(yours ? { yours: true as const } : {}) });
+  served(HUB_WORKSPACES.fromRepository, ['owner', 'add'], async ({ parts, own, res, body: read }) => {
+    const b = await read(body({ url: z.string().max(2000), progress: z.string().regex(JOIN_ID).optional().catch(undefined), backup: z.literal(true).optional().catch(undefined) }));
+    const { added, yours, unbacked } = await parts.joining.saidLater(gone(res), parts.joining.fromRepository(b.url, b.progress, !!b.backup));
+    return withStatus(201, { workspace: own.shown(added), ...(yours ? { yours: true as const } : {}), ...(unbacked ? { unbacked } : {}) });
   }),
   served(HUB_WORKSPACES.folders, 'owner', async ({ parts, q }) => parts.places.folders(q.get('path'), q.get('hidden') === '1')),
   served(HUB_SETTINGS.get, 'owner', async ({ parts }) => parts.preferences.settingsView()),
@@ -531,7 +534,7 @@ const ownerRoutes: HubRoute[] = [
   served(HUB_SETTINGS.addComponent, 'owner', { body: { max: MAX_BODY } }, async ({ parts, body: read }) => parts.components.addComponent(await read(anyObject))),
   served(HUB_SETTINGS.checkComponents, 'owner', async ({ parts, body: read }) => parts.components.checkUpdates((await read(body({ force: z.boolean().catch(false) }))).force)),
   // Its id as the page encoded it, decoded by serve (1000 R2); escapes that are not UTF-8 (%E0) refused there (400).
-  served(HUB_SETTINGS.updateComponent, 'owner', async ({ parts, params }) => parts.components.updateComponent(params.id)),
+  served(HUB_SETTINGS.updateComponent, 'owner', async ({ parts, params, body: read }) => parts.components.updateComponent(params.id, (await read(body({ version: z.string().min(1).max(300).nullable().optional() }))).version)),
   served(HUB_SETTINGS.removeComponent, 'owner', async ({ parts, params }) => parts.components.removeComponent(params.id)),
 ];
 
@@ -613,8 +616,8 @@ const yoursRoutes: HubRoute[] = [
     return now ?? refused(res, 404, NOT_KEPT);
   }),
   // One of them copied here (0376); on a server device, by what your other devices answer (0467).
-  served(HUB_YOURS.open, ['yours', 'add'], async ({ parts, own, params }) => {
-    const { added, backup, waiting } = await parts.yourWorkspaces.openYours(params.id);
+  served(HUB_YOURS.open, ['yours', 'add'], async ({ parts, own, res, params }) => {
+    const { added, backup, waiting } = await parts.joining.saidLater(gone(res), parts.yourWorkspaces.openYours(params.id));
     return withStatus(201, { workspace: own.shown(added), ...(backup ? { backup } : {}), ...(waiting ? { waiting } : {}) });
   }),
 ];
@@ -762,7 +765,7 @@ const serverRoutes: HubRoute[] = [
     const servers = serversOr404(c);
     if (!servers) return SENT;
     const b = await c.body(body({
-      components: z.record(z.string().max(100), z.object({ on: z.boolean(), fixed: z.boolean() })).refine((v) => Object.keys(v).length <= 500, { error: 'At most 500 components' }),
+      components: z.record(z.string().max(100), COMPONENT_SET).refine((v) => Object.keys(v).length <= 500, { error: 'At most 500 components' }),
       limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
       reports: z.boolean().optional(),
     }));
@@ -796,7 +799,7 @@ const workspaceRoutes: HubRoute[] = [
     await own.readOwnIds();
     return hub.listing();
   }),
-  served(HUB_WORKSPACES.add, 'add', async ({ hub, parts, own, body: read }) => {
+  served(HUB_WORKSPACES.add, 'add', async ({ hub, parts, own, res, body: read }) => {
     const b = await read(z.discriminatedUnion('kind', [
       // With the servers of yours to hand it to as it is made (0442), by key; and the repositories to make for its
       // backups (0466), by their offers' keys.
@@ -812,7 +815,7 @@ const workspaceRoutes: HubRoute[] = [
       const { servers, backups, ...made } = await hub.create(String(b.name ?? ''), hub.owner ? (b.servers ?? []) : [], hub.owner ? (b.backups ?? []) : [], b.progress, b.sealed ? { sealed: true } : {});
       return withStatus(201, { workspace: own.shown(made), ...(servers ? { servers } : {}), ...(backups ? { backups } : {}) });
     }
-    return withStatus(201, { workspace: own.shown(await parts.joining.join(b.invitation, b.progress, b.goOn === true, b.replaces, b.beside === true)) });
+    return withStatus(201, { workspace: own.shown(await parts.joining.saidLater(gone(res), parts.joining.join(b.invitation, b.progress, b.goOn === true, b.replaces, b.beside === true))) });
   }),
   served(HUB_WORKSPACES.join, 'token', joinStatus),
   // A file or folder moved to another of the hub's workspaces (0393); several chosen together (`paths`), each checked

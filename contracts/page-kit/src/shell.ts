@@ -348,6 +348,12 @@ export interface FolderTabFrame {
    * worked in last, or its first, for when the focus is in none; whether it could be. @since shell.tabs 2.4
    */
   editorCommands(run: (feature: string, id: string) => boolean): void;
+  /**
+   * Said by a view that has editors in it: the document worked in, as its editor gives it (`editor.embed`'s
+   * `EmbeddedEditor.document`); null for none. What is about the open document (its ⋯ menu, the word count, the panels)
+   * is about that one while the view is shown. Absent in a core from before it. @since shell.tabs 2.7
+   */
+  worksIn?(document: OpenDocument | null): void;
   readonly navigation: TabNavigation;
 }
 

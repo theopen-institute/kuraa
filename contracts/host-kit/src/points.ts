@@ -29,7 +29,9 @@ export const POINTS = Object.freeze({
   // 6.12: whether a file has changed, without reading it (`stamp`, 1137).
   // 6.13: a document's text put in another's place, its own files with it (`broughtText`, 1143).
   // 6.14: several files renamed or moved in one commit (`renameAll`, 1149).
-  'kuraa.host': '6.14', // service point
+  // 6.15: whether a file was changed by a move alone (`FileChange.moved`, 1154).
+  // 6.16: when a file was made and last changed on this device's disk (`fileTimes`, 1155).
+  'kuraa.host': '6.16', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
   // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,
@@ -59,7 +61,7 @@ export const POINTS = Object.freeze({
   // the workspace as a PDF's origin names it (0427 §5), and a document type by its id (0426 H6; apart from the page's
   // `kuraa.formats` since 0434 §5).
   'kuraa.linked-documents': '1.0', // service point
-  'kuraa.workspace-index': '1.0', // service point
+  'kuraa.workspace-index': '1.1', // service point
   'kuraa.runs': '1.0', // service point
   'kuraa.rendered': '1.0', // service point
   'kuraa.document-types': '1.0', // service point

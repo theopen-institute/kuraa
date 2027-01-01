@@ -1132,6 +1132,22 @@ importers:
         specifier: workspace:*
         version: link:../../core/kernel
 
+  components/format-webpage:
+    dependencies:
+      '@kuraa-writer/editor':
+        specifier: workspace:*
+        version: link:../../core/editor
+      '@kuraa-writer/format-kit':
+        specifier: workspace:*
+        version: link:../../contracts/format-kit
+    devDependencies:
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../../core/kernel
+      linkedom:
+        specifier: ^0.18.15
+        version: 0.18.15
+
   components/graph:
     dependencies:
       '@kuraa-writer/coding':
@@ -1864,6 +1880,10 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../../dev/tools/component-fakes
 
   components/shapes:
     dependencies:
@@ -2994,6 +3014,9 @@ importers:
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../../contracts/host-kit
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@kuraa-writer/language-en':
         specifier: workspace:*
         version: link:../../components/language-en

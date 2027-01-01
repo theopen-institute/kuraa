@@ -6,7 +6,7 @@ changes: [0514, 0577]
 # 0949 · A recovery key not saved waits for you, in the window
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md).
+> Changed by [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) and [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 > Builds [0577](0577-the-recovery-key-in-the-key-store.md)'s item left for later (a reminder outside Settings › You and
@@ -39,6 +39,6 @@ only when you go there. Someone who never opens Settings is never told again.
 ## Later
 
 - A phone, where the window draws no such sign at its width (nor an update's): what waits for you there, in a place of
-  its own, for both.
+  its own, for both. *Settled by [1113](1113-notifications-kept-by-the-core-said-by-a-component.md): the notifications’ list.*
 - A system notification after some days for someone who does not open Kuraa's window often (0577's other suggestion),
-  should the sign prove not to be enough.
+  should the sign prove not to be enough. *Decided against in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md): the notifications’ list has it.*

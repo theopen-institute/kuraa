@@ -137,11 +137,12 @@ export class HubApi extends HostApi {
 
   /**
    * A workspace from a git repository by its address (0788): one of your workspaces where it is one of its backups
-   * (`yours`), else a copy of it. `progress`: an id joinStatus is asked by while it copies.
+   * (`yours`), else a copy of it. `progress`: an id joinStatus is asked by while it copies;
+   * `backup`: backed up there from then on (1153), or why not.
    */
-  async fromRepository(url: string, progress?: string): Promise<HubWorkspace & { yours?: boolean }> {
-    const r = await this.call(HUB_WORKSPACES.fromRepository, { body: { url, ...(progress ? { progress } : {}) } });
-    return r.yours ? { ...r.workspace, yours: true } : r.workspace;
+  async fromRepository(url: string, progress?: string, backup = false): Promise<HubWorkspace & { yours?: boolean; unbacked?: string }> {
+    const r = await this.call(HUB_WORKSPACES.fromRepository, { body: { url, ...(progress ? { progress } : {}), ...(backup ? { backup } : {}) } });
+    return { ...r.workspace, ...(r.yours ? { yours: true } : {}), ...(r.unbacked ? { unbacked: r.unbacked } : {}) };
   }
 
   /** Take a workspace off the list: its folder stays, or (`putAway`, 0545) goes to the Trash, else is kept thirty days. Where it went. */

@@ -523,8 +523,11 @@ export interface HubList {
    * and what the join waits for. Not workspaces yet: said where a join under way shows, until each is joined or given up.
    */
   joining?: { from?: string; waits: string }[];
-  /** Joins gone on with that were given up, for a reason that will not change: said once, with why. */
-  gaveUp?: { id: string; from?: string; why: string }[];
+  /**
+   * Joins gone on with that were given up, for a reason that will not change, and workspaces that could not be added
+   * after the connection of whoever asked was cut (`added`, 1153): said once, with why.
+   */
+  gaveUp?: { id: string; from?: string; why: string; added?: true }[];
 }
 
 /** What GET /hub/api/folders answers: the folders in one, to choose one from. */

@@ -5,6 +5,10 @@ changes: [0744, 0846]
 ---
 # 0962 · Health says a device not in step: no history in common
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-20), from 0846's open item (*Health says it*); built 2026-12-20.**
 
 ## What it was
@@ -53,4 +57,4 @@ history, which its own line says while it waits (0846, 2; [0961](0961-a-copy-tha
 
 - **Kept across a restart.** The fact is known from what a device sent since Kuraa started. A device that stays away
   after this one restarts is not said until it connects again; what it last sent is still among the fetched refs, and
-  could be read from there.
+  could be read from there. *Done in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*

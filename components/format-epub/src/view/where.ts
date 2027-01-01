@@ -60,6 +60,13 @@ export type BookFont = keyof typeof FONTS;
 export const WIDTHS = { narrow: 520, medium: 680, wide: 900 } as const;
 export type LineWidth = keyof typeof WIDTHS;
 
+/**
+ * The colours a book is read in (1153): the app's, or sepia, a warm page with brown text, whether the app is light or dark.
+ * The page and its text, as CSS; null, the app's.
+ */
+export const COLOURS = { app: null, sepia: { page: '#f4ecd8', text: '#433422' } } as const;
+export type BookColours = keyof typeof COLOURS;
+
 const among = <T extends object>(of: T, given: unknown, or: keyof T): keyof T => (typeof given === 'string' && Object.hasOwn(of, given) ? (given as keyof T) : or);
 
 /** Where the view was left, kept with its tab (`FormatViewContext.keep`, 0214): the place in the book and how it was read. */
@@ -70,6 +77,7 @@ export interface EpubPlace {
   size: number;
   font: BookFont;
   width: LineWidth;
+  colours: BookColours;
 }
 
 /** A place given back (`FormatViewContext.place`): this view's own shape, or the first time nothing; anything else passed over. */
@@ -81,6 +89,7 @@ export function placeOf(given: unknown): EpubPlace {
     size: typeof p.size === 'number' && (SIZES as readonly number[]).includes(p.size) ? p.size : DEFAULT_SIZE,
     font: among(FONTS, p.font, 'book'),
     width: among(WIDTHS, p.width, 'medium'),
+    colours: among(COLOURS, p.colours, 'app'),
   };
 }
 

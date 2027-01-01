@@ -1,5 +1,5 @@
 // What a search can be narrowed by of a document's links (Search's point, 0218; 0990): `links-to`, the files it links
-// to, and `linked-from`, the documents that link to it, each by its path. Read from the workspace's index (0196, step
+// to, `linked-from`, the documents that link to it, and `shows`, the pictures and files it shows (1153), each by its path. Read from the workspace's index (0196, step
 // 14), which reads each document once as it changes: nothing parsed here, nothing kept.
 import { WORKSPACE_INDEX_SERVICE, type IndexedDocument, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { isImportPath } from '@kuraa-writer/feature-kit/workspace';
@@ -7,8 +7,8 @@ import type { PropertySource, PropertyValues } from '@kuraa-writer/search/contra
 
 /**
  * Each asked file's links, by path: the files a document links to (a document by the id it carries, as a link goes: the
- * workspace's own before an import, else the first by path; a file by its path), and the documents that link to it.
- * Each sorted, a file's link to itself left out; the web, and an id no document carries, are no file. A file with none
+ * workspace's own before an import, else the first by path; a file by its path), the documents that link to it, and the
+ * files a document shows. Each sorted, a file's link to itself left out; the web, and an id no document carries, are no file. A file with none
  * has no value.
  */
 export function linkValues(docs: readonly IndexedDocument[], paths: readonly string[], keys: readonly string[]): PropertyValues {
@@ -30,15 +30,18 @@ export function linkValues(docs: readonly IndexedDocument[], paths: readonly str
       from.get(target)!.add(d.path);
     }
   }
+  const shown = new Map(docs.map((d) => [d.path, new Set(d.shows)]));
   const sorted = (s: Set<string> | undefined) => [...(s ?? [])].sort();
   const out: PropertyValues = {};
   for (const p of paths) {
     const v: PropertyValues[string] = {};
     const t = keys.includes('links-to') ? sorted(to.get(p)) : [];
     const f = keys.includes('linked-from') ? sorted(from.get(p)) : [];
+    const s = keys.includes('shows') ? sorted(shown.get(p)) : [];
+    if (s.length) v.shows = s;
     if (t.length) v['links-to'] = t;
     if (f.length) v['linked-from'] = f;
-    if (t.length || f.length) out[p] = v;
+    if (t.length || f.length || s.length) out[p] = v;
   }
   return out;
 }
@@ -49,6 +52,7 @@ export function linkProperties(ctx: WorkspaceContext): PropertySource {
     properties: [
       { key: 'links-to', kind: 'tags', about: 'a file it links to' },
       { key: 'linked-from', kind: 'tags', about: 'a document that links to it' },
+      { key: 'shows', kind: 'tags', about: 'a picture or file it shows' },
     ],
     async values(paths, keys) {
       const index = ctx.service(WORKSPACE_INDEX_SERVICE);

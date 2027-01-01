@@ -1,10 +1,11 @@
 // The workspace's history as features read it (history.ts, WorkspaceContext.history): its log bounded (1000 K10).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gitHistory } from '../src/history.js';
+import { movedTrailer } from '../src/merging.js';
 import { ProgramRepository } from './programRepository.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -48,5 +49,35 @@ describe('the history’s log, as a feature reads it (1000 K10)', () => {
     expect((await gitHistory(r, 3).log({ since: '2026-01-04T00:00:00Z' })).map((c) => c.id)).toEqual(ids.slice(0, 2));
     await expect(gitHistory(r).log({ max: -1 })).rejects.toThrow(/max: a whole number/);
     await expect(gitHistory(r).log({ max: 1.5 })).rejects.toThrow(/max: a whole number/);
+  });
+});
+
+describe('what each commit changed, as a feature reads it', () => {
+  it('says of a file that only a move changed it: moved as it was, or by the app, with what follows a move (1153)', async () => {
+    const { repo: r, ids } = repo(1);
+    const dir = dirs.at(-1)!;
+    const commit = (...messages: string[]) => {
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', ...messages.flatMap((m) => ['-m', m]));
+      return git(dir, 'rev-parse', 'HEAD');
+    };
+    const text = (of: string) => `# ${of}\n\n${'The tide was out, and we counted crabs.\n'.repeat(20)}`;
+    writeFileSync(join(dir, 'a.md'), text('A'));
+    writeFileSync(join(dir, 'links.md'), 'See [A](a.md).\n');
+    const made = commit('Two more');
+    renameSync(join(dir, 'a.md'), join(dir, 'b.md'));
+    const byHand = commit('In a terminal');
+    renameSync(join(dir, 'b.md'), join(dir, 'c.md'));
+    writeFileSync(join(dir, 'c.md'), text('C'));
+    writeFileSync(join(dir, 'links.md'), 'See [C](c.md).\n');
+    const byApp = commit('Rename b.md to c.md', movedTrailer('b.md', 'c.md'));
+    renameSync(join(dir, 'c.md'), join(dir, 'd.md'));
+    writeFileSync(join(dir, 'd.md'), text('D'));
+    const both = commit('Renamed and changed in a terminal');
+    const changes = await gitHistory(r).changes([ids[0]!, made, byHand, byApp, both]);
+    expect(changes[made]!.some((c) => c.moved)).toBe(false);
+    expect(changes[byHand]).toEqual([{ from: 'a.md', to: 'b.md', moved: true }]);
+    expect(changes[byApp]!.sort((a, b) => a.to!.localeCompare(b.to!))).toEqual([{ from: 'b.md', to: 'c.md', moved: true }, { from: 'links.md', to: 'links.md', moved: true }]);
+    expect(changes[both]).toEqual([{ from: 'c.md', to: 'd.md' }]);
   });
 });

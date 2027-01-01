@@ -185,7 +185,7 @@ test('someone with only a browser makes an account from the sign-in page (0913)'
   const server = await startServer({
     data, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never,
     web: {
-      domain: 'localhost', behindProxy: true, port: await freePort(), staticDir: STATIC, name: 'Field server', serverDeviceTimings: TIMINGS,
+      domain: 'localhost', behindProxy: true, port: await freePort(), staticDir: STATIC, name: 'Field server', source: 'https://example.org/our-kuraa', serverDeviceTimings: TIMINGS,
       accounts: { mailer: async (m) => void mails.push(m), keyFile: join(data, '..', `${basename(data)}-accounts.key`) },
     },
   });
@@ -195,8 +195,8 @@ test('someone with only a browser makes an account from the sign-in page (0913)'
     const web = await context.newPage();
     await withPasskeys(context, web);
     await web.goto(`${origin}/auth/`);
-    // Beneath the page, where Kuraa's source is (0964).
-    await expect(web.getByTestId('kuraa-source')).toHaveAttribute('href', 'https://github.com/theopen-institute/kuraa');
+    // Beneath the page, where Kuraa's source is (0964): a changed Kuraa's own, as this server says (1153).
+    await expect(web.getByTestId('kuraa-source')).toHaveAttribute('href', 'https://example.org/our-kuraa');
     await expect(web.getByTestId('kuraa-source')).toBeVisible();
     // First time here, with no app and no invitation: an account, by an address proved and a passkey made.
     await web.getByTestId('auth-new-account').click();

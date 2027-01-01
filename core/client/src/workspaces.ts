@@ -75,13 +75,13 @@ export function useWorkspaces(options: {
   const joining = ref<{ from?: string; waits: string }[]>([]);
   /** A join given up is said once: which have been, kept with the page's. */
   const SAID_KEY = 'kuraa:joins-given-up-said';
-  function sayGivenUp(gaveUp: { id: string; from?: string; why: string }[]) {
+  function sayGivenUp(gaveUp: { id: string; from?: string; why: string; added?: true }[]) {
     if (!gaveUp.length) return;
     const store = browserStorage().local;
     const said = new Set((store.get(SAID_KEY) ?? '').split(' ').filter(Boolean));
     const fresh = gaveUp.filter((g) => !said.has(g.id));
     if (!fresh.length) return;
-    for (const g of fresh) options.say?.(S.workspaceSwitcher.gaveUpJoining(g.from, g.why));
+    for (const g of fresh) options.say?.(g.added ? S.workspaceSwitcher.notAdded(g.why) : S.workspaceSwitcher.gaveUpJoining(g.from, g.why));
     store.set(SAID_KEY, [...said, ...fresh.map((g) => g.id)].slice(-20).join(' '));
   }
   let againTimer: ReturnType<typeof setTimeout> | undefined;

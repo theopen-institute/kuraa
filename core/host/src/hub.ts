@@ -1300,6 +1300,8 @@ export class Hub implements HubServed, HubParts {
         ...(this.profile.headless ? {} : { afterFirstScreen: (work: () => Promise<void>) => this.screen.after(work), pageStarted: () => this.screen.answered() }),
         // The list says what the workspace calls itself (0061), and keeps it for when it is not open.
         onName: (name) => this.named(e, name),
+        // Files read by another type than they were (0888, 1153): taken as it opens, so opened again.
+        onReads: () => void this.places.reopen(e.id).catch((err: Error) => this.log(`[${e.id}] it could not be opened again, for its files to be read as it now says: ${err.message}`)),
         // People may invite others to a hub's workspaces from the app (every member has the same say, 0038);
         // the first invitation turns syncing on, for good (the workspace is shared from then on).
         invites: { peers: peerOptions },

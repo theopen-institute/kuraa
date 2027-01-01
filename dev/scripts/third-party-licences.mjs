@@ -1,7 +1,8 @@
 // What a copy of Kuraa is given out with (0965): LICENSES.txt, Kuraa's own licence and the licence of everything the
 // copy is built with, as one text. Each distribution's build writes it into the page's folder (web/LICENSES.txt: the
 // desktop app's stage.mjs, the server's build-server.mjs, the iPhone app's apps/ios/build.mjs), where the host serves
-// it with the page, so a browser that is given the page can read it too.
+// it with the page, so a browser that is given the page can read it too. Kuraa Notes' builds put it among the app's own
+// resources (apps/notes-mac/scripts/make-app.mjs, apps/notes-ios/build.mjs), and the app opens it from its menu (1153).
 //
 //   1. Kuraa's own: LICENSING.md (the AGPL, with its permission for app stores) and the AGPL's text (LICENSE).
 //   2. What the copy carries as others built it, which each build names (`carried`): Node, libgit2's build, pandoc,
@@ -20,7 +21,7 @@
 // It also says which licences are not known to go with Kuraa's (the AGPL, version 3 or later): TAKEN below, the
 // licences known to. A package under another is listed all the same, and said when the list is made.
 //
-//   node dev/scripts/third-party-licences.mjs [--for desktop|server|ios] [--target <rust triple>] [--out <file>]
+//   node dev/scripts/third-party-licences.mjs [--for desktop|server|ios|notes-mac|notes-ios] [--target <rust triple>] [--out <file>]
 //       the list as this checkout makes it, without what only a build carries (Node, libgit2's build…): how many
 //       packages and crates, their licences, and those not known to go with the AGPL; with --out, the text written
 //   … --check    fails if any is not known to go with the AGPL
@@ -29,7 +30,7 @@
 //
 // Needs the packages installed (pnpm install) and cargo (it fetches the crates of a platform it has not built for).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { argv, env, exit, platform, stdout } from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -122,13 +123,23 @@ function pnpmLicences(args) {
 /**
  * The packages from npm a copy may bundle: what Kuraa's packages depend on to run (not dev/'s tools and fixtures, nor
  * what only builds or tests); with `bare`, Bare's modules too, which the iPhone's host is packed with (core/host-bare
- * names them among what it is built with, the packer and linker with them).
+ * names them among what it is built with, the packer and linker with them); with `notes`, Kuraa Notes' host's alone.
  */
 export function npmPackages(o = {}) {
-  const own = ['core', 'contracts', 'components', 'apps'].flatMap((d) => ['--filter', `./${d}/**`]);
+  // Kuraa Notes': what its host is packed from and what those depend on, with Bare's modules.
+  const own = o.notes ? ['--filter', '@kuraa-writer/host-bare...'] : ['core', 'contracts', 'components', 'apps'].flatMap((d) => ['--filter', `./${d}/**`]);
   const all = [...pnpmLicences([...own, '--prod']), ...(o.bare ? pnpmLicences(['--filter', '@kuraa-writer/host-bare', '--dev']) : [])];
   const byId = new Map(all.map((p) => [`${p.name}@${p.version}`, p]));
   return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version, undefined, { numeric: true }));
+}
+
+/**
+ * A licence's standard text (SPDX's, in dev/scripts/licences/: those the packages that carry no licence file are
+ * under), for such a package; null for one not there.
+ */
+function standardText(id) {
+  const file = join(import.meta.dirname, 'licences', `${id}.txt`);
+  return existsSync(file) ? readFileSync(file, 'utf8').trim() : null;
 }
 
 /** What each distribution's own program is, in Rust: its crate, and what the list calls it. */
@@ -138,7 +149,9 @@ const PROGRAMS = {
   server: { src: 'core/signer', what: 'the signer (the program that holds a server’s keys)' },
 };
 /** The copies Kuraa is given out as. */
-const COPIES = { desktop: 'the desktop app', server: 'the server', ios: 'the iPhone app' };
+const COPIES = { desktop: 'the desktop app', server: 'the server', ios: 'the iPhone app', 'notes-mac': 'Kuraa Notes for the Mac', 'notes-ios': 'Kuraa Notes for iPhone' };
+/** The copies that are Kuraa Notes (0601): its host's packages alone, and no program of its own in Rust. */
+const NOTES = new Set(['notes-mac', 'notes-ios']);
 
 /** The crates from elsewhere (not Kuraa's own) a distribution's program links for a platform. */
 export function crates(distribution, triple) {
@@ -185,9 +198,9 @@ const notKnown = (packages, kind) =>
  */
 export function licencesText(o) {
   const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
-  const npm = npmPackages({ bare: o.for === 'ios' });
+  const npm = npmPackages({ bare: o.for === 'ios' || NOTES.has(o.for), notes: NOTES.has(o.for) });
   const linked = o.triple ? crates(o.for, o.triple) : [];
-  const carried = [...(o.carried ?? []), faces()];
+  const carried = [...(o.carried ?? []), ...(NOTES.has(o.for) ? [] : [faces()])];
   const given = new Map();
   const rule = '#'.repeat(78);
   const part = (title, note, parts) => `${rule}\n# ${title}\n${rule}\n\n${note ? `${note}\n\n` : ''}${parts.join('\n')}`;
@@ -198,8 +211,8 @@ export function licencesText(o) {
     'A licence text given once is named where it would come again, not given again. More is listed than is in this copy, never less: every package a part of Kuraa depends on to run, though a build leaves some out.',
     part('1. Kuraa’s own licence', undefined, [readFileSync(join(ROOT, 'LICENSING.md'), 'utf8').trim(), '', `${'-'.repeat(78)}\nLICENSE\n${'-'.repeat(78)}`, '', readFileSync(join(ROOT, 'LICENSE'), 'utf8').trimEnd(), '']),
     part('2. What this copy carries as others built it', undefined, carriedParts(carried, given)),
-    part('3. Packages from npm', 'What Kuraa’s host and page are bundled from.', licenceParts(npm, given)),
-    part('4. Rust crates', linked.length ? `What ${PROGRAMS[o.for].what} links, as built for ${o.triple}.` : 'None: this copy carries no program of Kuraa’s own in Rust.', licenceParts(linked, given)),
+    part('3. Packages from npm', NOTES.has(o.for) ? 'What its host is bundled from.' : 'What Kuraa’s host and page are bundled from.', licenceParts(npm, given, standardText)),
+    part('4. Rust crates', linked.length ? `What ${PROGRAMS[o.for].what} links, as built for ${o.triple}.` : 'None: this copy carries no program of Kuraa’s own in Rust.', licenceParts(linked, given, standardText)),
   ].join('\n\n');
   const licences = {};
   for (const p of [...npm, ...linked]) licences[p.license ?? 'not said'] = (licences[p.license ?? 'not said'] ?? 0) + 1;
@@ -234,10 +247,10 @@ if (asked && argv.includes('--check-npm')) {
   const distribution = flag('--for') ?? 'desktop';
   if (!(distribution in COPIES)) throw new Error(`--for ${distribution}: not one of ${Object.keys(COPIES).join(', ')}`);
   const host = () => /^host: (\S+)$/m.exec(execFileSync('rustc', ['-vV'], { encoding: 'utf8' }))?.[1];
-  const triple = flag('--target') ?? (distribution === 'ios' ? 'aarch64-apple-ios' : host());
+  const triple = NOTES.has(distribution) ? undefined : flag('--target') ?? (distribution === 'ios' ? 'aarch64-apple-ios' : host());
   const out = flag('--out');
   const made = out ? writeLicences(resolve(out), { for: distribution, triple }) : licencesText({ for: distribution, triple });
-  stdout.write(`${COPIES[distribution]} (${triple}): ${made.npm} packages from npm, ${made.crates} Rust crates; ${Math.round(made.text.length / 1024)} KB${out ? `, written to ${out}` : ''}\n`);
+  stdout.write(`${COPIES[distribution]}${triple ? ` (${triple})` : ''}: ${made.npm} packages from npm, ${made.crates} Rust crates; ${Math.round(made.text.length / 1024)} KB${out ? `, written to ${out}` : ''}\n`);
   for (const [licence, n] of Object.entries(made.licences).sort((a, b) => b[1] - a[1])) stdout.write(`  ${String(n).padStart(4)}  ${licence}\n`);
   if (made.notKnown.length) stdout.write(`Not known to go with the AGPL (${made.notKnown.length}):\n${made.notKnown.map((l) => `  ${l}\n`).join('')}`);
   else stdout.write('Every licence is known to go with the AGPL.\n');

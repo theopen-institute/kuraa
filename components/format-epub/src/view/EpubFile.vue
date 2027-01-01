@@ -3,7 +3,7 @@
 // (in two columns where the pane is wide) or as one scrolled column, in the app's colour, in a size of type chosen.
 // Above it: its title, its contents to go to a heading, ‹ › a page (the arrow keys, Page Up and Down; a swipe on a
 // touch screen; heard anywhere in it, the book given the keys back after each of its controls), how far through it
-// is, the type smaller or larger, its font (the book's, or one with serifs or without) and how long its lines are (1152), and one button saying Pages or Scroll, clicked for the other. Where it was left, and how it was read, kept with its tab. Its fetch stopped if it is closed first; a
+// is, the type smaller or larger, its font (the book's, or one with serifs or without) and how long its lines are (1152), its colours (the app's, or sepia: 1153), and one button saying Pages or Scroll, clicked for the other. Where it was left, and how it was read, kept with its tab. Its fetch stopped if it is closed first; a
 // failure said, with Try again; a book that is locked (DRM) or cannot be read said so. Nothing in it runs
 // (./book.ts); a link to the web opens in the browser.
 //
@@ -20,7 +20,7 @@ import { type Book, openBook, titleOf, Unreadable } from './book.js';
 import { BookPlaces } from './bookPlaces.js';
 import { folded, foundIn } from './find.js';
 import { type BookText, bookText } from '../places.js';
-import { bookStyles, type ContentsLine, contentsLines, type Flow, MAX_SIZE, MIN_SIZE, percentText, placeOf, stepSize, WIDTHS } from './where.js';
+import { bookStyles, COLOURS, type ContentsLine, contentsLines, type Flow, MAX_SIZE, MIN_SIZE, percentText, placeOf, stepSize, WIDTHS } from './where.js';
 
 /** What it says. */
 const S = {
@@ -39,6 +39,8 @@ const S = {
   fonts: { book: 'Book’s font', serif: 'Serif', sans: 'Sans serif' },
   width: 'Line width',
   widths: { narrow: 'Narrow', medium: 'Medium', wide: 'Wide' },
+  colours: 'Colours',
+  coloursOf: { app: 'App’s colours', sepia: 'Sepia' },
   pages: 'Pages',
   pagesTitle: 'Paged. Click to scroll instead',
   scroll: 'Scroll',
@@ -72,6 +74,7 @@ const flow = ref<Flow>(kept.flow);
 const size = ref(kept.size);
 const font = ref(kept.font);
 const width = ref(kept.width);
+const colours = ref(kept.colours);
 let cfi = kept.cfi;
 
 const failed = shallowRef<string | null>(null);
@@ -200,19 +203,20 @@ function look() {
   r.setAttribute('margin', '32px');
   r.setAttribute('gap', '6%');
   r.setAttribute('max-inline-size', `${WIDTHS[width.value]}px`);
-  const color = root.value ? getComputedStyle(root.value).color : 'CanvasText';
+  const color = COLOURS[colours.value]?.text ?? (root.value ? getComputedStyle(root.value).color : 'CanvasText');
   scheme.value = isLight(color) ? 'dark' : 'light';
   r.setStyles?.(bookStyles({ size: size.value, color, scheme: scheme.value, font: font.value }));
 }
 
 /** Whether a colour is light (text drawn light is on a dark page). */
 function isLight(color: string): boolean {
-  const [r = 0, g = 0, b = 0] = (color.match(/[\d.]+/g) ?? []).map(Number);
+  const hex = /^#(..)(..)(..)$/.exec(color)?.slice(1).map((part) => parseInt(part, 16));
+  const [r = 0, g = 0, b = 0] = hex ?? (color.match(/[\d.]+/g) ?? []).map(Number);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 140;
 }
 
 function keep() {
-  props.ctx.keep?.({ cfi, flow: flow.value, size: size.value, font: font.value, width: width.value });
+  props.ctx.keep?.({ cfi, flow: flow.value, size: size.value, font: font.value, width: width.value, colours: colours.value });
 }
 
 function relocated(e: Event) {
@@ -284,7 +288,7 @@ function resize(by: 1 | -1) {
   toBook();
 }
 
-/** Its font or its lines' length chosen: laid out so, where it was. */
+/** Its font, its lines' length or its colours chosen: laid out so, where it was. */
 function chosen() {
   look();
   keep();
@@ -446,6 +450,12 @@ onBeforeUnmount(() => {
             </select>
             <Icon :node="ChevronDown" />
           </span>
+          <span class="format-epub-choice">
+            <select v-model="colours" class="format-epub-contents" :aria-label="S.colours" :title="S.colours" data-testid="epub-file-colours" @change="chosen">
+              <option v-for="(said, id) in S.coloursOf" :key="id" :value="id">{{ said }}</option>
+            </select>
+            <Icon :node="ChevronDown" />
+          </span>
           <button type="button" class="format-epub-bar-button format-epub-bar-text" :title="flow === 'paginated' ? S.pagesTitle : S.scrollTitle" :data-flow="flow" data-testid="epub-file-flow" @click="toggleFlow">
             {{ flow === 'paginated' ? S.pages : S.scroll }}
           </button>
@@ -470,6 +480,6 @@ onBeforeUnmount(() => {
     </div>
     <p v-else-if="unreadable" class="format-epub-failed" role="alert" data-testid="epub-file-unreadable">{{ unreadable === 'locked' ? S.locked : S.damaged }}</p>
     <!-- The book's own element (foliate-js's <foliate-view>) is put in here once it is open. -->
-    <div v-show="!failed && !unreadable" ref="holder" class="format-epub-pane" tabindex="0" :aria-label="title ?? ctx.name" data-testid="epub-file-book" />
+    <div v-show="!failed && !unreadable" ref="holder" class="format-epub-pane" :style="{ backgroundColor: COLOURS[colours]?.page }" tabindex="0" :aria-label="title ?? ctx.name" data-testid="epub-file-book" />
   </div>
 </template>

@@ -12,7 +12,7 @@ import { backupOf, newRecoveryKey, recoveryLine, type RecoveryKey } from './reco
 import { forgetSignedOut, forgetUnscoped } from './signout.js';
 
 const root = document.getElementById('auth')!;
-let server: { name: string; domain: string; signedIn: boolean; accounts?: { domains: string[] | null; byInvitation?: boolean } | null } ={ name: 'this server', domain: location.hostname, signedIn: false };
+let server: { name: string; domain: string; signedIn: boolean; accounts?: { domains: string[] | null; byInvitation?: boolean } | null; source?: string } ={ name: 'this server', domain: location.hostname, signedIn: false };
 /** Signing in as on a shared or public computer (0173): nothing kept in this browser, signed out sooner, no passkey left here. */
 let shared = false;
 
@@ -36,7 +36,8 @@ const show = (...children: Child[]) => {
 const errorLine = () => el('p', { className: 'error', role: 'alert' });
 
 // Beneath every screen of this page (0707, 0964): where the source of the Kuraa this server runs is.
-document.body.append(el('footer', {}, el('a', { href: KURAA_SOURCE, textContent: 'Kuraa’s source code', target: '_blank', rel: 'noopener', dataset: { testid: 'kuraa-source' } })));
+const source = el('a', { href: KURAA_SOURCE, textContent: 'Kuraa’s source code', target: '_blank', rel: 'noopener', dataset: { testid: 'kuraa-source' } });
+document.body.append(el('footer', {}, source));
 
 /**
  * A JSON request to this server's sign-in API: the answer, or why not (its words; `confirm`, where the server asks
@@ -749,6 +750,8 @@ void (async () => {
   // And what an earlier release kept here for no one in particular.
   await forgetUnscoped();
   server = { ...server, ...(await call<typeof server>('/info').catch(() => ({}))) };
+  // A changed Kuraa's own (1153), where its server says.
+  if (server.source) source.href = server.source;
   // An invitation from this server's mail (0642), and the app's asks (0643): whether or not this browser is signed in here.
   if (location.pathname.startsWith('/auth/invitation')) return invitation();
   if (location.pathname.startsWith('/auth/app')) return approveApp();

@@ -3,7 +3,8 @@
 // not made said, and the workspace made all the same. Deleted as its backup is removed, where asked (0544): by the id
 // the site gave it, and the backup kept where it could not be.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -138,6 +139,20 @@ describe('a repository made for a new workspace’s backup (0466)', () => {
     await backups.remove(backup!.name, { repository: true });
     expect(deleted).toEqual([{ id: '42', url, site: SITE, token: 't0k', user: 'oauth2' }]);
     expect(await backups.list()).toEqual([]);
+
+    // Copied from a repository with its address kept as its personal backup, as asked (1153); not, where not asked.
+    const repo = join(temp('kuraa-made-repo-'), 'field-notes');
+    execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+    writeFileSync(join(repo, 'plan.md'), '# Plan\n');
+    execFileSync('git', ['add', '-A'], { cwd: repo });
+    execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'Plan'], { cwd: repo });
+    const bare = `${repo}.git`;
+    execFileSync('git', ['clone', '-q', '--bare', repo, bare]);
+    const plain = await call<{ workspace: { id: string } }>('/hub/api/workspaces/repository', { method: 'POST', body: JSON.stringify({ url: `file://${repo}` }) });
+    expect(await host(plain.body.workspace.id)!.backups!.list()).toEqual([]);
+    const taken = await call<{ workspace: { id: string }; unbacked?: string }>('/hub/api/workspaces/repository', { method: 'POST', body: JSON.stringify({ url: `file://${bare}`, backup: true }) });
+    expect([taken.status, taken.body.unbacked]).toEqual([201, undefined]);
+    expect((await host(taken.body.workspace.id)!.backups!.list()).map((b) => [b.kind, b.url])).toEqual([['maker.git', `file://${bare}`]]);
 
     // One that cannot be made: said, and the workspace made all the same, with no backup.
     const other = await call<{ workspace: { id: string }; backups?: { key: string; error?: string }[] }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes', backups: ['maker.git@nowhere.invalid'] }) });

@@ -37,6 +37,8 @@ export interface IndexedDocument {
   headings: { level: number; text: string }[];
   /** What it links to, each once: the address as written, and where it goes, a document by its id or a workspace path (null where neither: the web). */
   links: { href: string; id: string | null; path: string | null }[];
+  /** The workspace's files it shows, its pictures and what else is put in it as one is, by path, each once. Absent from an older core. @since kuraa.workspace-index 1.1 */
+  shows?: string[];
 }
 
 /** The core's `workspace-index` service (WORKSPACE_INDEX_SERVICE). */

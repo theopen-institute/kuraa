@@ -7,6 +7,7 @@
 // keys and cache. For trying it, from its environment (the Simulator's, SIMCTL_CHILD_…):
 //   KURAA_NOTES_DIR, KURAA_NOTES_DATA  the notes, and its own data, elsewhere
 //   KURAA_INVITE                       an invite link, joined where the notes' folder is not there yet
+import QuickLook
 import SwiftUI
 import UIKit
 
@@ -107,6 +108,8 @@ struct PhoneNotesView: View {
   /** The note just made by the search field: opened to type in at once. */
   @State private var made: String?
   @FocusState private var searching: Bool
+  /** The list of licences, while it is shown. */
+  @State private var reading: URL?
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -154,12 +157,14 @@ struct PhoneNotesView: View {
             case .invite: InviteSheet(host: host)
             case .join: JoinSheet(host: host)
             case .yours: YoursSheet(host: host)
+            case .notKept: NotKeptSheet(host: host)
             }
           }
         }
         .presentationDetents([.medium, .large])
       }
     }
+    .quickLookPreview($reading)
     .onChange(of: path) { _, now in
       guard now.isEmpty else {
         // A note opened: the search field lets the keyboard go (the note's editor takes it where the note is new).
@@ -202,9 +207,11 @@ struct PhoneNotesView: View {
     Menu {
       Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said))
       if let when = host.syncedSaid() { Text(when) }
+      if !host.notKept.isEmpty { Button(host.notKeptSaid) { host.sheet = .notKept } }
       Button("Invite a Device…") { host.sheet = .invite }.disabled(!host.ready)
       Button("Join a Workspace…") { host.sheet = .join }.disabled(bundlesFolder == nil || host.joining != nil)
       Button("Make This One of Your Devices…") { host.sheet = .yours }.disabled(!host.ready || host.whose?.vouched != false)
+      if let licences { Button("Licences") { reading = licences } }
     } label: {
       Image(systemName: "line.3.horizontal")
         .font(.title3)

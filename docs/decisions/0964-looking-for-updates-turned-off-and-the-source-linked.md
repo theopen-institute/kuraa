@@ -6,7 +6,7 @@ changes: [0051, 0925, 0944]
 # 0964 · Looking for updates can be turned off, and Kuraa's source is linked
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
+> Changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) and [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 > Builds [0051](0051-the-app-updates-itself.md)'s item left open (*a setting to stop looking for updates*) and
@@ -66,4 +66,4 @@ to anyone using one.
   setting of the server's, with *updates* in its view (0638).
   *Done in [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).*
 - A changed Kuraa run for others must offer *its* source: the link is Kuraa's repository, with no setting for another
-  address.
+  address. *Done in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*

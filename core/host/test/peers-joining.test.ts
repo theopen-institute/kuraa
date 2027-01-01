@@ -126,17 +126,22 @@ describe('joining, and staying connected', () => {
     const sync = (b.host.peers as unknown as { sync: { apart?: () => Promise<boolean> } }).sync;
     sync.apart = async () => false;
     // Ada's device, back: his history has none of the workspace's, so none of it is brought in, and Health says which device.
-    const a2 = await start(dirA);
+    let a2 = await start(dirA);
     await until(async () => ((await apart(a2)) ?? []).length > 0, 30_000, 'Ada’s Health says bee is not in step');
     const bee = [{ name: 'bee', person: 'Bo', server: false, older: false, yours: false }];
     expect(await apart(a2)).toEqual(bee);
     // His sealed packs, behind what his device itself says, bring a commit of his from before, held here: not in step by that.
-    const bringing = (a2.host.peers as unknown as { sync: { bringBranch(branch: string, oid: string, from: { key: string; name: string; link: null; packs: true }, forwardOnly: boolean): Promise<boolean> } }).sync;
-    await bringing.bringBranch('main', head(dirA), { key: b.host.peers!.node.myKey, name: 'bee’s sealed packs', link: null, packs: true }, false);
+    const bringing = (a2.host.peers as unknown as { sync: { bringBranch(branch: string, oid: string, from: { key: string; name: string; link: null }, forwardOnly: boolean): Promise<boolean> } }).sync;
+    await bringing.bringBranch('main', head(dirA), { key: b.host.peers!.node.myKey, name: 'bee’s sealed packs', link: null }, false);
     expect(await apart(a2)).toEqual(bee);
     expect(existsSync(join(dirA, 'visit.md'))).toBe(false);
+    // Started again with his device away: still said, by what came of it before (1153).
+    await b.close();
+    await a2.close();
+    a2 = await start(dirA);
+    expect(await apart(a2)).toEqual(bee.map((d) => ({ ...d, older: false })));
+    await start(dirB);
     // His device carries its work onto the workspace's once it may (its next sync, as Ada's work comes): in step again, and nothing said.
-    delete sync.apart;
     await api(a2, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-ada.md', content: '# Ada\n' }) });
     // Waited for in Ada's history, not as a file there: the files are written before the branch moves to the commit.
     const held = () => {

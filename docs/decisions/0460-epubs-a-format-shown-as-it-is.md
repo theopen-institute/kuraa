@@ -5,7 +5,7 @@ area: formats
 # 0460 · EPUBs: a format shown as it is, read as a book
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1105](1105-small-open-items-the-page.md), [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md).
+> Changed by [1105](1105-small-open-items-the-page.md), [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) and [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 **Status: built (step 1: read).** An EPUB in the workspace opens in Kuraa: clicked in the file list, it is shown in
@@ -101,6 +101,6 @@ asking, yet.)
 - **The devices' and library's EPUBs** (0181, 0233), which Kuraa does not show but saves: this view could show them.
   *Done in [1106](1106-small-open-items-the-easy-ones.md).*
 - **Themes for the book itself** (sepia, a font of its own, line width) beyond the app's colour and a size.
-  *Partly built in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md): a font and a line width; left: sepia.*
+  *Done in [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) (a font and a line width) and [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md) (sepia).*
 - **The app's colour followed as the theme changes** while a book is open: it is taken as the book opens.
   *Done in [1105](1105-small-open-items-the-page.md).*

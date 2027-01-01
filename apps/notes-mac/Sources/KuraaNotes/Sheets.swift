@@ -9,7 +9,7 @@ import UIKit
 
 /** Which of sync's dialogs is up. */
 enum SyncSheet: String, Identifiable {
-  case invite, join, yours
+  case invite, join, yours, notKept
   var id: String { rawValue }
 }
 
@@ -143,6 +143,56 @@ struct JoinSheet: View {
     .dialogWidth()
   }
 }
+
+/** Changes of its person's that the other devices did not keep (1153), each note as they wrote it, to copy. */
+struct NotKeptSheet: View {
+  @ObservedObject var host: NotesHost
+  @Environment(\.dismiss) private var dismiss
+  /** As it opened: closed, they are no longer said. */
+  @State private var shown: [NotesHost.NotKept] = []
+  @State private var copied: String?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Changes not kept").font(.headline)
+      Text("You could not change these notes when your changes reached the other devices. This is what you wrote.")
+        .fixedSize(horizontal: false, vertical: true)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 12) {
+          ForEach(shown) { n in
+            VStack(alignment: .leading, spacing: 4) {
+              HStack {
+                Text(n.title).font(.headline).lineLimit(1)
+                Text(n.at.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button(copied == n.id ? "Copied" : "Copy") {
+                  copyText(n.text)
+                  copied = n.id
+                }
+              }
+              Text(n.text).lineLimit(6).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            }
+          }
+        }
+      }
+      .frame(maxHeight: 320)
+      HStack {
+        Spacer()
+        Button("Done") {
+          host.notKeptSeen()
+          dismiss()
+        }
+        .keyboardShortcut(.defaultAction)
+      }
+    }
+    .padding(20)
+    .dialogWidth()
+    .onAppear { shown = host.notKept }
+  }
+}
+
+/** The list of licences the app carries (0965, 1153): its own, and those of what it is built with. None as built for trying. */
+let licences = Bundle.main.url(forResource: "LICENSES", withExtension: "txt")
 
 /** Text put on the pasteboard, as Copy does. */
 func copyText(_ text: String) {

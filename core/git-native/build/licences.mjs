@@ -72,9 +72,10 @@ export function linkedCrates(src, env, triple) {
 /**
  * Each package's part of a list of licences: its name, version and licence, then its licence files. A text given
  * already (in `given`, which this adds to: by a package before it, or in a list before this one) is named by where it
- * was first, not given again: most packages carry the same MIT and Apache texts.
+ * was first, not given again: most packages carry the same MIT and Apache texts. One with no licence file has the
+ * standard text of its licence (`standard`: an SPDX id's, or null), of a choice the first there is.
  */
-export function licenceParts(packages, given = new Map()) {
+export function licenceParts(packages, given = new Map(), standard = () => null) {
   return packages.map((p) => {
     const head = `${p.name} ${p.version}${p.license ? ` (${p.license})` : ''}${p.repository ? `, ${p.repository}` : ''}`;
     const texts = p.files.map((f) => {
@@ -85,7 +86,7 @@ export function licenceParts(packages, given = new Map()) {
       given.set(text, `${p.name}'s ${name}`);
       return `--- ${name}\n\n${text}\n`;
     });
-    return `${'='.repeat(78)}\n${head}\n${'='.repeat(78)}\n\n${texts.length ? texts.join('\n') : `(no licence file in the package; its licence: ${p.license ?? 'not said'})\n`}`;
+    return `${'='.repeat(78)}\n${head}\n${'='.repeat(78)}\n\n${texts.length ? texts.join('\n') : withoutFile(p, given, standard)}`;
   });
 }
 
@@ -96,4 +97,18 @@ export function licenceParts(packages, given = new Map()) {
 export function licences(src, env, target) {
   const triple = target ?? hostTriple(src, env);
   return `The licences of es-git (toss/es-git, with Kuraa's additions) as built for ${triple}, and of everything built into it.\n\n${licenceParts(linkedCrates(src, env, triple)).join('\n')}`;
+}
+
+/** A package with no licence file: said, and its licence's standard text, once in a list. */
+function withoutFile(p, given, standard) {
+  const said = `(no licence file in the package; its licence: ${p.license ?? 'not said'})\n`;
+  const ids = (p.license ?? '').split(/[\s()/]+/).filter((w) => w && !/^(or|and|with)$/i.test(w));
+  const texts = ids.map((id) => [id, standard(id)]).filter(([, text]) => text);
+  // All of a sum, the first of a choice.
+  return [said, ...(/\band\b/i.test(p.license ?? '') ? texts : texts.slice(0, 1)).map(([id, text]) => {
+    const first = given.get(text);
+    if (first) return `--- ${id}: ${first}\n`;
+    given.set(text, `the standard text, as given for ${p.name}`);
+    return `--- ${id}, the standard text\n\n${text}\n`;
+  })].join('\n');
 }

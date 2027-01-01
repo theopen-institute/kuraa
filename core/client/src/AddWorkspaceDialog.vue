@@ -50,6 +50,12 @@ const ticked = ref<string[]>([]);
 // Repositories to make for its backup (0466): a box for each, ticked, so that a new workspace is backed up as it is made.
 const offers = shallowRef<BackupOffer[]>([]);
 const backups = ref<string[]>([]);
+/** The site of a repository's address, where a token for it is kept (1153): its backup may be there, where it is ticked. */
+const siteKept = computed(() => {
+  const host = /^(?:[a-z+]+:\/\/)?(?:[^/@\s]+@)?([^/:\s]+)/i.exec(address.value.trim())?.[1]?.toLowerCase();
+  return offers.value.find((o) => o.site.toLowerCase() === host) ?? null;
+});
+const backUpThere = ref(false);
 // Made sealed (0914): its owner's choice as it is made, off at first, said experimental; unsealed otherwise. A sealed
 // one's work is on refs of its own (0868): pack logs are not offered for a new workspace.
 const sealed = ref(false);
@@ -185,7 +191,12 @@ async function submit() {
       // Followed as it goes, as a join is: copying it, then getting it ready to sync with your other devices.
       const id = joinId();
       follow(id);
-      w = await props.hub.fromRepository(address.value.trim(), id);
+      const { unbacked, ...copied } = await props.hub.fromRepository(address.value.trim(), id, !!siteKept.value && backUpThere.value);
+      w = copied;
+      if (unbacked) {
+        made.value = { workspace: w, failed: [], unbacked: [{ key: 'repository', label: siteKept.value?.site ?? address.value.trim(), error: unbacked }] };
+        return;
+      }
     }
     else {
       const id = joinId();
@@ -259,6 +270,10 @@ async function submit() {
           :disabled="busy"
           @input="error = null"
         >
+      </label>
+      <!-- Kept as its backup too (1153): where a token for the address's site is kept, which may push. -->
+      <label v-if="mode === 'repository' && siteKept && !made" class="check">
+        <input v-model="backUpThere" type="checkbox" :disabled="busy" data-testid="add-workspace-repository-backup"> {{ S.addWorkspace.backUpThere }}
       </label>
       <!-- A workspace joined is called what it calls itself, the same for everyone (0061): only a new one is named here. -->
       <label v-if="mode === 'new'" class="field">

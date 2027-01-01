@@ -78,8 +78,29 @@ final class NotesHost: ObservableObject {
   func footSaid(now: Date = Date()) -> String {
     if let joining { return joining }
     if bundlesFolder == nil { return "Not syncing" }
-    return [said, othersOnline ? nil : syncedSaid(now: now, short: true)].compactMap { $0 }.joined(separator: " · ")
+    return [said, othersOnline ? nil : syncedSaid(now: now, short: true), notKept.isEmpty ? nil : "changes not kept"].compactMap { $0 }.joined(separator: " · ")
   }
+  /** A change of its person's that the other devices did not keep (1153): of which note, and the note as they wrote it. */
+  struct NotKept: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let at: Date
+    let text: String
+  }
+
+  /** Those not looked at yet: said at the window's foot and in the Sync menu, listed by `NotKeptSheet`. */
+  @Published private(set) var notKept: [NotKept] = []
+  private static let seenKey = "notKeptSeen"
+
+  /** Looked at: not said again on this device. */
+  func notKeptSeen() {
+    let seen = UserDefaults.standard.stringArray(forKey: Self.seenKey) ?? []
+    UserDefaults.standard.set(Array((seen + notKept.map(\.id)).suffix(500)), forKey: Self.seenKey)
+    notKept = []
+  }
+
+  /** What the menu says of them, which lists them. */
+  var notKeptSaid: String { notKept.count == 1 ? "A Change of Yours Wasn’t Kept…" : "\(notKept.count) Changes of Yours Weren’t Kept…" }
   /** Whether it is up (ready): an invite link can be made. */
   @Published private(set) var ready = false
   /** Joining another workspace, as it goes; nil when not. */
@@ -550,6 +571,13 @@ final class NotesHost: ObservableObject {
         said = why
       } else {
         said = "Syncing"
+      }
+    }
+    if let lost = o["notKept"] as? [[String: Any]] {
+      let seen = Set(UserDefaults.standard.stringArray(forKey: Self.seenKey) ?? [])
+      notKept = lost.compactMap { n in
+        guard let commit = n["commit"] as? String, !seen.contains(commit), let path = n["path"] as? String, let at = n["at"] as? Double, let text = n["text"] as? String else { return nil }
+        return NotKept(id: commit, title: ((path as NSString).lastPathComponent as NSString).deletingPathExtension, at: Date(timeIntervalSince1970: at / 1000), text: text)
       }
     }
     if o.keys.contains("status") {

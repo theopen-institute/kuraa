@@ -6,7 +6,7 @@ changes: [0094]
 # 0210 · The inspector
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) and [1131](1131-ten-more-open-questions-built-or-closed.md).
+> Changed by [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1118](1118-ten-more-open-questions-colours-columns-and-marks.md), [1131](1131-ten-more-open-questions-built-or-closed.md) and [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 **Status: built.** A column of its own beside the document, open until it is closed, made of sections
@@ -150,7 +150,7 @@ Additions, so the major stays 2 (2.2 to 2.4 went to other changes merged first):
 - Comments, footnotes and past versions (snapshots) as sections of the inspector: they are still the side
   panel's and the history's.
   *Decided against in [1131](1131-ten-more-open-questions-built-or-closed.md): each has a place of its own. History itself is a section.*
-- A floating inspector in composition mode.
+- A floating inspector in composition mode. *Decided against in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md): the mode is for the page alone.*
 - Renaming the Label and Status fields themselves ("POV" for Label), and labels' colours chosen by hand. *Done in [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).*
 - Keywords' colours on the corkboard's cards and in the outline; a keyword dragged onto documents.
   *Done in [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) and [1131](1131-ten-more-open-questions-built-or-closed.md).*

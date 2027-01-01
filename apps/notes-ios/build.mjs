@@ -35,10 +35,11 @@
 // rustup is Intel's).
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { argv, env, execPath, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { LICENCES_FILE, writeLicences } from '../../dev/scripts/third-party-licences.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../..');
@@ -111,6 +112,24 @@ function xcodegen() {
   return bin;
 }
 
+// Its licence and those of everything it is built with (0965, 1153), opened from its menu; libgit2's build's own beside
+// it, without which no app for the App Store is made, as Kuraa's is not (apps/ios/build.mjs).
+const LISTS = join(OUT, 'licences');
+rmSync(LISTS, { recursive: true, force: true });
+mkdirSync(LISTS, { recursive: true });
+const gitLicences = join(ROOT, 'core/git-native/native', `es-git.${mode === 'simulator' ? 'ios-arm64-simulator' : 'ios-arm64'}.LICENSES.txt`);
+if (existsSync(gitLicences)) cpSync(gitLicences, join(LISTS, 'es-git.LICENSES.txt'));
+else if (mode === 'archive') throw new Error(`libgit2's build has no licences (${gitLicences}): build it again, node core/git-native/build/build-es-git.mjs --target aarch64-apple-ios`);
+else say('libgit2’s build has no licences to carry');
+writeLicences(join(LISTS, LICENCES_FILE), {
+  for: 'notes-ios',
+  platform: mode === 'simulator' ? 'the iOS Simulator' : 'an iPhone',
+  carried: [
+    { name: 'libgit2, through es-git', licence: 'GPL-2.0 with its linking exception, and others', url: 'https://libgit2.org', about: 'The app’s git: es-git (toss/es-git, MIT) with Kuraa’s additions, with libgit2, OpenSSL, libssh2, zlib and the Rust crates built into it (0281).', where: 'es-git.LICENSES.txt, beside this file' },
+    { name: `BareKit ${BAREKIT}`, licence: 'Apache-2.0', url: 'https://github.com/holepunchto/bare-kit', about: 'Runs the app’s host: Bare (https://github.com/holepunchto/bare), Holepunch’s, as its makers built it, with V8 (BSD-3-Clause) and libuv (MIT) in it. Bare’s own licence and notice are bare-runtime’s, among the packages from npm below.' },
+  ],
+}, say);
+
 say('the Xcode project');
 const project = [
   'name: KuraaNotes',
@@ -164,6 +183,7 @@ const project = [
   ...SHARED_FILES.map((f) => `      - path: ${join(SHARED, f)}`),
   `      - path: ${join(host, 'notes.bundle')}`,
   '        buildPhase: resources',
+  ...[LICENCES_FILE, ...(existsSync(gitLicences) ? ['es-git.LICENSES.txt'] : [])].flatMap((f) => [`      - path: ${join(LISTS, f)}`, '        buildPhase: resources']),
   '    dependencies:',
   '      - package: BareKit',
   ...addons.flatMap((f) => [`      - framework: ${join(host, 'addons', f)}`, '        embed: true']),

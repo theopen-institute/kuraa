@@ -6,7 +6,7 @@
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, isAbsolute, join, resolve } from 'node:path';
 import { HttpError, LinkRefused } from './base/errors.js';
-import { hashing } from './base/crypto.js';
+import { hashing, randomBytes } from './base/crypto.js';
 import { readIfThere, writeAtomic } from './base/files.js';
 import { LINK_ENDED_HERE, type ClaimShown, decodeLink, deviceFor, isPairCode, type OpaqueRunner, type PastVersionsSetting, type PeerNode, type PeerOptions, type PersonKeys, type ServersToCopyFrom } from './peers/index.js';
 import { redeemed } from './pairing-routes.js';
@@ -255,13 +255,13 @@ export class HubJoins {
   /** The same, for the list (1040): whose device made each link, and what its join waits for, as its last try said. */
   readonly again = new Map<string, { from?: string; waits: string }>();
   /** Joins gone on with and given up, for a reason that will not change: for the page to say once, the last few. */
-  readonly gaveUp: { id: string; from?: string; why: string; at: string }[] = [];
+  readonly gaveUp: { id: string; from?: string; why: string; at: string; added?: true }[] = [];
 
   /**
    * A join given up, kept beside the folders (GAVE_UP) before its note goes: the page reads the list now and then, and
    * Kuraa stopped before it next did would else never say it. The last few, each for a week.
    */
-  private async keepGivenUp(g: { id: string; from?: string; why: string }): Promise<void> {
+  private async keepGivenUp(g: { id: string; from?: string; why: string; added?: true }): Promise<void> {
     if (this.gaveUp.some((x) => x.id === g.id)) return;
     this.gaveUp.push({ ...g, at: new Date().toISOString() });
     while (this.gaveUp.length > 8) this.gaveUp.shift();
@@ -269,12 +269,26 @@ export class HubJoins {
       .catch((e: Error) => this.p.log(`a join given up could not be kept to be said later (${e.message}): said only while Kuraa runs`));
   }
 
+  /**
+   * A workspace added as asked (`adding`), a failure kept to be said from the list (1153) where whoever asked is no
+   * longer there to be told (`gone`): a proxy's timeout on a long request, a page closed or a phone put away. It had
+   * been said only by the workspace's disappearing from the menu. Not where Kuraa is closing, which is no failure of it.
+   */
+  async saidLater<T>(gone: () => boolean, adding: Promise<T>): Promise<T> {
+    try {
+      return await adding;
+    } catch (e) {
+      if (gone() && !this.p.signal.aborted) await this.keepGivenUp({ id: randomBytes(12).toString('hex'), why: (e as Error).message.split('\n')[0]!, added: true });
+      throw e;
+    }
+  }
+
   private async readGivenUp(): Promise<void> {
     try {
-      const kept = JSON.parse((await readIfThere(join(this.p.root(), GAVE_UP))) ?? '[]') as { id?: unknown; from?: unknown; why?: unknown; at?: unknown }[];
+      const kept = JSON.parse((await readIfThere(join(this.p.root(), GAVE_UP))) ?? '[]') as { id?: unknown; from?: unknown; why?: unknown; at?: unknown; added?: unknown }[];
       for (const k of Array.isArray(kept) ? kept : []) {
         if (typeof k.id !== 'string' || typeof k.why !== 'string' || typeof k.at !== 'string' || Date.now() - Date.parse(k.at) > GAVE_UP_KEPT_MS) continue;
-        if (!this.gaveUp.some((x) => x.id === k.id)) this.gaveUp.push({ id: k.id, why: k.why, at: k.at, ...(typeof k.from === 'string' ? { from: k.from } : {}) });
+        if (!this.gaveUp.some((x) => x.id === k.id)) this.gaveUp.push({ id: k.id, why: k.why, at: k.at, ...(typeof k.from === 'string' ? { from: k.from } : {}), ...(k.added === true ? { added: true as const } : {}) });
       }
     } catch {
       // Not read: nothing given up to say.
@@ -576,9 +590,10 @@ export class HubJoins {
    * A workspace from a git repository, by its address (0788). One of your workspaces' personal backups: that workspace
    * copied here (0445: from your computers that hold it, else the backup), the same workspace, `yours`. Any other: its
    * files and history copied into a new folder in the hub's folder, with the token kept for its site (a private one),
-   * added as a folder that keeps versions is, and syncing from the start, as a workspace made here does.
+   * added as a folder that keeps versions is, and syncing from the start, as a workspace made here does. With `backup`
+   * (1153), the repository is its personal backup from then on; where it could not be, `unbacked` says why.
    */
-  async fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }> {
+  async fromRepository(raw: unknown, progress?: string, backup = false): Promise<{ added: HubWorkspace; yours: boolean; unbacked?: string }> {
     if (!this.p.profile.mayCreate) throw new HttpError(403, 'A server can’t add a workspace from a repository. Do that in Kuraa on your own computer.');
     this.p.mayAdd();
     let url: string;
@@ -627,7 +642,19 @@ export class HubJoins {
         if (progress) this.joins.set(progress, { step: 'syncing', slowNetwork: false });
         await h.peersForInvites().then(() => void this.p.yours()?.note(), (e: Error) => this.p.log(`[${id}] could not turn syncing on for your other computers: ${e.message}`));
       }
-      return { added: this.p.list().find((w) => w.id === added.id) ?? added, yours: false };
+      let unbacked: string | null = null;
+      if (backup) {
+        try {
+          const kept = this.p.table.hostOf(added.id)?.host.backups;
+          const kind = (await kept?.kinds())?.[0]?.key;
+          if (!kept || !kind) throw new Error('No personal backup component is on. Turn one on in Settings › Components.');
+          await kept.add(kind, url);
+        } catch (e) {
+          unbacked = (e as Error).message;
+          this.p.log(`[${id}] not backed up where it was copied from: ${unbacked}`);
+        }
+      }
+      return { added: this.p.list().find((w) => w.id === added.id) ?? added, yours: false, ...(unbacked ? { unbacked } : {}) };
     } finally {
       this.reserved.delete(id);
       if (progress) this.joins.delete(progress);

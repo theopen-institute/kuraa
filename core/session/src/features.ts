@@ -75,6 +75,16 @@ export function entriesIn(ydoc: Y.Doc, id: string, person: string): { [key: stri
   return ydoc.getMap<FeatureJson>(featureMap(id, person)).toJSON() as { [key: string]: FeatureJson };
 }
 
+/** What one person has in a room's document for each feature: theirs, as `me` says who they are to it. */
+export function ownIn(ydoc: Y.Doc, me: (id: string) => string | null): { [id: string]: { [key: string]: FeatureJson } } {
+  const out: { [id: string]: { [key: string]: FeatureJson } } = {};
+  for (const name of [...ydoc.share.keys()]) {
+    const m = MAP.exec(name);
+    if (m && m[2] === me(m[1]!)) out[m[1]!] = entriesIn(ydoc, m[1]!, m[2]!);
+  }
+  return out;
+}
+
 /** Set and remove a person's entries for a feature, as one change. */
 export function updateIn(ydoc: Y.Doc, id: string, person: string, changes: { set?: { [key: string]: FeatureJson }; remove?: string[] }, origin?: unknown): void {
   const map = ydoc.getMap<FeatureJson>(featureMap(id, person));

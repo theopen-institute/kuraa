@@ -13,6 +13,7 @@
 // Everything else, with a session, is their server device's hub: passed to it, HTTP and the rooms' WebSocket,
 // with its access code, which the browser never sees. The page and requests that change anything must
 // come from this origin; a session is a cookie (HttpOnly, Secure, SameSite), its token kept hashed.
+import { SOURCE_META } from '@kuraa-writer/kernel/source';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -66,6 +67,8 @@ export interface WebOptions {
    */
   meetAt?: string;
   name: string;
+  /** Where the source of the Kuraa it runs is, where that is a changed one (1153: the AGPL's section 13). */
+  source?: string;
   /** Accounts (0611), where whoever runs the server offers them: `/auth/api/account/…`. */
   accounts?: Accounts | null;
   /** The workspaces it gives its accounts' people (0698), with them. */
@@ -875,7 +878,7 @@ export class Web {
     call('GET', '/info', async ({ req, res }) => {
       // Signed by its key (0709): its origin, its key and where it listens, which no page of another's can say as its own.
       const proof = this.o.sign?.(serverInfoMessage(this.o.origin, this.o.serverKey, this.o.listenAt ?? ''));
-      send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, ...(this.o.listenAt ? { at: this.o.listenAt } : {}), ...(this.o.meetAt ? { meet: this.o.meetAt } : {}), ...(proof ? { proof } : {}), signedIn: !!(await this.o.serverDevices.session(cookieOf(req))), accounts: this.o.accounts?.offered ?? null });
+      send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, ...(this.o.listenAt ? { at: this.o.listenAt } : {}), ...(this.o.meetAt ? { meet: this.o.meetAt } : {}), ...(proof ? { proof } : {}), signedIn: !!(await this.o.serverDevices.session(cookieOf(req))), accounts: this.o.accounts?.offered ?? null, ...(this.o.source ? { source: this.o.source } : {}) });
     }),
     // A passkey made by the link the holder gave, making this server one of their devices (0702): asked, then made.
     call('POST', '/device', async ({ req, res }) => {
@@ -1198,7 +1201,7 @@ export class Web {
     const page = req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html');
     if (page) {
       // The server device's id says whose storage in the browser this page uses, and `shared` that it keeps none (0173).
-      this.pages.set(req, `<meta name="kuraa-signed-in" content="${escapeAttr(JSON.stringify({ name: serverDevice.name, server: this.o.name, serverDevice: serverDevice.id, ...(shared ? { shared } : {}) }))}" />`);
+      this.pages.set(req, `<meta name="kuraa-signed-in" content="${escapeAttr(JSON.stringify({ name: serverDevice.name, server: this.o.name, serverDevice: serverDevice.id, ...(shared ? { shared } : {}) }))}" />${this.o.source ? `<meta name="${SOURCE_META}" content="${escapeAttr(this.o.source)}" />` : ''}`);
       delete req.headers['accept-encoding'];
     }
     this.proxy.web(req, res, { target, headers: { authorization: `Bearer ${hub.token}` }, ...(page ? { selfHandleResponse: true } : {}) }, () => {

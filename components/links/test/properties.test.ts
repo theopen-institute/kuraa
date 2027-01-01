@@ -31,6 +31,11 @@ describe('links as properties for a search', () => {
     expect(linkValues(docs, ['elsewhere.md'], KEYS)).toEqual({});
   });
 
+  it('gives the pictures and files a document shows (1153)', () => {
+    const shows = [{ ...doc('day.md', null, [byPath('plan.pdf')]), shows: ['figures/map.png', 'figures/boat.png'] }, doc('storm.md', null)];
+    expect(linkValues(shows, ['day.md', 'storm.md'], ['shows'])).toEqual({ 'day.md': { shows: ['figures/boat.png', 'figures/map.png'] } });
+  });
+
   it('takes a link by an id to the workspace’s own document before an import carrying it too (0415)', () => {
     const two = [doc('.kuraa/imports/other/storm.md', 'b2'), doc('storm.md', 'b2'), doc('day.md', null, [byId('b2')])];
     expect(linkValues(two, ['day.md'], KEYS)).toEqual({ 'day.md': { 'links-to': ['storm.md'] } });

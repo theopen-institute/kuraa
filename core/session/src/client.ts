@@ -17,6 +17,7 @@ export type { PresenceUser, RoomMessage, FeatureJson } from './model.js';
 export type { RoomContent } from './content.js';
 export type { Positions } from './features.js';
 export { FRAGMENT, peerColour } from './model.js';
+export { ownIn } from './features.js';
 export { trackTyping, typingIn, TYPING_FIELD, TYPING_LINGER_MS } from './presence.js';
 
 /**

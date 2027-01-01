@@ -388,6 +388,20 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     return this.lately.in(['HEAD']);
   }
 
+  /**
+   * This person's notes with a change of theirs not kept (1084, 1153), the latest first: each note's latest, its text as
+   * they wrote it, for the app to show and give back.
+   */
+  async yoursNotKept(): Promise<{ path: string; commit: string; at: number; text: string }[]> {
+    const out: { path: string; commit: string; at: number; text: string }[] = [];
+    for (const f of (await this.peers?.notKept()) ?? []) {
+      const commit = f.commits[0]!;
+      const text = await this.git.fileAt(commit, f.file);
+      if (text) out.push({ path: f.path, commit, at: Date.parse(f.date), text: text.toString('utf8') });
+    }
+    return out;
+  }
+
   private judged(): JudgedMerge {
     return { git: this.git, gate: this.gate, typeFor: (path, head) => this.registry.resolve(path, head), signature: this.mergeSignature };
   }

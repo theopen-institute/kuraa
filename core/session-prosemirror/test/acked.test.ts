@@ -5,8 +5,11 @@ import * as Y from 'yjs';
 import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown as md } from '../../../components/format-pandoc/src/index.js';
-import { carryOver } from '../../client/src/carry.js';
+import { carryOver, carryOwn } from '../../client/src/carry.js';
 import { trackAcknowledged, unsentSince } from '../../session/src/acked.js';
+import { entriesIn, onSeeded, seededIn, seedIn, updateIn } from '../../session/src/features.js';
+import type { RoomConnection } from '../../session/src/client.js';
+import { prosemirrorBinding, roomContent } from '../src/client.js';
 import { readDocument, updateDocument } from '../src/index.js';
 import { decodeDoc, encodeDoc, patchState } from '../src/server.js';
 
@@ -55,6 +58,51 @@ describe('edits the host had not acknowledged when their room was replaced', () 
     applyDocument(next, doc!);
     expect(md.serialize(read(next))).toBe(NOTES.replace('The tide', 'Bo1: The tide').replace('We counted', 'Bo2: We counted').replace('It rained', 'Ada: It rained'));
     acked.stop();
+  });
+
+  it('bring a comment of yours the host never had, on its passage where the new room has it (1153)', () => {
+    const BO = 'b'.repeat(64);
+    const content = roomContent(md.schema);
+    const at = (doc: PMNode, words: string) => {
+      let pos = -1;
+      doc.descendants((n, p) => void (pos < 0 && n.isText && n.text!.includes(words) && (pos = p + n.text!.indexOf(words))));
+      return pos;
+    };
+    /** A room's connection, as far as what is carried asks of it. */
+    const connection = (doc: Y.Doc, unsent: RoomConnection['unsent'] = () => null) => ({
+      doc, unsent,
+      onSeeded: (fn: () => void) => onSeeded(doc, fn),
+      feature: (id: string, person: string) => ({
+        seeded: () => seededIn(doc, id, person),
+        update: (changes: Parameters<typeof updateIn>[3]) => updateIn(doc, id, person, changes),
+        anchorAt: (pos: number, assoc?: -1 | 1) => content.anchorAt(doc, pos, assoc),
+      }),
+    }) as unknown as RoomConnection;
+    const seeded = (ydoc: Y.Doc) => seedIn(ydoc, content, BO, () => ({ annotations: { gone: { item: 'taken back' }, kept: { item: 'as it was' } } }));
+
+    const old = new Y.Doc();
+    Y.applyUpdate(old, encodeDoc(md.parse(NOTES).doc));
+    seeded(old);
+    let unsynced = 0;
+    const acked = trackAcknowledged(old, () => unsynced);
+    const from = at(read(old), 'counted crabs');
+    updateIn(old, 'annotations', BO, { set: { mine: { item: 'How many?', from: content.anchorAt(old, from, 1), to: content.anchorAt(old, from + 'counted crabs'.length, -1) } }, remove: ['gone'] });
+    unsynced = 1;
+    const me = () => BO;
+    const unsent = prosemirrorBinding(connection(old, (r) => acked.unsent(r)), md.schema).unsent(me)!;
+    acked.stop();
+
+    // The new room: words put in before the passage, and Bo's own not in it yet.
+    const next = new Y.Doc();
+    Y.applyUpdate(next, encodeDoc(md.parse(NOTES.replace('The tide was out.', 'At dawn the tide was far out.').replace('We counted', 'Then we counted')).doc));
+    carryOwn(connection(next), content, unsent, read(next), me);
+    expect(entriesIn(next, 'annotations', BO)).toEqual({});
+    seeded(next);
+    const now = entriesIn(next, 'annotations', BO) as { [id: string]: { item: string; from: never; to: never } };
+    expect(Object.keys(now).sort()).toEqual(['kept', 'mine']);
+    const [a, b] = [content.positionOf(next, now.mine!.from)!, content.positionOf(next, now.mine!.to)!];
+    expect(read(next).textBetween(a, b)).toBe('counted crabs');
+    expect(now.mine!.item).toBe('How many?');
   });
 
   /** Bo's client in a room with others, whose edits come from the host; what is kept of it for a page to come. */

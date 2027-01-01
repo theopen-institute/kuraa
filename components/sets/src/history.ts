@@ -14,8 +14,8 @@ const utc = (date: string): string => (Number.isNaN(Date.parse(date)) ? date : n
 
 /**
  * Each document's first and last change, from the commits newest first and what each changed. A document is
- * followed back through its renames (a move counts as a change) to the commit that added it; one whose adding is not
- * in the history has, as made, the oldest change found. With `people`, also everyone credited with any change of it
+ * followed back through its renames to the commit that added it; one whose adding is not in the history has, as made,
+ * the oldest change found. A move is no change (1153): of itself, or of another whose links in it follow. With `people`, also everyone credited with any change of it
  * (Search's `by:`, 0203), newest first.
  */
 export function historiesFrom(paths: readonly string[], log: readonly HistoryCommit[], changes: (id: string) => readonly FileChange[], o: { people?: boolean } = {}): Map<string, FileHistory> {
@@ -31,15 +31,17 @@ export function historiesFrom(paths: readonly string[], log: readonly HistoryCom
       if (now === undefined) continue;
       stamp ??= { date: utc(c.date), by: names(credited(c)) };
       const h = out.get(now)!;
-      h.modified ??= stamp;
       h.created = stamp;
-      if (h.people) for (const n of stamp.by) if (!h.people.includes(n)) h.people.push(n);
+      if (!f.moved) h.modified ??= stamp;
+      if (h.people && !f.moved) for (const n of stamp.by) if (!h.people.includes(n)) h.people.push(n);
       followed.delete(f.to!);
       // Changed or moved: followed to where it was before; added: made here, no further back.
       if (f.from !== null) moves.push([f.from, now]);
     }
     for (const [from, now] of moves) followed.set(from, now);
   }
+  // Only ever moved, as far as the history goes: last changed when it was made.
+  for (const h of out.values()) h.modified ??= h.created;
   return out;
 }
 

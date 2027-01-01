@@ -112,6 +112,8 @@ const props = defineProps<{
   /** The open document's header as its surface gives it (`OpenDocument.header`), for the form Document settings draws. */
   documentHeader: () => OpenDocumentHeader | null;
   workspace: WorkspaceInfo | null;
+  /** What a new document is made as in the open workspace (1153). */
+  documents?: { id: string; label: string } | null;
   canRemoveWorkspace: boolean;
   /** The host copies folders (its owner's): Duplicate… (0914). */
   canDuplicateWorkspace?: boolean;
@@ -165,6 +167,8 @@ const emit = defineEmits<{
   /** How a format's documents open, chosen as your default: as formatted text, or in the Source view (1019). */
   editing: [format: string, on: boolean];
   renameWorkspace: [];
+  /** How the open workspace treats its files was changed (1153): read it again. */
+  workspaceBehaves: [];
   removeWorkspace: [];
   /** Delete this workspace… (0545): on all your computers. */
   deleteWorkspace: [];
@@ -487,11 +491,14 @@ function onEscape() {
             :hub="hub"
             :hub-workspace="hubWorkspace ?? null"
             :workspace="workspace"
+            :documents="documents ?? null"
+            :by="{ name: settings.name, email: settings.email }"
             :can-remove="canRemoveWorkspace"
             :parts="featureParts ?? []"
             :features="[...(features ?? []), ...(scopedFeatures ?? [])]"
             :card-at="workspaceAt"
             @component="openComponent"
+            @behaves="emit('workspaceBehaves')"
             @you="section = 'you'"
             @your-server="(key) => emit('yourServer', key)"
             @switch="chooseWorkspace"

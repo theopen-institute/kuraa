@@ -5,7 +5,7 @@ area: interface
 # 0166 · A set's columns from each document's history
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+> Changed by [1106](1106-small-open-items-the-easy-ones.md) and [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 *Since [0203](0203-search-by-properties.md):* `historiesFrom` and `withEdited` are in `@kuraa/sets/contract`, for Search's `created:`, `modified:` and `by:`; `historiesFrom` also lists everyone credited with any change (`people`) where asked, which a set's list does not ask.
@@ -48,7 +48,7 @@ Kuraa does not know is passed over as a property that makes no sense is.
 **From the history, as words count it.** The set's host half reads the commits on the branch checked
 out (`FeatureContext.history`, 0125), merges left out, so that each change is in the commit that made
 it, and follows each document back through its renames to the commit that added it: that commit is
-when it was made; the newest that touched it, when it was last changed. A move counts as a change.
+when it was made; the newest that touched it, when it was last changed. A move counted as a change until [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 Who: those a commit names as co-authors (an automatic save names whoever changed its documents),
 else its author, by name. What is open in a room here and not committed yet (`edited`) is changed
 *now*, by those changing it; one not committed at all is made now too. A document in no commit and
@@ -70,5 +70,5 @@ Nothing new: the history and `edited` were every component's already (0125).
 
 - A file's own times (on disk) for a document never committed.
 - A move not counted as a change (git says how alike the two are; the history's `changes` does not
-  pass it on yet).
+  pass it on yet). *Done in [1153](1153-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*
 - Renaming an innate column. *Done in [1106](1106-small-open-items-the-easy-ones.md).*

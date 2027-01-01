@@ -59,8 +59,14 @@ describe('the workspace’s index (0196, step 14)', () => {
         { href: 'doc:m4n5p6', id: 'm4n5p6', path: null },
         { href: 'https://example.org', id: null, path: null },
       ],
+      shows: [],
     });
     expect(await index.document('data.csv')).toBeNull();
+  });
+
+  it('has the workspace’s files a document shows: its images, not what it links to (1153)', async () => {
+    writeFileSync(join(dir, 'quay.md'), '---\ntitle: The Quay\n---\n\n![The quay](figures/quay.png)\n\n![Boats](figures/boats.png) and ![far](https://example.org/far.png), as [the plan](plan.pdf) has it.\n');
+    expect((await index.document('quay.md'))?.shows).toEqual(['figures/quay.png', 'figures/boats.png']);
   });
 
   it('says what links to a document, by its path or by the id it carries', async () => {

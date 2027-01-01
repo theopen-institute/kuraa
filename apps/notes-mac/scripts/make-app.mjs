@@ -26,6 +26,7 @@ import { dirname, join } from 'node:path';
 import console from 'node:console';
 import { argv, env, execPath, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { LICENCES_FILE, writeLicences } from '../../../dev/scripts/third-party-licences.mjs';
 import { NOTES_APPCAST } from '../../tauri/scripts/release-names.mjs';
 
 const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,6 +49,12 @@ function feed() {
   if (gh) return `https://github.com/${gh[1]}/${gh[2]}/releases/latest/download/${NOTES_APPCAST}`;
   if (/^https:\/\//.test(where)) return `${where.replace(/\/$/, '')}/appcast.xml`;
   throw new Error(`KURAA_NOTES_UPDATES should be github:<owner>/<repo> or an https URL, not "${where}"`);
+}
+/** Sparkle's licence, in its package as the Swift build fetched it. */
+function sparkleLicence() {
+  const files = [join(APP_DIR, '.build/artifacts/sparkle/Sparkle/LICENSE'), join(APP_DIR, '.build/checkouts/Sparkle/LICENSE')].filter((f) => existsSync(f));
+  if (!files.length) throw new Error('Sparkle’s licence is not where the Swift build fetched it: build without --no-build');
+  return files.slice(0, 1);
 }
 const updates = feed();
 const pubkey = (env.KURAA_NOTES_UPDATER_PUBKEY || '').trim();
@@ -108,6 +115,21 @@ for (const a of addons) {
   cpSync(join(DIST, rel), join(host, rel));
 }
 say(`${addons.size} addons carried`);
+
+// Its licence and those of everything it is built with (0965, 1153), opened from the app's menu; libgit2's build's own
+// beside it, as build-es-git.mjs wrote them.
+const gitLicences = join(ROOT, 'core/git-native/native/es-git.darwin-arm64.LICENSES.txt');
+if (existsSync(gitLicences)) cpSync(gitLicences, join(contents, 'Resources/es-git.LICENSES.txt'));
+else say('libgit2’s build has no licences to carry: build it again (node core/git-native/build/build-es-git.mjs) before the app is given out');
+writeLicences(join(contents, 'Resources', LICENCES_FILE), {
+  for: 'notes-mac',
+  platform: 'an Apple silicon Mac',
+  carried: [
+    { name: 'libgit2, through es-git', licence: 'GPL-2.0 with its linking exception, and others', url: 'https://libgit2.org', about: 'The app’s git: es-git (toss/es-git, MIT) with Kuraa’s additions, with libgit2, OpenSSL, libssh2, zlib and the Rust crates built into it (0281).', where: 'es-git.LICENSES.txt, beside this file' },
+    { name: 'BareKit', licence: 'Apache-2.0', url: 'https://github.com/holepunchto/bare-kit', about: 'Runs the app’s host: Bare (https://github.com/holepunchto/bare), Holepunch’s, as its makers built it, with V8 (BSD-3-Clause) and libuv (MIT) in it. Bare’s own licence and notice are bare-runtime’s, among the packages from npm below.' },
+    { name: 'Sparkle', licence: 'MIT', url: 'https://sparkle-project.org', about: 'Updates the app.', files: sparkleLicence() },
+  ],
+}, say);
 
 // Its icon, drawn (icon.swift: Kuraa's tile and pen, as lines of writing).
 run('swift', [join(APP_DIR, 'scripts/icon.swift'), join(contents, 'Resources/AppIcon.icns')]);

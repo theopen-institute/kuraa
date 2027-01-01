@@ -29,7 +29,7 @@ import { KEPT_DAYS, putAway, sweepKept } from './putAway.js';
 import type { TrashService } from '@kuraa-writer/platform-kit';
 import { SLOW_MS, serialQueue, stuckLine, whereAsked, type Turn } from './base/serial.js';
 import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
-import { NAME_FILE, cleanName, initWorkspace, parametersOf, readWorkspaceInfo, writeWorkspaceName } from './workspace.js';
+import { NAME_FILE, cleanName, initWorkspace, parametersChanged, parametersOf, readWorkspaceInfo, writeWorkspaceName } from './workspace.js';
 import { WORKSPACE_KINDS } from './workspaceFormat.js';
 import { Runner } from './runner.js';
 import type { RunOptions } from './run-environment.js';
@@ -136,6 +136,9 @@ export interface CloseStep {
   name?: string;
 }
 
+/** Which files are read by which type, in writing: two the same where they say the same. */
+const readsText = (reads: WorkspaceParameters['reads']): string => JSON.stringify(Object.entries(reads).sort(([a], [b]) => (a < b ? -1 : 1)));
+
 /** How a host is started. The options its split-off modules read are in PortOptions (host-ports.ts). */
 export interface HostOptions extends PortOptions {
   dir: string;
@@ -145,6 +148,8 @@ export interface HostOptions extends PortOptions {
   label?: string;
   /** The workspace's own name (0061) is now this: read at start, and again when a rename is made here or comes from another device. */
   onName?: (name: string) => void;
+  /** The files the workspace has read by a given type (0888) are others than it opened with, here or from another device: to be opened again. */
+  onReads?: () => void;
   token: string;
   host?: string;
   port?: number;
@@ -1338,6 +1343,8 @@ export class Host implements HostPorts, HostServed {
 
   /** The files read by a given type (0888), as the workspace opened: those naming a type held here. */
   private readsInForce: Readonly<Record<string, string>> = {};
+  /** Those it opened with as its file and kind said them, in writing; null before it has. */
+  private readsTaken: string | null = null;
 
   /**
    * How the workspace behaves (0878): the defaults, its kind's preset over them, and what its own file sets over both;
@@ -1358,6 +1365,7 @@ export class Host implements HostPorts, HostServed {
    */
   private takeReads(): void {
     const { reads } = this.parametersSet();
+    this.readsTaken = readsText(reads);
     for (const r of [this.registry, this.mergeTypes]) r.readAs(reads);
     this.readsInForce = this.mergeTypes.readsInForce();
     for (const [ext, id] of Object.entries(reads)) if (!(ext in this.readsInForce)) this.log(`the workspace has ${ext} files read as ${id}, a type this device does not have: read as ever`);
@@ -1386,6 +1394,10 @@ export class Host implements HostPorts, HostServed {
   async refreshName(): Promise<string | null> {
     const { name, parameters } = await readWorkspaceInfo(this.dir);
     this.fileParameters = parameters;
+    if (this.readsTaken !== null && readsText(this.parametersSet().reads) !== this.readsTaken) {
+      this.readsTaken = readsText(this.parametersSet().reads);
+      this.options.onReads?.();
+    }
     if (name !== null && name !== this.sharedName) {
       if (this.sharedName !== null) this.log(`the workspace is now called ${name}`);
       this.sharedName = name;
@@ -1415,6 +1427,22 @@ export class Host implements HostPorts, HostServed {
       // Whoever has the workspace open sees the new name (as they do a rename from another device).
       this.filesChanged([NAME_FILE], { rooms: true });
       return name;
+    });
+  }
+
+  /** How the workspace behaves, changed for everyone (0878, 1153), as its name is: what is given of it, the rest as it was. */
+  setParameters(change: unknown, by?: PresenceUser): Promise<WorkspaceParameters> {
+    return this.serial(async (turn) => {
+      await this.requireWritable();
+      const file = (await readWorkspaceInfo(this.dir)).parameters;
+      const set = parametersChanged(file, this.parametersSet().reads, change);
+      if (JSON.stringify(set) !== JSON.stringify(file)) {
+        await writeWorkspaceName(this.dir, this.name, set);
+        await this.commitPaths(turn, [NAME_FILE], 'Change how the workspace works', creditFor(by));
+        await this.refreshName();
+        this.filesChanged([NAME_FILE], { rooms: true });
+      }
+      return this.parameters();
     });
   }
 

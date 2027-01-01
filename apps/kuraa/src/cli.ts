@@ -22,6 +22,7 @@
 //     [--web-port 443] [--web-host ::]  where it listens (behind a proxy: 4323, on 127.0.0.1)
 //     [--web-origin https://…]         where its pages are, if not https://<web-domain> (a proxy's port)
 //     [--name <name>]                  what it is called to people (default: the domain)
+//     [--source <https://…>]           where the source of a changed Kuraa is, which its pages link to (1153)
 //     [--static <folder>]              the web client (default: the one it came with)
 //     [--device-memory <MiB>]          the memory each server device's process may take for its JavaScript (0795: each
 //                                      person's in a process of its own; default a quarter of the computer's, 512 to 2048)
@@ -479,7 +480,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
   // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
   const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../web/dist'));
-  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'device-memory', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'smtp-file', 'mail-from'] as const;
+  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'source', 'static', 'device-memory', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'smtp-file', 'mail-from'] as const;
+  if (values.source !== undefined && !/^https?:\/\/[^\s/]+/i.test(values.source)) fail(`--source takes a web address (https://…), not ${values.source}`, 2);
   const pushFlags = ['push-key', 'push-key-id', 'push-team'] as const;
   if (pushFlags.some((f) => values[f] !== undefined) && !pushFlags.every((f) => values[f] !== undefined)) fail('The wake relay takes --push-key, --push-key-id and --push-team together', 2);
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
@@ -551,6 +553,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(values['acme-email'] ? { email: values['acme-email'] } : {}),
         ...(values['acme-staging'] ? { staging: true } : {}),
         ...(called ? { name: called } : {}),
+        ...(values.source ? { source: values.source } : {}),
         ...(kept.devicesFor ? { devicesFor: kept.devicesFor } : {}),
         ...(deviceMemory !== undefined ? { deviceMemory } : {}),
         ...(accounts ? { accounts } : {}),
@@ -679,6 +682,7 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       'acme-email': { type: 'string' },
       'acme-staging': { type: 'boolean' },
       name: { type: 'string' },
+      source: { type: 'string' },
       static: { type: 'string' },
       'device-memory': { type: 'string' },
       'push-key': { type: 'string' },

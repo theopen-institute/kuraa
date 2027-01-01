@@ -1518,7 +1518,7 @@ new file mode 100644
 index 0000000..70a38a4
 --- /dev/null
 +++ b/src/thinpack.rs
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,274 @@
 +use crate::repository::Repository;
 +use napi_derive::napi;
 +use std::collections::{HashMap, HashSet};
@@ -1627,9 +1627,10 @@ index 0000000..70a38a4
 +
 +/// What a pack of the walk's commits holds: each commit, and each tree and file a commit has that none of its parents
 +/// has at the same place, the version a parent has there named as its base. Each version named is marked the
-+/// receiver's where the parent is (a commit of `have`'s, not in the pack): those are left out of the pack, as the
-+/// receiver has them. Sent again, as a delta of one sent as a delta of it (a change undone before the receiver asked),
-+/// they make a chain that ends where it starts, and libgit2's indexer waits on itself for good taking it.
++/// receiver's where the parent is (a commit of `have`'s, not in the pack), or where nothing so far has put it in the
++/// pack (a file of a folder the commits before left alone): those are left out of the pack, as the receiver has them.
++/// Sent again, as a delta of one sent as a delta of it (a change undone before the receiver asked), they make a chain
++/// that ends where it starts, and libgit2's indexer waits on itself for good taking it.
 +struct Collect<'r> {
 +  repo: &'r git2::Repository,
 +  entries: Vec<Entry>,
@@ -1638,9 +1639,16 @@ index 0000000..70a38a4
 +}
 +
 +impl<'r> Collect<'r> {
++  /// The versions parents have at a place, marked the receiver's where they are. The walk gives parents first, so what
++  /// a parent in the pack has is in the pack by now, or the receiver's.
++  fn mark(&mut self, before: &[(git2::Oid, bool)]) {
++    let theirs = before.iter().filter(|(b, theirs)| *theirs || !self.seen.contains(b)).map(|(b, _)| *b);
++    self.theirs.extend(theirs);
++  }
++
 +  /// A tree, and what each parent has at its place: the version, and whether it is the receiver's.
 +  fn tree(&mut self, id: git2::Oid, before: &[(git2::Oid, bool)]) -> crate::Result<()> {
-+    self.theirs.extend(before.iter().filter(|(_, theirs)| *theirs).map(|(b, _)| *b));
++    self.mark(before);
 +    if before.iter().any(|(b, _)| *b == id) || !self.seen.insert(id) {
 +      return Ok(());
 +    }
@@ -1663,7 +1671,7 @@ index 0000000..70a38a4
 +      match kind {
 +        Some(git2::ObjectType::Tree) => self.tree(entry.id(), &at)?,
 +        Some(git2::ObjectType::Blob) => {
-+          self.theirs.extend(at.iter().filter(|(_, theirs)| *theirs).map(|(b, _)| *b));
++          self.mark(&at);
 +          let id = entry.id();
 +          if at.iter().any(|(b, _)| *b == id) || !self.seen.insert(id) {
 +            continue;

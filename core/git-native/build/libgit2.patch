@@ -1,3 +1,48 @@
+--- a/libgit2/src/libgit2/indexer.c
++++ b/libgit2/src/libgit2/indexer.c
+@@ -620,7 +620,17 @@
+ 
+ 	entry_size = (size_t)(idx->off - entry_start);
+ 	if (crc_object(&entry->crc, &idx->pack->mwf, entry_start, entry_size) < 0)
++		goto on_error;
++
++	/*
++	 * Kuraa (1149): an object the pack has as a delta, filled in from the object database before it could be made, as
++	 * another delta is of it. Not kept twice: a lookup may find either, and a chain of deltas through the one in the
++	 * pack ends where it starts.
++	 */
++	if (has_entry(idx, &oid)) {
++		git_error_set(GIT_ERROR_INDEXER, "a delta of the pack makes an object that is its own base");
+ 		goto on_error;
++	}
+ 
+ 	return save_entry(idx, entry, pentry, entry_start);
+ 
+@@ -1122,8 +1132,11 @@
+ 	git_oid__fromraw(&base, base_info, idx->oid_type);
+ 	git_mwindow_close(&w);
+ 
+-	if (has_entry(idx, &base))
+-		return 0;
++	/* Kuraa (1149): its base is here, and it still could not be made: going round again would never end. */
++	if (has_entry(idx, &base)) {
++		git_error_set(GIT_ERROR_INDEXER, "a delta of the pack cannot be resolved");
++		return -1;
++	}
+ 
+ 	if (inject_object(idx, &base) < 0)
+ 		return -1;
+@@ -1163,8 +1176,9 @@
+ 				/* TODO: error? continue? */
+ 				continue;
+ 
++			/* Kuraa (1149): an error, as it will be each time: tried again, it was for ever, in new memory each time. */
+ 			if (hash_and_save(idx, &obj, delta->delta_off) < 0)
+-				continue;
++				return -1;
+ 
+ 			git__free(obj.data);
+ 			stats->indexed_objects++;
 --- a/libgit2/src/util/unix/posix.h
 +++ b/libgit2/src/util/unix/posix.h
 @@ -14,6 +14,9 @@

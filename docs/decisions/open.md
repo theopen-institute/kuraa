@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-222 not decided and 362 left for later, in 318 records.
+223 not decided and 361 left for later, in 319 records.
 
 - [Writing in the editor](#writing-in-the-editor): 19
 - [Formats and files](#formats-and-files): 24
@@ -1309,7 +1309,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1125-what-the-people-sim-found-mended.md#later)):
 
 - A comment saved in the moment before its document's room is replaced, and not yet sent to the host, is not carried into the new one, as unsent words are.
-- Words caught half typed by a commit (counted few for counted fewer) are not known for the same as the whole ones, where two devices apart both commit what one of them typed: a stray half sentence stays beside the whole.
 - A document deleted within a second of the app opening: the notice with Undo went as the workspace's files came, before it could be pressed.
 
 ### [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) A conflict is a set of versions, never one within another
@@ -1347,6 +1346,12 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](1141-a-document-both-renamed-alike-merged-as-one.md#not-decided)):
 
 - A document the two sides gave different names is two documents, each with all of it.
+
+### [1142](1142-what-one-side-went-on-with-follows-the-other.md) A comment made as its document is renamed goes with it, and a paragraph typed on in is one
+
+*Not decided* ([Not decided](1142-what-one-side-went-on-with-follows-the-other.md#not-decided)):
+
+- A paragraph both put in, and both typed on in: they begin alike and end differently, and are still kept as two.
 
 ## Identity, keys and permissions
 

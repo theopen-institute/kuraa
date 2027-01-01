@@ -357,9 +357,16 @@ function endsWithBlankLine(text: string): boolean {
 /** A piece of a merge as a block on its own: ending in a blank line. */
 const separated = (text: string) => `${text.trimEnd()}\n\n`;
 
+/** Of two blocks of prose, the one that begins with all of the other, of three words or more, and goes on; null where neither does. */
+function typedOn(x: Block, y: Block): Block | null {
+  const [short, long] = x.key.length < y.key.length ? [x, y] : [y, x];
+  return x.kind === y.kind && PROSE.has(x.kind) && long.key.startsWith(short.key) && short.key.split(/\s+/).length >= 3 ? long : null;
+}
+
 /**
  * What two sides put in at one place, as one run of blocks: blocks both put in alike once, in their order (0851, as
- * blocks), and between them what each alone put in, the two sides' own in the order of their text (byCodeUnit), so
+ * blocks); one both put in that one of them typed on in, once, the longer (1142: a passage two devices each commit from
+ * one session, and one goes on with, or has caught half typed); and between them what each alone put in, the two sides' own in the order of their text (byCodeUnit), so
  * that it is the same whichever side is first.
  */
 function bothPut(x: readonly Block[], y: readonly Block[]): string[] {
@@ -368,8 +375,16 @@ function bothPut(x: readonly Block[], y: readonly Block[]): string[] {
   let ix = 0;
   let iy = 0;
   const own = (xs: readonly Block[], ys: readonly Block[]) => {
-    const [first, second] = [xs.map((z) => z.text), ys.map((z) => z.text)].sort((p, q) => byCodeUnit(p.join(''), q.join('')));
-    out.push(...first!, ...second!);
+    const said = (bs: readonly Block[]) => bs.map((z) => z.text).join('');
+    const [first, second] = [xs, ys].sort((p, q) => byCodeUnit(said(p), said(q))) as [readonly Block[], readonly Block[]];
+    let [at, bt] = [0, 0];
+    for (let i = 0; i < first.length; i++) {
+      const j = second.findIndex((z, k) => k >= bt && typedOn(first[i]!, z) !== null);
+      if (j < 0) continue;
+      out.push(...first.slice(at, i).map((z) => z.text), ...second.slice(bt, j).map((z) => z.text), typedOn(first[i]!, second[j]!)!.text);
+      [at, bt] = [i + 1, j + 1];
+    }
+    out.push(...first.slice(at).map((z) => z.text), ...second.slice(bt).map((z) => z.text));
   };
   for (let i = 0; i <= x.length; i++) {
     if (i < x.length && m[i]! < 0) continue;

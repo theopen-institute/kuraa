@@ -76,8 +76,9 @@ export const PANDOC_VERSION = 10;
  * 1: the header merged by its fields, not its lines (0247, as amended in 0513).
  * 2: an emptied document's blocks deleted, not changed; blocks both sides put in at one place both kept (0892).
  * 3: a passage in conflict changed again: its versions go on in it, no conflict within a conflict (1127).
+ * 4: a block both put in that one side typed on in is one, the longer (1142).
  */
-const PANDOC_MERGE_VERSION = 3;
+const PANDOC_MERGE_VERSION = 4;
 
 export function createPandocType(ext?: PandocExtension): DocumentType {
   const nodes: Record<string, NodeSpec> = { ...pandocNodes };

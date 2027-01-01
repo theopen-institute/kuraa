@@ -37,6 +37,8 @@ async function workspaceFeature(page: Page, on: boolean) {
 test('a feature: on for the workspace, in the document, its panel, menus and settings, and off again', async ({ page }) => {
   const path = `marks-${Date.now().toString(36)}.md`;
   const TEXT = '# Marks\n\nThe tide came in before dawn.\n';
+  // Off to begin with: a try before this one that failed partway left it on.
+  expect((await api('/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on: false, by: { name: 'Ada', email: 'ada@example.org', color: '#3366aa' } }) })).status).toBe(200);
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: TEXT }) })).status).toBe(201);
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await page.goto(`/?token=${E2E.token}&name=Ada`);
@@ -110,8 +112,13 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
 
   // Removed in its panel (still open: it stays while the document does): no marks left, so nothing is kept beside the document.
   await expect(panel).toBeVisible();
-  await panel.getByTestId('example-mark-remove').click();
-  await expect(page.getByTestId('feature-mark')).toHaveCount(0);
+  // Clicked until it is gone: the settings saved just now open the document's components again, and the panel is drawn
+  // again with them; a click within that moment did nothing, once, in Firefox on CI (0.39.9).
+  const remove = panel.getByTestId('example-mark-remove');
+  await expect(async () => {
+    if (await remove.count()) await remove.click({ timeout: 1000 });
+    await expect(page.getByTestId('feature-mark')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await expect.poll(() => marksIn(path)).toEqual([]);
 
   // Off for the workspace again: nothing of it shown, the document as it was.

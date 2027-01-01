@@ -240,7 +240,12 @@ export const acts: Record<string, Act> = {
     const failed = dialog.getByRole('alert');
     // Longer than the app itself tries (two minutes), so that what it says then is heard.
     await Promise.race([dialog.waitFor({ state: 'detached', timeout: 150_000 }), failed.waitFor({ timeout: 150_000 })]);
-    if (await failed.isVisible().catch(() => false)) throw new Error(`Joining failed, saying: ${(await failed.textContent())?.trim()}`);
+    if (await failed.isVisible().catch(() => false)) {
+      const said = (await failed.textContent())?.trim();
+      // Read, and closed: left open it is in the way of all they do next.
+      await p.keyboard.press('Escape');
+      throw new Error(`Joining failed, saying: ${said}`);
+    }
     return { said: 'joined' };
   },
 

@@ -338,6 +338,8 @@ export const comings: Episode[] = [
     async play(s) {
       const NOTES = 'Notes of Otto';
       await withOn(s, ['Hugo'], 1, async (hugo) => {
+        // No server is in Otto's workspace: Hugo where devices reach each other.
+        await reachable(s, hugo!);
         const otto = await s.arrive(guest('Otto', 'ana-home'));
         try {
           await s.must(otto, 'begin', { token: s.token, called: 'Otto' });

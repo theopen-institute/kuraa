@@ -59,6 +59,8 @@ nine closed as no. Built; untried in the desktop app, on a phone and on an iPad.
   place holds at any zoom; a spot is an area of no size. Comments keeps one as a media fragment (`xywh=percent:`,
   `annotations.kinds` 1.4), the standard form. What a picture has chosen is offered to whoever takes areas: Comments
   now. An SVG's comments stay on its code, as it is a document.
+- **Comments switched on while a PDF or a picture is open are there at once**, as in a document. What marks a shown
+  file was asked only as it opened, so they came once it was opened again.
 - **A comment moved keeps its thread, and when it was written.** It says nothing of having been edited, since its words
   are as they were. Only its writer moves it, as only they edit it.
 - **A format's service hands a file over** (`FormatServiceSession.handOver`, `kuraa.format` 4.20). Before a file is

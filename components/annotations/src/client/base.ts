@@ -447,14 +447,29 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
  */
 export function shown(ctx: AnnotatedFile): ShownParts {
   if (ctx.places.live) return {};
-  const all = ctx.contributions(KINDS).flatMap((c): ShownParts[] => {
-    const s = c.value.shown?.(ctx);
-    return typeof s === 'function' ? [{ stop: s }] : s ? [s] : [];
-  });
+  // Each type by its component: one switched on after the file is open is started then, one gone stopped, and the others
+  // left as they are, a comment being written in them too.
+  const started = new Map<string, ShownParts>();
+  const read = () => {
+    const inUse = ctx.contributions(KINDS);
+    for (const [from, s] of [...started]) {
+      if (inUse.some((c) => c.from === from)) continue;
+      started.delete(from);
+      s.stop?.();
+    }
+    for (const { from, value } of inUse) {
+      if (started.has(from)) continue;
+      const s = value.shown?.(ctx);
+      started.set(from, typeof s === 'function' ? { stop: s } : (s ?? {}));
+    }
+  };
+  read();
+  const stopKinds = ctx.onContributions(read);
   return {
-    selectionActions: (selection) => all.flatMap((s) => s.selectionActions?.(selection) ?? []),
+    selectionActions: (selection) => [...started.values()].flatMap((s) => s.selectionActions?.(selection) ?? []),
     stop: () => {
-      for (const s of all) s.stop?.();
+      stopKinds();
+      for (const s of started.values()) s.stop?.();
     },
   };
 }

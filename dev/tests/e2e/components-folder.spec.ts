@@ -158,11 +158,7 @@ test('a component your server has on for you that is not here is offered, its re
   // As the server keeping your identity would set them: two that are not here, one of them off, and one that is.
   const git = { url: 'https://github.com/ada/tides.git', branch: 'built' };
   const components = { 'ada.tides': { on: true, fixed: false, label: 'Tides', git }, 'ada.stars': { on: true, fixed: false }, 'ada.winds': { on: false, fixed: false }, library: { on: true, fixed: false } };
-  await page.route('**/hub/api/you', async (r) => {
-    const was = await r.fetch();
-    const json = (await was.json().catch(() => null)) as object | null;
-    await r.fulfill(json && was.ok() ? { response: was, json: { ...json, setBy: { server: 'Harbour', sets: { components } } } } : { response: was });
-  });
+  await page.route('**/hub/api/you', (r) => r.fulfill({ json: { settings: {}, setBy: { server: 'Harbour', sets: { components } } } }));
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');

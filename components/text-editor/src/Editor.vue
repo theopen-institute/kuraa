@@ -17,7 +17,7 @@
 // document, where the person was in its tab, its pane's Source view and formatting bar, the band over the text and the
 // pane's foot; and it gives the shell back the document once it is open (`OpenDocument`), which everything else reads,
 // with its title, icon and conflicts ahead of the host. Who may change the document is its room's (`mayChange`).
-import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue';
 import { documentIcon, iconValue, ICON_FIELD, sourceMapOf, workspacePath } from '@kuraa-writer/format-kit';
 import { KURAA_BLOCKS, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room, type WindowMenuItem, splicedText } from '@kuraa-writer/page-kit';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
@@ -280,7 +280,12 @@ const name = computed(() => frame.path.slice(frame.path.lastIndexOf('/') + 1));
 // languages formats give, for highlighting.
 const formats = props.ctx.service(KURAA_FORMATS);
 /** The contributions to its format's own points, as the page gathers them (0906: the callout kinds components add), handed on to it. */
-const formatContributions: EditorContext['contributions'] = (point) => formats.contributions?.(point) ?? [];
+const formatContributions: NonNullable<EditorContext['contributions']> = (point) => {
+  pointsAsked.set(point.id, () => (formats.contributions?.(point) ?? []).map((c) => c.from).join(' '));
+  return formats.contributions?.(point) ?? [];
+};
+/** The points its format has asked for, each with who adds to it now. */
+const pointsAsked = shallowReactive(new Map<string, () => string>());
 const formatEditor = shallowRef<FormatEditor | undefined>(formats.editor(frame.type.id) ?? undefined);
 setFormatLanguages(formats.languages());
 const stopFormats = formats.onChange(() => {
@@ -1096,6 +1101,10 @@ watch([formatEditor, featureKey], () => {
   if (featuresWait) return;
   // Its features, or its format's editing changed: where the person was.
   reopen();
+});
+// A component that adds to what its format draws (a kind of callout) turned on or off (1157): drawn and offered at once.
+watch(() => ({ asked: pointsAsked.size, adding: [...pointsAsked.values()].map((who) => who()).join('|') }), (now, was) => {
+  if (!featuresWait && now.asked === was.asked && now.adding !== was.adding) reopen();
 });
 onBeforeUnmount(() => {
   featuresWait?.();

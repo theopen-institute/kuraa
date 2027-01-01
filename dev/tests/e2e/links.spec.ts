@@ -33,6 +33,29 @@ async function endOf(page: Page, words: string) {
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
 }
 
+test('a document included in another is a box naming it: opened by a click, its line as written while the cursor is in it, and followed as it moves (1157)', async ({ page }) => {
+  const folder = `runs/included-${Date.now().toString(36)}`;
+  await make(`${folder}/_methods.md`, 'How it was done.\n');
+  await make(`${folder}/paper.md`, 'Begins.\n\n{{< include _methods.md >}}\n\nEnds.\n');
+  await open(page, `${folder}/paper.md`);
+  const box = page.getByTestId('editor').locator('.format-pandoc-include');
+  await expect(box.locator('a')).toHaveText('_methods.md');
+  await expect(box).not.toHaveClass(/format-pandoc-include-open/);
+  // Moved into by the keys: the line as it is written, typed in.
+  await endOf(page, 'Begins.');
+  await page.keyboard.press('ArrowDown');
+  await expect(box).toHaveClass(/format-pandoc-include-open/);
+  await endOf(page, 'Ends.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('{{< include other.md >}}');
+  await expect.poll(() => text(`${folder}/paper.md`), { timeout: 10_000 }).toContain('Ends.\n\n{{< include other.md >}}\n');
+  // The document it names renamed: named so here.
+  expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: `${folder}/_methods.md`, to: `${folder}/method.md` }) })).status).toBe(200);
+  await expect(box.first().locator('a')).toHaveText('method.md');
+  await box.first().locator('a').click();
+  await expect(page.getByTestId('editor')).toContainText('How it was done.');
+});
+
 test('[[ links to a document by its id, shown as its title as it is now, followed by ⌘-click, and listed in Linked from', async ({ page }) => {
   const stamp = Date.now().toString(36);
   const folder = `runs/links-${stamp}`;

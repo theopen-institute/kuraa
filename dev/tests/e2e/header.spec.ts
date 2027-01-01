@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { KEYS } from './env.js';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +41,19 @@ async function openHeader(page: Page, file: string) {
   await page.getByTestId('context:document-settings').click();
   await expect(page.getByTestId('header')).toBeVisible();
 }
+
+test('Document settings gives Pandoc’s options for rendering by hand, where the workspace has a bibliography (1157)', async ({ page }) => {
+  const { host, dir } = await ownHost();
+  try {
+    mkdirSync(join(dir, '.kuraa'), { recursive: true });
+    writeFileSync(join(dir, '.kuraa/references.json'), '[]\n');
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    await openHeader(page, 'paper.md');
+    await expect(page.getByTestId('settings-by-hand').locator('code')).toHaveText(/--citeproc .*\.kuraa\/references\.json/);
+  } finally {
+    await host.close();
+  }
+});
 
 test('the header is edited in Document settings; the page shows only its title', async ({ page }) => {
   const { host, dir } = await ownHost();

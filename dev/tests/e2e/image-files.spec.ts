@@ -338,8 +338,8 @@ test('a picture in a document set shows the fields it was given (1115)', async (
 });
 
 /** Annotations (comments among them) on or off for the workspace, as Settings has them. */
-async function annotations(on: boolean) {
-  const r = await fetch(`${E2E.url}/api/features/annotations`, {
+async function annotations(on: boolean, feature = 'annotations') {
+  const r = await fetch(`${E2E.url}/api/features/${feature}`, {
     method: 'PATCH',
     headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ on, by: { name: 'Viewer', email: 'viewer@example.org' } }),
@@ -423,6 +423,44 @@ test('a picture is commented on, at a spot and on an area of it, and its comment
     await expect(thread).toContainText('The old ferry.');
     expect(errors).toEqual([]);
   } finally {
+    await annotations(false);
+  }
+});
+
+test('a place in a picture is coded, and so is the picture as a whole; each found by its code (1157)', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const path = `figures-${tag}/Map.png`;
+  write(path, png(400, 200));
+  await annotations(true);
+  await annotations(true, 'coding');
+  try {
+    const errors = await open(page);
+    await page.getByTestId(`file:${path}`).click();
+    const view = page.getByTestId('shown-file');
+    const img = view.getByTestId('image-file-img');
+    await expect(img).toBeVisible();
+    await expect(page.getByTestId('pdf-code-whole')).toHaveText('#Code the picture');
+    await img.click({ position: { x: 100, y: 50 } });
+    await page.getByTestId('picture-code-new').click();
+    await page.getByTestId('codebox-input').fill(`Ferry ${tag}`);
+    await page.getByTestId('codebox-input').press('Enter');
+    const mark = view.getByTestId('image-file-mark');
+    await expect(mark).toHaveCount(1);
+    await expect(view.getByTestId('image-file-chosen')).toHaveCount(0);
+    await page.getByTestId('pdf-code-whole').click();
+    await page.getByTestId('codebox-input').fill(`Ferry ${tag}`);
+    await page.getByTestId('codebox-input').press('Enter');
+    await expect(page.getByTestId('pdf-whole-code')).toHaveText(`Ferry ${tag}`);
+    await mark.click();
+    await expect(page.getByTestId('code-remove')).toBeVisible();
+    await page.getByTestId('code-retrieve').click();
+    await expect(page.getByTestId('retrieve-row')).toContainText(['The picture as a whole', 'A place in the picture']);
+    await mark.click();
+    await page.getByTestId('code-remove').click();
+    await expect(mark).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await annotations(false, 'coding');
     await annotations(false);
   }
 });

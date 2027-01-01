@@ -1439,7 +1439,7 @@ function mountRetrieve(root: HTMLElement, ctx: PageContext): () => void {
   root.append(viewLink('← Codes', 'annotations-to-codes', () => ctx.window.open(CODES_SURFACE)), body);
   const codes = codesOf(ctx);
   let wanted = retrieveWanted;
-  let rows: { path: string; person: string; id: string; code: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null; whole?: boolean }[] = [];
+  let rows: { path: string; person: string; id: string; code: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null; area?: true; whole?: boolean }[] = [];
   let asked = 0;
   const load = async () => {
     const n = ++asked;
@@ -1494,6 +1494,7 @@ function mountRetrieve(root: HTMLElement, ctx: PageContext): () => void {
       const who = whoMade(ctx, { item: { creator: { name: r.by } }, person: r.person || null });
       row.append(el('span', { cls: 'annotations-meta', text: `${r.path} · ${who.name}${code && code.id !== wanted.code ? ` · ${code.label}` : ''}`, title: who.title }));
       if (r.whole) row.append(el('span', { cls: 'annotations-note', text: 'The document as a whole' }));
+      else if (r.area) row.append(el('span', { cls: 'annotations-note', text: 'A place in the picture' }));
       else if (r.quote) row.append(el('blockquote', { text: r.quote }));
       row.onclick = () => ctx.files.open(r.path, r.at ?? undefined);
       body.append(row);

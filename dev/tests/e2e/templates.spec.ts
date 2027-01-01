@@ -176,7 +176,7 @@ test('shapes beside templates: a draft begun from its folder’s shape, a docume
   expect(readIn(`${visits}/with-the-keeper.md`)).toContain('## Questions {#questions}');
 });
 
-// A template of another kind, with a picture (1142): a new document in its folder is an R Markdown one, shows the picture
+// A template of another kind, with a picture (1143): a new document in its folder is an R Markdown one, shows the picture
 // before anything is written, and has it for its own once something is.
 test('a new document has its template’s kind and its pictures', async ({ page }) => {
   const id = Date.now().toString(36);

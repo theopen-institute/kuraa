@@ -27,7 +27,7 @@ import type { DeviceBudget } from './budget.js';
 
 /** How long a repository looked at is not looked at again unless asked (0925 §5). */
 const CHECKED_FOR_MS = 10 * 60_000;
-/** How long one is not looked at again on its own, with nobody asking (1142). */
+/** How long one is not looked at again on its own, with nobody asking (1143). */
 const LOOKED_FOR_MS = 24 * 60 * 60_000;
 /** The most a zip file sent from the page may be (0925 §3), as base64 within the body's 64 MB. */
 const ZIP_MOST_SENT = 48 * 1024 * 1024;
@@ -50,7 +50,7 @@ export interface HubComponentsPort {
   readonly catalogue?: CatalogueOptions;
   /** Every workspace opened again with the options as they now are. */
   reconfigure(): Promise<void>;
-  /** Told what an added component could be updated to, each time it is looked at; null once it could not (1142). */
+  /** Told what an added component could be updated to, each time it is looked at; null once it could not (1143). */
   newerSaid?(c: ComponentInfo & { id: string }, newer: string | null): void;
   /** What the Preferences dialog shows, as it is once a component is added or taken out. */
   settingsView(): Promise<SettingsView>;
@@ -248,7 +248,7 @@ export class HubComponents {
     return this.p.settingsView();
   }
 
-  /** What a component's repository had as it was looked at, or null once it is updated or gone: kept, and said (1142). */
+  /** What a component's repository had as it was looked at, or null once it is updated or gone: kept, and said (1143). */
   private looked(c: ComponentInfo & { id: string }, update: ComponentUpdate | null): void {
     this.p.newerSaid?.(c, update && 'version' in update ? update.version : null);
   }
@@ -449,7 +449,7 @@ export class HubComponents {
   }
 
   /**
-   * The same on its own, for those an update can be told of (1142): as the hub starts and as its workspaces are opened
+   * The same on its own, for those an update can be told of (1143): as the hub starts and as its workspaces are opened
    * again, each at most once a day, and not while the device saves or is offline (0389).
    */
   private lookForNewer(): void {

@@ -10,7 +10,7 @@
 // nearest folder's above it (1111).
 // A new document's text has the template's words filled in, `{{date}}`, `{{name}}` and `{{folder}}` (./fill.ts).
 //
-// The pictures a template keeps with it (0109) are copied beside a document made from it (1142): at once from the dialog
+// The pictures a template keeps with it (0109) are copied beside a document made from it (1143): at once from the dialog
 // or as a template is saved, and for a draft once it is written.
 //
 // With shapes (0591): where a folder names no template, a draft there begins with what Shapes says a shape begins it
@@ -66,7 +66,7 @@ function folderParam(v: string, top: boolean): string {
 const textNow = async (ctx: WorkspaceContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
 
 /**
- * A document's text as another has it, with the first one's own pictures and files to make beside it (1142): read by
+ * A document's text as another has it, with the first one's own pictures and files to make beside it (1143): read by
  * whoever reads the new document, so not said to be copies, which are read by those the first one's are.
  */
 async function withItsFiles(ctx: WorkspaceContext, text: string, from: string, to: string): Promise<{ text: string; files: NewFile[] }> {

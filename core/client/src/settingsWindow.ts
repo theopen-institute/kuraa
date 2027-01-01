@@ -53,7 +53,7 @@ export function useSettingsWindow(ctx: SettingsWindowContext) {
     settingsYouAt.value = { open: 'your-server', key };
     asked.value++;
   }
-  /** Settings › Components at one of the components you added (1142), by its id: its Update there. */
+  /** Settings › Components at one of the components you added (1143), by its id: its Update there. */
   function openAddedComponent(id: string) {
     openSettings('components');
     settingsAt.value = { tab: 'device', added: id };

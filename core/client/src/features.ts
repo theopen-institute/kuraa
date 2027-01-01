@@ -145,7 +145,7 @@ export interface FeatureApp {
   onContributions(feature: string, fn: () => void): () => void;
   /** The name of a folder's own text, as the first provider in use that says (0147). */
   folderText(folder: string, names: readonly string[]): string | null;
-  /** The extension of a folder's new documents (1142), where a part says one. */
+  /** The extension of a folder's new documents (1143), where a part says one. */
   newExtension(folder: string): string | null;
   /** Navigation's order and place, and ＋'s new document, for every feature (0147). */
   order(folder: string): string[] | null;

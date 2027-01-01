@@ -13,7 +13,7 @@
 // A device's file only grows, but for what is thirty days old: what it wrote before stays there though the device
 // cannot name its workspace now (its folder away, the workspace not open yet).
 // One not written for thirty days says nothing any more, and a device you removed is not asked: another of your devices
-// takes their files away as it writes its own (1142).
+// takes their files away as it writes its own (1143).
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { absent } from './base/files.js';
@@ -111,7 +111,7 @@ async function deviceFiles(dir: string): Promise<{ device: string; text: string 
 }
 
 /**
- * The files of other devices that say nothing any more taken away (1142): one last written longer ago than anything is
+ * The files of other devices that say nothing any more taken away (1143): one last written longer ago than anything is
  * kept (by its own signed date), and that of a device surely not yours now, which is not read. A device that comes back
  * writes its own again.
  */

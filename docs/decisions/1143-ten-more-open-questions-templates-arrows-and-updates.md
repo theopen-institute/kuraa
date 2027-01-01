@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0211, 0413, 0602, 0606, 0607, 0614, 0784, 0925, 1113]
 ---
-# 1142 · Ten more open questions: templates with their pictures, arrows bent, and updates told of
+# 1143 · Ten more open questions: templates with their pictures, arrows bent, and updates told of
 
 > Ten more of the questions the records had left to the owner, each answered as it was recommended.
 

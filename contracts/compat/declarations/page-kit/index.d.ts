@@ -3538,7 +3538,7 @@ declare const SHELL_FOLDER_TEXT: _kuraa_writer_feature_kit.ContributionPoint<Fol
 interface NewDocumentProvider {
     extension(folder: string): string | null;
 }
-/** `shell.new-document` 1.x, a contribution point: the kind of a folder's new documents (1142; the slot, `draftText`): `contribute(SHELL_NEW_DOCUMENT, { extension })`. @since shell.new-document 1.0 */
+/** `shell.new-document` 1.x, a contribution point: the kind of a folder's new documents (1143; the slot, `draftText`): `contribute(SHELL_NEW_DOCUMENT, { extension })`. @since shell.new-document 1.0 */
 declare const SHELL_NEW_DOCUMENT: _kuraa_writer_feature_kit.ContributionPoint<NewDocumentProvider>;
 /**
  * `shell.theme-editor` 1.x, a contribution point: a theme made or changed (0212), in a window opened from Settings › You › Theme: not a slot, as a person's, with no workspace open as with

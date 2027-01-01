@@ -376,7 +376,7 @@ each stays as you leave it, in this browser ([1007](../decisions/1007-a-componen
   runs the host, **Your components**: those not part of Kuraa, added from a git repository (its branch followed, a
   newer commit offered as an update), a zip file or a folder, each saying where it came from; an update or a removal
   in use when Kuraa starts again ([0925](../decisions/0925-your-components-from-a-git-repository-or-a-zip.md)). An update of
-  one from a repository is told of in your notifications too ([1142](../decisions/1142-ten-more-open-questions-templates-arrows-and-updates.md)).
+  one from a repository is told of in your notifications too ([1143](../decisions/1143-ten-more-open-questions-templates-arrows-and-updates.md)).
 
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
@@ -598,7 +598,7 @@ into the templates folder, making a `Templates` folder where there is none. **Te
 chooses one for the folder: a new document made there (＋ with the folder shown) begins with its text, the title left for you
 to type, and nothing is saved until you type ([0211](../decisions/0211-templates.md)). The folders inside it begin new
 documents with it too, until one of them chooses another, or **A blank document**, for itself ([1111](../decisions/1111-ten-more-open-questions-answered-again.md)).
-It is of the template's kind: from an R Markdown template, an R Markdown document ([1142](../decisions/1142-ten-more-open-questions-templates-arrows-and-updates.md)).
+It is of the template's kind: from an R Markdown template, an R Markdown document ([1143](../decisions/1143-ten-more-open-questions-templates-arrows-and-updates.md)).
 
 A template fills in three words, once, as a document is made from it: `{{date}}` (the day, as 2026-12-30), `{{name}}` (your
 name) and `{{folder}}` (the folder the document goes in, or the workspace at the top level). Type them in its text, its

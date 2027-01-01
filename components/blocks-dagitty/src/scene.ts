@@ -179,7 +179,7 @@ export function headPath(p: { x: number; y: number; ax: number; ay: number }): s
 }
 
 /**
- * The point a link is bent toward so that its middle is at `at` (1142), or null where that is all but straight: a curve's
+ * The point a link is bent toward so that its middle is at `at` (1143), or null where that is all but straight: a curve's
  * middle is half way from the middle of its ends to the point it is bent toward.
  */
 export function bendThrough(a: NodeShape, b: NodeShape, at: { x: number; y: number }): { x: number; y: number } | null {

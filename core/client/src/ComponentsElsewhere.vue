@@ -22,7 +22,7 @@ const props = defineProps<{
   hub: HubApi;
   shell: Shell;
   form: HostSettingsForm;
-  /** The component whose row is brought into view (1142: from the notification of its update). */
+  /** The component whose row is brought into view (1143: from the notification of its update). */
   at?: string;
 }>();
 

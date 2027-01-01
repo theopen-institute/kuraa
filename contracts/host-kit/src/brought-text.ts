@@ -1,5 +1,5 @@
 // A document's text put in another's place (0147): a split's new document, a document merged into another, one begun from
-// a template (1142). What it names is named from there, and the pictures and files kept with the one it was in (0109) are
+// a template (1143). What it names is named from there, and the pictures and files kept with the one it was in (0109) are
 // copied beside the one it goes to: the first may lose the text, or be deleted.
 import { filesFolderOf, rewriteReferences, workspacePath } from '@kuraa-writer/feature-kit/workspace';
 import type { NewFile, WorkspaceContext } from './host.js';

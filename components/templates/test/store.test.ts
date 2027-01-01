@@ -1,4 +1,4 @@
-// The kind of a folder's new documents as the page has it (1142): its template's, or the nearest above it that names one.
+// The kind of a folder's new documents as the page has it (1143): its template's, or the nearest above it that names one.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import { forget, load, newExtension } from '../src/store.js';

@@ -37,7 +37,7 @@ export async function load(ctx: PageContext): Promise<void> {
 }
 
 /**
- * The extension a new document in a folder is made with (1142): that of the template it begins with, as the host's
+ * The extension a new document in a folder is made with (1143): that of the template it begins with, as the host's
  * `choiceFor` finds it, so that an R Markdown template begins an R Markdown document; null where none is named.
  */
 export function newExtension(folder: string): string | null {

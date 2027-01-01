@@ -757,7 +757,7 @@ export interface NewDocumentProvider {
   extension(folder: string): string | null;
 }
 
-/** `shell.new-document` 1.x, a contribution point: the kind of a folder's new documents (1142; the slot, `draftText`): `contribute(SHELL_NEW_DOCUMENT, { extension })`. @since shell.new-document 1.0 */
+/** `shell.new-document` 1.x, a contribution point: the kind of a folder's new documents (1143; the slot, `draftText`): `contribute(SHELL_NEW_DOCUMENT, { extension })`. @since shell.new-document 1.0 */
 export const SHELL_NEW_DOCUMENT = contributionPoint<NewDocumentProvider>('shell.new-document', 1);
 
 /**

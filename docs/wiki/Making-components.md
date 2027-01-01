@@ -74,7 +74,7 @@ The core's contribution points:
 | `shell.citing` | page-kit | What an editor's @ searches and cites (the Library gives it), a slot |
 | `shell.open-link` | page-kit | A link followed in a document, asked before Kuraa opens it, a slot |
 | `shell.folder-text` | page-kit | Which file in a folder is its text, a slot (one choice with the host's `kuraa.folder-text`) |
-| `shell.new-document` | page-kit | The kind of file New document makes in a folder, by its extension, a slot (one choice with the host's `kuraa.draft-text`, which begins its text, and since 1.2 names the pictures copied with it: [1142](../decisions/1142-ten-more-open-questions-templates-arrows-and-updates.md)) |
+| `shell.new-document` | page-kit | The kind of file New document makes in a folder, by its extension, a slot (one choice with the host's `kuraa.draft-text`, which begins its text, and since 1.2 names the pictures copied with it: [1143](../decisions/1143-ten-more-open-questions-templates-arrows-and-updates.md)) |
 | `shell.popup-menus` | page-kit | The page's menus drawn another way (the system's), a slot of the device's |
 | `shell.theme-editor` | page-kit | A theme editor, offered in Settings › You › Theme and opened in a window of its own (each in use, not a slot) |
 | `shell.notifications` | page-kit | The list of the device's notifications, drawn in the frame the shell opens from its mark: a popover, a sheet at a phone's width (the first in use) |

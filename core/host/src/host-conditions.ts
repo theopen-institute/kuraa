@@ -29,7 +29,7 @@ export function serverNewerCondition(server: { key: string; name: string }, newe
     actions: [{ id: 'see', label: 'See it…' }],
   };
 }
-/** A component added from a repository could be updated (1142): by its id in your list; See it… is the window's. */
+/** A component added from a repository could be updated (1143): by its id in your list; See it… is the window's. */
 export const COMPONENT_NEWER = 'component-newer/';
 export function componentNewerCondition(c: { id: string; label: string; version?: string | null }, newer: string): NotificationGiven {
   return {

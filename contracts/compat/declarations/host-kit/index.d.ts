@@ -2551,7 +2551,7 @@ interface DraftText {
     text(path: string, by?: DraftBy | null): Promise<string | DraftBegun | null> | string | DraftBegun | null;
 }
 /**
- * What a draft begins with where its text names files of its own (1142: its template's pictures): each by its place
+ * What a draft begins with where its text names files of its own (1143: its template's pictures): each by its place
  * beside the draft (in `filesFolderOf` its path), and the workspace file it is a copy of. The first is shown as the
  * second until the draft is written; then those its text still names are copied.
  * @since kuraa.draft-text 1.2

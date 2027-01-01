@@ -5,7 +5,7 @@ area: interface
 # 0413 · A document's icon
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1105](1105-small-open-items-the-page.md), [1118](1118-ten-more-open-questions-colours-columns-and-marks.md), [1131](1131-ten-more-open-questions-built-or-closed.md) and [1142](1142-ten-more-open-questions-templates-arrows-and-updates.md).
+> Changed by [1105](1105-small-open-items-the-page.md), [1118](1118-ten-more-open-questions-colours-columns-and-marks.md), [1131](1131-ten-more-open-questions-built-or-closed.md) and [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).
 <!-- /made -->
 
 > Extends [0023](0023-file-icons.md) (file icons), [0055](0055-title-in-the-page.md) (the title in the
@@ -60,7 +60,7 @@ of it. A document's header keeps it, so Source shows it.
 ## Not done
 
 - An uploaded picture as an icon (Notion's *Custom*): asked about and left out for now.
-  *Decided against in [1142](1142-ten-more-open-questions-templates-arrows-and-updates.md).*
+  *Decided against in [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).*
 - The icon elsewhere a document is named: the links picker. (In the breadcrumbs since [1105](1105-small-open-items-the-page.md).) *Done in [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).*
 - Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone
   is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.

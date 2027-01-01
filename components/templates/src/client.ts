@@ -1,6 +1,6 @@
 // Templates' page part (0211; 0417 §3): New from template… on a folder's menu and the top level's (＋'s), opening its
 // dialog for that folder (`shell.surfaces`, the dialog layer), and Template for new documents… there, the same dialog
-// choosing what a draft there begins with, and so its kind (`shell.new-document`, 1142); a folder made a templates folder, or an ordinary one again, from its menu,
+// choosing what a draft there begins with, and so its kind (`shell.new-document`, 1143); a folder made a templates folder, or an ordinary one again, from its menu,
 // and marked in the file tree (`kuraa.file-marks`); Save as template on a document's menu in the tree (`shell.menus`).
 //
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,

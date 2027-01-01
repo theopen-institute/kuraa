@@ -101,7 +101,7 @@ describe('a component from a git repository (0925)', () => {
     expect(existsSync(join(folder, '.updates', 'acme.sepia'))).toBe(false);
   });
 
-  it('is told of in the notifications while it could be updated, looked for as the hub starts (1142)', async () => {
+  it('is told of in the notifications while it could be updated, looked for as the hub starts (1143)', async () => {
     const { h, base } = await ownHub();
     const r = sepiaRepository(base);
     await post(h, '/hub/api/components', { git: { url: r.url } });

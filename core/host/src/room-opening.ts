@@ -152,7 +152,7 @@ export class RoomOpening {
       // typed in it: in its first version, and never changed under the cursor while its title is typed. Nothing is
       // written until something is. Its header (and a template's text), then, for a header alone, what an empty
       // document has (an empty paragraph, where the cursor goes from the title).
-      // The files that text names are asked for with kept edits too (1142): not copied yet, as the document has no file.
+      // The files that text names are asked for with kept edits too (1143): not copied yet, as the document has no file.
       const asked = await this.host.features.draftText(path, typeof draft === 'object' ? draft : null);
       const given = kept ? null : (asked?.text ?? '');
       const begun = given === null ? null : await this.draftText(path, type, given);

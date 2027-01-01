@@ -1978,7 +1978,7 @@ export class Host implements HostPorts, HostServed {
     return this.edits.rewriteReferences(turn, moves, mayChange);
   }
 
-  /** The file one beside a draft is to be a copy of, while it is not copied yet (1142: RoomTable.begunFrom). */
+  /** The file one beside a draft is to be a copy of, while it is not copied yet (1143: RoomTable.begunFrom). */
   begunFrom(path: string): string | undefined {
     return this.desk.records.begunFrom(path);
   }

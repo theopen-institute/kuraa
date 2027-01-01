@@ -470,7 +470,7 @@ const served = servedBy<HostPorts>();
 
 export const writingRoutes: Route[] = [
   served(WRITING.raw, async ({ host, res, q }) => {
-    // A picture a draft began with, not copied beside it yet (1142): the one it is to be a copy of.
+    // A picture a draft began with, not copied beside it yet (1143): the one it is to be a copy of.
     const asked = String(q.get('path') ?? '');
     const there = await isThereAsync(host.resolvePath(asked));
     const { abs, rel } = workspaceFile(host, there ? asked : (host.begunFrom(asked) ?? asked));

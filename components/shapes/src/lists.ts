@@ -257,7 +257,7 @@ export function moveGroupBy(state: EditorState, parent: Holder, group: Holder, b
   return state.tr.delete(second.from, second.to).insert(first.from, moved).scrollIntoView();
 }
 
-/** A group moved, with all it holds, to before its holder's group at `slot`, or to after its last (1142). Null where that is where it is. */
+/** A group moved, with all it holds, to before its holder's group at `slot`, or to after its last (1143). Null where that is where it is. */
 export function moveGroupTo(state: EditorState, parent: Holder, group: Holder, slot: number): Transaction | null {
   const i = parent.groups.findIndex((g) => g.from === group.from);
   const last = parent.groups[parent.groups.length - 1];

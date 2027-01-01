@@ -138,7 +138,7 @@ export class Saving {
           // Named at the top of an arranged folder (0306), so it stays there when it is given a title. Not waited for:
           // this runs in the workspace's turn, where the order's commit takes its turn after.
           void this.host.placeNew([rec.path]);
-          // So are the files its text began with, copied (1142): shown as those they are copies of until then.
+          // So are the files its text began with, copied (1143): shown as those they are copies of until then.
           void this.copyBegun(rec, text).catch((e: unknown) => this.host.log(`could not copy the files ${rec.path} began with: ${(e as Error).message}`));
         }
       } catch (e) {
@@ -200,7 +200,7 @@ export class Saving {
     await this.port.roomCache().removeUnsaved(rec.key, again);
   }
 
-  /** The files a draft began with (1142: its folder's template's pictures) made its own, now it has a file: those its text still names. */
+  /** The files a draft began with (1143: its folder's template's pictures) made its own, now it has a file: those its text still names. */
   private async copyBegun(rec: RoomRecord, text: string): Promise<void> {
     const named = new Set((rec.type.references?.(text) ?? []).map((r) => workspacePath(rec.path, r.target)));
     const copies: { path: string; bytes: Uint8Array }[] = [];

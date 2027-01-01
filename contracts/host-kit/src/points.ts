@@ -27,7 +27,7 @@ export const POINTS = Object.freeze({
   // four of before; one it does not declare is refused. And a notification raised into the device's list and withdrawn,
   // its buttons answered (`notifications`, 1113 §2).
   // 6.12: whether a file has changed, without reading it (`stamp`, 1137).
-  // 6.13: a document's text put in another's place, its own files with it (`broughtText`, 1142).
+  // 6.13: a document's text put in another's place, its own files with it (`broughtText`, 1143).
   'kuraa.host': '6.13', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
@@ -72,7 +72,7 @@ export const POINTS = Object.freeze({
   'kuraa.send-back': '1.0', // contribution point
   'kuraa.moved-in': '1.0', // contribution point
   // kuraa.draft-text 1.1: who makes the draft, and the day it is for them (DraftBy). 1.2: the files its text names,
-  // copied beside it once it is written (DraftBegun, 1142).
+  // copied beside it once it is written (DraftBegun, 1143).
   'kuraa.draft-text': '1.2', // contribution point
   'kuraa.render-links': '1.0', // contribution point
   // kuraa.document-comments 1.1: only one person's (`of`, 1118).

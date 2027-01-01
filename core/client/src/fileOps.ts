@@ -75,7 +75,7 @@ export interface FileOpsOptions {
   orders: () => Record<string, string[]> | undefined;
   /** The name of a folder's own text among the names in it (0147): a document with documents in it is that folder. */
   folderText?: (folder: string, names: readonly string[]) => string | null;
-  /** The extension New document makes one with in a folder, where a feature says (1142: its template's). */
+  /** The extension New document makes one with in a folder, where a feature says (1143: its template's). */
   newExtension?: (folder: string) => string | null;
   /** The ways a file can be opened in the window as it is now (1016). */
   ways: () => WayToOpen[];
@@ -554,7 +554,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     if (!c.checked && !(await mayMake(folder))) return null;
     if (!here.isOpen()) return null;
     const dir = folder ? `${folder}/` : '';
-    // Of its folder's template's kind, where a format here offers it (1142); else the usual one.
+    // Of its folder's template's kind, where a format here offers it (1143); else the usual one.
     const extension = o.newExtension?.(folder)?.toLowerCase();
     const type = typeChoices.value.find((t) => t.titled && t.extension.toLowerCase() === extension) ?? typeChoices.value.find((t) => t.id === newType.value);
     if (!type) return null;

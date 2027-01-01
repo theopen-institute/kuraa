@@ -532,7 +532,7 @@ export class HostFeatures {
 
   /**
    * What a draft begins with (0211: its folder's template), as the feature in use that gives it says, the one chosen where
-   * several do (0417 §7), and the files it names, each beside the draft (1142); null for none.
+   * several do (0417 §7), and the files it names, each beside the draft (1143); null for none.
    */
   async draftText(path: string, by: DraftBy | null = null): Promise<DraftBegun | null> {
     const one = this.slotted('draftText', this.toCore(DRAFT_TEXT));

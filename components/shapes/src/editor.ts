@@ -14,7 +14,7 @@
 // - Items and their categories managed in place (0607), for any section whose part takes a list of items and named
 //   groups of them (./lists.ts): the section the caret is in (and any holding nothing yet) shows at its foot what may
 //   be added (*＋ Claim*, *＋ Category*); each item and category has a handle at its side, dragged to move it (a
-//   category with its items, 1142), pressed for a menu (moved to another category, up, down; a category taken away with its items kept, or deleted);
+//   category with its items, 1143), pressed for a menu (moved to another category, up, down; a category taken away with its items kept, or deleted);
 //   Enter at the end of a section's or category's heading begins its first item; a category not yet named says so.
 import { NodeSelection, Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
@@ -34,7 +34,7 @@ import { S } from './strings.js';
 
 /** A transaction that only asks for the document to be checked again. */
 const RECHECK = 'shapes:recheck';
-/** What a category's drag is told by (1142): what is dragged and where it would go; and its type in the drag's data. */
+/** What a category's drag is told by (1143): what is dragged and where it would go; and its type in the drag's data. */
 const DRAG = 'shapes:drag';
 const GROUP_DRAG = 'application/x-kuraa-category';
 /** How long after an edit the document is checked again for what is drawn (the guard checks at once). */
@@ -56,7 +56,7 @@ interface ShapesState {
   answers: Map<string, string>;
   /** The sections that take items and categories of them (0607), outermost first, mapped through edits until checked again. */
   holders: Holder[];
-  /** A category being dragged by its handle (1142): where its heading starts, and where it would go, if anywhere. */
+  /** A category being dragged by its handle (1143): where its heading starts, and where it would go, if anywhere. */
   drag: { from: number; at: number | null } | null;
   /** Edited since last checked. */
   stale: boolean;
@@ -682,7 +682,7 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
       },
       // Before any keymap (the format's takes Enter to split the item): what the item is, asked as it is now.
       handleDOMEvents: {
-        // A category dragged (1142): over its section, a line where it would go; dropped, put there.
+        // A category dragged (1143): over its section, a line where it would go; dropped, put there.
         dragover(view, event) {
           const drag = key.getState(view.state)?.drag;
           if (!drag) return false;

@@ -46,7 +46,7 @@ type Gesture =
   | { kind: 'move'; id: string | null; placed: { of: Vertex | Edge; x: number; y: number }[]; x0: number; y0: number; moved: boolean }
   /** A box drawn with Shift: the variables in it selected, beside those that were (`had`). */
   | { kind: 'box'; had: string[]; x: number; y: number; x0: number; y0: number }
-  /** A link bent by the dot at its middle (1142), `dx`, `dy` from where it was pressed to the middle itself. */
+  /** A link bent by the dot at its middle (1143), `dx`, `dy` from where it was pressed to the middle itself. */
   | { kind: 'bend'; key: string; dx: number; dy: number; x0: number; y0: number; moved: boolean }
   | { kind: 'join'; from: string; x: number; y: number; x0: number; y0: number; over: string | null }
   | { kind: 'pan'; x0: number; y0: number; ox: number; oy: number; moved: boolean };

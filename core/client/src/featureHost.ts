@@ -281,7 +281,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         return null;
       }
     },
-    // The kind of a folder's new documents (1142): by its extension, as the slot's provider says.
+    // The kind of a folder's new documents (1143): by its extension, as the slot's provider says.
     newExtension: (folder) => {
       const p = provider('draftText');
       try {

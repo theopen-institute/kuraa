@@ -184,7 +184,7 @@ describe('Templates', () => {
     expect(pandocMarkdown.serialize((await draft('untitled-top02.md')).read())).toContain('Opening line.');
   });
 
-  it('gives a document the pictures its template keeps: made from it, saved as one, and a draft once it is written (1142)', async () => {
+  it('gives a document the pictures its template keeps: made from it, saved as one, and a draft once it is written (1143)', async () => {
     const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');
     mkdirSync(join(dir, 'Templates/visit.md.files'));
     for (const n of ['map.png', 'key.png']) writeFileSync(join(dir, 'Templates/visit.md.files', n), PNG);

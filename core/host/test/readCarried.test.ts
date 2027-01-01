@@ -46,7 +46,7 @@ describe('a device’s file of what was read (1113 §3)', () => {
     expect(readFileSaid('null', hex(mine), said, [settingsKey])).toBeNull();
   });
 
-  it('is taken away by another of your devices once a month old, or once its device is not yours (1142)', async () => {
+  it('is taken away by another of your devices once a month old, or once its device is not yours (1143)', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-read-'));
     try {
       const day = 24 * 3600_000;

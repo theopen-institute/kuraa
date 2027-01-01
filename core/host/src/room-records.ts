@@ -202,7 +202,7 @@ export class RoomRecord {
   #draft: boolean | undefined;
   /** What a draft's text began with, as a feature gave it (0211: its folder's template, filled in): null where not known (edits kept from before a restart). */
   readonly begun: string | null;
-  /** The files that text names, each beside the document and the one it is a copy of (1142): copied as its file is made. */
+  /** The files that text names, each beside the document and the one it is a copy of (1143): copied as its file is made. */
   readonly begunFiles: DraftBegun['files'];
   #madeInSpace: string | null | undefined;
   #openedIn: string | null;
@@ -718,7 +718,7 @@ export class RoomTable {
     return [...this.byKey.values()].filter((rec) => rec.path === path || this.fold(rec.path) === folded);
   }
 
-  /** The file one beside a draft is to be a copy of, while it is not copied yet (1142: its template's picture); undefined for any other. */
+  /** The file one beside a draft is to be a copy of, while it is not copied yet (1143: its template's picture); undefined for any other. */
   begunFrom(path: string): string | undefined {
     for (const rec of this.byKey.values()) for (const f of rec.begunFiles) if (f.path === path) return f.from;
     return undefined;

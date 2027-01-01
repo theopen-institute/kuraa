@@ -144,15 +144,16 @@ one away here and it goes there too
 
 Figures, tables, equations, sections and theorems are numbered as Quarto numbers them: give one a label
 (`![The harbour](harbour.png){#fig-harbour}`, a table's caption ending `{#tbl-counts}`, `$$` … `$$ {#eq-energy}`,
-`# Arrival {#sec-arrival}`, `::: {#thm-line}`; an image's **Label…**, a table's **Caption…**, the field after a math
+`# Arrival {#sec-arrival}`, `::: {#thm-line}`, a block of code ```` ```{#lst-query .sql lst-cap="Customers"} ````; an image's **Label…**, a table's **Caption…**, the field after a math
 block's *math*) and refer to it as a citation, `@fig-harbour`, which reads *Figure 1* in the editor and in every
 render; `@` offers what the document numbers first. Images in a `::: {#fig-views}` div are a figure of figures,
-lettered (a), (b). A heading marked `{-}`, as not numbered, is not counted, and a reference to it says its title ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)); the header's `lof: true` and `lot: true` list the figures and tables at the start
+lettered (a), (b). A heading marked `{-}`, as not numbered, is not counted, and a reference to it says its title ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)); the header's `lof: true` and `lot: true` list the figures and tables at the start, and its `crossref:` says what each is called, as Quarto's (`fig-title: Fig.` in a
+caption, `fig-prefix: fig.` in a reference, `title-delim`)
 ([decision 0501](../decisions/0501-numbered-figures-tables-and-equations.md)).
 
 Callouts, theorems, proofs and epigraphs are blocks of their own: type `::: note` (or `tip`, `warning`, `caution`,
 `important`), `::: theorem` (or `lemma`, `corollary`, `proposition`, `conjecture`, `definition`, `example`,
-`exercise`), `::: proof` or `::: epigraph` and press Enter, or put the selected paragraphs in one with the formatting
+`exercise`, `solution`, `remark`, `algorithm`), `::: proof` or `::: epigraph` and press Enter, or put the selected paragraphs in one with the formatting
 bar's **Box**. A callout is a box in its colour under its title (click the title to give it one of its own); a theorem
 is numbered, **Theorem 1 (Line).**, and referred to as `@thm-…` (click its line to name it); a proof ends with ∎; an
 epigraph is set to the right, its last paragraph saying whose it is. The file keeps Quarto's divs

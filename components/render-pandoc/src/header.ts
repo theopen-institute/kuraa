@@ -28,6 +28,8 @@ export interface HeaderOptions {
   lot: boolean;
   /** What it numbers counted within each chapter, *Figure 2.3* (1115: Quarto's `crossref: { chapters: true }`). */
   byChapter: boolean;
+  /** Quarto's `crossref:` whole: what it calls what is numbered (1157). */
+  crossref: { [key: string]: unknown };
 }
 
 type Obj = Record<string, unknown>;
@@ -77,6 +79,7 @@ export function headerOptions(header: Obj, format: RenderFormat): HeaderOptions 
     titled: !!str(header.title) || !!str(header.pagetitle),
     lof: said(top('lof')) === true,
     lot: said(top('lot')) === true,
+    crossref: isObj(top('crossref')) ? (top('crossref') as Obj) : {},
     byChapter: isObj(top('crossref')) && (top('crossref') as Obj).chapters === true,
   };
 }

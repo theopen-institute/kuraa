@@ -376,7 +376,7 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: BLOCKS, does: 'Line across the page', type: '---' },
   { group: BLOCKS, does: 'Centred, right, justified', type: '::: text-center', enter: true, note: 'or text-right, text-justify; or the formatting bar’s Alignment' },
   { group: BLOCKS, does: 'Note, tip, warning, caution, important', type: '::: note', enter: true, note: 'a box in its colour; click its title to change it; or the formatting bar’s Box' },
-  { group: BLOCKS, does: 'Theorem, lemma, definition, …', type: '::: theorem', enter: true, note: 'numbered, and referred to as @thm-…; corollary, proposition, conjecture, example, exercise too' },
+  { group: BLOCKS, does: 'Theorem, lemma, definition, …', type: '::: theorem', enter: true, note: 'numbered, and referred to as @thm-…; corollary, proposition, conjecture, example, exercise, solution, remark, algorithm too' },
   { group: BLOCKS, does: 'Proof', type: '::: proof', enter: true, note: 'ended with ∎' },
   { group: BLOCKS, does: 'Epigraph', type: '::: epigraph', enter: true, note: 'its last paragraph says whose' },
   { group: BLOCKS, does: 'Term and its meaning', type: ': ', note: 'at the start of the line after the term; Enter goes on to the next term' },

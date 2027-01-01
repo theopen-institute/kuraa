@@ -5,6 +5,10 @@ changes: [0609]
 ---
 # 0843 · A Khaani project's codes arranged safely, a merge asked first and undone
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-16); built.** It changes the Codes page of
 [0609](0609-a-khaani-projects-codes-managed.md), and Coding's contract (`coding.codebook` 1.3).
 
@@ -84,7 +88,7 @@ Two kinds of change, told apart everywhere on the page:
   bundle is a parent code, which a concept map can explain; groups beside the tree would need a place in the codebook
   (SKOS's `Collection`).
 - **An order of one's own** among codes under the same parent: they are in order of their names, as NVivo keeps them;
-  a drop beside a code puts it under the same parent, not at that place.
+  a drop beside a code puts it under the same parent, not at that place. *Decided against in [1149](1149-ten-more-open-questions-bibliographies-and-back.md).*
 
 ## Later
 

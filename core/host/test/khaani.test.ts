@@ -344,7 +344,7 @@ describe('Kuraa Khaani', () => {
     mkdirSync(join(dir, 'study/Observations/Site A'), { recursive: true });
     writeFileSync(join(dir, 'study/Observations/dawn.md'), '---\ntitle: Another dawn\nkhaani-type: observation\n---\n\nStill dark.\n');
     writeFileSync(join(dir, 'study/Observations/Site A/noon.md'), '---\ntitle: Noon\nkhaani-type: observation\n---\n\nHot.\n');
-    writeFileSync(join(dir, 'study/Observations/memo.md'), '---\ntitle: A memo among them\nkhaani-type: field-memo\n---\n\nRetold.\n');
+    writeFileSync(join(dir, 'study/Observations/memo.md'), '---\ntitle: A memo among them\nkhaani-type: field-memo\n---\n\nRetold, of [the dawn](../notes/dawn.md).\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'More');
     await post('project', { folder: 'study' });
@@ -356,12 +356,16 @@ describe('Kuraa Khaani', () => {
     await expect.poll(() => existsSync(join(dir, 'study/Field memos/memo.md')), { timeout: 10_000 }).toBe(true);
     expect(existsSync(join(dir, 'study/Observations/Site A/noon.md'))).toBe(true);
     expect(existsSync(join(dir, 'study/loose.md'))).toBe(true);
-    expect(git(dir, 'log', '-1', '--format=%s', '--', 'study/Field memos/memo.md')).toBe('Keep memo.md with the field memos, in study/Field memos');
+    // Both in one commit (1149), a link from one to the other following both.
+    await expect.poll(() => git(dir, 'log', '-1', '--format=%s', '--', 'study/Field memos/memo.md')).toBe('Keep documents in the folders of their kinds');
+    expect(git(dir, 'log', '-1', '--format=%H', '--', 'study/Observations/dawn-2.md')).toBe(git(dir, 'log', '-1', '--format=%H', '--', 'study/Field memos/memo.md'));
+    expect(file('study/Field memos/memo.md')).toContain('[the dawn](../Observations/dawn-2.md)');
 
     // Given a kind: moved to its folder.
     await post('kind', { path: 'study/loose.md', kind: 'reading-response' });
     await expect.poll(() => existsSync(join(dir, 'study/Reading responses/loose.md')), { timeout: 10_000 }).toBe(true);
     expect(existsSync(join(dir, 'study/loose.md'))).toBe(false);
+    await expect.poll(() => git(dir, 'log', '-1', '--format=%s', '--', 'study/Reading responses/loose.md')).toBe('Keep loose.md with the reading responses, in study/Reading responses');
 
     // A kind's folder renamed: the project's file follows it, and nothing is moved back.
     expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'study/Observations', to: 'study/Field notes' }) })).status).toBe(200);

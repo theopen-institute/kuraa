@@ -114,6 +114,12 @@ export interface ShellMenus {
    * shell.menus 2.3 does not say it.
    */
   fileMenu?(path: string, together?: readonly string[]): FeatureMenuEntry[];
+  /**
+   * Whether a folder (its path without a `/` at the end) is of this component's kind by the folder it is in (1149: one
+   * inside a templates folder, whose documents are templates too). Its menu then offers to make it no other kind.
+   * @since shell.menus 2.4
+   */
+  ofKind?(folder: string): boolean;
 }
 
 /** `shell.menus` 2.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */

@@ -74,3 +74,41 @@ test('Back and Forward go through the places seen, across tabs, and leave Kuraa 
   await page.goForward();
   await expect(title).toHaveText('Arrival');
 });
+
+test('Back with Settings open goes out of the page shown in it, then closes it, before it goes to the place seen before (1149)', async ({ page }) => {
+  const folder = `trail-set-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
+  expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones in the harbour.')).status).toBe(201);
+  await page.goto('/apple-touch-icon.png');
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const title = page.getByTestId('pane').first().locator('h1.editor-title');
+  await page.getByTestId(`file:${folder}/a.md`).click();
+  await expect(title).toHaveText('Arrival');
+  await page.getByTestId(`file:${folder}/b.md`).click();
+  await expect(title).toHaveText('Boats');
+
+  // A component's page in Settings: back to the list of them, then Settings closed, the document behind as it was.
+  const settings = page.getByTestId('settings-window');
+  await page.getByTestId('sidebar-settings').click();
+  await page.getByTestId('settings-tab-components').click();
+  await page.getByTestId('open-component-code').click();
+  await expect(settings.getByTestId('subpanel-back')).toBeVisible();
+  await page.goBack();
+  await expect(settings.getByTestId('subpanel-back')).toHaveCount(0);
+  await expect(settings).toBeVisible();
+  await page.goBack();
+  await expect(settings).toHaveCount(0);
+  await expect(title).toHaveText('Boats');
+  await page.goBack();
+  await expect(title).toHaveText('Arrival');
+  await page.goForward();
+  await expect(title).toHaveText('Boats');
+
+  // Closed by Escape: what was added for it is passed over, and Back goes to the place seen before at once.
+  await page.getByTestId('sidebar-settings').click();
+  await page.getByTestId('settings-tab-components').click();
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await page.goBack();
+  await expect(title).toHaveText('Arrival');
+});

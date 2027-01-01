@@ -82,7 +82,7 @@ export function arrange(ctx: WorkspaceContext, one: Serial) {
     // Templates are set aside (0591 §3): a concept map saved as a template stays where it is.
     const aside = (await ctx.service(SHAPES_SERVICE)?.setAside?.().catch(() => null)) ?? [];
     const projectOf = (p: string) => list.find((x) => !x.folder || p.startsWith(`${x.folder}/`));
-    let moved = 0;
+    const moves: { from: string; to: string; kind: Kind; folder: string }[] = [];
     for (const p of all ? files : paths.filter((x) => present.has(x))) {
       if (refused.has(p) || ctx.belongsTo(p) !== null || inFolders(p, aside)) continue;
       const project = projectOf(p);
@@ -94,16 +94,19 @@ export function arrange(ctx: WorkspaceContext, one: Serial) {
       const folder = placeFor(project, p, kind);
       if (folder === null) continue;
       const to = freeName(folder, nameOf(p), files);
-      try {
-        await ctx.rename(p, to, { message: `Keep ${nameOf(p)} with the ${plural(kind)}, in ${folder || 'the top level'}` });
-        files = [...files.filter((x) => x !== p), to];
-        moved++;
-      } catch (e) {
-        refused.add(p);
-        console.warn(`[khaani] ${p} not moved to ${to}: ${(e as Error).message}`);
-      }
+      moves.push({ from: p, to, kind, folder });
+      files = [...files, to];
     }
-    if (moved) ctx.tell({ changed: true });
+    const [first] = moves;
+    if (!first) return;
+    // All in one commit (1149): putting a project in order is one step in History.
+    const message = moves.length > 1 ? 'Keep documents in the folders of their kinds' : `Keep ${nameOf(first.from)} with the ${plural(first.kind)}, in ${first.folder || 'the top level'}`;
+    const not = await ctx.renameAll(moves.map(({ from, to }) => ({ from, to })), { message });
+    for (const { from, why } of not) {
+      refused.add(from);
+      console.warn(`[khaani] ${from} not moved: ${why}`);
+    }
+    if (not.length < moves.length) ctx.tell({ changed: true });
   }
 
   /** A folder renamed or moved: each project's kind folders that were it, or inside it, followed in its file. */

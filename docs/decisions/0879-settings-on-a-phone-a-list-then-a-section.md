@@ -6,7 +6,7 @@ changes: [0345, 0483]
 # 0879 · Settings on a phone: the list of sections, then a section
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0992](0992-back-in-settings-by-a-swipe.md) and [1007](1007-a-components-settings-on-its-page.md).
+> Changed by [0992](0992-back-in-settings-by-a-swipe.md), [1007](1007-a-components-settings-on-its-page.md) and [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-17); built.** It changes [0345](0345-sheets-pinches-and-what-hover-showed.md)
@@ -58,4 +58,4 @@ phone's spec (`touch.spec.ts`) goes to the list, a row, back and another row.
 
 - Whether the phone's back gesture (the browser's back, the Android back button) should take the list back before it
   closes the window, as the browser trail does for a page opened in a section.
-  *Partly built in [0992](0992-back-in-settings-by-a-swipe.md); left: the browser's Back and Android's button.*
+  *Done in [0992](0992-back-in-settings-by-a-swipe.md) for the swipe, and in [1149](1149-ten-more-open-questions-bibliographies-and-back.md) for Back.*

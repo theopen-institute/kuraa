@@ -5,7 +5,7 @@ area: research
 # 0602 · An observation's date from another field
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).
+> Changed by [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) and [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
 <!-- /made -->
 
 Extends [0598](0598-an-observations-date-and-location.md) (an observation's `khaani-date:`) for observations made
@@ -64,5 +64,6 @@ values matched, and observations brought in later are offered the same step agai
 ## Not decided
 
 - Whether the field the date came from should be taken away once copied (it is left; it is the import's).
+  *Decided against in [1149](1149-ten-more-open-questions-bibliographies-and-back.md).*
 - Whether other kinds want a date of their own (a reading response's when read).
   *Decided against in [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).*

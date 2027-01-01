@@ -3,7 +3,13 @@
 // in a tab, another workspace), the browser is given a step, its place kept in the step's state; Back and Forward
 // show that place again (layout.showPlace). The address does not change: what is open stays out of it, and out of
 // what the browser syncs of it.
-import { onBeforeUnmount, onMounted, watch } from 'vue';
+//
+// While a dialog holds Back (1149: Settings), Back goes out of the page shown in it, as its ‹ link does, and then
+// closes it, before it goes to the place seen before. So the browser has a step for each of those: steps of the same
+// place, added as the person opens and goes into pages there (a browser passes over steps added unasked). Those left
+// when it is closed otherwise are passed over, as any step to what is shown already.
+import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
+import { backLink, backLinks } from './dialogSwipe.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
 
@@ -56,6 +62,34 @@ function byThePerson(): boolean {
   return ua ? ua.isActive : true;
 }
 
+/** The dialog that holds Back while it is open, and what gives the browser the steps for it. */
+let held: HTMLElement | null = null;
+let addSteps: () => void = () => undefined;
+
+/** Hold Back for the dialog `root` is in, while the component calling this is mounted (1149). */
+export function useBackHeld(root: Readonly<Ref<HTMLElement | null>>): void {
+  // After what was pressed has shown its page, with the press still the person's.
+  const pressed = () => setTimeout(() => addSteps());
+  onMounted(() => {
+    held = root.value?.closest('dialog') ?? null;
+    addSteps();
+    window.addEventListener('click', pressed);
+  });
+  onBeforeUnmount(() => {
+    held = null;
+    window.removeEventListener('click', pressed);
+  });
+}
+
+/** Back, in the dialog open last (one asking something, over the one that holds it, first): its ‹ link, else as Escape. */
+function backInDialog() {
+  const dialog = [...document.querySelectorAll('dialog[open]')].at(-1);
+  if (!dialog) return;
+  const link = backLink(dialog);
+  if (link) link.click();
+  else dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+}
+
 export function useBrowserTrail(ctx: BrowserTrailContext) {
   const { layout, hub, ready } = useShellState();
   /** The workspace whose panes these are; null while none is open. */
@@ -68,6 +102,8 @@ export function useBrowserTrail(ctx: BrowserTrailContext) {
   let restoring = false;
   /** A step in another workspace, shown once its panes are read. */
   let pending: Step | null = null;
+  /** How many steps just before the one the browser is at are of its same place: what Back in a dialog uses up. */
+  let spare = 0;
 
   function write(step: Step, push: boolean) {
     const kept = history.state && typeof history.state === 'object' ? (history.state as Record<string, unknown>) : {};
@@ -112,10 +148,30 @@ export function useBrowserTrail(ctx: BrowserTrailContext) {
 
   function onPop(e: PopStateEvent) {
     const step = stepOf(e.state);
-    if (step && at) reach(step, step.n < at.n ? -1 : 1);
+    if (!step || !at) return;
+    const dir = step.n < at.n ? -1 : 1;
+    const now = placeOf(layout.value);
+    const same = step.workspace === workspace() && !!now && samePlace(now, step.place);
+    spare = same ? Math.max(0, spare + step.n - at.n) : 0;
+    if (!same || !held) return reach(step, dir);
+    at = step;
+    if (dir < 0) backInDialog();
   }
-  onMounted(() => window.addEventListener('popstate', onPop));
-  onBeforeUnmount(() => window.removeEventListener('popstate', onPop));
+  // A step for each way back in the dialog, and one for closing it, those there already counted.
+  const give = () => {
+    while (held && at && byThePerson() && spare < backLinks(held).length + 1) {
+      write({ ...at, n: at.n + 1 }, true);
+      spare++;
+    }
+  };
+  onMounted(() => {
+    addSteps = give;
+    window.addEventListener('popstate', onPop);
+  });
+  onBeforeUnmount(() => {
+    if (addSteps === give) addSteps = () => undefined;
+    window.removeEventListener('popstate', onPop);
+  });
 
   watch(() => [layout.value, workspace()] as const, ([l, workspace], before) => {
     const wasRestoring = restoring;
@@ -154,5 +210,6 @@ export function useBrowserTrail(ctx: BrowserTrailContext) {
     const renamed = at.workspace === workspace && at.place.group === place.group && at.place.tab === place.tab && !!t && !last(t.back) && !last(t.forward);
     const step = !wasRestoring && !renamed && byThePerson();
     write({ n: step ? at.n + 1 : at.n, workspace, place }, step);
+    spare = 0;
   }, { immediate: true });
 }

@@ -69,6 +69,8 @@ export interface FileOpsOptions {
   openIn?: { offers: (path: string) => boolean; open: (path: string) => void };
   /** What features add to a file's menu (0082), after its own items. */
   featureItems?: (path: string, together?: readonly string[]) => ContextItem[];
+  /** Whether a folder is of a component's kind by the folder it is in (1149: inside a templates folder). */
+  ofKind?: (folder: string) => boolean;
   /** What the navigation views add to ＋ (0087), after New file and New folder. */
   newItems?: () => FeatureMenuItem[];
   /** Folders' orders, as people arranged them (0093), by folder ('' the top). */
@@ -1280,7 +1282,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
           : { label: S.common.deleteEllipsis, run: () => void removeFolder(folder), danger: true, testid: 'context:delete-folder' },
         // What features add to a folder's menu (its path ending in /: 0088's Make a manuscript): what kind of folder it
         // is first (0608), then the rest.
-        ...kinds(featured),
+        ...kinds(featured, folder),
         ...grouped(featured.filter((i) => !i.folderKind)),
       ] : []),
     ];
@@ -1332,11 +1334,11 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   /**
    * Components' items that make a folder one of a kind (0608: a document set, a templates folder, a Khaani project) or an
    * ordinary one again, under a divider of their own: a folder of a kind already offered only its way back (each kind it
-   * is, should two have taken it), an ordinary one every kind.
+   * is, should two have taken it), one of a kind by the folder it is in nothing (1149), an ordinary one every kind.
    */
-  function kinds(items: readonly ContextItem[]): ContextItem[] {
+  function kinds(items: readonly ContextItem[], folder: string): ContextItem[] {
     const unmake = items.filter((i) => i.folderKind === 'unmake');
-    const shown = unmake.length ? unmake : items.filter((i) => i.folderKind === 'make');
+    const shown = unmake.length || o.ofKind?.(folder) ? unmake : items.filter((i) => i.folderKind === 'make');
     return shown.map((item, i) => ({ ...item, divided: i === 0 }));
   }
 

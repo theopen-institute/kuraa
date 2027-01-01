@@ -37,7 +37,8 @@ interface SourceMap {
 
 /** A reference in a document's text: where its target is written (`from`–`to`, the characters to replace), and what it says. */
 interface Reference {
-    kind: 'image' | 'link' | 'definition';
+    /** `header`: a file the document's header names, as its bibliography (1149). @since kuraa.format 4.19 */
+    kind: 'image' | 'link' | 'definition' | 'header';
     /** The target's text in the source, from its first character to after its last (angle brackets included, if written). */
     from: number;
     to: number;
@@ -2192,6 +2193,22 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
         by?: Person | null;
     }): Promise<void>;
     /**
+     * Several files or folders renamed or moved, each as `rename` does one, in one commit (1149: a step in the history for
+     * what was done as one). Those that cannot be are left where they are: resolves with them, and why, in words for people.
+     * @may workspace.move
+     * @since kuraa.host 6.14
+     */
+    renameAll(moves: readonly {
+        from: string;
+        to: string;
+    }[], o?: {
+        message?: string;
+        by?: Person | null;
+    }): Promise<{
+        from: string;
+        why: string;
+    }[]>;
+    /**
      * Any file or folder this host's person may change deleted, as the file tree does it (0465, 0397): its own files with
      * it, undoable, its folder's order following, one commit (`message`, else *Delete …*; credited to `by`). Not the
      * repository's, nor the core's own files. Rejects, in words for people, where it cannot be.
@@ -2991,7 +3008,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.13";
+    readonly 'kuraa.host': "6.14";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";

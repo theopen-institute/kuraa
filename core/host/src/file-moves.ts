@@ -118,6 +118,117 @@ async function sameFile(a: string, b: string): Promise<boolean> {
   }
 }
 
+/** A file or folder to rename or move, looked at and allowed (`planned`). */
+interface Move {
+  from: string;
+  to: string;
+  isFolder: boolean;
+  /** Only the case changes: on a file system that ignores case, the new name is there already, as this same file. */
+  caseOnly: boolean;
+}
+
+/** Look at a rename or a move before anything is written: an `HttpError` saying why where it cannot be. */
+async function planned(host: MovesHost, from: string, to: string): Promise<Move> {
+  // A link is renamed itself (never what it points to).
+  const absFrom = host.resolvePath(from, { link: 'self' });
+  const absTo = host.resolvePath(to);
+  if (!lexists(absFrom)) throw new HttpError(404, 'No such file or folder');
+  checkPortable(to);
+  // Only the case changed (drama to Drama): on a file system that ignores case (macOS, Windows) the new
+  // name is there already, as this same file, and is no clash.
+  const caseOnly = from.toLowerCase() === to.toLowerCase() && (await sameFile(absFrom, absTo));
+  if ((await exists(absTo)) && !caseOnly) throw new HttpError(409, `${to} already exists`);
+  // A folder moves with everything in it, but never into itself.
+  const isFolder = (await lstat(absFrom)).isDirectory();
+  if (isFolder && to.startsWith(`${from}/`)) throw new HttpError(400, 'A folder cannot move into itself');
+  // Its permissions go with it (0069): refused, rather than left behind, where this person cannot carry them.
+  const why = host.peers ? await host.peers.whyNotMove(from, isFolder) : null;
+  if (why) throw new HttpError(403, why);
+  // Not this person's to change (1000 R1): refused as they ask, not committed and found not kept after.
+  await mayChangeAll(host, from, isFolder, to);
+  const move = { from, to, isFolder, caseOnly };
+  companionsOf(host, move);
+  return move;
+}
+
+/**
+ * What is kept beside a file goes with it (0082): its companion folders, everyone's files in them, unchanged; a folder's
+ * go with it anyway. And its own files (0109: `report.md.files/`), all of them. Each as where it is and where it goes:
+ * an `HttpError` where something is there already.
+ */
+function companionsOf(host: MovesHost, { from, to, isFolder, caseOnly }: Move): (readonly [string, string])[] {
+  if (isFolder) return [];
+  const own = [...host.features.foldersOf(from), filesFolderOf(from)].filter((c) => lexists(host.resolvePath(c, { link: 'self' })));
+  return own.map((c) => {
+    const next = `${to}${c.slice(from.length)}`;
+    if (!caseOnly && lexists(host.resolvePath(next, { link: 'self' }))) throw new HttpError(409, `${next} already exists`);
+    return [c, next] as const;
+  });
+}
+
+/** Move one on disk, in the turn, with what is kept beside it: what moved, itself first. */
+async function moveOnDisk(turn: Turn, host: MovesHost, move: Move): Promise<(readonly [string, string])[]> {
+  const { from, to, isFolder, caseOnly } = move;
+  if (isFolder) await host.dropRoomsUnder(turn, from, to);
+  else await host.dropRoom(turn, from, to);
+  // Looked for now, in the turn: a comment made a moment before is written as its room closes (1125).
+  const pairs = [[from, to] as const, ...companionsOf(host, move)];
+  for (const [c] of pairs.slice(1)) await host.dropRoomsUnder(turn, c);
+  await mkdir(dirname(host.resolvePath(to)), { recursive: true });
+  for (const [a, b] of pairs) {
+    const [absA, absB] = [host.resolvePath(a, { link: 'self' }), host.resolvePath(b)];
+    if (caseOnly) {
+      // Through a name of its own, so every file system takes the new case (git.stage and
+      // commitPaths then record it, the old name as gone).
+      const aside = `${absA}.kuraa-rename-${randomBytes(4).toString('hex')}`;
+      await renameOver(absA, aside);
+      await renameOver(aside, absB);
+    } else await renameOver(absA, absB);
+  }
+  return pairs;
+}
+
+/**
+ * Moves looked at already, done in one turn and one commit: their spaces' files where they go (0069), references to
+ * them following (0109), then the orders (0093). One that cannot be after all is `refused` and the others are done.
+ * `left`: documents whose references to what moved are not this person's to write again (0109), left as they are.
+ */
+async function moveAll(host: MovesHost, moves: readonly Move[], o: { title?: string; message: string; by?: PresenceUser[] }): Promise<{ commit: string | null; left: string[]; refused: { from: string; error: unknown }[] }> {
+  let left: string[] = [];
+  const refused: { from: string; error: unknown }[] = [];
+  const done: Move[] = [];
+  const commit = await host.serial(async (turn) => {
+    await host.requireWritable();
+    const pairs: (readonly [string, string])[] = [];
+    for (const move of moves) {
+      try {
+        pairs.push(...(await moveOnDisk(turn, host, move)));
+        done.push(move);
+      } catch (error) {
+        refused.push({ from: move.from, error });
+      }
+    }
+    const [first] = done;
+    if (!first) return null;
+    // Asked before the spaces' files are carried to where they go.
+    const onBase = await movesOnBase(host, pairs, done.length > 1 ? 'moved files' : first.isFolder ? 'a moved folder' : 'a moved file');
+    if (o.title !== undefined && !first.isFolder) await host.setTitle(turn, first.to, o.title);
+    // Files of spaces stay in their spaces, at their new paths (0069).
+    await host.carrySpaces(turn, pairs);
+    // References follow (0109): to what moved, in every document that names it, and from the documents that moved.
+    const mayChange = async (p: string) => !host.peers || (await host.peers.access(p)).canWrite;
+    const refs = await host.rewriteReferences(turn, pairs, mayChange);
+    left = refs.left;
+    // Said in the commit (0222), so a merge takes another device's change to the file to where it went, though the move changed it too.
+    return host.commitPaths(turn, [...pairs.flat(), ...refs.changed], o.message, o.by ?? [], pairs.map(([a, b]) => movedTrailer(a, b)), onBase ? { onBase } : {});
+  });
+  if (host.peers) for (const m of done) await host.peers.moved(m.from, m.to, m.isFolder);
+  // The orders follow (0093): the new name where the old was, or out of one folder's and at the start of another's (0306).
+  if (done[0]) await followOrders(host, (orders) => done.reduce((now, m) => ordersAfterRename(now, m.from, m.to), orders), `Order after renaming ${done.length > 1 ? `${done.length} files` : done[0].from}`);
+  for (const m of done) void host.features.emit('rename', { from: m.from, to: m.to, folder: m.isFolder });
+  return { commit, left, refused };
+}
+
 /**
  * A file or folder renamed or moved, as the file tree does it: its companions and own files with it, its spaces'
  * files where they go (0069), references to it following (0109), the orders following (0093), one commit (credited to
@@ -127,10 +238,7 @@ async function sameFile(a: string, b: string): Promise<boolean> {
  */
 export async function renameFile(host: MovesHost, from: string, to: string, o: { title?: string; message?: string; by?: PresenceUser[] } = {}): Promise<{ commit: string | null; left: string[] }> {
   const title = o.title;
-  // A link is renamed itself (never what it points to).
-  const absFrom = host.resolvePath(from, { link: 'self' });
-  const absTo = host.resolvePath(to);
-  if (!lexists(absFrom)) throw new HttpError(404, 'No such file or folder');
+  if (!lexists(host.resolvePath(from, { link: 'self' }))) throw new HttpError(404, 'No such file or folder');
   if (title !== undefined) {
     // Checked as the kind of file it will be (a text file renamed to a document gets its first title).
     if (!host.typeFor(to)?.header?.title) throw new HttpError(400, `${to} would not be a document with a title`);
@@ -145,72 +253,33 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
     });
     return { commit, left: [] };
   }
-  checkPortable(to);
-  // Only the case changed (drama to Drama): on a file system that ignores case (macOS, Windows) the new
-  // name is there already, as this same file, and is no clash.
-  const caseOnly = from.toLowerCase() === to.toLowerCase() && (await sameFile(absFrom, absTo));
-  if ((await exists(absTo)) && !caseOnly) throw new HttpError(409, `${to} already exists`);
-  // A folder moves with everything in it, but never into itself.
-  const isFolder = (await lstat(absFrom)).isDirectory();
-  if (isFolder && to.startsWith(`${from}/`)) throw new HttpError(400, 'A folder cannot move into itself');
   // Only the folder changed: a move. Otherwise (the name changed too) a rename.
   const moveOnly = dirname(from) !== dirname(to) && basename(from) === basename(to);
-  // Its permissions go with it (0069): refused, rather than left behind, where this person cannot carry them.
-  const why = host.peers ? await host.peers.whyNotMove(from, isFolder) : null;
-  if (why) throw new HttpError(403, why);
-  // Not this person's to change (1000 R1): refused as they ask, not committed and found not kept after.
-  await mayChangeAll(host, from, isFolder, to);
-  // What is kept beside a file goes with it (0082): its companion folders, everyone's files in them, unchanged; a folder's go with it anyway.
-  // And its own files (0109: `report.md.files/`), all of them.
-  const companionsNow = () => (isFolder ? [] : [...host.features.foldersOf(from), filesFolderOf(from)].filter((c) => lexists(host.resolvePath(c, { link: 'self' }))).map((c) => [c, `${to}${c.slice(from.length)}`] as const));
-  // Documents whose references to what moved are not this person's to write again (0109): left as they are, and said.
-  let left: string[] = [];
-  const noClash = (companions: ReturnType<typeof companionsNow>) => {
-    for (const [, c] of companions) if (lexists(host.resolvePath(c, { link: 'self' })) && !caseOnly) throw new HttpError(409, `${c} already exists`);
-  };
-  noClash(companionsNow());
-  const commit = await host.serial(async (turn) => {
-    await host.requireWritable();
-    if (isFolder) await host.dropRoomsUnder(turn, from, to);
-    else await host.dropRoom(turn, from, to);
-    // Looked for now, in the turn: a comment made a moment before is written as its room closes (1125).
-    const companions = companionsNow();
-    noClash(companions);
-    // Asked before the spaces' files are carried to where they go.
-    const onBase = await movesOnBase(host, [[from, to], ...companions], isFolder ? 'a moved folder' : 'a moved file');
-    for (const [c] of companions) await host.dropRoomsUnder(turn, c);
-    await mkdir(dirname(absTo), { recursive: true });
-    if (caseOnly) {
-      // Through a name of its own, so every file system takes the new case (git.stage and
-      // commitPaths then record it, the old name as gone).
-      const aside = `${absFrom}.kuraa-rename-${randomBytes(4).toString('hex')}`;
-      await renameOver(absFrom, aside);
-      await renameOver(aside, absTo);
-    } else await renameOver(absFrom, absTo);
-    for (const [c, next] of companions) {
-      if (caseOnly) {
-        const aside = `${host.resolvePath(c)}.kuraa-rename-${randomBytes(4).toString('hex')}`;
-        await renameOver(host.resolvePath(c), aside);
-        await renameOver(aside, host.resolvePath(next));
-      } else await renameOver(host.resolvePath(c), host.resolvePath(next));
-    }
-    if (title !== undefined && !isFolder) await host.setTitle(turn, to, title);
-    // Files of spaces stay in their spaces, at their new paths (0069).
-    await host.carrySpaces(turn, [[from, to], ...companions]);
-    // References follow (0109): to what moved, in every document that names it, and from the document that moved.
-    const mayChange = async (p: string) => !host.peers || (await host.peers.access(p)).canWrite;
-    const refs = await host.rewriteReferences(turn, [[from, to], ...companions], mayChange);
-    left = refs.left;
-    // Said in the commit (0222), so a merge takes another device's change to the file to where it went, though the move changed it too.
-    const moves = [[from, to] as const, ...companions].map(([a, b]) => movedTrailer(a, b));
-    const message = o.message ?? (moveOnly ? `Move ${from} to ${dirname(to) === '.' ? 'the top level' : `${dirname(to)}/`}` : `Rename ${from} to ${to}`);
-    return host.commitPaths(turn, [from, to, ...companions.flat(), ...refs.changed], message, o.by ?? [], moves, onBase ? { onBase } : {});
-  });
-  if (host.peers) await host.peers.moved(from, to, isFolder);
-  // The orders follow (0093): the new name where the old was, or out of one folder's and at the start of another's (0306).
-  await followOrders(host, (orders) => ordersAfterRename(orders, from, to), `Order after renaming ${from}`);
-  void host.features.emit('rename', { from, to, folder: isFolder });
+  const message = o.message ?? (moveOnly ? `Move ${from} to ${dirname(to) === '.' ? 'the top level' : `${dirname(to)}/`}` : `Rename ${from} to ${to}`);
+  const { commit, left, refused } = await moveAll(host, [await planned(host, from, to)], { ...(title !== undefined ? { title } : {}), message, ...(o.by ? { by: o.by } : {}) });
+  if (refused[0]) throw refused[0].error;
   return { commit, left };
+}
+
+/**
+ * Several files or folders renamed or moved, each as `renameFile` does one, in one commit (1149). Those that cannot be
+ * are left where they are, and returned with why; so is one into the place of another, or inside another that moves.
+ */
+export async function renameFiles(host: MovesHost, moves: readonly { from: string; to: string }[], o: { message?: string; by?: PresenceUser[] } = {}): Promise<{ from: string; why: string }[]> {
+  const refused: { from: string; why: string }[] = [];
+  const plans: Move[] = [];
+  for (const { from, to } of moves) {
+    try {
+      if (plans.some((m) => m.to.toLowerCase() === to.toLowerCase())) throw new HttpError(409, `${to} already exists`);
+      if (plans.some((m) => m.from === from || from.startsWith(`${m.from}/`) || m.from.startsWith(`${from}/`))) throw new HttpError(400, `${from} moves already`);
+      plans.push(await planned(host, from, to));
+    } catch (e) {
+      refused.push({ from, why: (e as Error).message });
+    }
+  }
+  if (!plans.length) return refused;
+  const r = await moveAll(host, plans, { message: o.message ?? `Move ${plans.length} files`, ...(o.by ? { by: o.by } : {}) });
+  return [...refused, ...r.refused.map(({ from, error }) => ({ from, why: (error as Error).message }))];
 }
 
 /**

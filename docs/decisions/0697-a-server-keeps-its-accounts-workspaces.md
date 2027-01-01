@@ -92,8 +92,7 @@ gave behind.
   accounts (its workspaces are listed under its Settings…, not by whose they are).
   Partly built in [1106](1106-small-open-items-the-easy-ones.md): its owner sees whose each workspace is; left: a
   limit for each account.
-  *Partly built in [0699](0699-what-a-server-sets-for-its-people.md); left: whose each kept workspace is, shown to
-  the server's owner.*
+  *Done in [0699](0699-what-a-server-sets-for-its-people.md), the limits, and in 1106, whose each workspace is.*
 - **Workspaces that do not sync** (one made with your settings not kept here) are not handed: handing one would start
   it syncing. Add a server… does it by hand. *Decided against: handing one would start it syncing.*
 - **Workspaces given by a rule** (the owner's next question): people with accounts at a domain, or at addresses listed,

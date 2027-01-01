@@ -90,6 +90,16 @@ test('a templates folder: new documents from its templates, a document saved as 
   // other kind of folder.
   await page.getByTestId(`folder:${kit}`).click({ button: 'right' });
   await expect(page.getByTestId('context:make-set')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // Nor is a folder inside it, whose documents are templates too (1149), offered any.
+  expect((await doc(`${kit}/more/letter.md`, '---\ntitle: Letter\n---\n')).status).toBe(201);
+  const inner = page.getByTestId(`folder:${kit}/more`);
+  if (!(await inner.isVisible())) await page.getByTestId(`folder:${kit}`).click();
+  await inner.click({ button: 'right' });
+  await expect(page.getByTestId('context:rename-folder')).toBeVisible();
+  for (const kind of ['make-set', 'make-khaani', 'make-templates', 'unmake-templates']) await expect(page.getByTestId(`context:${kind}`)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByTestId(`folder:${kit}`).click({ button: 'right' });
   await page.getByTestId('context:unmake-templates').click();
   await page.getByTestId('ask').getByRole('button', { name: 'Stop using' }).click();
   await expect(page.getByTestId(`mark:templates:${kit}`)).toHaveCount(0);

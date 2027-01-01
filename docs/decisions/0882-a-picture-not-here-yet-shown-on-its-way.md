@@ -5,6 +5,10 @@ changes: [0108, 0109]
 ---
 # 0882 · A picture not here yet, shown on its way
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
+<!-- /made -->
+
 An image a document names whose file is not in the workspace yet is shown as a frame of its shape, *On its way*, and
 looked for again as the workspace's files change, so that it shows the moment its file has come; the device that added
 it tells the file's size through the live session, so the frame has its shape before the file does.
@@ -46,6 +50,7 @@ quickly, even just a loading indicator with dimensions would be fine, while the 
 ## Not decided
 
 - Whether other kinds of file a document shows (a linked PDF, a data file a block reads) should be told the same way.
+  *Done in [1149](1149-ten-more-open-questions-bibliographies-and-back.md) for a linked file.*
 
 ## Later
 

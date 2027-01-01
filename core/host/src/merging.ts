@@ -51,7 +51,8 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 // 13: an item there more than once, which the base matched with each side apart takes as a different one on each, no
 //    anchor: a change both made alike taken once, not twice (0894).
 // 14: a file both sides moved to the same new name is merged from what it was at the old one (1141); a type may be told
-//    when each side last changed the file (mergeByTime: a set's file merged by its settings, the later choice kept, 1087).
+//    when each side last changed the file (mergeByTime: a set's file merged by its settings, the later choice kept, 1087);
+//    a file one side added in a folder the other moved goes where the folder went (1142).
 export const MERGE_VERSION = 14;
 
 /**
@@ -286,7 +287,7 @@ function followRenames(s: Map<string, Change>, o: Map<string, Change>, renames: 
  * `a` moved it (followRenames, when nothing is kept): old path → the new
  * paths, by the same rule as merging's (the same content under a new name, or
  * a move the host recorded), of files `b` changed and did nothing at the new
- * name of. For peers/gate.ts (0066): a change it refuses is refused where the
+ * name of; and of files `b` added in a folder `a` moved (addedInMoved). For peers/gate.ts (0066): a change it refuses is refused where the
  * file went too, else a merge made without keeping it out there (by another
  * version of merging, or another program) would bring it in unseen. Where the
  * two have several merge bases (merged with each other first, when merging),
@@ -307,6 +308,7 @@ export async function renamesFollowed(git: Repository, a: string, b: string): Pr
       const had = out.get(from) ?? [];
       if (!had.includes(to)) out.set(from, [...had, to].sort(byCodeUnit));
     }
+    for (const [from, to] of await addedInMoved(git, da, db, a, bases)) if (!out.get(from)?.includes(to)) out.set(from, [...(out.get(from) ?? []), to].sort(byCodeUnit));
   }
   return out;
 }
@@ -355,6 +357,38 @@ async function changedAt(git: Repository, paths: string[], ctx: MergeContext): P
     return times.length ? { ...ctx.sides[i], changed: Math.max(...times) } : ctx.sides[i];
   };
   return [await at(0), await at(1)];
+}
+
+/**
+ * Files one side (`o`) added in a folder the other (`s`) moved, by the moves its commits say, each with where the folder
+ * went (1142): a reply made as its document is renamed, whose comments' folder went with it. The folder one of the
+ * base's, or beside a file of it (its comments', none there before), gone from where it was; and nothing at the new name.
+ */
+async function addedInMoved(git: Repository, s: Map<string, Change>, o: Map<string, Change>, side: string | undefined, bases: string[] | undefined): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const gone = [...s].filter(([, c]) => c.old && !c.new).map(([p]) => p);
+  const added = [...o].filter(([p, c]) => !c.old && c.new && !s.has(p)).map(([p]) => p);
+  if (!side || !bases || !gone.length || !added.length) return out;
+  const moves = (await recordedMoves(git, side, bases)).filter(([f]) => gone.some((p) => p.startsWith(`${f}/`) || f.startsWith(`${p}.`)));
+  const there = async (path: string) => (await git.list(side, { paths: [path], mayFail: true })).length > 0;
+  for (const p of added) {
+    const folders = moves.filter(([f]) => p.startsWith(`${f}/`));
+    const to = folders.length ? followMoves(p, moves) : null;
+    if (!to || o.has(to) || (await Promise.all(folders.map(([f]) => there(f)))).some(Boolean)) continue;
+    // Both have one of that name there: merged as two made apart are. One there from before stays, and this where it is.
+    if (s.get(to)?.old || (!s.has(to) && (await there(to)))) continue;
+    out.set(p, to);
+  }
+  return out;
+}
+/** Those files put where their folder went; not one kept out (0066), which comes in nowhere. */
+function followFolders(o: Map<string, Change>, moved: Map<string, string>, keeps: Map<string, string | null>): void {
+  for (const [from, to] of moved) {
+    if (keeps.has(from) || keeps.has(to)) continue;
+    const added = o.get(from)!.new;
+    o.set(from, { old: null, new: null });
+    o.set(to, { old: null, new: added });
+  }
 }
 
 interface MergeContext {
@@ -414,6 +448,9 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
   followRenames(d1, d2, r1, ctx.keeps, keptMoved);
   followRenames(d2, d1, r2, ctx.keeps, keptMoved);
   const alike = await movedAlike(git, d1, d2, ctx);
+  const [f1, f2] = [await addedInMoved(git, d1, d2, ctx.commits?.[0], ctx.bases), await addedInMoved(git, d2, d1, ctx.commits?.[1], ctx.bases)];
+  followFolders(d2, f1, ctx.keeps);
+  followFolders(d1, f2, ctx.keeps);
   // What each file was called before a side moved it.
   const before = new Map([...r1, ...r2, ...alike].map(([from, to]) => [to, from]));
 

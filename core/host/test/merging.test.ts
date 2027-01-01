@@ -9,7 +9,7 @@ import { isShownType, TypeRegistry, type DocumentType, type MergeSide } from '@k
 import { createTextType } from '@kuraa-writer/text-type';
 import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { Git } from '../src/git.js';
-import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
+import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer, renamesFollowed } from '../src/merging.js';
 import { DeviceBudget, startHost, type RunningHost } from './kuraa-host.js';
 import { backupsWith, giveWorkspaceId, withBackups } from './backupStore.js';
 import { repositoryAt } from '../src/repositoryAt.js';
@@ -412,6 +412,30 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     // At one place: two versions to choose from, said so.
     const clash = await merged(await renamed('ada', `**${text} So said the council.**`), await renamed('bo', `**${text} Nobody agreed.**`));
     expect(clash.conflicts).toEqual([{ path: 'north.md', count: 1 }]);
+  });
+
+  it('puts what one side added in a folder the other moved where the folder went (1142)', async () => {
+    const dir = repo();
+    const start = git(dir, 'rev-parse', 'main');
+    const on = async (changes: Parameters<ReturnType<typeof repositoryAt>['commitFiles']>[0]['changes'], message: string) => (await repositoryAt(dir).commitFiles({ base: start, changes, message }))!.commit;
+    const text = readFileSync(join(dir, 'notes.md'), 'utf8');
+    // The document renamed, and its comments' folder with it, as a host does though none is there yet.
+    const moves = `Rename\n\n${movedTrailer('notes.md', 'tide.md')}\n${movedTrailer('notes.md.annotations', 'tide.md.annotations')}\n`;
+    const renamed = await on([{ path: 'notes.md', content: null }, { path: 'tide.md', content: text }], moves);
+    const files = async (x: string, y: string) => {
+      const r = await mergeCommits(repositoryAt(dir), x, y, opts);
+      expect((await mergeCommits(repositoryAt(dir), y, x, opts)).commit).toBe(r.commit);
+      return git(dir, 'ls-tree', '-r', '--name-only', r.commit).split('\n').filter((p) => p.includes('.md'));
+    };
+    const replied = await on([{ path: 'notes.md.annotations/@bo.jsonld', content: '{}\n' }], 'A reply');
+    expect(await files(renamed, replied)).toEqual(['gone.md', 'tide.md', 'tide.md.annotations/@bo.jsonld']);
+    expect(await renamesFollowed(repositoryAt(dir), renamed, replied)).toEqual(new Map([['notes.md.annotations/@bo.jsonld', 'tide.md.annotations/@bo.jsonld']].map(([a, b]) => [a, [b]])));
+    // Not to be changed by who made it: it comes in nowhere.
+    const kept = await mergeCommits(repositoryAt(dir), renamed, replied, { ...opts, keeps: new Map([['notes.md.annotations/@bo.jsonld', null], ['tide.md.annotations/@bo.jsonld', null]]) });
+    expect(git(dir, 'ls-tree', '-r', '--name-only', kept.commit)).not.toContain('@bo');
+    // A folder still there, with something in it, has not gone: what is added in it stays.
+    const partly = await on([{ path: 'notes.md', content: null }, { path: 'tide.md', content: text }, { path: 'notes.md.annotations/@ada.jsonld', content: '{}\n' }], moves);
+    expect(await files(partly, replied)).toEqual(['gone.md', 'notes.md.annotations/@ada.jsonld', 'notes.md.annotations/@bo.jsonld', 'tide.md']);
   });
 
   it('tells a type that asks when each side last changed the file, whatever else it changed since, or was moved (1087)', async () => {

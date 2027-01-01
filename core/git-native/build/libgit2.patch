@@ -7,7 +7,7 @@
 +		goto on_error;
 +
 +	/*
-+	 * Kuraa (1149): an object the pack has as a delta, filled in from the object database before it could be made, as
++	 * Kuraa (0724): an object the pack has as a delta, filled in from the object database before it could be made, as
 +	 * another delta is of it. Not kept twice: a lookup may find either, and a chain of deltas through the one in the
 +	 * pack ends where it starts.
 +	 */
@@ -24,7 +24,7 @@
  
 -	if (has_entry(idx, &base))
 -		return 0;
-+	/* Kuraa (1149): its base is here, and it still could not be made: going round again would never end. */
++	/* Kuraa (0724): its base is here, and it still could not be made: going round again would never end. */
 +	if (has_entry(idx, &base)) {
 +		git_error_set(GIT_ERROR_INDEXER, "a delta of the pack cannot be resolved");
 +		return -1;
@@ -36,7 +36,7 @@
  				/* TODO: error? continue? */
  				continue;
  
-+			/* Kuraa (1149): an error, as it will be each time: tried again, it was for ever, in new memory each time. */
++			/* Kuraa (0724): an error, as it will be each time: tried again, it was for ever, in new memory each time. */
  			if (hash_and_save(idx, &obj, delta->delta_off) < 0)
 -				continue;
 +				return -1;

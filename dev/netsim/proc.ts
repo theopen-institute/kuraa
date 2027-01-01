@@ -5,6 +5,8 @@ import { createWriteStream, type WriteStream } from 'node:fs';
 
 export interface Run {
   readonly label: string;
+  /** The program itself: what starts it (`ip netns exec`, `unshare`) becomes it. */
+  pid: number | undefined;
   readonly lines: string[];
   /** Its exit code once it has exited (null: by a signal), else undefined. */
   readonly code: number | null | undefined;
@@ -57,6 +59,7 @@ export function runIn(ns: string, label: string, cmd: string, args: string[], o:
 
   const run: Run = {
     label,
+    pid: child.pid,
     lines,
     get code() {
       return code;

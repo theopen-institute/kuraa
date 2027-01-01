@@ -378,6 +378,28 @@ class Place {
   }
 }
 const servers = places.map((s) => new Place(s));
+
+/**
+ * More memory than a Kuraa with these few documents has a use for. One that takes it is stopped and said, before it has
+ * all there is: in the night of 31 December two did within seconds of starting (1150), and everything here stood still,
+ * the computer it ran on too.
+ */
+const RUNAWAY_MB = 1_500;
+setInterval(() => {
+  const runs = [...servers.map((s) => ({ who: s.name, run: s.run })), ...bodies.map((b) => ({ who: b.p.name, run: b.host }))];
+  for (const { who, run } of runs) {
+    if (!run?.pid || run.code !== undefined) continue;
+    let mb: number;
+    try {
+      mb = Math.round(Number(/^VmRSS:\s+(\d+)/m.exec(readFileSync(`/proc/${run.pid}/status`, 'utf8'))?.[1] ?? 0) / 1024);
+    } catch {
+      continue; // Ended just now.
+    }
+    if (mb < RUNAWAY_MB) continue;
+    run.signal('SIGKILL');
+    void found('memory', who, `its Kuraa had ${mb} MB and was stopped: ${run.lines.slice(-3).join(' / ')}`);
+  }
+}, 1_000).unref();
 if (OLDER) for (const name of [...bodies.map((b) => b.p.name), ...servers.map((s) => s.name)]) updates.set(name, 1 + Math.floor(rngOf(SEED * 77 + updates.size)() * Math.max(1, (DAYS * 2) / 3)));
 const serverOf = (name: string) => servers.find((s) => s.name === name)!;
 

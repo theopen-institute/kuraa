@@ -8,7 +8,8 @@
 //   [[Note#^block]]                to the note (Kuraa has no blocks' ids)
 //   ![[image.png|300]]             ![](…/image.png){width=300px}, the image among the note's files (0109)
 //   ![[report.pdf]], [[report.pdf]] a link to the file, among the note's files
-//   ![[Note]]                      a link to the note (one note is not shown inside another)
+//   ![[Note]]                      on a line of its own, the note included (1157): a box here, its text in an export;
+//                                  within a line, or a part of a note, a link
 //   [words](Other%20note.md)       [words](doc:…); an image or file by a path, as ![[…]]
 //   > [!note] Title                ::: {.callout-note title="Title"} … :::, as Quarto writes a callout
 //   ==words==                      [words]{.mark}
@@ -33,7 +34,7 @@ export interface Converted {
   body: string;
   /** Links and embeds that name nothing in the vault, kept as their words. */
   unresolved: number;
-  /** Notes embedded (![[Note]]), made links. */
+  /** Notes embedded (![[Note]]) but not included, made links: within a line, or a part of one. */
   embedded: number;
 }
 
@@ -163,6 +164,14 @@ export function convertNote(text: string, r: Resolver): Converted {
       const target = to.startsWith('<') ? to.slice(1, -1) : to;
       const now = address(target);
       return now === null ? m : keep(`${bang}[${words}](${now}${title})`);
+    });
+    // A whole note embedded on a line of its own, included, a paragraph of its own.
+    t = t.replace(/^!\[\[([^[\]\n|#]+)\]\][ \t]*$/gm, (m, name: string, at: number, all: string) => {
+      const hit = name.trim() ? r.resolve(name.trim()) : null;
+      if (hit?.kind !== 'note') return m;
+      const before = all.slice(0, at).endsWith('\n\n') || at === 0 ? '' : '\n';
+      const after = /^(\n\s*(\n|$)|$)/.test(all.slice(at + m.length)) ? '' : '\n';
+      return keep(`${before}{{< include ${documentHref(hit.id)} >}}${after}`);
     });
     // Embeds, then links.
     t = t.replace(/!\[\[([^[\]\n]+?)\]\]/g, (_, inside: string) => keep(wiki(inside, true)));

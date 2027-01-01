@@ -58,7 +58,10 @@ export interface PlannedDocument {
    * values (text, numbers, booleans, lists of them). `title` and the details' own are not taken from here.
    */
   header?: Record<string, unknown>;
-  /** Its text (pandoc's Markdown), naming its images and other files by the names in `media`. */
+  /**
+   * Its text (pandoc's Markdown), naming its images and other files by the names in `media` (as its header's fields may: a
+   * cover), and a document of the import it includes by its id, `{{< include doc:k7f3q2 >}}` on a line of its own (1158).
+   */
   body: string;
   /** Files its text names (an image, an attachment), kept in its own files folder (0109): by the name its text uses. */
   media: { name: string; bytes: Uint8Array }[];

@@ -659,7 +659,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0700](0700-a-workspaces-history-beside-its-folder.md) | A workspace's history beside its folder, not in it | done; changed by [0705](0705-every-person-in-a-folder-of-their-own.md), [0716](0716-a-history-found-where-the-home-moved.md), [0814](0814-narrower-losses-closed.md) |
 | [0701](0701-send-a-copy.md) | Send a copy… | replaced by [0876](0876-the-invite-and-move-pages-say-less.md) |
 | [0716](0716-a-history-found-where-the-home-moved.md) | A history found again where the Kuraa home moved | done |
-| [0724](0724-thin-packs.md) | Thin packs: a changed file sent as its change | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [1150](1150-a-change-undone-in-a-folder.md) |
+| [0724](0724-thin-packs.md) | Thin packs: a changed file sent as its change | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [1151](1151-a-change-undone-in-a-folder.md) |
 | [0731](0731-a-device-on-another-log-is-not-out.md) | A device on another log is not out | done; changed by [0747](0747-left-behind-by-the-break-said-and-mended.md) |
 | [0733](0733-begun-again-by-itself-not-on-and-on.md) | Begun again by itself, not on and on | done; changed by [0745](0745-what-kuraa-writes-by-itself.md) |
 | [0735](0735-not-begun-again-where-the-base-counts-this-device-out.md) | Not begun again where the base counts this device out | done |
@@ -751,7 +751,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1140](1140-what-was-asked-or-written-last-is-kept.md) | What was written last goes before you leave, and what was asked for is copied after a stop | done |
 | [1141](1141-a-document-both-renamed-alike-merged-as-one.md) | A document both renamed alike is merged as one (merge version 14) | done |
 | [1142](1142-what-one-side-went-on-with-follows-the-other.md) | A comment made as its document is renamed goes with it, and a paragraph typed on in is one | done |
-| [1150](1150-a-change-undone-in-a-folder.md) | A change undone in a folder, and a pack that never ended | done |
+| [1151](1151-a-change-undone-in-a-folder.md) | A change undone in a folder, and a pack that never ended | done |
 
 ## Identity, keys and permissions
 

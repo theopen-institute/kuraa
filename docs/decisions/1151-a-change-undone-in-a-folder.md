@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0724]
 ---
-# 1150 · A change undone in a folder, and a pack that never ended
+# 1151 · A change undone in a folder, and a pack that never ended
 
 > Found by the people sim ([1119](1119-people-simulated.md)) in its night run: two of its computers took all the memory
 > there was, seconds after Kuraa opened, each time it opened.

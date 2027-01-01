@@ -106,9 +106,11 @@ A comment can have *italics*, **bold**, `code` and links, typed as in Markdown.
 **Resolve**, on a comment's thread, puts it away for everyone: gone from the text and the margin, and kept in the
 Comments panel under *Resolved*, with **Reopen**. A reply reopens it too. Whoever may comment may do either.
 A code is shown in the right margin by its name, beside its passage. On a phone, where the margin has no room for a
-name, a coded passage is tinted in its code's colour and has a **#** beside it (**#2**, **#3** where it has several
+name, a coded passage has a **#** beside it (**#2**, **#3** where it has several
 codes): tap it for a card that names each code and who coded it, with **Remove**, **Everything coded …** and **Add a
-code**, as a comment's bubble opens its thread. A document can be typed
+code**, as a comment's bubble opens its thread. Where a passage has both, each card shows the other's too
+([1150](../decisions/1150-ten-more-open-questions-pictures-codes-and-licences.md)). On a touch screen of any size, coded
+passages are tinted in their code's colour. A document can be typed
 in, the bar over it, as soon as its text shows, even while it is still connecting to a server far away
 ([decision 0653](../decisions/0653-typed-in-as-it-opens.md)). In the app, or a browser on the computer Kuraa runs on, the
 page starts with the files and the documents as you left them, and a Markdown document can be typed in before Kuraa has
@@ -1110,7 +1112,8 @@ you can drop into a folder inside it; once the drag ends, it closes again unless
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
 ([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). Where several are chosen, dragging one takes them
-all ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)). To open what is in front of you in another app (a
+all ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)). A picture in a document's text is dragged out in the
+same way, as its whole file ([1150](../decisions/1150-ten-more-open-questions-pictures-codes-and-licences.md)). To open what is in front of you in another app (a
 PDF in Preview, a document in another editor), choose **Open in…** from its ⋯ menu, or from its menu in the file list (a PDF's, an image's and a book's too): on a computer, a list of the apps
 that open it, the usual one first, and **Other app…** for any other on the computer ([1131](../decisions/1131-ten-more-open-questions-built-or-closed.md)) (on Windows, the system's own *Open with*); on an iPhone or iPad, the system's Open
 In… sheet. The other app gets the file as it is, with what you just typed in it

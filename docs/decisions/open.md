@@ -8,20 +8,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-206 not decided and 350 left for later, in 312 records.
+195 not decided and 350 left for later, in 304 records.
 
-- [Writing in the editor](#writing-in-the-editor): 17
-- [Formats and files](#formats-and-files): 23
-- [Reading and research](#reading-and-research): 75
-- [The window](#the-window): 80
+- [Writing in the editor](#writing-in-the-editor): 14
+- [Formats and files](#formats-and-files): 22
+- [Reading and research](#reading-and-research): 74
+- [The window](#the-window): 78
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
 - [Running code](#running-code): 5
-- [Sync, history and backups](#sync-history-and-backups): 97
-- [Identity, keys and permissions](#identity-keys-and-permissions): 97
+- [Sync, history and backups](#sync-history-and-backups): 96
+- [Identity, keys and permissions](#identity-keys-and-permissions): 95
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 27
 - [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
-- [How Kuraa is made](#how-kuraa-is-made): 33
+- [How Kuraa is made](#how-kuraa-is-made): 32
 
 ## Writing in the editor
 
@@ -87,19 +87,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0882-a-picture-not-here-yet-shown-on-its-way.md#later)):
 
 - A document opened on a device after the picture's session ended, before its file comes, says Image not found until it arrives: the host could say which files a commit names that are not yet here, so the frame shows…
-
-### [0904](0904-a-testers-fifth-round-the-editor-group.md) A tester's fifth round: the editor group
-
-*Not decided* ([Not decided](0904-a-testers-fifth-round-the-editor-group.md#not-decided)):
-
-- Whether a rename in a folder kept by name should arrange the folder (above).
-
-### [0987](0987-codes-on-a-phone-as-comments-are.md) Codes on a phone as comments are, and a selection that leaves the margin alone
-
-*Not decided* ([Not decided](0987-codes-on-a-phone-as-comments-are.md#not-decided)):
-
-- The same on a wide touch screen (an iPad): tags have their names there, but a passage is still shown only while pointed at.
-- Codes and comments together in one card at a passage that has both.
 
 ### [1016](1016-the-ways-of-opening-one-list.md) The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed
 
@@ -174,7 +161,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0543-an-image-copied.md#not-decided)):
 
-- Dragging an image out: of the text to another app (0469 drags workspace files from the file list).
 - Tried in a browser's tests only (Chromium, WebKit, Firefox, the clipboard stood in for), not yet in the desktop app against other apps.
 - Whether the desktop app's Edit › Copy clicked with the pointer counts as the person's gesture for WebKit's Clipboard API as ⌘C does: if it does not, it puts the HTML and Markdown on the clipboard, not the picture.
 
@@ -348,12 +334,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0598-an-observations-date-and-location.md#not-decided)):
 
 - The rest of step 5 (who was there, …), as the owner's teaching settles it.
-
-### [0599](0599-khaani-keeps-each-kind-in-its-folder.md) Khaani keeps each kind in its folder
-
-*Not decided* ([Not decided](0599-khaani-keeps-each-kind-in-its-folder.md#not-decided)):
-
-- Making the six folders at once: when a project is made: they are made as their first documents arrive.
 
 ### [0600](0600-a-khaani-projects-zotero-group.md) A Khaani project's Zotero group
 
@@ -535,12 +515,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not now](0183-settings-opened-at-a-place.md#not-now)):
 
 - The refusals reach a person as a notice (`notify`), which a component gives as words alone.
-
-### [0186](0186-settings-in-the-strip-and-the-sidebars-width.md) Settings in the strip, and the sidebar's width
-
-*Not decided* ([What is not decided here](0186-settings-in-the-strip-and-the-sidebars-width.md#what-is-not-decided-here)):
-
-- Whether the strip should take other things that are the window's rather than a view's (the panels' buttons in the header, say).
 
 ### [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) Settings: the host's, the workspace's and yours, overridden on a device
 
@@ -746,12 +720,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Those words are English, not in the person's language.
 - A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the type kept with the tab would let the asking start with the page.
-
-### [1009](1009-components-settings-by-topic.md) Components' settings by topic, in the Settings sidebar
-
-*Not decided* ([Not decided](1009-components-settings-by-topic.md#not-decided)):
-
-- Whether Read aloud is looked for in Settings enough to be a topic of its own.
 
 ### [1023](1023-a-testers-reports-of-24-december.md) A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place
 
@@ -988,12 +956,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0651-sync-noticed-again-once-back-online.md#not-decided)):
 
 - Whether other kinds (a comment answered, an update installed) should be taken away too: none is "over" as sync trouble is.
-
-### [0666](0666-the-light-says-how-it-syncs.md) The light says how the workspace syncs
-
-*Not decided* ([Not decided](0666-the-light-says-how-it-syncs.md#not-decided)):
-
-- Whether a red light that lasts should also be said in the app, not only by the system's notification.
 
 ### [0724](0724-thin-packs.md) Thin packs: a changed file sent as its change
 
@@ -1402,12 +1364,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Whether members' devices also wait at the meeting points of the people in their workspaces' (by their backup keys), so that even pulling needs no link: one topic more on each device for each person it works with.
 
-### [0830](0830-your-servers-carry-your-settings-sealed.md) Your servers carry your settings, sealed
-
-*Not decided* ([Not decided](0830-your-servers-carry-your-settings-sealed.md#not-decided)):
-
-- Whether a server's list shows a settings' store as whose settings it is, rather than as a workspace of no name.
-
 ### [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) An owner who lost everything, and what comes back
 
 *Not decided* ([Not decided](0862-an-owner-who-lost-everything-and-what-comes-back.md#not-decided)):
@@ -1436,12 +1392,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0903-the-policy-settled-by-checkpoints.md#later)):
 
 - A server as an opt-in settler, for an owner away for weeks: a `checkpoint` from a server the owner named so, read as the owner's.
-
-### [0912](0912-a-browser-on-a-server-made-from-your-devices.md) A browser on a server, made from Your devices alone
-
-*Not decided* ([Not decided](0912-a-browser-on-a-server-made-from-your-devices.md#not-decided)):
-
-- Choosing the server for Another browser… itself: a server device's row says not which of your servers it is, so the choice is made again in Add a device….
 
 ### [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later
 
@@ -2225,7 +2175,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0965-each-copy-carries-its-licences.md#not-decided)):
 
-- Whether a licence not known to go with the AGPL should stop a merge (a check in `pnpm lint`, for the packages from npm: half a second) or a release, rather than be said.
 - BareKit is carried as its makers built it, and its release has no notices of what is in it (V8, libuv): the list names them and their licences, without their texts.
 
 *Later* ([Later](0965-each-copy-carries-its-licences.md#later)):

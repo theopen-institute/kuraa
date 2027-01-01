@@ -160,7 +160,7 @@ component that names it.
 
 | Contract | What it gives | Where |
 |---|---|---|
-| `@kuraa-writer/annotations/contract` | `annotations.kinds` (a kind of annotation: comments, codes), the annotations' files (W3C Web Annotations), `findPassage`, and the kinds' small kit for drawing | page and host |
+| `@kuraa-writer/annotations/contract` | `annotations.kinds` (a kind of annotation: comments, codes; what it has on a passage, shown in another kind's card there, `beside`, since 1.3), the annotations' files (W3C Web Annotations), `findPassage`, and the kinds' small kit for drawing | page and host |
 | `@kuraa-writer/code/contract` | The service point `code.runner` (`CODE_RUNNER`: a document's runner for a room, the session of a document, the chunks' drawers), and `lateRunner`, a runner held before Running code is in use and become its as it comes | page |
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |

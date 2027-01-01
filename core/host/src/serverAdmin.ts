@@ -103,6 +103,8 @@ export interface ServerWorkspaceShown {
   name: string;
   /** The workspace's own id (0394), from a server since 0.37: the app names it as it does where it holds it too. */
   workspace?: string;
+  /** Someone's settings (0830), carried sealed: whose, by name (1150). */
+  settingsOf?: string;
   in: boolean;
   out?: string;
   online: number;

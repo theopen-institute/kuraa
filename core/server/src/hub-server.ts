@@ -19,10 +19,11 @@ export interface ServerPartOptions {
    */
   keepRemovedMs?: number;
   /**
-   * Whether a workspace (its own id) is someone's settings' store, carried sealed (0830): taken out, its copy goes as
-   * soon as it hears, as its person's devices hold it whole (0963); and `letGoOf` told.
+   * Whose settings' store a workspace (its own id) is, by their name, where it is one, carried sealed (0830); else null.
+   * Listed as theirs (1150); taken out, its copy goes as soon as it hears, as its person's devices hold it whole (0963);
+   * and `letGoOf` told.
    */
-  settingsStore?: (workspace: string) => boolean;
+  settingsOf?: (workspace: string) => string | null;
   /** A settings' store taken out of, its copy let go of (0963): no longer kept as its person's. */
   letGoOf?: (workspace: string) => Promise<void>;
   /** Told as the people of a workspace here may have changed (ServerRole.peopleChanged). */
@@ -265,7 +266,8 @@ export class ServerPart implements ServerRole {
   private async listing(): Promise<HeldWorkspace[]> {
     return Promise.all(this.hub.list().map(async (w) => {
       const out = await this.outOf(w.id);
-      return { id: w.id, name: w.name, ...(w.workspace ? { workspace: w.workspace } : {}), path: w.path, in: !out && (await this.isIn(w.id)), ...(out ? { out } : {}), ...(this.hub.opening(w.id) ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}) };
+      const settingsOf = w.workspace ? (this.o.settingsOf?.(w.workspace) ?? null) : null;
+      return { id: w.id, name: w.name, ...(w.workspace ? { workspace: w.workspace } : {}), ...(settingsOf !== null ? { settingsOf } : {}), path: w.path, in: !out && (await this.isIn(w.id)), ...(out ? { out } : {}), ...(this.hub.opening(w.id) ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}) };
     }));
   }
 
@@ -319,7 +321,7 @@ export class ServerPart implements ServerRole {
   async status(): Promise<HeldWorkspaceStatus[]> {
     return Promise.all((await this.listing()).map(async (w) => {
       const m = await this.members(w.id);
-      return { id: w.id, name: w.name, ...(w.workspace ? { workspace: w.workspace } : {}), in: w.in, ...(w.out ? { out: w.out } : {}), ...(w.opening ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}), online: m.online, devices: m.devices, lastBrought: m.brought, bytes: await this.sizeOf(w.path) };
+      return { id: w.id, name: w.name, ...(w.workspace ? { workspace: w.workspace } : {}), ...(w.settingsOf !== undefined ? { settingsOf: w.settingsOf } : {}), in: w.in, ...(w.out ? { out: w.out } : {}), ...(w.opening ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}), online: m.online, devices: m.devices, lastBrought: m.brought, bytes: await this.sizeOf(w.path) };
     }));
   }
 
@@ -437,7 +439,7 @@ export class ServerPart implements ServerRole {
         continue;
       }
       // Someone's settings, taken out (0963): their devices hold them whole, and they took it out to have it go.
-      const settings = out === 'removed' && this.o.settingsStore ? await this.hub.ownId(e).then((w) => (w && this.o.settingsStore!(w) ? w : null)) : null;
+      const settings = out === 'removed' && this.o.settingsOf ? await this.hub.ownId(e).then((w) => (w && this.o.settingsOf!(w) !== null ? w : null)) : null;
       if (out === 'removed' && !removedAt && !settings) {
         this.removals.set(e.id, { at: new Date(now).toISOString(), added: e.added });
         changed = true;

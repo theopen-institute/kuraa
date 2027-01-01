@@ -434,6 +434,10 @@ describe('your servers (0442)', () => {
     await until(() => !!keptNow()?.[ada.id], 30_000, 'the server to keep them as Ada’s');
     const kept = keptNow()!;
     expect(kept[ada.id]?.workspace).toBe(storeOf(laptop.you).node.ws.id);
+    // Listed as whose settings they are, not as a workspace of no name (1150): to its shell, and to its owner's app.
+    expect((await listServer(s.data)).map((w) => w.settingsOf)).toEqual(['Ada']);
+    const listed = await laptop.call<{ about: { workspaces: { settingsOf?: string }[] } }>(`/hub/api/servers/${s.key}/about`);
+    expect(listed.body.about.workspaces.map((w) => w.settingsOf)).toEqual(['Ada']);
     // The laptop's chain of her settings, with her change in it, and its keys, carried by the server
     // before the laptop is lost: what a recovery has to come back to.
     type Packs = { node: { ws: { id: string }; identity: { policy(): Promise<{ everyone: string }> }; myKey: string; sealedRefs: { said(): Promise<Record<string, string>> }; sealedHolds(space: string, branch: string, commit: string, theirs: string | undefined): Promise<boolean>; spaceKeys: { records(space: string): Promise<Parameters<typeof spaceKeyRecordKey>[0][]> } } };

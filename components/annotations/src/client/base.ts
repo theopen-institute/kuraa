@@ -280,6 +280,10 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
         tell(s);
       }
     },
+    beside: (passage) => {
+      const view = store.view;
+      return view && !view.isDestroyed ? editors.flatMap((e) => safely('show what else is on a passage', null, () => e.beside?.(view, passage) ?? null) ?? []) : [];
+    },
     closeOpen: () => {
       for (const k of editors) k.close?.();
     },

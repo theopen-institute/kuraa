@@ -5,6 +5,10 @@ changes: [0274]
 ---
 # 0904 · A tester's fifth round: the editor group
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-18), from the round's reports about the editor left after 0890 to 0902;
 built where a cause was found.** Two reports with a cause in how the desktop app's engine (WebKit) draws the text are
 fixed. Four others are not, each for a reason given below: two could not be reproduced, one works as designed (a
@@ -52,3 +56,4 @@ remedy is offered), and one asks for the reverse of a decision.
   at the top. That is the owner's to decide.
   *Done in [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md).*
 - Whether a rename in a folder kept by name should arrange the folder (above).
+  *Decided against in [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md): it moves because its name changed.*

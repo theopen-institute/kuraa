@@ -398,6 +398,14 @@ export interface ProseMirrorRoom {
 export const FILES_TOLD = 'files';
 
 /**
+ * The attribute by which a node's element says which workspace file it is of (1150: a picture's), by its path in the
+ * workspace: dragged out of the page into another app, where the app around it can, it goes there as that file. Within
+ * the page its drag is the editor's own, as without it.
+ * @since kuraa.prosemirror 1.13
+ */
+export const DRAGGED_FILE = 'data-dragged-file';
+
+/**
  * The room's presence (y-protocols' awareness, as cursors and typing are told: 0436): ephemeral, each page's word gone
  * with the page. A field's value should be small and plain (JSON).
  * @since kuraa.prosemirror 1.7

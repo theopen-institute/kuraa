@@ -6,7 +6,7 @@ changes: [0082, 0343, 0791]
 # 0987 · Codes on a phone as comments are, and a selection that leaves the margin alone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1121](1121-nothing-moves-as-it-opens.md).
+> Changed by [1121](1121-nothing-moves-as-it-opens.md) and [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).
 <!-- /made -->
 
 Changes [0791](0791-the-texts-right-click-menu.md)'s ＋ in the margin (none on a touch screen),
@@ -52,4 +52,5 @@ were, no ＋; a passage coded is tinted and has a #, its card names the code and
 
 - The same on a wide touch screen (an iPad): tags have their names there, but a passage is still shown only while
   pointed at. Whether a touch screen of any width tints coded passages.
-- Codes and comments together in one card at a passage that has both.
+  *Done in [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).*
+- Codes and comments together in one card at a passage that has both. *Done in [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).*

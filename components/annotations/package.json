@@ -34,7 +34,7 @@
       "kuraa.send-back": "1.0"
     },
     "provides": {
-      "annotations.kinds": "1.2"
+      "annotations.kinds": "1.3"
     },
     "may": ["workspace.edit", "workspace.delete"]
   },

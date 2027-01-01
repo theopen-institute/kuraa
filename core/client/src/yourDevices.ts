@@ -48,7 +48,7 @@ export interface DeviceRow extends KeyRow {
 }
 
 /** The server a server device is on, from its name ("On field-server"), or null. */
-const serverOf = (serverDevice: KeyRow): string | null => {
+export const serverOf = (serverDevice: KeyRow): string | null => {
   for (const n of [serverDevice.name, ...serverDevice.names]) if (n.startsWith('On ') && n.length > 3) return n.slice(3);
   return null;
 };

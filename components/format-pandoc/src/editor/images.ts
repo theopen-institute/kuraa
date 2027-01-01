@@ -8,7 +8,7 @@
 // otherwise learn who opened the document, and when: anyone editing it could
 // put one there to find out), and anything else (file:, javascript:) does not.
 import type { ImageToAdd } from '@kuraa-writer/format-kit';
-import { FILES_TOLD, UNDO_STEP, type EditorContext } from '@kuraa-writer/prosemirror-kit';
+import { DRAGGED_FILE, FILES_TOLD, UNDO_STEP, type EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/format-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Command } from 'prosemirror-state';
@@ -653,6 +653,10 @@ class ImageView implements NodeView {
     const { src, alt, title } = this.node.attrs as { src: string; alt: string; title: string | null };
     this.img.alt = alt;
     this.dom.title = [title, src, 'Double-click to describe it', this.workspaceFile() ? '⌘-click to open it' : null].filter(Boolean).join('\n');
+    // Dragged into another app, it goes as its file (1150).
+    const file = this.workspaceFile();
+    if (file) this.dom.setAttribute(DRAGGED_FILE, file);
+    else this.dom.removeAttribute(DRAGGED_FILE);
     if (!this.badge) this.layout();
     if (src === this.shown) return;
     this.shown = src;

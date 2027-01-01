@@ -534,7 +534,7 @@ const ownerRoutes: HubRoute[] = [
   served(HUB_SETTINGS.addComponent, 'owner', { body: { max: MAX_BODY } }, async ({ parts, body: read }) => parts.components.addComponent(await read(anyObject))),
   served(HUB_SETTINGS.checkComponents, 'owner', async ({ parts, body: read }) => parts.components.checkUpdates((await read(body({ force: z.boolean().catch(false) }))).force)),
   // Its id as the page encoded it, decoded by serve (1000 R2); escapes that are not UTF-8 (%E0) refused there (400).
-  served(HUB_SETTINGS.updateComponent, 'owner', async ({ parts, params }) => parts.components.updateComponent(params.id)),
+  served(HUB_SETTINGS.updateComponent, 'owner', async ({ parts, params, body: read }) => parts.components.updateComponent(params.id, (await read(body({ version: z.string().min(1).max(300).nullable().optional() }))).version)),
   served(HUB_SETTINGS.removeComponent, 'owner', async ({ parts, params }) => parts.components.removeComponent(params.id)),
 ];
 

@@ -21,7 +21,7 @@ import { badVersions, chosenFetched, fetchVersion, pruneFetched, toFetch } from 
 import { carriedOf } from './catalogue-start.js';
 import compare from 'semver/functions/compare.js';
 import valid from 'semver/functions/valid.js';
-import { fetchRepository, forgetSource, notOlder, packageOf, putUpdate, readSource, repositoryFolder, stagingFolder, unpackZip, UPDATES, waitingUpdate, writeCommit, writeSource, type ComponentSource } from './component-sources.js';
+import { dropUpdate, fetchRepository, forgetSource, notOlder, packageOf, putUpdate, readSource, repositoryFolder, stagingFolder, unpackZip, UPDATES, waitingUpdate, writeCommit, writeSource, type ComponentSource, type Fetched } from './component-sources.js';
 import type { Login } from './repository.js';
 import type { DeviceBudget } from './budget.js';
 
@@ -180,9 +180,9 @@ export class HubComponents {
           await cp(from.path, at, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
           source = { kind: 'folder', path: from.path };
         } else if (from.kind === 'git') {
-          const r = await fetchRepository(dir, from.url, from.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
+          const r = await fetchRepository(dir, from.url, { branch: from.branch }, this.p.signIn, () => this.p.tokensAt?.() ?? null);
           at = await writeCommit(r.repo, r.commit, from.folder, join(staging, 'c'));
-          source = { kind: 'git', url: r.url, branch: r.branch, ...(from.folder.length ? { folder: from.folder.join('/') } : {}), commit: r.commit };
+          source = { kind: 'git', url: r.url, branch: r.branch, ...(r.tag !== undefined ? { tag: r.tag } : {}), ...(from.folder.length ? { folder: from.folder.join('/') } : {}), commit: r.commit };
         } else {
           at = await unpackZip(from.bytes, join(staging, 'c'));
           source = { kind: 'zip', name: from.name };
@@ -211,15 +211,15 @@ export class HubComponents {
     return { id, version: typeof pkg.version === 'string' ? pkg.version : null, label: typeof (pkg.kuraa as { label?: unknown }).label === 'string' ? (pkg.kuraa as { label: string }).label : id };
   }
 
-  /** A staged component moved in and loaded (or put aside as an update of `replace`), in the hub's turn. */
-  private async install(dir: string, at: string, source: ComponentSource, shown: string, replace?: string): Promise<SettingsView> {
+  /** A staged component moved in and loaded (or put aside as an update of `replace`; `anyVersion`, an older one too), in the hub's turn. */
+  private async install(dir: string, at: string, source: ComponentSource, shown: string, replace?: string, anyVersion = false): Promise<SettingsView> {
     this.p.mayOwn();
     const { id, version } = await this.checked(at, shown);
     const listed = (this.p.o.hosts?.components ?? []).find((c) => c.id === id && !c.removed);
     if (replace !== undefined) {
       if (replace !== id) throw new HttpError(400, `${shown} holds ${id}, not ${replace}`);
       if (!listed || listed.from !== 'folder') throw new HttpError(404, `No component ${id} in the Components folder to update`);
-      if (!notOlder(version, listed.version)) throw new HttpError(409, `${shown} holds version ${version} of ${listed.label}, older than the ${listed.version} here`);
+      if (!anyVersion && !notOlder(version, listed.version)) throw new HttpError(409, `${shown} holds version ${version} of ${listed.label}, older than the ${listed.version} here`);
       await putUpdate(dir, id, at, source);
       this.p.log(`put version ${version ?? '?'} of the component ${id} beside the one in use, from ${shown}: in use when the app starts again`);
       return this.p.settingsView();
@@ -253,8 +253,8 @@ export class HubComponents {
     this.p.newerSaid?.(c, update && 'version' in update ? update.version : null);
   }
 
-  /** Each repository looked at (0925 §5): when, and what it had. */
-  private checks = new Map<string, { at: number; update: ComponentUpdate | null }>();
+  /** Each repository looked at (0925 §5): when, what it had newer, and the versions there are to choose (1155). */
+  private checks = new Map<string, { at: number; update: ComponentUpdate | null; versions: string[] }>();
 
   /** Kuraa's catalogue (0944 §2), as last read: kept in the Components folder, fetched at most once a day. */
   private catalogue: CatalogueHeld = { read: null, fetched: null, problem: null };
@@ -446,8 +446,8 @@ export class HubComponents {
       if (s?.kind !== 'git') continue;
       const last = this.checks.get(c.id);
       if (kept && last && Date.now() - last.at < kept) continue;
-      const update = await this.newer(dir, c, s);
-      this.checks.set(c.id, { at: Date.now(), update });
+      const { update, versions = last?.versions ?? [] } = await this.newer(dir, c, s);
+      this.checks.set(c.id, { at: Date.now(), update, versions });
       // One updated already waits for the app to start again: nothing more to do about it.
       this.looked({ ...c, id: c.id }, (await waitingUpdate(dir, c.id)) === null ? update : null);
     }
@@ -465,11 +465,24 @@ export class HubComponents {
   }
   private looking: Promise<void> | null = null;
 
-  /** What a component's branch has now, beyond the commit installed: offered, or why not; null where it has nothing newer. */
-  private async newer(dir: string, c: ComponentInfo, s: Extract<ComponentSource, { kind: 'git' }>): Promise<ComponentUpdate | null> {
+  /**
+   * What a component's branch (or the version it is held to) has now, beyond the commit installed: offered, or why not;
+   * null where it has nothing newer. And the repository's versions, where it answered.
+   */
+  private async newer(dir: string, c: ComponentInfo, s: Extract<ComponentSource, { kind: 'git' }>): Promise<{ update: ComponentUpdate | null; versions?: string[] }> {
+    let r: Fetched;
     try {
-      const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
-      if (r.commit === s.commit) return null;
+      r = await fetchRepository(dir, s.url, s, this.p.signIn, () => this.p.tokensAt?.() ?? null);
+    } catch (e) {
+      return { update: { commit: s.commit, problem: (e as Error).message } };
+    }
+    return { update: await this.offered(r, c, s), versions: r.versions };
+  }
+
+  /** What was fetched, as an update to the commit installed: offered, or why not; null where it is that commit. */
+  private async offered(r: Fetched, c: ComponentInfo, s: Extract<ComponentSource, { kind: 'git' }>): Promise<ComponentUpdate | null> {
+    if (r.commit === s.commit) return null;
+    try {
       const text = await r.repo.fileAt(r.commit, `${s.folder ? `${s.folder}/` : ''}package.json`);
       if (!text) return { commit: r.commit, problem: 'its newest commit has no package.json there' };
       const pkg = JSON.parse(text.toString('utf8')) as Record<string, unknown>;
@@ -487,9 +500,10 @@ export class HubComponents {
 
   /**
    * A component from a repository updated to its branch's newest commit (0925 §5, §6), as checked again now: written
-   * out, checked, and put beside the one in use, to take its place when the app starts again.
+   * out, checked, and put beside the one in use, to take its place when the app starts again. `version` (1155): a tag
+   * of the repository to hold to from now on, older or newer; null, its branch followed again.
    */
-  async updateComponent(id: string): Promise<SettingsView> {
+  async updateComponent(id: string, version?: string | null): Promise<SettingsView> {
     this.p.mayOwn();
     const dir = this.folder();
     const c = (this.p.o.hosts?.components ?? []).find((x) => x.id === id && x.from === 'folder' && !x.removed);
@@ -499,16 +513,25 @@ export class HubComponents {
     const staging = await stagingFolder(dir);
     try {
       let at: string;
-      let commit: string;
+      let source: ComponentSource;
       try {
-        const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
-        if (r.commit === s.commit) throw new HttpError(409, `${c.label} is up to date with ${s.branch}`);
-        commit = r.commit;
+        const r = await fetchRepository(dir, s.url, version === undefined ? s : { branch: s.branch, ...(version === null ? {} : { tag: version }) }, this.p.signIn, () => this.p.tokensAt?.() ?? null);
+        source = { kind: 'git', url: s.url, branch: s.branch, ...(r.tag !== undefined ? { tag: r.tag } : {}), ...(s.folder ? { folder: s.folder } : {}), commit: r.commit };
+        if (r.commit === s.commit) {
+          if (version === undefined) throw new HttpError(409, `${c.label} is up to date with ${s.tag ?? s.branch}`);
+          // The version in use: only what is followed changes, and an update waiting is given up.
+          return await this.p.serial(async () => {
+            await writeSource(dir, id, source);
+            await dropUpdate(dir, id);
+            this.checks.delete(id);
+            return this.p.settingsView();
+          });
+        }
         at = await writeCommit(r.repo, r.commit, repositoryFolder(s.folder), join(staging, 'c'));
       } catch (e) {
         throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message, e);
       }
-      const view = await this.p.serial(() => this.install(dir, at, { ...s, commit }, s.url, id));
+      const view = await this.p.serial(() => this.install(dir, at, source, s.url, id, version !== undefined));
       this.checks.delete(id);
       this.looked({ ...c, id }, null);
       return view;
@@ -528,7 +551,7 @@ export class HubComponents {
       return {
         ...c,
         source: source ?? { kind: 'folder' as const, path: c.path },
-        ...(check ? { checked: check.at, update: check.update && updated === null ? check.update : null } : {}),
+        ...(check ? { checked: check.at, versions: check.versions, update: check.update && updated === null ? check.update : null } : {}),
         ...(updated !== null ? { updated } : {}),
       };
     }));

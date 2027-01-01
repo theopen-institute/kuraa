@@ -8,20 +8,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-174 not decided and 336 left for later, in 283 records.
+168 not decided and 322 left for later, in 272 records.
 
-- [Writing in the editor](#writing-in-the-editor): 12
+- [Writing in the editor](#writing-in-the-editor): 11
 - [Formats and files](#formats-and-files): 19
-- [Reading and research](#reading-and-research): 70
-- [The window](#the-window): 69
+- [Reading and research](#reading-and-research): 65
+- [The window](#the-window): 61
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
-- [Running code](#running-code): 5
+- [Running code](#running-code): 4
 - [Sync, history and backups](#sync-history-and-backups): 90
-- [Identity, keys and permissions](#identity-keys-and-permissions): 92
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 26
-- [Components and the core](#components-and-the-core): 44
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 42
-- [How Kuraa is made](#how-kuraa-is-made): 29
+- [Identity, keys and permissions](#identity-keys-and-permissions): 91
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 25
+- [Components and the core](#components-and-the-core): 43
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 41
+- [How Kuraa is made](#how-kuraa-is-made): 28
 
 ## Writing in the editor
 
@@ -43,7 +43,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0147-documents-in-documents.md#not-yet)):
 
 - Comments following a split (0146's `subdocuments.split`, its step 3).
-- Merging several chosen documents at once (the tree chooses one at a time), or with a folder after.
 - The top level's own text; a document set's (0142) folder text left out of its list.
 
 ### [0439](0439-text-colour-and-alignment-by-named-classes.md) Text colour, background and alignment: named classes on Pandoc's spans and divs
@@ -185,13 +184,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Who keeps a note in step once that person leaves the workspace: for now someone takes it over by hand, as Document settings offers.
 - Zotero's local API (the desktop app's `localhost:23119`: no key, offline, read-only until Zotero 10's authorised writes).
 
-### [0179](0179-an-item-whole-in-the-main-area.md) An item of a reference library, whole, in the main area
-
-*Not decided* ([Not decided](0179-an-item-whole-in-the-main-area.md#not-decided)):
-
-- Snapshots (web pages kept as HTML): saved, not shown, as anything else not a PDF or an image.
-- A page for a note on its own (not an item's): such notes are read in the sidebar as before.
-
 ### [0181](0181-devices.md) Devices: what a person carries, reached with their own pairing; reMarkable the first
 
 *Not decided* ([Not decided](0181-devices.md#not-decided)):
@@ -219,12 +211,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0202-highlights-and-comments-on-pdfs.md#not-decided)):
 
 - PDFs with no text (scans): nothing to select.
-
-### [0214](0214-reading-pdfs.md) Reading PDFs: where you were, and their comments in the panel
-
-*Not decided* ([Not decided](0214-reading-pdfs.md#not-decided)):
-
-- A PDF's comments in Recent comments' order, and replying from the panel: The panel lists; the thread, opened from it, is where to reply.
 
 ### [0233](0233-the-devices-view-is-for-browsing.md) The Devices view is for browsing; copy or link from there; handwriting where it was written
 
@@ -308,14 +294,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0600-a-khaani-projects-zotero-group.md#not-decided)):
 
-- Reading responses already linked to items outside the group: are left as they are, and not marked.
 - Several groups for a project (a class's group and a writer's own library): one for now, as asked.
-
-### [0607](0607-items-and-categories-in-place.md) A shape's items and their categories, managed in place
-
-*Not decided* ([Not decided](0607-items-and-categories-in-place.md#not-decided)):
-
-- Dragging an item: to another map.
 
 ### [0609](0609-a-khaani-projects-codes-managed.md) A Khaani project's codes managed
 
@@ -428,9 +407,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0148-a-folder-as-one-text.md#not-yet)):
 
-- Selecting across documents, and find and replace across them (each document finds in itself).
-- The ⋯ menu, the word count and the panels for the document the cursor is in (they are the open document's; ↗ opens it on its own for them); Composition mode over the Text view.
-- A selection of documents (a search's results, a collection) as one text, not only a folder's.
 - Rooms taken down again as they are scrolled far away; features turned on or off while the view is open reaching the editors already made (they are made with the features as they are then).
 
 ### [0149](0149-a-set-is-one-row.md) A document set is one row in the file tree
@@ -457,17 +433,10 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A set's documents on a corkboard or in an outline: when a set has views of its own beyond the list (a board, a table, 0142's Not yet), they are offered here, being the set's.
 
-### [0166](0166-a-sets-columns-from-history.md) A set's columns from each document's history
-
-*Later* ([Not yet](0166-a-sets-columns-from-history.md#not-yet)):
-
-- A file's own times (on disk) for a document never committed.
-
 ### [0178](0178-panes-and-tabs.md) Panes and tabs
 
 *Later* ([Not yet](0178-panes-and-tabs.md#not-yet)):
 
-- Research files of the workspace's own (PDFs, web pages, images) as tabs: a component's page (0179) can be one now.
 - The Source view's place, and where a document was in a past version shown in its tab.
 
 ### [0183](0183-settings-opened-at-a-place.md) Settings opened at a place
@@ -507,12 +476,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A part of a page of several (a composition's) has no bar, here as on a touch screen.
 - Images, tasks, math and citations have no buttons: pasted, dropped or typed, as before.
-
-### [0413](0413-a-documents-icon.md) A document's icon
-
-*Later* ([Not done](0413-a-documents-icon.md#not-done)):
-
-- Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.
 
 ### [0414](0414-header-art.md) Header art
 
@@ -638,7 +601,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md#later)):
 
-- Those words are English, not in the person's language.
 - A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the type kept with the tab would let the asking start with the page.
 
 ### [1023](1023-a-testers-reports-of-24-december.md) A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place
@@ -691,7 +653,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1121-nothing-moves-as-it-opens.md#later)):
 
 - What a component draws in its own card in Settings (a site's links, tablets) says nothing of waiting: it may still grow as it is answered.
-- Edit › Select All chosen from the menu with the mouse, in a title, is still the browser's.
 
 ### [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) Ten more open questions: windows opened again, items moved by keys, and Scrivener's folders with text
 
@@ -755,12 +716,6 @@ not listed. See the [index](README.md) for the records themselves.
 - LaTeX PDFs, made where code runs: with R Markdown.
 
 ## Running code
-
-### [0081](0081-what-outputs-were-made-from.md) What an output was made from
-
-*Later* ([Not yet](0081-what-outputs-were-made-from.md#not-yet)):
-
-- Runs have the record, but nothing in the app offers their files yet.
 
 ### [0842](0842-a-sessions-state-named-and-kept.md) A session's state named, and kept
 
@@ -1329,12 +1284,6 @@ not listed. See the [index](README.md) for the records themselves.
 - On for new workspaces, once it has been used by a second person's devices, with a server, for a while.
 - A private file's place in an arranged folder everyone reads, kept where only its readers read it (1b: it shows at the folder's top).
 
-### [0949](0949-a-recovery-key-not-saved-waits-for-you.md) A recovery key not saved waits for you, in the window
-
-*Later* ([Later](0949-a-recovery-key-not-saved-waits-for-you.md#later)):
-
-- A system notification after some days for someone who does not open Kuraa's window often (0577's other suggestion), should the sign prove not to be enough.
-
 ### [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md) Cutoffs for spaces the remover cannot read
 
 *Not decided* ([Not decided](0959-cutoffs-for-spaces-the-remover-cannot-read.md#not-decided)):
@@ -1575,12 +1524,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Live editing with people on their own computers: A seat finds members' devices as any device does (the DHT, as its server is told to); a room between a seat and a laptop is not yet tested.
 - How many seats at once: a small server holds, and whether copies have a limit on disk.
 
-### [0173](0173-each-person-their-own-storage-in-a-browser.md) Each person their own storage in a browser, and shared computers
-
-*Later* ([Room for switching between people later](0173-each-person-their-own-storage-in-a-browser.md#room-for-switching-between-people-later)):
-
-- Not built: one browser with several people signed in at once, switching between them.
-
 ### [0442](0442-your-servers-take-your-new-workspaces.md) Your servers: paired once, they take your new workspaces with nothing typed on them
 
 *Not decided* ([Not decided](0442-your-servers-take-your-new-workspaces.md#not-decided)):
@@ -1717,12 +1660,6 @@ not listed. See the [index](README.md) for the records themselves.
 - What the editor and the bar show is read when a box is drawn and when the editor is opened.
 - The page reads formats' own points from the manifests it is passed: Kuraa's own formats.
 
-### [0925](0925-your-components-from-a-git-repository-or-a-zip.md) Your components, from a git repository or a zip file
-
-*Later* ([Later](0925-your-components-from-a-git-repository-or-a-zip.md#later)):
-
-- A tag followed instead of a branch, and a version chosen from the repository's tags.
-
 ### [0926](0926-the-kits-from-kuraas-source.md) The kits from Kuraa's source, until they are on npm
 
 *Later* ([Later](0926-the-kits-from-kuraas-source.md#later)):
@@ -1831,12 +1768,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Left](0360-every-transport-let-go-in-the-background.md#left)):
 
 - Tried on the phone: by the owner, with another device on the same network and the DHT out of reach.
-
-### [0412](0412-closing-shows-it-is-at-work.md) Closing shows it is at work
-
-*Later* ([Not done](0412-closing-shows-it-is-at-work.md#not-done)):
-
-- The words in the language packs: The closing page is one of the shell's own pages, whose words 0269 leaves for later (its step 5); they stay English, as they were.
 
 ### [0774](0774-quitting-leaves-the-dht-at-once.md) Quitting leaves the DHT at once, and says what it waited for
 
@@ -2003,12 +1934,6 @@ not listed. See the [index](README.md) for the records themselves.
 - `peers.ts` (804): about 230 lines of one-line delegators to the modules split out; callers reaching `peers.paths.`, `peers.members.` directly instead would take them away, at about 60 call sites in files other chats…
 - `identity.ts` (about 1,180): a stranger's proof (`devicesIn`, `proof`, `proven`, `mayProve`, `MAX_PROOF`); the policy read (`managers`, `mayRemove`, `whoIs`, `isServerDevice`, `everServers`, `serverNames`, `servers`,…
 - `App.vue` (about 1,940): your settings carried (`useYou` and its `apply`, the theme followed, features hidden before 0592 carried over, `setPersonFeature`, `setFormatBar`, `setEditorsOff`, `useSettings`; about 80…
-
-### [0636](0636-kuraa-notes-released-with-kuraa.md) Kuraa Notes released with Kuraa, as a release of its own
-
-*Not decided* ([Not decided](0636-kuraa-notes-released-with-kuraa.md#not-decided)):
-
-- Whether it is on the Mac App Store, in place of the Developer ID download.
 
 ### [0703](0703-the-decisions-index-made-from-the-records.md) The decisions index, made from the records
 

@@ -1,7 +1,7 @@
 // A set's documents' histories (0166), for its innate columns: when each was
 // made and last changed, and who was credited with each, from the workspace's
 // history (WorkspaceContext.history, 0125) and what is open in rooms here and not
-// committed yet. Host side; asked only for a set that shows such a column.
+// committed yet; for a document in no commit, its file's own times (1155). Host side; asked only for a set that shows such a column.
 import type { CommitPerson, EditedDocument, WorkspaceContext, FileChange, HistoryCommit, Serial } from '@kuraa-writer/host-kit';
 import type { FileHistory, Stamp } from './values.js';
 
@@ -53,7 +53,8 @@ export function withEdited(histories: Map<string, FileHistory>, edited: readonly
     const stamp = { date: now.toISOString(), by: names(e.people) };
     h.modified = stamp;
     if (h.people) h.people = [...new Set([...stamp.by, ...h.people])];
-    if (e.before === null && !h.created) h.created = stamp;
+    // One in no commit, whose file says when it was made but not by whom: by those writing it.
+    if (e.before === null) h.created = h.created ? { ...h.created, by: h.created.by.length ? h.created.by : stamp.by } : stamp;
   }
   return histories;
 }
@@ -74,7 +75,14 @@ export class Histories {
 
   async of(paths: readonly string[]): Promise<Map<string, FileHistory>> {
     const log = await this.known();
-    return withEdited(historiesFrom(paths, log, (id) => this.changed.get(id) ?? []), await this.ctx.edited());
+    const histories = historiesFrom(paths, log, (id) => this.changed.get(id) ?? []);
+    await Promise.all([...histories].filter(([, h]) => !h.created).map(async ([path, h]) => {
+      const times = await this.ctx.fileTimes(path);
+      if (!times) return;
+      h.created = { date: times.created, by: [] };
+      h.modified = { date: times.modified, by: [] };
+    }));
+    return withEdited(histories, await this.ctx.edited());
   }
 
   /** What every commit changed read now, for a set to be shown soon. */

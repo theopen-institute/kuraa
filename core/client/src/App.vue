@@ -125,6 +125,7 @@ import { waysToOpen } from './waysToOpen.js';
 import { useWritingAhead } from './writingAhead.js';
 import { sheetSwipe } from './sheetSwipe.js';
 import { useHostLooks } from './hostLooks.js';
+import { keepFirstWords } from './firstWords.js';
 import { onThemeChosen, refreshOwnThemes, setThemeKeeper } from './theme.js';
 
 // The windows and dialogs shown only when asked for (0910): each loaded when first shown, not with the page, so the
@@ -267,13 +268,19 @@ const docs = useDocumentTabs({
   surfaces: () => fh.documentTabs.value,
   scope: () => scope.value,
 });
-/** The open document (the active pane's), as its surface gave it, once it is open. */
-const activeDoc = computed(() => docs.of(layout.value.active));
+/**
+ * The document worked in, as its surface gave it, once it is open: the active pane's, or where that shows a folder as
+ * one text, the one the cursor is in (1155).
+ */
+const activeDoc = computed(() => docs.of(layout.value.active) ?? folderDocument());
+/** Its path and its type, as the menus and the panels about it have them. */
+const workedPath = computed(() => path.value ?? folderDocument()?.path ?? null);
+const workedType = computed(() => (path.value ? type.value : folderDocument()?.type));
 /** Its view, while it is open and ready: followed as it is opened again. */
 const activeView = computed(() => docs.view(layout.value.active));
 // What panels and Settings are given of the open document, made once: read where they are used, so the window is not
 // drawn again at each keystroke (0831 R5), nor the panels given a new function each time it is.
-const activeTick = () => docs.tick(layout.value.active);
+const activeTick = () => docs.tick(layout.value.active) + folderTick.value;
 const openActive = () => activeDoc.value;
 const activeDocView = () => activeDoc.value?.view() ?? null;
 const activeDocHeader = () => activeDoc.value?.header() ?? null;
@@ -302,7 +309,7 @@ const openInFor = ref<{ path: string; copy?: string } | null>(null);
 /** How this device hands a file to another app, if it can (openIn.ts). */
 const openInWayOf = (p: string) => openInWay(p, !!workspace.value?.opensFiles, props.shell.platform ?? NO_PLATFORM);
 /** For the open file's ⋯ menu; a draft, not yet a file, is not offered (below). */
-const openInHow = computed(() => (path.value ? openInWayOf(path.value) : null));
+const openInHow = computed(() => (workedPath.value ? openInWayOf(workedPath.value) : null));
 /** Open in…: Kuraa's list of this computer's apps, else the device's own sheet. */
 async function openInApp(p: string) {
   const way = openInWayOf(p);
@@ -490,6 +497,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   viewing: () => viewing.value,
   document: () => activeDoc.value,
   folderEditor: () => folderEditor(),
+  folderDocument: () => folderDocument(),
   shownAt: (p) => shownAt(p),
   historyKey,
   marksAsked,
@@ -519,7 +527,7 @@ const longPressMenu = () => fh.moment('menu');
 document.addEventListener(LONG_PRESS_MENU, longPressMenu);
 onBeforeUnmount(() => document.removeEventListener(LONG_PRESS_MENU, longPressMenu));
 // Another document open: its code session (`kuraa.code`, Running code's for it since 1000 M2) may be another.
-watch(() => (path.value && type.value && !viewing.value ? path.value : null), () => fh.codeChanged());
+watch(() => (workedPath.value && workedType.value && !viewing.value ? workedPath.value : null), () => fh.codeChanged());
 // Theme editors (0212): a part of You, a provider's (0417 §7; 0434 §5: `shell.theme-editor`), from the features in use. The theme
 // editor is a person's feature (0417 §10), so in use wherever it is on for you, with a workspace open or none.
 const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given })));
@@ -674,12 +682,12 @@ async function openAtText(p: string, at?: { from: number; to: number }, how?: Op
  * file's shown as it is, by what each does in it (1147).
  */
 const featureMenu = () => {
+  if (workedPath.value && workedType.value) return fh.documentMenu(workedPath.value, workedType.value, showSource.value, activeDoc.value);
   if (!path.value) return { panels: [], groups: [] };
-  if (type.value) return fh.documentMenu(path.value, type.value, showSource.value, activeDoc.value);
   return { panels: [], groups: fh.shownMenu(path.value).map((m) => fh.menuLines(m.feature, m.entries)) };
 };
 /** Lines features add to the ⋯ menu's foot (0094: the word count). */
-const featureFooter = () => (path.value && type.value ? fh.documentFooter(path.value, type.value, showSource.value, activeDoc.value) : []);
+const featureFooter = () => (workedPath.value && workedType.value ? fh.documentFooter(workedPath.value, workedType.value, showSource.value, activeDoc.value) : []);
 /** The ⋯ button opens its menu, and closes it when open. */
 function openDocMenu(e: MouseEvent) {
   docMenu.value = docMenu.value ? null : { anchor: e.currentTarget as HTMLElement };
@@ -977,7 +985,7 @@ useAppKeys({
 
 // What the main area shows in a document's place: a folder in a component's view (0096), files chosen together
 // (0150), a component's page (0179); the way back from a document in a set (0167) or in a document (0574) (folderViews.ts).
-const { mainView, mainPage, showPage, pageMountOf, showFolder, folderTarget, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor } = useFolderViews({
+const { mainView, mainPage, showPage, pageMountOf, showFolder, folderTarget, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor, folderDocument, folderTick } = useFolderViews({
   fh,
   openTarget: (target, o) => openTarget(target, o),
   openFolderTab: (target, how) => openFolderTab(target, how),
@@ -1204,6 +1212,7 @@ watch(() => [sidePanel.value, inspectorPanel.value].map((p) => (p ? `${p.active.
 
 // The host's theme, language packs and style, brought up to date as each host is shown (hostLooks.ts).
 useHostLooks();
+keepFirstWords(props.shell);
 // Another workspace (however it came to be shown): a dialog about the one before, its permissions or an invitation
 // to it, goes, rather than act on this one.
 watch(() => api.value.baseUrl, () => {
@@ -1259,11 +1268,11 @@ function revealText(p: string, at: Parameters<typeof docs.reveal>[1]) {
   docs.reveal(p, at);
 }
 /** The file Settings › Document is of: the open document, or a file shown as it is (0766: its fields, its permissions). */
-const settingsPath = computed(() => (path.value && !viewing.value && !drafts.value.has(path.value) && (type.value || shownAt(path.value)) ? path.value : null));
+const settingsPath = computed(() => (workedPath.value && !viewing.value && !drafts.value.has(workedPath.value) && (workedType.value || shownAt(workedPath.value)) ? workedPath.value : null));
 // The open document's own note beside the app's, one shown at a time; the document's going with it (notices.ts).
 const { shownNotice, dismissNotice } = useDocumentNotices({ status: () => status.value });
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
-const openSync = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
+const openSync = computed(() => (workedPath.value && workedType.value && !viewing.value ? { path: workedPath.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
 /** The same, as panels are given it: read in them, as it changes at each keystroke (0831 R5). */
 const openSyncNow = () => openSync.value;
 /** The open document's saving held up, for its banner: the window drawn again as that changes, not at each standing. */
@@ -1323,12 +1332,14 @@ const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
  * document while a version of it is shown in its place, for one that says `versions` (0317: History).
  */
 function panelPath(panel: SurfacePanel): string | null {
+  if (workedPath.value && workedType.value) return !viewing.value || panel.versions ? workedPath.value : null;
   if (!path.value) return null;
-  if (type.value) return !viewing.value || panel.versions ? path.value : null;
   return panel.shown && shownAt(path.value) ? path.value : null;
 }
 /** A version of the open document shown in its place, as a panel asks (0317: History's), or the document again. */
 function showVersion(v: DocumentVersion | null) {
+  // Of a document in a folder's text (1155): in its own tab, as it has no place of its own there.
+  if (v && !path.value && workedPath.value) select(workedPath.value);
   void view(v ? { hash: v.id, author: v.author.name, email: v.author.email, date: v.date, subject: v.subject, coAuthors: v.coAuthors, path: v.path, kind: v.kind } : null);
 }
 // The history has a version more (a save, a version saved, a merge): components listening are told (0317).
@@ -2101,26 +2112,26 @@ watch([treeListed, folderMarks, orders, folderIcons, marksAsked, features, path,
     />
 
     <DocumentMenu
-      v-if="docMenu && path && (type || shownAt(path)) && !viewing"
+      v-if="docMenu && workedPath && (workedType || shownAt(workedPath)) && !viewing"
       :anchor="docMenu.anchor"
-      :read-only="readOnly"
-      :name="fileName"
-      :type="type ?? null"
+      :read-only="path ? readOnly : !activeDoc?.view()?.editable"
+      :name="nameOf(workedPath)"
+      :type="workedType ?? null"
       :status="status"
       :has-source="hasSource"
       :show-source="showSource"
       :format-bar="formatBar.shown.value"
       :feature-menu="featureMenu()"
       :feature-footer="featureFooter()"
-      :open-in="!!openInHow && !drafts.has(path!)"
-      :own-files="ownFilesOf(path, shellState.fileByPath.value, hostRegistry).length > 0"
-      @open-in="void openInApp(path!)"
-      @files="fileOps.dialogs.ownFiles.value = path"
+      :open-in="!!openInHow && !drafts.has(workedPath)"
+      :own-files="ownFilesOf(workedPath, shellState.fileByPath.value, hostRegistry).length > 0"
+      @open-in="void openInApp(workedPath!)"
+      @files="fileOps.dialogs.ownFiles.value = workedPath"
       @toggle-source="showSource = !showSource"
       @toggle-format-bar="formatBar.set(!formatBar.shown.value)"
       @help="toggleHelp"
       @settings="openSettings('document')"
-      @remove="void fileOps.remove(path!)"
+      @remove="void fileOps.remove(workedPath!)"
       @close="docMenu = null"
     />
     <HelpSheet
@@ -2136,7 +2147,7 @@ watch([treeListed, folderMarks, orders, folderIcons, marksAsked, features, path,
     <SendReportDialog v-if="reporting && hubApi" :hub="hubApi" @done="reporting = false" />
     <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
     <NotKeptDialog v-if="notKeptShown" :api="api" :files="notKeptShown" :platform="shell.platform" @close="closeNotKept()" @open="closeNotKept" @saved="(f) => seeNotKept([f])" />
-    <OpenInDialog v-if="openInFor" :api="api" :path="openInFor.path" :copy="openInFor.copy" :name="openInFor.path === path ? fileName : null" @close="openInFor = null" />
+    <OpenInDialog v-if="openInFor" :api="api" :path="openInFor.path" :copy="openInFor.copy" :name="openInFor.path === workedPath ? nameOf(workedPath) : null" @close="openInFor = null" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <ClaimOwnershipDialog v-if="claiming" :api="hubApi.workspaceApi(claiming.id)" :workspace="claiming.name" @cancel="claiming = null" @claimed="claiming = null; void loadHub()" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" :share="shell.platform?.get('share')" @close="inviting = null; void loadHub(); void checkShared()" />
@@ -2163,7 +2174,7 @@ watch([treeListed, folderMarks, orders, folderIcons, marksAsked, features, path,
       :can-change-settings="canChangeSettings"
       :owner-off="ownerOff"
       :path="settingsPath"
-      :doc-name="settingsPath ? fileName : null"
+      :doc-name="settingsPath ? nameOf(settingsPath) : null"
       :recent-documents="settingsPath ? [] : recent.listed(recentKey(), null, (p) => fileByPath.has(p)).map((p) => ({ path: p, name: nameOf(p) }))"
       :shared="sharedWithDevices"
       :header="header"

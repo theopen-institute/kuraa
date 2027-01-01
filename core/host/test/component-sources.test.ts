@@ -101,6 +101,30 @@ describe('a component from a git repository (0925)', () => {
     expect(existsSync(join(folder, '.updates', 'acme.sepia'))).toBe(false);
   });
 
+  it('keeps a version chosen, older or newer, until its branch is followed again (1155)', async () => {
+    const { h, base } = await ownHub();
+    const r = sepiaRepository(base);
+    git(r.dir, 'tag', 'v1.0.0');
+    const first = git(r.dir, 'rev-parse', 'HEAD');
+    release(r, '1.1.0');
+    git(r.dir, '-c', 'user.name=Author', '-c', 'user.email=a@example.org', 'tag', '-a', 'v1.1.0', '-m', '1.1.0');
+    // Added at a version: kept there, nothing newer offered, its repository's versions listed.
+    const added = await post(h, '/hub/api/components', { git: { url: r.url, branch: 'v1.0.0' } });
+    expect(added.status, await added.clone().text()).toBe(200);
+    expect(sepia((await added.json()) as View)).toMatchObject({ version: '1.0.0', source: { branch: 'main', tag: 'v1.0.0', commit: first } });
+    const checked = async () => sepia((await (await post(h, '/hub/api/components/check', { force: true })).json()) as View);
+    expect(await checked()).toMatchObject({ update: null, versions: ['v1.1.0', 'v1.0.0'] });
+    // Another chosen, taken as an update is; then the one in use again, which gives that up.
+    const choose = async (version: string | null) => sepia((await (await post(h, '/hub/api/components/acme.sepia/update', { version })).json()) as View);
+    expect(await choose('v1.1.0')).toMatchObject({ version: '1.0.0', updated: '1.1.0' });
+    const back = await choose('v1.0.0');
+    expect(back).toMatchObject({ source: { tag: 'v1.0.0' } });
+    expect(back).not.toHaveProperty('updated');
+    // Its branch followed again: the newest is taken.
+    expect(await choose(null)).toMatchObject({ updated: '1.1.0' });
+    expect((await post(h, '/hub/api/components/acme.sepia/update', { version: 'v9' })).status).toBe(400);
+  });
+
   it('is told of in the notifications while it could be updated, looked for as the hub starts (1143)', async () => {
     const { h, base } = await ownHub();
     const r = sepiaRepository(base);

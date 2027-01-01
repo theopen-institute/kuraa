@@ -6,6 +6,9 @@ import { z } from 'zod';
 const DOCUMENT_SAID = 'path: a document of the workspace';
 const SPLIT_SAID = 'A split needs the new document’s title and text';
 
+/** A document, or a folder, and what it is called. */
+const TITLED = z.object({ path: z.string(), title: z.string() });
+
 /** The folders with text of their own. */
 export const TEXTS = defineRoute({
   method: 'GET',
@@ -13,12 +16,16 @@ export const TEXTS = defineRoute({
   reply: z.object({ folders: z.array(z.string()) }),
 });
 
-/** The document after one in its folder (null: none, or not a document), and the folder's names in order. */
+/**
+ * What is after a document in its folder, and the documents it is or has (1155): a document, itself; a folder, its own
+ * text and every document of the same type in it, as the tree shows them. Null: nothing after it, or no document there.
+ * And the folder's names in order.
+ */
 export const NEIGHBOURS = defineRoute({
   method: 'GET',
   path: 'neighbours',
   query: z.object({ path: z.string(DOCUMENT_SAID) }),
-  reply: z.object({ next: z.object({ path: z.string(), title: z.string() }).nullable(), names: z.array(z.string()) }),
+  reply: z.object({ next: TITLED.extend({ documents: z.array(TITLED) }).nullable(), names: z.array(z.string()) }),
 });
 
 /** A document's text as it is now (its room's, else its file's), to be put in another (`into`): as it reads there, its own pictures and files copied beside that one. */

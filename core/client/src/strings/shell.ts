@@ -27,6 +27,32 @@ export const shellStrings = {
     connect: 'Connect',
   }, 'connection'),
 
+  /**
+   * Said before the page's code runs, and by an app's own pages as it opens and closes (1155: firstWords.ts). Plain
+   * strings, as those pages put them in by themselves; each page has the same in English (apps/web/index.html,
+   * apps/tauri/pages and ios/pages).
+   */
+  openings: messages('core', {
+    starting: 'Starting Kuraa…',
+    opening: 'Opening your workspaces…',
+    slow: 'Still starting. Your files are safe. Help › Show Log File says what Kuraa is waiting for.',
+    closing: 'Closing Kuraa',
+    restarting: 'Restarting Kuraa',
+    saving: 'Saving your work…',
+    saved: 'Your work is saved. Syncing the latest to your other devices and online copies…',
+    quitNow: 'Quit Now',
+    restartNow: 'Restart Now',
+    nothingLost: 'Nothing is lost by quitting now.',
+    workspaces: 'Your workspaces',
+    workspace: 'A workspace',
+    savingOne: 'Saving…',
+    sendingAll: 'Sending its last changes to its online copies and the devices connected now…',
+    sendingOnline: 'Sending its last changes to its online copies…',
+    sendingDevices: 'Sending its last changes to the devices connected now…',
+    finishing: 'Finishing…',
+    done: 'Done',
+  }, 'openings'),
+
   /** The banners at the top of the page while the connection is lost. */
   offline: messages('core', {
     title: 'Connection lost.',

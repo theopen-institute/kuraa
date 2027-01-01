@@ -1,4 +1,4 @@
-// The editor inside a component's view (`editor.embed` 1.2, its types in @kuraa-writer/editor/contract), a service of
+// The editor inside a component's view (`editor.embed` 1.3, its types in @kuraa-writer/editor/contract), a service of
 // the editor's page part (0423 §5, step 4): `document`, a document's live editor drawn in the component's element (0148),
 // and `text`, an editor of text that is no file (0177).
 //
@@ -53,6 +53,7 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
       const view = (): PMView | null => (gone ? null : (opened?.view() ?? null));
       return {
         view,
+        document: () => (gone ? null : opened),
         opened: open,
         focus(at = 'start') {
           const go = (tries: number) => {

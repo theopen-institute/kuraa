@@ -57,6 +57,12 @@ test('a language chosen in Settings › You: the host’s, one’s own from a fi
     await expect(language.locator('legend')).toHaveText(/^Langue/);
     await expect(page.getByTestId('settings-theme').locator('legend')).toHaveText(/^Thème/);
     await expect(language.getByTestId('language-choice')).toHaveValue('fr');
+    // The next opening's first screen, before the page's code, in it too (1155): the script alone, on a page of its own.
+    const first = await page.context().newPage();
+    await first.route('**/first-screen-test', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><script src="/first-screen.js"></script><p>Starting</p>' }));
+    await first.goto(`${new URL(page.url()).origin}/first-screen-test`);
+    expect(await first.evaluate(() => document.documentElement.style.getPropertyValue('--starting-words'))).toBe('"Kuraa démarre…"');
+    await first.close();
     await expect(language.getByTestId('language-coverage')).toContainText('messages translated');
     // Its translation that drops a value the English has is not used, and is said, for whoever mends the pack.
     await expect(language.getByTestId('language-refused')).toContainText('One translation is not used');

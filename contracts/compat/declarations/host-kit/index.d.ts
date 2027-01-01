@@ -2133,6 +2133,15 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
      */
     stamp(path: string): Promise<string | null>;
     /**
+     * When a file was made and last changed on this device's disk (ISO moments), for one the history says nothing of yet:
+     * a copy made here (a clone's, a sync's) is as old as its copying. Null where there is no such file (as `read`'s).
+     * @since kuraa.host 6.16
+     */
+    fileTimes(path: string): Promise<{
+        created: string;
+        modified: string;
+    } | null>;
+    /**
      * A file shown as it is (0198: a PDF) as text, where its format reads one (0213): its text as places in it are
      * counted (0202: what its view brings into view; a PDF's, its pages' text one after another), and where each of its
      * pages starts in it. Null where no shown type claims the file, its format reads no text, or it cannot be read
@@ -3015,7 +3024,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.15";
+    readonly 'kuraa.host': "6.16";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";

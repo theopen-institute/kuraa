@@ -298,7 +298,7 @@ export default tseslint.config(
   },
   {
     // A format's core (schema, parser, serializer) runs on the host too: headless.
-    files: ['components/format-pandoc/src/**', 'components/format-rmarkdown/src/**', 'components/format-text/src/**', 'components/format-pdf/src/**', 'components/format-image/src/**', 'components/format-epub/src/**'],
+    files: ['components/format-pandoc/src/**', 'components/format-rmarkdown/src/**', 'components/format-text/src/**', 'components/format-pdf/src/**', 'components/format-image/src/**', 'components/format-epub/src/**', 'components/format-webpage/src/**'],
     ignores: ['components/format-*/src/component.ts', 'components/format-pandoc/src/editor-contract.ts'],
     rules: merge(
       restrict(['@kuraa-writer/session*', ...HOST, '@kuraa-writer/client*'], 'Format packages (and the formats list) import kernel and other format packages only.'),

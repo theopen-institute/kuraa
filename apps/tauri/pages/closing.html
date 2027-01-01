@@ -48,22 +48,46 @@
 </head>
 <body>
   <main>
-    <h1 id="title">Closing Kuraa</h1>
-    <p id="what" role="status">Saving your work…</p>
+    <h1 id="title" data-word="closing">Closing Kuraa</h1>
+    <p id="what" role="status" data-word="saving">Saving your work…</p>
     <div class="bar" aria-hidden="true"></div>
     <p class="elapsed" id="elapsed" aria-hidden="true"></p>
-    <ul class="steps" id="steps" aria-label="Your workspaces"></ul>
+    <ul class="steps" id="steps" aria-label="Your workspaces" data-label="workspaces"></ul>
     <div class="later" id="later">
-      <button type="button" id="now">Quit Now</button>
-      <p class="hint">Nothing is lost by quitting now.</p>
+      <button type="button" id="now" data-word="quitNow">Quit Now</button>
+      <p class="hint" data-word="nothingLost">Nothing is lost by quitting now.</p>
     </div>
   </main>
   <script>
+    // The words said from here, in English (strings/shell.ts's `openings`, which has them all).
+    const W = {
+      restarting: 'Restarting Kuraa', restartNow: 'Restart Now', workspaces: 'Your workspaces', workspace: 'A workspace',
+      saved: 'Your work is saved. Syncing the latest to your other devices and online copies…',
+      savingOne: 'Saving…', done: 'Done', finishing: 'Finishing…',
+      sendingAll: 'Sending its last changes to its online copies and the devices connected now…',
+      sendingOnline: 'Sending its last changes to its online copies…',
+      sendingDevices: 'Sending its last changes to the devices connected now…',
+    };
+    /** An element says another of the words, and says it again in another language. */
+    const say = (id, word) => {
+      const el = document.getElementById(id);
+      el.dataset.word = word;
+      el.textContent = W[word];
+    };
     const restart = new URLSearchParams(location.search).has('restart');
     if (restart) {
-      document.getElementById('title').textContent = 'Restarting Kuraa';
-      document.getElementById('now').textContent = 'Restart Now';
+      say('title', 'restarting');
+      say('now', 'restartNow');
     }
+    // In the language last chosen in Kuraa (1155), where it is another: the bridge has the words.
+    window.kuraaWords?.then((kept) => {
+      if (!kept) return;
+      Object.assign(W, kept);
+      for (const el of document.querySelectorAll('[data-word]')) el.textContent = W[el.dataset.word] ?? el.textContent;
+      const steps = document.getElementById('steps');
+      steps.setAttribute('aria-label', W[steps.dataset.label]);
+      draw();
+    });
     const bridge = window.kuraaClosing;
     // The seconds counted, once it takes more than a moment: the page is plainly still at work.
     const began = Date.now();
@@ -73,15 +97,16 @@
     }, 250);
     // What each workspace is doing (0412): { workspace, name, phase: saving | sending | done, online, devices }.
     const doing = (step) => {
-      if (step.phase === 'saving') return 'Saving…';
-      if (step.phase === 'done') return 'Done';
+      if (step.phase === 'saving') return W.savingOne;
+      if (step.phase === 'done') return W.done;
       // Quitting waits for no other device (0858): what is not sent now goes the next time Kuraa opens.
-      if (step.online && step.devices) return 'Sending its last changes to its online copies and the devices connected now…';
-      if (step.online) return 'Sending its last changes to its online copies…';
-      if (step.devices) return 'Sending its last changes to the devices connected now…';
-      return 'Finishing…';
+      if (step.online && step.devices) return W.sendingAll;
+      if (step.online) return W.sendingOnline;
+      if (step.devices) return W.sendingDevices;
+      return W.finishing;
     };
-    bridge?.onSteps?.((steps) => {
+    let steps = [];
+    const draw = () => {
       const list = document.getElementById('steps');
       list.replaceChildren(...steps.map((step) => {
         const li = document.createElement('li');
@@ -91,7 +116,7 @@
         mark.setAttribute('aria-hidden', 'true');
         const name = document.createElement('span');
         name.className = 'name';
-        name.textContent = step.name || 'A workspace';
+        name.textContent = step.name || W.workspace;
         const what = document.createElement('span');
         what.className = 'doing';
         what.textContent = doing(step);
@@ -99,9 +124,13 @@
         return li;
       }));
       document.body.classList.toggle('finished', steps.length > 0 && steps.every((s) => s.phase === 'done'));
+    };
+    bridge?.onSteps?.((now) => {
+      steps = now;
+      draw();
     });
     bridge?.onSaved(() => {
-      document.getElementById('what').textContent = 'Your work is saved. Syncing the latest to your other devices and online copies…';
+      say('what', 'saved');
       // Not at once: most of the time that is done within a second, and the button would only flash.
       setTimeout(() => { document.getElementById('later').style.visibility = 'visible'; }, 1500);
     });

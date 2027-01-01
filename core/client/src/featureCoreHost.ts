@@ -140,6 +140,7 @@ export function useCoreHost(o: CoreHostShell, parts: { codeRunner?(): CodeRunner
         return () => void runListeners.delete(fn);
       },
       runs: (p) => api.value.runs(p),
+      madeFrom: (p, run) => api.value.runMadeFrom(p, run),
       run: (request) => api.value.run({ ...request, by: o.person() }),
       interrupt: (p) => api.value.interruptRuns(p),
       restart: (p) => api.value.restartRuns(p),

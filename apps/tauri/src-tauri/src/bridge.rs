@@ -560,6 +560,20 @@ pub fn closing_steps(app: AppHandle, webview: Webview) -> Result<serde_json::Val
     Ok(app.state::<Shared>().closing_steps())
 }
 
+/// The words of the app's own pages in the language chosen (1155), said by the page as it opens; null, their own.
+#[tauri::command]
+pub fn keep_words(app: AppHandle, webview: Webview, words: Value) -> Result<(), String> {
+    only(&app, &webview, &[Page::Hub])?;
+    crate::words::keep(crate::code::data_folder().as_deref(), &words)
+}
+
+/// The same words, asked for by the app's own pages.
+#[tauri::command]
+pub fn kept_words(app: AppHandle, webview: Webview) -> Result<Value, String> {
+    only(&app, &webview, &[Page::App])?;
+    Ok(crate::words::kept(crate::code::data_folder().as_deref()))
+}
+
 /// Quit Now on the closing page: the app stops waiting (only once everything is saved).
 #[tauri::command]
 pub fn quit_now(app: AppHandle, webview: Webview) -> Result<(), String> {

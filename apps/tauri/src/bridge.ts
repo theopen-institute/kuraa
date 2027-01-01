@@ -13,7 +13,7 @@
 // by the shell, shell.rs), taken from it at once and kept for this tab, so
 // reloading the window keeps it, as the Electron app's synchronous config did.
 import { definePlatform, invoke, platformTold } from './platform.js';
-import type { HeldUpdate, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady, WindowOpens } from '@kuraa-writer/client';
+import type { FirstWords, HeldUpdate, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady, WindowOpens } from '@kuraa-writer/client';
 import { forwardConsole } from './page-console.js';
 import { forPage } from '@kuraa-writer/platform-kit';
 
@@ -173,6 +173,8 @@ if (isAppPage || config) {
           windowsBefore: async () => (await invoke<unknown[]>('windows_before').catch(() => [])) as WindowOpens[],
           windowShows: (opens: WindowOpens) => void invoke('window_shows', { opens }).catch(() => undefined),
           ...(config ? { openWindow: (opens: WindowOpens) => (invoke('open_window', { page: windowPage(config, opens), opens }).catch((e: unknown) => console.error('[kuraa] the window could not be opened', e)), true) } : {}),
+          // The words of the app's own first and closing pages in the language chosen (1155), for the next time they show.
+          keepWords: (words: FirstWords | null) => void invoke('keep_words', { words }).catch(() => undefined),
           // The Accounts menu's Sign Out begun for this window's person (true), or failed (false).
           onSigningOut: (show: (on: boolean) => void) => listen('signing-out', (on) => show(on === true)),
         }
@@ -203,6 +205,8 @@ definePlatform(report);
 // The closing page's (static/closing.html, 0131): told once everything is saved as the app quits, each workspace's
 // step meanwhile (0412), and Quit Now.
 if (isAppPage) {
+  // And the app's own pages' words, in the language last chosen in Kuraa (1155), or null for their own.
+  Object.defineProperty(window, 'kuraaWords', { value: invoke<unknown>('kept_words').catch(() => null) });
   Object.defineProperty(window, 'kuraaClosing', {
     value: Object.freeze({
       onSaved: (show: () => void) => {

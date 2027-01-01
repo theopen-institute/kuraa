@@ -407,6 +407,19 @@ function titlePlugin(block: DocumentHeaderBlock, path: string | undefined, rows:
   return new Plugin({
     key: titleKey,
     props: {
+      handleDOMEvents: {
+        // Edit › Select All chosen from a menu, with the caret in the title (1155): no key is pressed, and the browser
+        // is about to select the whole editor (the event is then the editor's own, where a selection made by hand is
+        // its text's). The title alone, as the keys do (1121).
+        selectstart(view, e) {
+          const at = window.getSelection()?.anchorNode;
+          const title = e.target === view.dom ? (at instanceof Element ? at : at?.parentElement)?.closest('.editor-title') : null;
+          if (!title || !view.dom.contains(title)) return false;
+          e.preventDefault();
+          window.getSelection()?.selectAllChildren(title);
+          return true;
+        },
+      },
       decorations(state) {
         if (headerNode(state.doc, block)) return null;
         const widget = Decoration.widget(0, (view) => titleBlock(view, block, true, null, placeholderFor(path), rows).dom, { side: -1, key: 'doc-title', stopEvent: () => true, ignoreSelection: true });

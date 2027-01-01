@@ -199,6 +199,9 @@ export interface CodeRun {
   state: 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
   /** What it produced, in order. */
   outputs: CodeOutput[];
+  /** The document it ran in, and what its output was made from, where the run says (0081). */
+  path?: string;
+  madeFrom?: object;
   /** Who ran it. */
   by: { name: string; color: string };
   /** The device of the workspace it ran on, where another than this one (0058). */

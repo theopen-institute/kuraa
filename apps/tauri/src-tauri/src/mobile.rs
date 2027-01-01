@@ -17,7 +17,7 @@ use std::{
 };
 
 use serde_json::{json, Value};
-use tauri::{webview::DownloadEvent, AppHandle, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{webview::DownloadEvent, AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_kuraa_ios::KuraaIosExt;
 
 /// The page's side of the platform's services (src/phone-bridge.ts, bundled by scripts/stage.mjs).
@@ -55,6 +55,12 @@ async fn ask(app: &AppHandle, service: &str, method: &str, args: Value) -> Resul
 #[tauri::command]
 async fn spelling(app: AppHandle, word: String) -> Result<Value, String> {
     ask(&app, "spelling", "suggest", json!([word])).await
+}
+
+/// The words of the app's first page in the language chosen (1155), said by the page as it opens; null, its own.
+#[tauri::command]
+fn keep_words(app: AppHandle, words: Value) -> Result<(), String> {
+    crate::words::keep(app.path().app_data_dir().ok().as_deref(), &words)
 }
 
 /// A word taken as spelled right from now on.
@@ -201,7 +207,8 @@ pub fn run() {
             system_speak,
             speech_read,
             speech_give,
-            speech_control
+            speech_control,
+            keep_words
         ])
         .setup(|app| {
             // What the Swift gives the page, asked now, before the event loop: put before the bridge in every page the
@@ -217,10 +224,12 @@ pub fn run() {
             crate::player::on_host_needed(Arc::new(move |needed| holder.kuraa_ios().host_needed(needed)));
             let opener = app.handle().clone();
             let sharer = app.handle().clone();
+            // The first page's words, in the language last chosen here (1155).
+            let words = crate::words::kept(app.path().app_data_dir().ok().as_deref());
             // Where each download was asked to go: the finished event has no path on Apple's platforms.
             let kept: Arc<Mutex<HashMap<String, PathBuf>>> = Default::default();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("starting.html".into()))
-                .initialization_script(format!("document.documentElement&&document.documentElement.classList.add('in-app');window.__kuraaPlatform={report};\n{PHONE_BRIDGE_JS}"))
+                .initialization_script(format!("document.documentElement&&document.documentElement.classList.add('in-app');window.__kuraaPlatform={report};window.__kuraaWords={words};\n{PHONE_BRIDGE_JS}"))
                 // A link elsewhere in the page's frame would take the page away, with no way back: opened in its own app.
                 // (Told of any frame's, not only the page's: a frame of the page going elsewhere opens there too.)
                 .on_navigation(move |url| {

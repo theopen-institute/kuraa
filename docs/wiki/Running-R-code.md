@@ -6,6 +6,9 @@ open: text, messages, warnings, errors, data frames as tables, and plots at the 
 `fig.width` and `fig.height`. Each document has its own R session, so objects carry over between
 runs; **Interrupt**, **Restart**, **Run all** and **Run out of date** are in the menu, which also says where code runs. Outputs are kept in the workspace's git folder (`kuraa/`, beside the workspace since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)), never in the `.Rmd`.
 
+**Files…** at an output's head (as you point at it) saves the workspace's files as they were when it ran, in a zip
+([1155](../decisions/1155-twenty-more-open-questions-web-pages-versions-and-first-words.md)).
+
 **Up to date or not** ([0842](../decisions/0842-a-sessions-state-named-and-kept.md)). A chunk's output depends on the
 chunks above it as much as on its own code. A dot before Run says how its output stands: filled when it is up to date
 (made from the code above as it now reads, run in order), orange when it is not, hollow when the chunk has not run; its

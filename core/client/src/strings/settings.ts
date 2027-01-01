@@ -741,15 +741,17 @@ export const settingsStrings = {
     /** Adding from a git repository (0925): its address, the branch followed, the folder in it. */
     gitUrl: 'Address',
     gitUrlPlaceholder: 'https://github.com/you/component',
-    gitBranch: 'Branch',
+    gitBranch: 'Branch or version',
     gitBranchPlaceholder: 'main, else master',
     gitFolder: 'Folder in it',
     gitFolderPlaceholder: 'its top',
-    gitAbout: 'The branch must hold the built component, as Kuraa builds nothing. A private repository is fetched with the token saved for its site, in Personal backup.',
+    gitAbout: 'A branch is followed; a version (a tag) is kept. It must hold the built component, as Kuraa builds nothing. A private repository is fetched with the token saved for its site, in Personal backup.',
     gitAdd: 'Add',
     cancel: 'Cancel',
     /** Where it came from (0925 §7). */
-    fromGit: (url: string, branch: string, commit: string) => `From ${url.replace(/^https?:\/\//, '').replace(/\.git$/, '')}, branch ${branch}, at ${commit.slice(0, 7)}`,
+    fromGit: (url: string, branch: string, commit: string, version?: string) => `From ${url.replace(/^https?:\/\//, '').replace(/\.git$/, '')}, ${version ? `version ${version}` : `branch ${branch}`}, at ${commit.slice(0, 7)}`,
+    keepAt: 'Version',
+    newest: (branch: string) => `Newest on ${branch}`,
     fromZip: (name: string) => `From a zip file, ${name}`,
     fromFolder: 'From a folder',
     /** How it stands against its repository (0925 §5). */

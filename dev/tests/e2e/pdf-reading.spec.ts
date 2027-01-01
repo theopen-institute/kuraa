@@ -116,6 +116,13 @@ test('a PDF’s comments and highlights in the Comments panel, each opened at it
     await expect(panel).toContainText('Which winter?');
     await expect(panel).toContainText('tidal flats');
 
+    // The newest first, and in the file's order again (1155): kept in this browser.
+    await panel.getByTestId('pdf-comments-order').click();
+    await expect(panel.getByTestId('pdf-comments-order')).toHaveText('In the file’s order');
+    expect(await page.evaluate(() => localStorage.getItem('kuraa:comments-newest'))).toBe('1');
+    await panel.getByTestId('pdf-comments-order').click();
+    await expect(panel.getByTestId('pdf-comments-order')).toHaveText('Newest first');
+
     // Opened from the panel: the PDF at its passage, its thread open.
     const mark = shown.locator('.format-pdf-mark-comment').first();
     await expect(mark).not.toBeInViewport();

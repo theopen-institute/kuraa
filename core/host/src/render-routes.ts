@@ -11,7 +11,7 @@ import { body, checked, given, opaque, personOf } from './input.js';
 import { HttpError } from './base/errors.js';
 import { absent } from './base/files.js';
 import { bookName, Comments, FORMAT_ID, type RenderFormat } from './renders.js';
-import { STANDARD_FORMATS } from '@kuraa-writer/run-kit';
+import { STANDARD_FORMATS, type MadeFrom } from '@kuraa-writer/run-kit';
 import { MAX_DRAWING } from '@kuraa-writer/drawing-check';
 import type { Json } from '@kuraa-writer/feature-kit';
 import { create as contentDisposition } from 'content-disposition';
@@ -62,6 +62,17 @@ const RENDER_BODY = 16 * 1024 * 1024;
 const RENDER_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:";
 
 // Rendering documents to HTML, Word, PDF and EPUB, where code runs; outputs are kept in .git/kuraa/cache/renders.
+/** The files an output was made from, put together as they were (0081), sent as a zip of that name. */
+export async function sendMadeFrom(c: Pick<Context<HostPorts>, 'host' | 'res'>, made: MadeFrom, name: string): Promise<typeof SENT> {
+  const bytes = await c.host.madeFromZip(made, name);
+  c.res.writeHead(200, {
+    'content-type': 'application/zip', 'content-length': bytes.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+    'content-disposition': contentDisposition(`${name}.zip`),
+  });
+  c.res.end(bytes);
+  return SENT;
+}
+
 export const renderRoutes: Route[] = [
   served(RENDERS.info, async (c) => c.host.renders.info(await pathOf(c, c.q.get('path')))),
 
@@ -104,12 +115,6 @@ export const renderRoutes: Route[] = [
     const made = await c.host.renders.madeFrom(path, format);
     if (!made) throw new HttpError(404, 'This render does not say what it was made from: render it again.');
     const name = `${basename(path).replace(/\.[^.]*$/, '')}-${format}-made-from`;
-    const bytes = await c.host.madeFromZip(made, name);
-    c.res.writeHead(200, {
-      'content-type': 'application/zip', 'content-length': bytes.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
-      'content-disposition': contentDisposition(`${name}.zip`),
-    });
-    c.res.end(bytes);
-    return SENT;
+    return sendMadeFrom(c, made, name);
   }),
 ];

@@ -29,5 +29,9 @@
   </head>
   <body>
     <p id="said">Starting Kuraa…</p>
+    <!-- In the language last chosen in Kuraa (1155), where it is another: mobile.rs has the words. -->
+    <script>
+      if (window.__kuraaWords) document.getElementById('said').textContent = window.__kuraaWords.starting ?? 'Starting Kuraa…';
+    </script>
   </body>
 </html>

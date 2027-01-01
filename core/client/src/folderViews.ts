@@ -1,8 +1,8 @@
 // What the main area shows in a document's place (App.vue's): a folder in one of the folder views components give
 // (0096: a corkboard, an outline), files chosen together (0150), or a component's own page (0179); each pane's drawn
 // once for each, and the way back from a document in a folder shown in a view of its own (0167).
-import { computed } from 'vue';
-import { browserStorage, type OpenIn } from '@kuraa-writer/page-kit';
+import { computed, ref, shallowReactive } from 'vue';
+import { browserStorage, type OpenDocument, type OpenIn } from '@kuraa-writer/page-kit';
 import { FEATURE_CATEGORIES, type FeatureCategory, type Json } from '@kuraa-writer/feature-kit';
 import type { TreeFile } from './api.js';
 import type { FeatureHost } from './featureHost.js';
@@ -239,11 +239,25 @@ export function useFolderViews(ctx: FolderViewsContext) {
   const folderMounts = new Map<string, { entry: unknown; mount: (el: HTMLElement) => () => void }>();
   /** What each folder view drawn does an editor's commands with, where it has editors in it (1116). */
   const folderEditors = new Map<string, EditorCommandRun>();
+  /** The document each folder view drawn says is worked in (1155), and going up as one of them changes. */
+  const worked = shallowReactive(new Map<string, { document: OpenDocument; stop(): void }>());
+  const folderTick = ref(0);
+  function worksIn(id: string, document: OpenDocument | null) {
+    worked.get(id)?.stop();
+    if (document) worked.set(id, { document, stop: document.onChange(() => folderTick.value++) });
+    else worked.delete(id);
+    folderTick.value++;
+  }
   const mountId = (t: Extract<L.TabTarget, { kind: 'folder' }>) => `${t.view}|${t.folder}|${t.paths?.join('\n') ?? ''}`;
   /** The active pane's folder view's; null where it shows no folder, or one without editors. */
   function folderEditor(): EditorCommandRun | null {
     const t = tabOf(layout.value.active);
     return (t?.kind === 'folder' && folderEditors.get(mountId(t))) || null;
+  }
+  /** The document the active pane's folder view says is worked in (1155). */
+  function folderDocument(): OpenDocument | null {
+    const t = tabOf(layout.value.active);
+    return (t?.kind === 'folder' && worked.get(mountId(t))?.document) || null;
   }
   function folderMountOf(t: L.Tab | null): ((el: HTMLElement) => () => void) | null {
     if (t?.kind !== 'folder') return null;
@@ -261,9 +275,11 @@ export function useFolderViews(ctx: FolderViewsContext) {
         views: () => (paths ? selectionViews() : offeredViews(folder)).map((v) => ({ key: v.key, label: v.view.label })),
         selection: paths ?? null,
         editorCommands: (run) => void folderEditors.set(id, run),
+        worksIn: (document) => worksIn(id, document),
       }));
       return () => {
         folderEditors.delete(id);
+        worksIn(id, null);
         unmount();
       };
     };
@@ -271,5 +287,5 @@ export function useFolderViews(ctx: FolderViewsContext) {
     return mount;
   }
 
-  return { mainView, mainPage, showPage, pageMountOf, showFolder, folderTarget, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor };
+  return { mainView, mainPage, showPage, pageMountOf, showFolder, folderTarget, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor, folderDocument, folderTick };
 }

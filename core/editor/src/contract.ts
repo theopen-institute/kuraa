@@ -15,8 +15,8 @@
 //
 // And two services, which a page part asks for by its token (`ctx.service(EDITOR_EMBED)`, 0468, its manifest naming it):
 //
-//   editor.embed 1.2       an editor of the core's inside a contribution: a document's, live, or text that is no file
-//                          (1.1: one of several shown as one text, and when it is open)
+//   editor.embed 1.3       an editor of the core's inside a contribution: a document's, live, or text that is no file
+//                          (1.1: one of several shown as one text, and when it is open; 1.3: the document as a tab has it)
 //   shown.view 1.1         a file shown as it is, by its format's view: a workspace's, or bytes from elsewhere; a
 //                          layer of the component's over each of its pages (1.1, 0426 H9)
 //
@@ -30,7 +30,7 @@
 // (the places a view names, the layer over it) is still the client's, so their point is declared beside
 // the editor's, under its own name, until format 4.0's record gives shown views a contract of their own.
 import { contributionPoint, servicePoint } from '@kuraa-writer/feature-kit';
-import type { OpenDocumentFields, FeatureMenuEntry, FeatureMenuItem, FeatureState } from '@kuraa-writer/page-kit';
+import type { OpenDocument, OpenDocumentFields, FeatureMenuEntry, FeatureMenuItem, FeatureState } from '@kuraa-writer/page-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import type { FilePlaces, FileSelection, PageLayer, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import type { FormatCommands } from '@kuraa-writer/prosemirror-kit';
@@ -51,8 +51,9 @@ export const POINTS = Object.freeze({
   'editor.overTitle': '1.1', // contribution point
   'editor.underTitle': '1.0', // contribution point
   // editor.embed 1.1 (1115): the documents a view shows as one text (`EmbedOptions.together`), and when an editor is open
-  // (`EmbeddedEditor.opened`). 1.2 (1116): an editor's command done in it (`EmbeddedEditor.run`).
-  'editor.embed': '1.2', // service point
+  // (`EmbeddedEditor.opened`). 1.2 (1116): an editor's command done in it (`EmbeddedEditor.run`). 1.3 (1155):
+  // the document as a tab's surface gives it (`EmbeddedEditor.document`).
+  'editor.embed': '1.3', // service point
 } as const);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -480,6 +481,11 @@ export interface EmbeddedEditor {
   readonly opened: Promise<boolean>;
   /** An editor's command (a feature's, by its ids) done in it, as its keys do: whether it could be. @since editor.embed 1.2 */
   run(feature: string, id: string): boolean;
+  /**
+   * The document as a tab's surface gives it, once it is open: what a folder's view says is worked in
+   * (`FolderTabFrame.worksIn`). Null until then, and after it is taken down. @since editor.embed 1.3
+   */
+  document?(): OpenDocument | null;
   /** Taken down: its room left, its element emptied. */
   destroy(): void;
 }

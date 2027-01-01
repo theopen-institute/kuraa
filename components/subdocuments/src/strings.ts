@@ -10,7 +10,7 @@ export const S = {
   split: 'Split at cursor',
   splitHere: 'Split here',
   splitHelp: 'Move what follows the cursor into a new document',
-  merge: 'Merge with next document',
+  merge: 'Merge with next',
   /** Several chosen together in the tree (1112). */
   mergeChosen: (n: number) => `Merge ${n} documents`,
   /** Asking, and saying what happened. */
@@ -22,6 +22,9 @@ export const S = {
   splitNotSaved: (why: string) => `Not split: ${why}`,
   splitChanged: (title: string) => `${q(title)} was made, but the text is still here too, as it changed meanwhile. Delete it here.`,
   mergeNothing: 'No document follows this one.',
+  /** A folder after it (1155). */
+  mergeFolderAsk: (n: number, folder: string) => `Merge ${n === 1 ? 'the document' : `the ${n} documents`} in ${q(folder)} into this document? Their text is added at the end, in the list’s order, and they are deleted.`,
+  mergeFolderDone: (n: number, folder: string) => `Merged ${n === 1 ? 'one document' : `${n} documents`} from ${q(folder)} into this document.`,
   mergeAsk: (next: string) => `Merge ${q(next)} into this document? Its text is added at the end, and ${q(next)} is deleted.`,
   mergeOk: 'Merge',
   mergeDone: (next: string) => `Merged ${q(next)} into this document.`,

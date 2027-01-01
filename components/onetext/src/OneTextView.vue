@@ -154,6 +154,9 @@ watch(list, (now) => {
     e.destroy();
     editors.delete(path);
     made.value = new Set([...made.value].filter((p) => p !== path));
+    if (last !== path) continue;
+    last = null;
+    tab.worksIn?.(null);
   }
 });
 // An editor's command (find's) with the focus in none of them (1116): done in the one worked in last, else the first,
@@ -168,7 +171,11 @@ tab.editorCommands((feature, id) => {
   return true;
 });
 function onFocus(e: FocusEvent) {
-  last = (e.target as HTMLElement).closest<HTMLElement>('[data-onetext]')?.dataset.path ?? last;
+  const path = (e.target as HTMLElement).closest<HTMLElement>('[data-onetext]')?.dataset.path;
+  if (!path || path === last) return;
+  last = path;
+  // The window's ⋯ menu, word count and panels are about the one the cursor is in (1155).
+  tab.worksIn?.(editors.get(path)?.document?.() ?? null);
 }
 
 /** Whether the page is alone (0120): the text and no more. */

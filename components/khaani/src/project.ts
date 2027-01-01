@@ -113,6 +113,12 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   }
   /** The library the project's reading responses read from (0600: a Zotero group); null: every library of the writer's. */
   const library = computed((): ProjectLibrary | null => data.value?.project?.library ?? null);
+  /** The project's library, where what a reading response reads is an item of another (1155); null where it is not, or not known yet. */
+  function outsideOf(source: string): string | null {
+    const it = items.value[source];
+    const l = library.value;
+    return it && l && (it.source.id !== l.source || it.library.id !== l.id) ? l.name : null;
+  }
   /** Where the project's library is chosen (0600): Settings › Components › Kuraa Khaani. */
   const openLibrarySettings = () => ctx.window.openSettings({ section: 'components', kind: 'features', id: 'khaani' });
   /** Items of the project's library matching what was typed (of every library of the writer's, where it names none), and why none, where none can be. */
@@ -585,7 +591,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   return {
     ctx, folder, name, data, load, chooseFrom, codebook, counts, root, codes, topCodes, documents, byPath, kindOf, ofKind, titleOf, mapsOf,
     everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, writeFrom, writtenOf, choosingCode, chooseCode, run, setFavorite, setKind, setMapCode, takeDates,
-    codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, allCodes, mapsNaming, nameMap, renameCode, moveCode, moveCodes, moveBack, groupCodes, mergeFacts, mergeCodes, separateCode, deleteCode, restoreCode, splitCode, passagesOf, recode, codeForMap, writeMap, showCodes, mapLine, refs, sourceLabel, library, findItems, openLibrarySettings,
+    codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, allCodes, mapsNaming, nameMap, renameCode, moveCode, moveCodes, moveBack, groupCodes, mergeFacts, mergeCodes, separateCode, deleteCode, restoreCode, splitCode, passagesOf, recode, codeForMap, writeMap, showCodes, mapLine, refs, sourceLabel, outsideOf, library, findItems, openLibrarySettings,
   };
 }
 

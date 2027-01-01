@@ -70,6 +70,9 @@ test('chunks run on the host, and everyone sees the outputs', async ({ browser }
   await chunk(ada, 0).getByRole('button', { name: '▶ Run' }).click();
   await expect(output(ada, 0)).toContainText('[1] 42', { timeout: 30_000 });
   await expect(output(ada, 0).locator('.code-chunk-meta')).toContainText('Ada');
+  // The files it was made from, saved as a zip (1155).
+  const [zip] = await Promise.all([ada.waitForEvent('download'), output(ada, 0).getByRole('button', { name: 'Files…' }).click()]);
+  expect(zip.suggestedFilename()).toBe(path.slice('runs/'.length).replace('.Rmd', '-run-made-from.zip'));
   // Bo sees it too, without running anything.
   await expect(output(bo, 0)).toContainText('[1] 42');
 

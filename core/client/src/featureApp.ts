@@ -47,6 +47,8 @@ export interface FeatureAppParts extends Given {
   document: () => OpenDocument | null;
   /** What the folder view shown does an editor's commands with, where it has editors in it (1116). */
   folderEditor: () => EditorCommandRun | null;
+  /** The document that view says is worked in (1155). */
+  folderDocument: () => OpenDocument | null;
   shownAt: (p: string) => unknown;
   /** Goes up as the history moves, and as features' marks on files change (0093). */
   historyKey: Ref<number>;
@@ -64,7 +66,7 @@ export interface FeatureAppParts extends Given {
 }
 
 export function makeFeatureApp(state: ShellState, parts: FeatureAppParts): FeatureHostOptions {
-  const { budget, you, nameInFiles, openAtText, commandListeners, filesApi, showPage, mainPage, settingsOpen, closeSettings, nav, type, viewing, document, folderEditor, shownAt, historyKey, marksAsked, folderIcons, docMenu, navHidden, setNavHidden, registry, hostRegistry, ...given } = parts;
+  const { budget, you, nameInFiles, openAtText, commandListeners, filesApi, showPage, mainPage, settingsOpen, closeSettings, nav, type, viewing, document, folderEditor, folderDocument, shownAt, historyKey, marksAsked, folderIcons, docMenu, navHidden, setNavHidden, registry, hostRegistry, ...given } = parts;
   const path = () => state.path.value;
   return {
     ...given,
@@ -127,8 +129,8 @@ export function makeFeatureApp(state: ShellState, parts: FeatureAppParts): Featu
         await state.refreshTree();
       };
     },
-    documentShown: () => !!(path() && type() && !viewing()),
-    documentPath: () => (path() && type() && !viewing() ? path() : null),
+    documentShown: () => !!(path() ? type() && !viewing() : folderDocument()),
+    documentPath: () => (path() ? (type() && !viewing() ? path() : null) : folderDocument()?.path ?? null),
     // A version of the open document shown in its place, where History's panel stays (0317).
     versionShown: () => !!(path() && type() && viewing()),
     committed: () => void historyKey.value++,

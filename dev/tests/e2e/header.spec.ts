@@ -280,6 +280,10 @@ test('the title is typed in the page: only the header’s title changes', async 
     await page.keyboard.press(KEYS.selectAll);
     await expect(title).toBeFocused();
     expect(await page.evaluate(() => getSelection()!.toString())).toBe('Old title: revised! “zero words”');
+    // Chosen from the Edit menu, no key pressed (1155): the title alone too.
+    await page.keyboard.press(KEYS.lineEnd);
+    await page.evaluate(() => document.execCommand('selectAll'));
+    expect(await page.evaluate(() => getSelection()!.toString())).toBe('Old title: revised! “zero words”');
     await page.keyboard.type('Anew');
     await expect(title).toHaveText('Anew');
     await expect.poll(() => onDisk(dir, 'paper.md')().split('\n---\n')).toEqual([expect.stringMatching(/title: "?Anew"?\n/), body]);

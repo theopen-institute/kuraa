@@ -1,0 +1,38 @@
+{
+  "name": "@kuraa-writer/format-webpage",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "format-webpage",
+    "label": "Web pages",
+    "after": "format-epub",
+    "host": "./src/component.ts",
+    "page": "./src/view/component.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "formats": ["webpage"]
+    },
+    "requires": {
+      "kuraa.format": "4.11"
+    },
+    "uses": {
+      "shown.view": "1.3"
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json",
+    "./view": "./src/view/index.ts",
+    "./page-half": "./src/view/component.ts"
+  },
+  "devDependencies": {
+    "@kuraa-writer/kernel": "workspace:*",
+    "linkedom": "^0.18.15"
+  },
+  "dependencies": {
+    "@kuraa-writer/editor": "workspace:*",
+    "@kuraa-writer/format-kit": "workspace:*"
+  }
+}

@@ -551,7 +551,7 @@ test('the file list is a tree for the keyboard: arrows, Enter, F2 and Shift+F10'
   await expect(menu).toBeVisible();
   // Open in… as well where the browser hands files to other apps (Safari's engine on a Mac).
   await expect(menu.getByRole('menuitem').filter({ hasNotText: 'Open in…' })).toHaveText(['Open in a new tab', 'Open beside', 'Open in a new window', 'Open in a side peek', 'Open in a centre peek', 'New document after…', 'Save as template', 'Rename…', 'Move to…', 'Delete', 'Document settings…']);
-  for (let i = 0; i < 10 && !(await menu.getByTestId('context:document-settings').evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('ArrowDown');
+  for (let i = 0; i < 12 && !(await menu.getByTestId('context:document-settings').evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   // Settings, at the document's section, with its header (decision 0064).
   await expect(page.getByRole('dialog', { name: 'Settings' }).getByTestId('settings-window')).toBeVisible();

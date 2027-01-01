@@ -15,7 +15,7 @@ import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
 import { contribute, definePage, offer, SHELL_MENUS_2, SHELL_SURFACES_2, type Json, type PageContext, type SurfaceFrame, type WindowTransient } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
-import { KINDS, authorIn, button, codeOf, creator, el, namesOf, screenAt, topAction, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
+import { KINDS, authorIn, button, codeOf, creator, el, namesOf, overlaps, screenAt, topAction, touchScreen, viewLink, whoMade, type AnnotatedDocument, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
 import STYLES from '../styles.css?inline';
 import { CODEBOOK, codeTree, mergedInto, resolveCode, synonymsOf, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type MenuItem, type Suggestion } from './codebox.js';
@@ -50,7 +50,7 @@ interface Doc {
   tag: { from: number; to: number; passage: { from: number; to: number } | null } | null;
   /**
    * The pane narrow (0987), as the margin was last drawn (editor.plugins 1.3): a mark at each coded passage in place of
-   * its tags, the passages tinted in their codes' colours.
+   * its tags.
    */
   narrow: boolean;
   /** The card a passage's mark opened (0987), and which passage's (`passageKey`), while it is open: drawn again as what it shows changes. */
@@ -778,6 +778,16 @@ function tagMenu(store: Doc, g: Group, at: HTMLElement) {
   });
 }
 
+/** A code at a passage as a card names it: its name, in its colour, and who coded it. */
+function codeEntry(ctx: AnnotatedDocument, g: Group): HTMLElement {
+  const by = [...new Set(g.list.map((x) => (x.mine ? 'you' : authorIn(ctx, x.item, x.person).name || 'someone')))];
+  const row = el('div', { cls: 'coding-card-code', testid: 'code-card-code' },
+    el('div', { cls: 'coding-card-head' }, swatch(g.shown.color), el('span', { cls: 'coding-card-label', text: g.shown.label })),
+    el('div', { cls: 'coding-card-line', text: `Coded by ${by.join(', ')}` }));
+  row.dataset.code = g.code?.id ?? '';
+  return row;
+}
+
 /** A coded passage (0987): its ends, every code at it under one mark in a narrow pane. */
 const passageKey = (g: Group) => `${g.from}-${g.to}`;
 
@@ -791,7 +801,8 @@ function byPassage(groups: Group[]): [string, Group[]][] {
 /**
  * The codes at a passage (0987), in a card below it, as a comment's thread is (a sheet at the window's foot on a phone),
  * opened by its mark in a narrow pane: each code by its name, in its colour, who coded it, and what can be done (remove
- * yours, everything coded with it, a code not in the codebook brought or named); a code added; the codebook. Its mark
+ * yours, everything coded with it, a code not in the codebook brought or named); what else is on the passage, its
+ * comments (1150); a code added; the codebook. Its mark
  * again closes it. It follows its passage as the text changes, and closes once nothing there is coded.
  */
 function openCodesCard(store: Doc, view: EditorView, key: string, owner: HTMLElement) {
@@ -815,7 +826,9 @@ function openCodesCard(store: Doc, view: EditorView, key: string, owner: HTMLEle
   };
   store.cardFor = key;
   here();
-  const sign = (gs: Group[] | null) => JSON.stringify([!!ctx.state, namesOf(ctx).version, gs?.map((g) => [g.key, g.shown.label, g.shown.color, g.shown.kind, g.list.map((x) => [x.id, x.mine])])]);
+  /** What else is on the passage (1150): its comments. */
+  const beside = (gs: Group[] | null) => (gs ? store.base.beside(gs[0]!) : []);
+  const sign = (gs: Group[] | null) => JSON.stringify([!!ctx.state, namesOf(ctx).version, beside(gs).map((e) => e.outerHTML), gs?.map((g) => [g.key, g.shown.label, g.shown.color, g.shown.kind, g.list.map((x) => [x.id, x.mine])])]);
   let shownAs = '';
   const draw = (box: HTMLElement) => {
     const gs = here();
@@ -828,11 +841,7 @@ function openCodesCard(store: Doc, view: EditorView, key: string, owner: HTMLEle
     const state = ctx.state;
     for (const g of gs) {
       const mine = g.list.filter((x) => x.mine);
-      const by = [...new Set(g.list.map((x) => (x.mine ? 'you' : authorIn(ctx, x.item, x.person).name || 'someone')))];
-      const row = el('div', { cls: 'coding-card-code', testid: 'code-card-code' });
-      row.dataset.code = g.code?.id ?? '';
-      row.append(el('div', { cls: 'coding-card-head' }, swatch(g.shown.color), el('span', { cls: 'coding-card-label', text: g.shown.label })));
-      row.append(el('div', { cls: 'coding-card-line', text: `Coded by ${by.join(', ')}` }));
+      const row = codeEntry(ctx, g);
       if (g.shown.kind === 'elsewhere') row.append(el('div', { cls: 'coding-card-line', text: `Not in this codebook: a code of ${g.shown.found!.workspace}’s` }));
       else if (g.shown.kind === 'unknown') row.append(el('div', { cls: 'coding-card-line', text: 'Not in a codebook here. Name it to bring it back.' }));
       const tools = el('div', { cls: 'coding-card-tools' });
@@ -847,6 +856,7 @@ function openCodesCard(store: Doc, view: EditorView, key: string, owner: HTMLEle
       row.append(tools);
       box.append(row);
     }
+    box.append(...beside(gs));
     const foot = el('div', { cls: 'coding-card-foot' });
     if (state) {
       foot.append(button('Add a code', () => {
@@ -1007,12 +1017,14 @@ function editor(base: Store): KindEditor {
       const size = doc.content.size;
       const decos: Decoration[] = [];
       // Coded passages: shown while pointed at (their tag in the margin, or the passage), in their code's colour. In a
-      // narrow pane (0987), where nothing is pointed at, always, faintly; the one whose card is open, as pointed at.
+      // narrow pane (0987) and on a touch screen of any width (1150), where nothing is pointed at, always, faintly; the one
+      // whose card is open, as pointed at.
+      const tinted = store.narrow || touchScreen();
       const pointed = new Set([...store.hoverText, ...(store.hoverTag ? [store.hoverTag] : [])]);
-      if (pointed.size || store.narrow) {
+      if (pointed.size || tinted) {
         for (const g of codedGroups(store, codes, doc)) {
           const on = pointed.has(g.key) || (store.cardFor !== null && passageKey(g) === store.cardFor);
-          if (!on && !store.narrow) continue;
+          if (!on && !tinted) continue;
           const style = `--kuraa-code: ${g.shown.color}`;
           if (g.point) decos.push(Decoration.widget(g.from, () => pin(style), { side: -1, key: `pin:${g.key}`, ignoreSelection: true }));
           else decos.push(Decoration.inline(g.from, g.to, { class: on ? 'coding-coded-hover' : 'coding-coded', style }));
@@ -1128,6 +1140,12 @@ function editor(base: Store): KindEditor {
     mouseleave: () => {
       pointer = null;
       hoverText(new Set());
+    },
+    // In a comment's card (1150): the codes on its passage.
+    beside: (view, passage) => {
+      if (store.cardFor !== null) return null;
+      const here = codedGroups(store, codes, view.state.doc).filter((g) => overlaps(g, passage));
+      return here.length ? el('div', { cls: 'coding-beside', testid: 'codes-beside' }, ...here.map((g) => codeEntry(ctx, g))) : null;
     },
     close: () => {
       store.closeBox?.();

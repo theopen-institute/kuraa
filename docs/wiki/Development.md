@@ -8,7 +8,8 @@ Each copy given out (the desktop app, a server's archive, the iPhone app) carrie
 served at `/LICENSES.txt`: Kuraa's licence and those of everything the copy is built with, made as it is built
 ([0965](../decisions/0965-each-copy-carries-its-licences.md)). After adding a dependency, `node
 dev/scripts/third-party-licences.mjs [--for desktop|server|ios]` says what a copy would list, and any licence not known
-to go with the AGPL (`--check` fails on one).
+to go with the AGPL (`--check` fails on one; `pnpm lint` fails on one from npm,
+[1150](../decisions/1150-ten-more-open-questions-pictures-codes-and-licences.md)).
 
 ## Requirements
 
@@ -117,7 +118,8 @@ own table of contents. Whatever text is shown with the app is a person's, never 
 pnpm check       # lint (including the package dependency rules, and made files: below), typecheck, unit and host tests
 pnpm lint        # ESLint, then node dev/scripts/lint-made.mjs: sizes from the scale, the shared lists, the authors' JSON Schemas,
                  # the manifests' "may" as their scripts make them (0470); each says what writes it again; and the
-                 # browser specs' test ids, classes and wording, as the app has them (0472: node dev/scripts/stale-specs.mjs)
+                 # browser specs' test ids, classes and wording, as the app has them (0472: node dev/scripts/stale-specs.mjs);
+                 # and the licences of the packages from npm (1150)
 pnpm test:e2e    # browser and desktop tests; run `npx playwright install chromium webkit firefox` once first
 pnpm test:e2e --project web       # the browser tests in Chromium only (or --project webkit, --project firefox)
 

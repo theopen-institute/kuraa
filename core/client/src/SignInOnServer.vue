@@ -17,6 +17,8 @@ const props = defineProps<{
   hub?: HubApi;
   /** The server's address, where a link from its sign-in page gave it (0502): filled in, the rest asked as ever. */
   givenAddress?: string;
+  /** The server's name, where asked for on its own row (Another browser…, 1150): chosen, where one of yours has it. */
+  givenName?: string;
 }>();
 const platform = usePlatform();
 
@@ -33,7 +35,10 @@ watch(() => props.givenAddress, (given) => {
 onMounted(async () => {
   const yours = (await props.hub?.servers.yourServers().catch(() => null)) ?? [];
   servers.value = yours.filter((s) => s.role).map((s) => ({ key: s.key, name: s.name }));
-  if (servers.value.length && !props.givenAddress) chosen.value = servers.value[0]!.key;
+  if (props.givenAddress) return;
+  // Asked for on a server's row, and none of yours has its name: another by its address, not the first of yours.
+  const on = props.givenName ? servers.value.filter((s) => s.name === props.givenName) : servers.value.slice(0, 1);
+  if (on.length === 1) chosen.value = on[0]!.key;
 });
 const byAddress = computed(() => chosen.value === 'address');
 /** The server as the confirm names it: by its name, or by the address typed. */

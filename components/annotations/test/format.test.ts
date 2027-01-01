@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { INLINE_CLASS, aboutOf, authorOf, creatorColourOf, describePages, findPassage, fromCodePoints, isInline, isPage, isPoint, mergePages, ownedBy, readPage, resolvedIn, resolvingOf, selectorsFor, sentBack, toCodePoints, writePage, type Item } from '../src/format.js';
 import { annotationsFeature } from '../src/index.js';
+import { overlaps } from '../src/kinds.js';
 
 const ME = 'a'.repeat(64);
 const comment = (id: string, value: string, modified = '2026-11-25T10:00:00Z', target: Item['target'] = '../p01.md'): Item => ({
   id, type: 'Annotation', motivation: 'commenting', created: '2026-11-25T10:00:00Z', modified,
   creator: { id: `urn:kuraa:person:${ME}`, type: 'Person', name: 'Ana' },
   body: { type: 'TextualBody', value, format: 'text/markdown', purpose: 'commenting' }, target,
+});
+
+describe('two passages', () => {
+  it('overlap where they share text, or one is a point in the other; not where one begins as the other ends', () => {
+    expect(overlaps({ from: 1, to: 5 }, { from: 4, to: 9 })).toBe(true);
+    expect(overlaps({ from: 1, to: 5 }, { from: 5, to: 9 })).toBe(false);
+    expect(overlaps({ from: 5, to: 5 }, { from: 1, to: 5 })).toBe(true);
+    expect(overlaps({ from: 6, to: 6 }, { from: 1, to: 5 })).toBe(false);
+  });
 });
 
 describe('an annotation page', () => {

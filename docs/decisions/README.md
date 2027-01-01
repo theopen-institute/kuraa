@@ -45,7 +45,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 72 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 71 records
-- [The window](#the-window): 230 records, 4 replaced
+- [The window](#the-window): 231 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 177 records, 3 replaced
@@ -130,10 +130,10 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md) | A causal diagram's variables as circles, and its editor kept open in WebKit | done |
 | [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) | A picture not here yet, shown on its way | done; changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0891](0891-a-testers-fifth-round-typing.md) | A tester's fifth round: what is typed | done; changed by [0920](0920-a-testers-sixth-round.md) |
-| [0904](0904-a-testers-fifth-round-the-editor-group.md) | A tester's fifth round: the editor group | done |
+| [0904](0904-a-testers-fifth-round-the-editor-group.md) | A tester's fifth round: the editor group | done; changed by [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
 | [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) | The cursor at the end on opening; folders a drag opened, shut again | done; changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [1006](1006-the-iphones-reports-of-21-december.md), [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0920](0920-a-testers-sixth-round.md) | A tester's sixth round: five fixes | done |
-| [0987](0987-codes-on-a-phone-as-comments-are.md) | Codes on a phone as comments are, and a selection that leaves the margin alone | done; changed by [1121](1121-nothing-moves-as-it-opens.md) |
+| [0987](0987-codes-on-a-phone-as-comments-are.md) | Codes on a phone as comments are, and a selection that leaves the margin alone | done; changed by [1121](1121-nothing-moves-as-it-opens.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
 | [1016](1016-the-ways-of-opening-one-list.md) | The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed | done; changed by [1026](1026-the-reports-of-25-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) |
 | [1019](1019-documents-open-as-formatted-text-or-source.md) | Documents open as formatted text, or as source | done; changed by [1105](1105-small-open-items-the-page.md) |
 | [1146](1146-two-typing-at-one-place.md) | Two people typing at one place each have their words whole | done |
@@ -179,7 +179,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0460](0460-epubs-a-format-shown-as-it-is.md) | EPUBs: a format shown as it is, read as a book | in progress; changed by [1105](1105-small-open-items-the-page.md), [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) |
 | [0513](0513-the-header-merged-by-its-fields.md) | The header merged by its fields | done |
 | [0519](0519-a-notebooks-document-read-by-a-markdown-reader.md) | A linked notebook's document read by a Markdown reader | done |
-| [0543](0543-an-image-copied.md) | An image copied | done; changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md) |
+| [0543](0543-an-image-copied.md) | An image copied | done; changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
 | [0571](0571-import-adds-any-file-and-create-in-plus.md) | Import adds any file; Create document set… and Create Kuraa Khaani… on ＋'s menu | done; changed by [0608](0608-a-folder-of-a-kind-offered-its-way-back.md), [0920](0920-a-testers-sixth-round.md) |
 | [0634](0634-the-host-without-kuraas-own-formats.md) | The host without Kuraa's own formats | done; changed by [0841](0841-kuraas-own-components-made-from-their-manifests.md) |
 | [0664](0664-the-pdf-viewer-loaded-when-a-pdf-is-shown.md) | The PDF viewer loaded when a PDF is shown | done |
@@ -234,7 +234,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0589](0589-links-to-concept-maps-made-codes.md) | A link to a concept map made a code, when its # is clicked | done |
 | [0597](0597-khaani-type.md) | A document's Khaani kind in `khaani-type:`, so Khaani's fields can be `khaani-…` | done; changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0598](0598-an-observations-date-and-location.md) | An observation's date and location | done |
-| [0599](0599-khaani-keeps-each-kind-in-its-folder.md) | Khaani keeps each kind in its folder | done; changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
+| [0599](0599-khaani-keeps-each-kind-in-its-folder.md) | Khaani keeps each kind in its folder | done; changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
 | [0600](0600-a-khaani-projects-zotero-group.md) | A Khaani project's Zotero group | done |
 | [0602](0602-an-observations-date-from-another-field.md) | An observation's date from another field | done; changed by [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
 | [0603](0603-khaani-shown-at-once.md) | Khaani shown at once | done |
@@ -317,7 +317,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0180](0180-the-sidebar-put-away-to-its-strip.md) | The sidebar put away to its strip | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
 | [0183](0183-settings-opened-at-a-place.md) | Settings opened at a place | done |
 | [0184](0184-tabs-only-when-there-are-several.md) | Tabs only when there are several | done; changed by [0192](0192-one-page-tabs-and-beside.md) |
-| [0186](0186-settings-in-the-strip-and-the-sidebars-width.md) | Settings in the strip, and the sidebar's width | done; changed by [0190](0190-the-sidebar-without-its-strip.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) |
+| [0186](0186-settings-in-the-strip-and-the-sidebars-width.md) | Settings in the strip, and the sidebar's width | done; changed by [0190](0190-the-sidebar-without-its-strip.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
 | [0187](0187-the-workspaces-tile.md) | The workspace's tile, the sidebar put away | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
 | [0190](0190-the-sidebar-without-its-strip.md) | The sidebar without its strip | done; changed by [0232](0232-the-views-under-the-files-name.md), [0276](0276-the-sidebars-views-as-peers.md), [0294](0294-the-page-at-a-phones-width.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md), [0565](0565-the-workspace-at-the-top.md), [0706](0706-the-sidebars-button-beside-the-windows.md) |
 | [0192](0192-one-page-tabs-and-beside.md) | One page, tabs by ⌘, two side by side, and each command where it belongs | done; changed by [0489](0489-panes-of-any-shape.md), [0955](0955-recent-files-first-in-go-to-file.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
@@ -473,7 +473,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done; changed by [1010](1010-an-identity-retired-without-a-new-rule.md), [1015](1015-the-iphones-reports-of-23-december.md), [1016](1016-the-ways-of-opening-one-list.md) |
 | [1007](1007-a-components-settings-on-its-page.md) | A component's settings on its page: You, Workspace and Host the core's alone; every group folds; a × on a phone | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md), [1009](1009-components-settings-by-topic.md), [1086](1086-connections-a-line-each.md) |
 | [1008](1008-the-main-panels-drawn-by-the-core.md) | You, Document, Workspace and Host are drawn by the core; components give them choices and fields | done; changed by [1086](1086-connections-a-line-each.md) |
-| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | done; changed by [1019](1019-documents-open-as-formatted-text-or-source.md), [1027](1027-a-components-settings-on-its-page-too.md), [1086](1086-connections-a-line-each.md), [1113](1113-notifications-kept-by-the-core-said-by-a-component.md), [1121](1121-nothing-moves-as-it-opens.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
+| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | done; changed by [1019](1019-documents-open-as-formatted-text-or-source.md), [1027](1027-a-components-settings-on-its-page-too.md), [1086](1086-connections-a-line-each.md), [1113](1113-notifications-kept-by-the-core-said-by-a-component.md), [1121](1121-nothing-moves-as-it-opens.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
 | [1014](1014-a-line-earns-its-place.md) | A line on screen earns its place: no text that repeats its label, describes the usual, or warns ahead of a confirmation | done |
 | [1022](1022-a-testers-reports-of-23-december.md) | A tester's reports of 23 December: a card opened wherever it is clicked, a move undone to its place, a look for updates shown, who can edit documents | done |
 | [1023](1023-a-testers-reports-of-24-december.md) | A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place | done |
@@ -506,6 +506,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) | Ten more open questions: templates with their pictures, arrows bent, and updates told of | done |
 | [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) | Ten more open questions: TIFF pictures taken in, components from the command line, and a server that does not look | done |
 | [1149](1149-ten-more-open-questions-bibliographies-and-back.md) | Ten more open questions: bibliographies that follow a move, words over time, and Back in Settings | done |
+| [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) | Ten more open questions: pictures dragged out, codes beside comments, and licences checked | done |
 
 ## Rendering, export and publishing
 
@@ -894,7 +895,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0813](0813-claimed-on-another-device-joined-by-its-link.md) | Claimed on another device, joined by its link | done; changed by [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
 | [0817](0817-an-x-wing-key-made-taken-whole.md) | An X-Wing key made, taken whole | done |
 | [0828](0828-one-recovery-pushed-or-pulled.md) | One recovery, pushed or pulled | done; changed by [0830](0830-your-servers-carry-your-settings-sealed.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md), [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) |
-| [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done; changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md), [0963](0963-a-server-removed-stops-keeping-your-settings.md) |
+| [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done; changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md), [0963](0963-a-server-removed-stops-keeping-your-settings.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
 | [0836](0836-pairing-failures-say-what-was-seen.md) | Pairing that failed says what it saw of the network | done; changed by [0921](0921-a-network-sim.md) |
 | [0837](0837-pairing-words-sooner-and-seen-coming.md) | Pairing words sooner, and seen coming | done; changed by [1035](1035-reconnect-answered-before-syncing-starts-again.md) |
 | [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done; changed by [0930](0930-fewer-words-everywhere.md), [1002](1002-a-testers-reports-of-21-december.md), [1014](1014-a-line-earns-its-place.md) |
@@ -909,7 +910,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md) | Policy named before a fresh start is not waited for | done; changed by [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md), [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) |
 | [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | done; changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | done; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md), [0931](0931-three-holes-in-the-policys-reading-mended.md), [0939](0939-a-keys-first-claim-stands.md), [0940](0940-a-checkpoint-is-its-signing-keys.md), [0942](0942-a-handover-is-final.md), [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md), [1013](1013-one-log-read-from-the-top.md) |
-| [0912](0912-a-browser-on-a-server-made-from-your-devices.md) | A browser on a server, made from Your devices alone | done; changed by [0950](0950-who-uses-a-server-from-a-browser.md) |
+| [0912](0912-a-browser-on-a-server-made-from-your-devices.md) | A browser on a server, made from Your devices alone | done; changed by [0950](0950-who-uses-a-server-from-a-browser.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
 | [0913](0913-an-account-made-from-the-sign-in-page.md) | An account made from the sign-in page | done; changed by [0948](0948-sign-in-by-situation.md) |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [1014](1014-a-line-earns-its-place.md), [1071](1071-a-copy-made-with-its-whole-history.md), [1074](1074-a-workspaces-separate-copies-shown.md), [1077](1077-a-backup-of-its-own-for-each-copy.md) |
 | [0915](0915-the-genesis-carries-its-state.md) | The genesis carries its state | done; changed by [1020](1020-the-log-begun-again-in-place.md) |
@@ -1321,7 +1322,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0886](0886-how-kuraa-is-made-under-dev.md) | How Kuraa is made, under dev/ | done |
 | [0889](0889-fewer-merges-stopped-for-nothing.md) | Fewer merges stopped for nothing | done |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress; changed by [0996](0996-a-joins-wait-and-its-report.md), [1119](1119-people-simulated.md), [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) |
-| [0965](0965-each-copy-carries-its-licences.md) | Each copy of Kuraa carries its licences | done |
+| [0965](0965-each-copy-carries-its-licences.md) | Each copy of Kuraa carries its licences | done; changed by [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
 | [0980](0980-transitions-due-at-0-36-dropped.md) | The transitions due at 0.36, dropped | done |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md), [1093](1093-a-change-to-your-settings-as-its-steps.md) |
 | [1031](1031-a-release-sooner.md) | A release sooner: the Intel app on Apple silicon, the host's tests in four, main left to its candidate | done; changed by [1107](1107-the-app-built-while-ci-runs.md) |

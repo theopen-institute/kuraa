@@ -634,6 +634,8 @@ export const identityStrings = {
     noWorkspaces: 'It has no workspaces.',
     /** Its workspaces, under their own heading: how many, and the room they take in all. */
     heldWorkspaces: (n: number, size: string | null) => `${n} workspace${n === 1 ? '' : 's'}${size ? ` · ${size} in all` : ''}`,
+    /** One that is someone's settings (0830), by their name, where it is known. */
+    settingsOf: (name: string) => (name ? `${name}’s settings` : 'Someone’s settings'),
     /** What its size counts (0858): more than the files, by design (0073). */
     sizeAbout: 'All the server keeps of it: every version, and encrypted copies for its members’ devices. Often several times the files’ size.',
     /** Its size said as what it is (0900): the server cannot read the files (sealed), so all it keeps, history and all. */

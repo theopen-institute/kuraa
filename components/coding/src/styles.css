@@ -5,6 +5,7 @@
 .coding-coded { background: color-mix(in srgb, var(--kuraa-code, #888) 12%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--kuraa-code, #888) 50%, transparent); }
 .coding-card { width: 320px; min-width: 0; max-width: calc(100vw - 16px); padding: 8px 10px; display: flex; flex-direction: column; gap: 10px; }
 .coding-card-quote { color: var(--muted, #666); font-size: 12px; font-style: italic; border-left: 2px solid var(--border, #ddd); padding-left: 6px; overflow-wrap: anywhere; }
+.coding-beside { display: flex; flex-direction: column; gap: 6px; }
 .coding-card-code { display: flex; flex-direction: column; gap: 2px; }
 .coding-card-head { display: flex; align-items: center; font-weight: 600; min-width: 0; }
 .coding-card-label { overflow-wrap: anywhere; }

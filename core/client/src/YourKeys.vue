@@ -30,7 +30,7 @@ import type { DeviceAsking, PersonInfo, PersonShell, ServerAccountInfo, Shell } 
 import { ago, longUnused } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
-import { devicesWithBrowsers, identityHolder, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
+import { devicesWithBrowsers, identityHolder, serverOf, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
 import AccountPasskeys from './AccountPasskeys.vue';
 import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
@@ -259,6 +259,7 @@ watch(sub, (open) => {
   addKind.value = 'device';
   moveKind.value = moveTo.value.device ? 'device' : 'server';
   serverAt.value = '';
+  serverOn.value = '';
   emit('sub', !!open);
   // A device asking left unanswered as the panel closes (0473 W4): said no, so nothing is signed for it.
   const a = asking.value;
@@ -277,6 +278,8 @@ watch(sub, (open) => {
 });
 /** The server's address for a browser's sign-in, as its sign-in page's link gave it. */
 const serverAt = ref('');
+/** The server's name, where its own row asked (Another browser…). */
+const serverOn = ref('');
 /**
  * Who you are here, once it is known (a place asked for as Settings opens comes before it). Where it never comes, a
  * browser on a server with no identity of its own here, not waited on past ten seconds.
@@ -487,10 +490,11 @@ const facts = (d: DeviceRow) =>
   [d.removedBefore ? S.account.removedBefore : null, d.serverDevice ? S.account.serverDevice : null, d.browsers.length === 1 ? d.browsers[0]!.label : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
 
 /** Another browser on a server device (0912): Add a device… › A browser, on a server, where it was made, for a new link. */
-async function anotherBrowser() {
+async function anotherBrowser(d: DeviceRow) {
   sub.value = 'add';
-  // After the subpanel's own watch, which starts it at a computer or phone.
+  // After the subpanel's own watch, which starts it at a computer or phone, and no server.
   await nextTick();
+  serverOn.value = serverOf(d) ?? '';
   addKind.value = 'browser';
 }
 
@@ -734,7 +738,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       </div>
     </form>
     <section v-if="sub === 'add' && addKind === 'browser' && person" class="settings-part" data-testid="subpanel-server">
-      <SignInOnServer :person="person" :hub="hub" :given-address="serverAt" />
+      <SignInOnServer :person="person" :hub="hub" :given-address="serverAt" :given-name="serverOn" />
     </section>
 
     <!-- Where it goes (0767), where both are open: another device of yours, or an account on a server. The names alone
@@ -790,7 +794,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         </div>
         <!-- A server device (0912): a new link there, for another browser, from Add a device… as it was made. -->
         <div v-if="shownDevice.serverDevice" class="menu-actions">
-          <button type="button" data-testid="another-browser" @click="anotherBrowser">{{ S.account.anotherBrowser }}</button>
+          <button type="button" data-testid="another-browser" @click="anotherBrowser(shownDevice)">{{ S.account.anotherBrowser }}</button>
         </div>
         <!-- Several browsers signing in through one server (0533): each removed alone. -->
         <template v-if="shownDevice.browsers.length > 1">

@@ -13,6 +13,12 @@ export function select(view: EditorView, s: Pick<Shown, 'from' | 'to'>) {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, s.from, s.to)).scrollIntoView());
 }
 
+/**
+ * A touch screen: its pointer coarse, as the editor tells one (0318), so that nothing is pointed at before it is tapped.
+ * @since annotations.kinds 1.3
+ */
+export const touchScreen = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 /** Where a passage is on screen now, for a box or card to open just below its end; null where it cannot be said. */
 export function screenAt(view: EditorView, from: number | null, to: number | null): ScreenBox | null {
   if (view.isDestroyed || from === null || to === null || from > to || to > view.state.doc.content.size) return null;

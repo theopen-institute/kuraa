@@ -321,7 +321,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // Its own part of the hub (0311): its routes, and letting go of what it is out of; a settings' store at once (0963).
   const part = new ServerPart({
     ...(o.keepRemovedDays !== undefined ? { keepRemovedMs: o.keepRemovedDays * 24 * 3600_000 } : {}),
-    settingsStore: (workspace) => settingsKept.holds(workspace),
+    settingsOf: (workspace) => settingsKept.whose(workspace),
     letGoOf: async (workspace) => {
       await settingsKept.forget(workspace);
       void meeting?.refresh().catch(() => undefined);

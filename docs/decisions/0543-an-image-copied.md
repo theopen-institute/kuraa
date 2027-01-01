@@ -5,7 +5,7 @@ area: formats
 # 0543 · An image copied
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
+> Changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).
 <!-- /made -->
 
 **Status: built.** Asked for by the owner (2026-12-08): *"When an image in a page is selected, it should be possible to
@@ -68,6 +68,7 @@ workspace's file, so a file changed since the copy is taken as another's.
 - **Copy image** on the image's bar or a right-click menu. ⌘C and Edit › Copy only, for now.
   *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md), in the right-click menu.*
 - **Dragging an image out** of the text to another app (0469 drags workspace files from the file list).
+  *Done in [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).*
 - **Tried in a browser's tests only** (Chromium, WebKit, Firefox, the clipboard stood in for), not yet in the desktop
   app against other apps. Should WebKit's clipboard drop the `data-kuraa-image` attribute from the HTML it was given,
   a paste into Kuraa would take the picture on the clipboard as any pasted picture, through the dialog: a copy of the

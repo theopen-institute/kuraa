@@ -6,7 +6,7 @@ changes: [0702]
 # 0912 · A browser on a server, made from Your devices alone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0950](0950-who-uses-a-server-from-a-browser.md).
+> Changed by [0950](0950-who-uses-a-server-from-a-browser.md) and [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-18); built.** Of the *From a browser* card in a server's own view under
@@ -40,4 +40,4 @@ is to you.
 ## Not decided
 
 - Choosing the server for **Another browser…** itself: a server device's row says not which of your servers it is, so
-  the choice is made again in Add a device….
+  the choice is made again in Add a device…. *Done in [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).*

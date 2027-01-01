@@ -209,6 +209,16 @@ type AnnotatedDocument = PageContext & EditorDocument;
  * (`shown.places`).
  */
 type AnnotatedFile = PageContext & ShownFile;
+/** A passage of the document as it is now; a point, where its ends are one. */
+interface Passage {
+    from: number;
+    to: number;
+}
+/**
+ * Whether two passages have any text in common, or one is a point in (or at an end of) the other.
+ * @since annotations.kinds 1.3
+ */
+declare const overlaps: (a: Passage, b: Passage) => boolean;
 /** What the base gives a type for one open document. */
 interface Store {
     /** The base's context for the document: its room (`state`) is where annotations are written. */
@@ -227,6 +237,12 @@ interface Store {
     /** Whose are shown, and change it (everyone's here is told). */
     whose(): Whose;
     setWhose(w: Whose): void;
+    /**
+     * What the other types have at a passage (KindEditor.beside), in the order components are listed: for a card one type
+     * opens there to show under its own, so that one tap shows all that is on the passage.
+     * @since annotations.kinds 1.3
+     */
+    beside(passage: Passage): HTMLElement[];
     /** Close what is open at the text, whichever type opened it: a box, a card, a menu. */
     closeOpen(): void;
     /** Draw the editor's decorations again, now. */
@@ -267,6 +283,12 @@ interface KindEditor {
     handleTextInput?(view: EditorView, from: number, to: number, text: string): boolean;
     mousemove?(view: EditorView, e: MouseEvent): void;
     mouseleave?(): void;
+    /**
+     * What it has at a passage, drawn to be read in a card another type opened there (1150); null where nothing, and while
+     * its own card is the one open.
+     * @since annotations.kinds 1.3
+     */
+    beside?(view: EditorView, passage: Passage): HTMLElement | null;
     /** Close what it has open at the text. */
     close?(): void;
     /** What it draws apart from the editor's decorations, drawn again where what it shows changed (each time the base redraws). */
@@ -392,6 +414,11 @@ declare function creator(ctx: PeopleContext, me: string): Json$1;
 
 /** Show a passage selected, and bring it into view. */
 declare function select(view: EditorView, s: Pick<Shown, 'from' | 'to'>): void;
+/**
+ * A touch screen: its pointer coarse, as the editor tells one (0318), so that nothing is pointed at before it is tapped.
+ * @since annotations.kinds 1.3
+ */
+declare const touchScreen: () => boolean;
 /** Where a passage is on screen now, for a box or card to open just below its end; null where it cannot be said. */
 declare function screenAt(view: EditorView, from: number | null, to: number | null): ScreenBox | null;
 /**
@@ -402,5 +429,5 @@ declare function lineIcon(path: string, cls: string): SVGElement;
 /** An action under the title: its icon (a line drawing, paths in a 16×16 box), and its label, said in full to a screen reader and as its tooltip. */
 declare function topAction(icon: string, label: string, full: string, testid: string, run: () => void): HTMLElement;
 
-export { CONTEXT, EXTENSION, HOST_KINDS, INLINE_CLASS, KINDS, SENT_FROM, SHOWN, SUFFIX, aboutOf, annotationsDocOf, annotationsOf, authorIn, authorOf, button, codeOf, creator, creatorColourOf, creatorOf, describePages, el, findPassage, fromCodePoints, imageOf, isInline, isPage, isPoint, kindOf, lineIcon, mergePages, namesOf, ownedBy, readPage, resolvedIn, resolvingOf, screenAt, select, selectorsFor, sentBack, shownText, textForFinding, textOf, toCodePoints, topAction, viewLink, when, whoMade, writePage };
-export type { About, AnnotatedDocument, AnnotatedFile, ClientKind, HostKind, Item, KindEditor, Names, PeopleContext, RoomAnnotation, ScreenBox, Shown, Store, TextPosition, TextQuote, TopPart, ViewLinkDocument, Whose };
+export { CONTEXT, EXTENSION, HOST_KINDS, INLINE_CLASS, KINDS, SENT_FROM, SHOWN, SUFFIX, aboutOf, annotationsDocOf, annotationsOf, authorIn, authorOf, button, codeOf, creator, creatorColourOf, creatorOf, describePages, el, findPassage, fromCodePoints, imageOf, isInline, isPage, isPoint, kindOf, lineIcon, mergePages, namesOf, overlaps, ownedBy, readPage, resolvedIn, resolvingOf, screenAt, select, selectorsFor, sentBack, shownText, textForFinding, textOf, toCodePoints, topAction, touchScreen, viewLink, when, whoMade, writePage };
+export type { About, AnnotatedDocument, AnnotatedFile, ClientKind, HostKind, Item, KindEditor, Names, Passage, PeopleContext, RoomAnnotation, ScreenBox, Shown, Store, TextPosition, TextQuote, TopPart, ViewLinkDocument, Whose };

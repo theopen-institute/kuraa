@@ -53,15 +53,20 @@ export const WRITING = {
 } as const;
 
 export const OPENING = {
+  /**
+   * A copy of a file that is not the workspace's (1152: a PDF of a library), its bytes the body, kept on this computer to
+   * be opened in an app: what it is opened by (`copy`), in `path`'s place.
+   */
+  copy: coreRoute({ method: 'POST', path: '/api/open-copy', query: wire<{ name: string }>(), body: BYTES, reply: wire<{ copy: string }>() }),
   /** How a file would be opened (404 where the host opens no files); with `apps`, the apps that open it too (0527), or every app installed (`all`, 1131). */
   how: coreRoute({
     method: 'GET',
     path: '/api/open-file',
-    query: wire<{ path: string; apps?: '1' | 'all' }>(),
+    query: wire<{ path?: string; copy?: string; apps?: '1' | 'all' }>(),
     reply: wire<{ how: OpenHow; apps?: { id: string; name: string; default: boolean }[]; chooser?: boolean; others?: boolean }>(),
   }),
   /** A file opened so; with `app`, in that one of the apps listed (or `chooser`, the system's own Open with dialog). */
-  open: coreRoute({ method: 'POST', path: '/api/open-file', query: wire<{ path: string; app?: string }>(), reply: wire<{ how: OpenHow }>() }),
+  open: coreRoute({ method: 'POST', path: '/api/open-file', query: wire<{ path?: string; copy?: string; app?: string }>(), reply: wire<{ how: OpenHow }>() }),
   /** A text open here written to its file now (204), before its file is handed to another app (0527). */
   writeOpen: coreRoute({ method: 'POST', path: '/api/write-open', query: wire<{ path: string }>() }),
   /** A file or folder dragged out of the page into another app (0469): where it is on this computer. */

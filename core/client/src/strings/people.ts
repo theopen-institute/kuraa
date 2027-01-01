@@ -527,6 +527,7 @@ export const peopleStrings = {
     reclaims: (claimant: string, owner: string) => `${claimant} says they are ${owner}, its owner, with a new identity key, and reclaims this workspace.`,
     anew: (owner: string) => `${owner}, its owner, started this workspace anew.`,
     contests: (claimant: string, owner: string) => `${claimant} claims ownership of this workspace, in place of ${owner}.`,
+    handed: (owner: string) => `That copy is ${owner}’s again.`,
     joined: (names: string[]) => `Moved over so far: ${list(names)}.`,
     noneJoined: 'No one has moved over yet.',
     youJoined: 'You moved over to it.',

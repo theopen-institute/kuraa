@@ -24,11 +24,11 @@
 // notebook (0392), the text tool: each page's typed text typed on where it is
 // (PageText.vue), written a moment after typing stops and read back (textEdits.ts).
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { PageContext, PageTabFrame } from '@kuraa-writer/page-kit';
+import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/page-kit';
 import { useForHost } from '@kuraa-writer/feature-ui';
 import { inAppFolder } from '@kuraa-writer/feature-kit/workspace';
 import { SHOWN_VIEW, type ShownPageLayer } from '@kuraa-writer/editor/contract';
-import { PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
+import { ITEM_PAGES, PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
 import InkBar from './InkBar.vue';
 import PageInk from './PageInk.vue';
 import PdfLinkMenu from './PdfLinkMenu.vue';
@@ -236,6 +236,12 @@ async function act(what: 'link' | 'copy' | 'unlink') {
     linkAct.value = null;
   }
 }
+/** The page of the library's item it is a file of (1152), where the Library is in use to show it. */
+const itemPages = () => props.ctx.contributions(ITEM_PAGES)[0]?.value;
+function showItem(e: MouseEvent) {
+  const item = pdfLink.value ? { id: pdfLink.value.item } : match.value && { id: match.value.item, title: match.value.title };
+  if (item) itemPages()?.show(item, openIn(e));
+}
 const sourceLabel = () => pdfLink.value?.source.label ?? match.value?.sourceLabel ?? '';
 // Looked at again when links change here, and a moment after a device says it synced (what it wrote has reached the
 // library by then).
@@ -420,11 +426,11 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
   <div ref="root" class="devices-document" data-testid="device-document" @pointerup="highlightSelection">
     <!-- The tools, and at their end how it stands with a library's PDF it is the same file as (0251), in a ⋯ menu. -->
     <InkBar v-if="pdf && editable" :win="ctx.window" highlights :tool="ink.tool" :undoable="ink.undoable.value" :writing="ink.writing.value" :failed="ink.failed.value" :label="label" @undo="ink.undo()" @set="(c) => Object.assign(ink.tool, c)">
-      <PdfLinkMenu v-if="pdfLink || match" :win="ctx.window" :link="pdfLink" :match="match" :label="label" :busy="linkAct" @act="act" />
+      <PdfLinkMenu v-if="pdfLink || match" :win="ctx.window" :link="pdfLink" :match="match" :label="label" :busy="linkAct" :page="!!itemPages()" @act="act" @item="showItem" />
     </InkBar>
     <div v-else-if="pdf && (drawn || pdfLink || match)" class="devices-ink-bar devices-pdf-bar">
       <span v-if="drawn" class="muted" data-testid="ink-off">{{ S.ink.off(label) }}</span>
-      <PdfLinkMenu v-if="pdfLink || match" :win="ctx.window" :link="pdfLink" :match="match" :label="label" :busy="linkAct" @act="act" />
+      <PdfLinkMenu v-if="pdfLink || match" :win="ctx.window" :link="pdfLink" :match="match" :label="label" :busy="linkAct" :page="!!itemPages()" @act="act" @item="showItem" />
     </div>
     <p v-if="pdf && (linkSaid || linkFailed)" class="devices-document-link-said" :class="{ 'devices-document-warn': !!linkFailed }" :role="linkFailed ? 'alert' : undefined" data-testid="device-pdf-link-said">{{ linkFailed ?? linkSaid }}</p>
     <p v-if="pdf && added" class="devices-document-added muted" data-testid="device-added-pages">{{ S.addedPages(added, label) }}</p>

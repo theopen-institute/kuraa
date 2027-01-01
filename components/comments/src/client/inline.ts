@@ -55,6 +55,8 @@ export interface ThreadOptions {
   remove(id: string): void;
   /** Resolve the thread, or reopen it. */
   resolve(resolved: boolean): void;
+  /** Shown in the margin instead of in the text (1152), where it can be: offered for a comment of yours. */
+  toMargin?(): void;
   /** One being begun, given up. */
   cancel?(): void;
   /** Whether it is one being begun (no message yet): so for the id 'new', unless said. */
@@ -259,6 +261,7 @@ export function threadView(o: ThreadOptions): ThreadView {
       // Yours to edit or delete: beside who and when, shown as the message is pointed at.
       if (m.mine && t.canWrite && editing !== m.id) {
         const tools = make('span', 'comments-inline-tools');
+        if (o.toMargin && m === t.messages[0] && !t.resolved) tools.append(link('Show in the margin', () => o.toMargin!(), 'inline-to-margin'));
         tools.append(link('Edit', () => {
           editing = m.id;
           draw();

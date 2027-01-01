@@ -34,15 +34,16 @@ function properties(ctx: WorkspaceContext): PropertySource {
 
 /**
  * On a file shown as it is: highlights, comments and replies, and a comment said to be resolved; a reply answers a
- * comment, the others are on a passage.
+ * comment, the others are on a passage, or a comment on an area of a picture (1152).
  */
 function takes(item: Item): string | null | undefined {
   if (resolvingOf(item)) return null;
   const kind = kindOf(item);
   if (kind !== 'highlight' && kind !== 'comment' && kind !== 'reply') return undefined;
   const about = aboutOf(item);
-  if (kind === 'reply' ? about?.kind !== 'annotation' : about?.kind !== 'passage') return kind === 'reply' ? 'A reply answers a comment' : 'A highlight or a comment is on a passage';
-  return null;
+  if (kind === 'reply') return about?.kind === 'annotation' ? null : 'A reply answers a comment';
+  if (about?.kind === 'passage' || (kind === 'comment' && about?.kind === 'area')) return null;
+  return 'A highlight or a comment is on a passage';
 }
 
 export const commentsFeature = defineHost({

@@ -559,6 +559,9 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   // Its files: the PDF kept at the library, and a web page.
   await expect(item.getByTestId('item-file:PDF00001')).toContainText('Full text');
   await expect(item.getByTestId('item-file:LNK00001').getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://example.org/hall');
+  // Open in… (1152) is only where the host, or the device, opens files: this one does not.
+  await expect(item.getByTestId('item-save:PDF00001')).toBeVisible();
+  await expect(item.getByTestId('item-open-in:PDF00001')).toHaveCount(0);
   // Its PDF neither shown nor fetched until asked for.
   await expect(page.getByTestId('pdf-view')).toHaveCount(0);
   const asked = PDF_COMING.asked;
@@ -634,6 +637,43 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await words.click({ button: 'right', position: { x: 6, y: 6 } });
   await page.getByTestId('pdf-quote').click();
   await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8'), { timeout: 15_000 }).toMatch(/To be a note\. “Hello from” \[@\S+, p\. 1\]/);
+});
+
+test('a library item’s PDF opened in another app, where the host opens files: a copy of it, by its own name (1152)', async ({ page }) => {
+  // As a host on this computer answers: what is kept to open, and the apps. Nothing is opened here.
+  const kept: { name: string | null; bytes: string }[] = [];
+  const opened: string[] = [];
+  const COPY = `${'ab'.repeat(8)}/hall-2017.pdf`;
+  await page.route('**/api/workspace', async (r) => {
+    const was = await r.fetch();
+    await r.fulfill({ response: was, json: { ...(await was.json()), opensFiles: true } });
+  });
+  await page.route('**/api/open-copy*', async (r) => {
+    kept.push({ name: new URL(r.request().url()).searchParams.get('name'), bytes: r.request().postDataBuffer()?.subarray(0, 5).toString('latin1') ?? '' });
+    await r.fulfill({ json: { copy: COPY } });
+  });
+  await page.route('**/api/open-file*', async (r) => {
+    const q = new URL(r.request().url()).searchParams;
+    if (r.request().method() === 'POST') opened.push(`${q.get('copy')} in ${q.get('app')}`);
+    await r.fulfill({ json: { how: 'app', apps: [{ id: '/Reader.app', name: 'Reader', default: true }], chooser: false, others: false } });
+  });
+  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await showView(page, 'library:library');
+  const library = page.getByTestId('library-view');
+  await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+  await library.getByTestId('library-item:http://refs.test/items/HALL').getByRole('button', { name: /Hall/ }).click();
+  await page.getByTestId('item-page').getByTestId('item-open-in:PDF00001').click();
+  const dialog = page.getByTestId('open-in-dialog');
+  // The rest of it sent, where the library still has it coming.
+  await expect(async () => {
+    PDF_COMING.rest();
+    await expect(dialog.getByRole('heading')).toHaveText('Open “hall-2017.pdf” in', { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await dialog.getByTestId('open-in-app:Reader').click();
+  await expect(dialog).toHaveCount(0);
+  expect(kept).toEqual([{ name: 'hall-2017.pdf', bytes: '%PDF-' }]);
+  expect(opened).toEqual([`${COPY} in /Reader.app`]);
 });
 
 test('an item read beside the Library goes along when another workspace is chosen from Into ▾, and stays in the one left; chosen from the header’s menu, it does not (0605)', async ({ page }) => {

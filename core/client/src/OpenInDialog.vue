@@ -12,7 +12,10 @@ import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{
   api: HostApi;
+  /** The workspace's file; for a copy of another (`copy`), its name. */
   path: string;
+  /** A file that is not the workspace's (1152: a PDF of a library), by the copy the host keeps to open. */
+  copy?: string;
   /** What it is called where it is shown: a document's title (the filename where it has none). */
   name?: string | null;
 }>();
@@ -31,7 +34,7 @@ const busy = ref<string | null>(null);
 
 onMounted(async () => {
   try {
-    const r = await props.api.openWithApps(props.path);
+    const r = await props.api.openWithApps(props.path, props.copy);
     how.value = r.how;
     apps.value = r.apps ?? [];
     chooser.value = !!r.chooser;
@@ -52,7 +55,7 @@ const search = useTemplateRef<HTMLInputElement>('search');
 async function showAll() {
   error.value = null;
   try {
-    all.value = await props.api.allApps(props.path);
+    all.value = await props.api.allApps(props.path, props.copy);
     await nextTick();
     search.value?.focus();
   } catch (e) {
@@ -70,7 +73,7 @@ async function open(app: string) {
   busy.value = app;
   error.value = null;
   try {
-    await (app ? props.api.openFileWith(props.path, app) : props.api.openFile(props.path));
+    await (app ? props.api.openFileWith(props.path, app, props.copy) : props.api.openFile(props.path, props.copy));
     emit('close');
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);

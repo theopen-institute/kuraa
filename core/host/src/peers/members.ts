@@ -46,6 +46,8 @@ export interface ClaimShown {
   fork: string;
   at: number;
   joined: { id: string; name: string | null }[];
+  /** Handed back to the owner it was made in the place of (1152), under their new identity. */
+  handed?: true;
   /** Sealed: the spaces you read that wait for you to come along to it (by a folder each covers; null, none named). */
   waitsForYou?: (string | null)[];
 }
@@ -495,7 +497,7 @@ export class Members {
       owner: policy.owner,
       assignsAdmins: policy.founded ? policy.mayAssignAdmins(me) : true,
       ...(stillBefore.length ? { stillBefore: stillBefore.map(named) } : {}),
-      ...(claims.length ? { claims: claims.map((c: Claim) => ({ claimant: named(c.claimant), owner: named(c.owner), reclaims: c.reclaims, fork: c.fork, at: c.at, joined: c.joined.map(named), ...waitsFor(c) })) } : {}),
+      ...(claims.length ? { claims: claims.map((c: Claim) => ({ claimant: named(c.claimant), owner: named(c.owner), reclaims: c.reclaims, fork: c.fork, at: c.at, joined: c.joined.map(named), ...(c.handed ? { handed: true as const } : {}), ...waitsFor(c) })) } : {}),
       ...(proposed.spaces || proposed.places ? { proposed } : {}),
       ...(handing ? { handBack: { owner: named(handing), ...(handLink ? { invited: handLink.created } : {}) } } : {}),
       ...(policy.founded && policy.sealed ? { sealed: { ownerReads: policy.ownerReads } } : {}),
@@ -689,6 +691,8 @@ export class Members {
         await this.handOver(who, { link: link!.id, word });
       };
       const r = await handBack(this.continuityWork(), owner, here!, next);
+      // Said for the workspace it was made in too (1152): told there by whoever is in both (hub-forks.ts).
+      await this.node.identity.sayHanded(next).catch((e: Error) => this.node.log(`peers: that the claim was handed back was not said: ${e.message}`));
       await this.node.membersChanged();
       return r;
     } catch (e) {

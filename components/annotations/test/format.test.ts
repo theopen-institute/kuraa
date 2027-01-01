@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INLINE_CLASS, aboutOf, authorOf, creatorColourOf, describePages, findPassage, fromCodePoints, isInline, isPage, isPoint, mergePages, ownedBy, readPage, resolvedIn, resolvingOf, selectorsFor, sentBack, toCodePoints, writePage, type Item } from '../src/format.js';
+import { INLINE_CLASS, aboutOf, areaSelector, authorOf, creatorColourOf, describePages, findPassage, fromCodePoints, isInline, isPage, isPoint, mergePages, ownedBy, readPage, resolvedIn, resolvingOf, selectorsFor, sentBack, toCodePoints, writePage, type Item } from '../src/format.js';
 import { annotationsFeature } from '../src/index.js';
 import { overlaps } from '../src/kinds.js';
 
@@ -242,5 +242,18 @@ describe('a comment’s thread resolved', () => {
     expect(describePages(page, null)).toBe('1 comment removed');
     const back = readPage(sentBack({ person: ME, mine: page, there: null, from: 'w', document: 'p01.md' }) ?? null);
     expect([...resolvedIn(back)]).toEqual(['urn:uuid:c']);
+  });
+});
+
+describe('an area of a picture (1152)', () => {
+  const on = (selector: unknown) => ({ id: 'x', target: { source: '../map.png', selector: [selector] } }) as unknown as Item;
+  it('is named as a media fragment, in hundredths of the picture, and read back', () => {
+    const area = { x: 1 / 3, y: 0.5, w: 0.25, h: 0.125 };
+    expect(areaSelector(area).value).toBe('xywh=percent:33.333,50,25,12.5');
+    expect(aboutOf(on(areaSelector({ x: 0.25, y: 0.5, w: 0, h: 0 })))).toEqual({ kind: 'area', area: { x: 0.25, y: 0.5, w: 0, h: 0 } });
+  });
+  it('is of no picture where it is outside it, or in pixels: about the file as a whole', () => {
+    expect(aboutOf(on({ ...areaSelector({ x: 0, y: 0, w: 0, h: 0 }), value: 'xywh=percent:120,0,10,10' }))).toEqual({ kind: 'document' });
+    expect(aboutOf(on({ ...areaSelector({ x: 0, y: 0, w: 0, h: 0 }), value: 'xywh=10,10,50,50' }))).toEqual({ kind: 'document' });
   });
 });

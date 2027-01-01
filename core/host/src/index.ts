@@ -1,6 +1,7 @@
 export { startHost, joinWorkspace, copyFromDevice, type KeptHost, type RunningHost } from './host-start.js';
 import { loadInvite, loadMeeting, loadPairing, loadPerson, loadPersonKeys, loadRelay, loadVersions } from './peers/index.js';
 import { loadServerTalk } from './serverAdmin.js';
+export { componentSetOf } from './serverSets.js';
 export { Host, DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
 export { HttpError } from './base/errors.js';
 /** One way to answer a request (0831 R4): a table of routes, answered by dispatch; JSON sent, and read within a limit. */

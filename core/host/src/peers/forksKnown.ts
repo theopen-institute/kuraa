@@ -1,5 +1,6 @@
 // Which forks a workspace knows of (docs/decisions/1070): its own line, as its beginning says it (1069); those made of it
 // by people who said so as they left (a `founded` record, 0689); and those someone in it told it of (a `fork` record).
+// With each, whether it was handed back to the owner it was made in the place of (a `handed` record, 1152).
 // Nothing passes between a workspace and its forks but by a person who is in both: their own device, having the two,
 // tells each of the forks the other knows (hub-forks.ts). What is told is that a fork exists, which workspace it is of,
 // who made it (their ID, no name) and when: never its files, its permissions, who is in it, or a way in.
@@ -17,6 +18,8 @@ export interface ForkKnown {
   by: string;
   /** When, by their device's clock. */
   at: number;
+  /** Handed back to the owner it was made in the place of (1152): their new identity's ID. */
+  handed?: string;
 }
 
 /**
@@ -37,6 +40,10 @@ export function forksKnown(policy: Policy, records: readonly MemberRecord[], per
     if (by && r.subject !== policy.workspace) add({ fork: r.subject, from: policy.workspace, by, at: r.at });
   }
   for (const r of said) if (r.kind === 'fork') add({ fork: r.subject, from: r.from!, by: r.person!, at: r.made! });
+  for (const r of said) {
+    const f = r.kind === 'handed' ? known.get(r.subject) : undefined;
+    if (f) f.handed = r.person!;
+  }
   return [...known.values()].sort((a, b) => a.at - b.at || (a.fork < b.fork ? -1 : 1));
 }
 
@@ -44,4 +51,10 @@ export function forksKnown(policy: Policy, records: readonly MemberRecord[], per
 export function forksToTell(here: string, has: readonly ForkKnown[], known: readonly ForkKnown[]): ForkKnown[] {
   const held = new Set([here, ...has.map((f) => f.fork)]);
   return known.filter((f) => !held.has(f.fork) && held.add(f.fork));
+}
+
+/** Of the forks `known` elsewhere, those handed back (1152) that a workspace that knows of `has` has not heard were. */
+export function handedToTell(has: readonly ForkKnown[], known: readonly ForkKnown[]): { fork: string; to: string }[] {
+  const heard = new Set(has.flatMap((f) => (f.handed ? [f.fork] : [])));
+  return known.flatMap((f) => (f.handed && !heard.has(f.fork) && heard.add(f.fork) ? [{ fork: f.fork, to: f.handed }] : []));
 }

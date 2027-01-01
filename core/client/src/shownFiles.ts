@@ -139,7 +139,8 @@ export function useShownFiles(ctx: ShownFilesContext) {
             const match = shownMatches.get(placesKey);
             shownMatches.delete(placesKey);
             if (match) revealInShown(places, match);
-            if (!stopFeatures) stopFeatures = ctx.startFeatures(p, t.id, places, layer);
+            // A picture that is code (an SVG) is a document: what is said of it is said on its code.
+            if (!stopFeatures && !pictureOf(p)) stopFeatures = ctx.startFeatures(p, t.id, places, layer);
           },
         });
         return () => {

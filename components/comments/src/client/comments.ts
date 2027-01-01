@@ -235,6 +235,22 @@ function editComment(state: FeatureState, id: string, text: string) {
 }
 
 /**
+ * A comment of yours on a passage shown in the text (an inline one), or in the margin (1152): its target's class says
+ * which. Not said as edited, its words being as they were.
+ */
+function showInline(base: Store, id: string, inline: boolean) {
+  const state = base.ctx.state;
+  const was = state?.entries()[id] as unknown as RoomAnnotation | undefined;
+  const target = was?.item.target;
+  if (!state || !was || !target || typeof target !== 'object' || Array.isArray(target)) return;
+  const { styleClass, ...rest } = target;
+  const others = [styleClass].flat().filter((c): c is string => typeof c === 'string' && c !== INLINE_CLASS);
+  const classes = inline ? [...others, INLINE_CLASS] : others;
+  state.update({ set: { [id]: { ...was, item: { ...was.item, target: { ...rest, ...(classes.length ? { styleClass: classes.length > 1 ? classes : classes[0]! } : {}) } } } as unknown as Json } });
+  base.tell();
+}
+
+/**
  * What you said of whether a comment's thread is resolved, by id: another word of yours takes its place, and it goes
  * with the comment.
  */
@@ -501,7 +517,10 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
         store.focus = id;
         ownCtx?.window.open(COMMENTS);
         store.base.tell();
-      }, 'thread-panel', 'comments-card-link'), state ? button(t.c.resolved ? 'Reopen' : 'Resolve', () => resolveThread(store.base, view.state.doc, id, !t.c.resolved), 'thread-resolve', 'comments-card-link') : null));
+      }, 'thread-panel', 'comments-card-link'), t.c.mine && state && t.c.about?.kind === 'passage' && !t.c.resolved ? button('Show in the text', () => {
+        card.close('done');
+        showInline(store.base, id, true);
+      }, 'thread-to-inline', 'comments-card-link') : null, state ? button(t.c.resolved ? 'Reopen' : 'Resolve', () => resolveThread(store.base, view.state.doc, id, !t.c.resolved), 'thread-resolve', 'comments-card-link') : null));
     },
     closed: (how) => {
       store.base.listeners.delete(follow);
@@ -645,6 +664,10 @@ function threadFor(store: Doc, view: EditorView, id: string): ThreadView {
     resolve: (resolved) => {
       store.inlineHover = null;
       resolveThread(store.base, view.state.doc, id, resolved);
+    },
+    toMargin: () => {
+      store.inlineHover = null;
+      showInline(store.base, id, false);
     },
     cancel: () => {
       const n = store.inlineNew;

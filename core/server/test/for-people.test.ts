@@ -46,6 +46,11 @@ describe('what a server sets for its people (0699)', () => {
     expect(await f.shown()).toEqual({ components: {}, limits: { workspaces: null, bytes: null }, reports: false, by: null, changed: null });
     await expect(f.set({ components: { 'Not An Id': { on: true } } }, ADA)).rejects.toThrow(ForPeopleRefused);
     await expect(f.set({ components: {}, limits: { workspaces: -1 } }, ADA)).rejects.toThrow(ForPeopleRefused);
+    // One that is not part of Kuraa (1152): where it is from told them too.
+    const tides = { on: true, fixed: false, label: 'Tides', git: { url: 'https://github.com/ada/tides.git', branch: 'built' } };
+    await f.set({ components: { tides } }, ADA);
+    expect((await f.forYou()).components).toEqual({ tides });
+    await f.set({ components: {} }, ADA);
 
     // A person's question, held as 0698's are, with what it sets for them.
     const answer = async () => ({ given: [], sets: await f.forYou() });

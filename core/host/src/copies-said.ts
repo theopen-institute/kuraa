@@ -16,11 +16,11 @@ export interface CopiesSaid {
 type Named = { id: string; name: string | null };
 const nameOf = (p: Named) => p.name || 'Someone';
 /** What a claim is: reclaiming the owner's place under a new identity, the owner starting anew, or contesting it (0753). */
-function claimWords(c: { claimant: Named; owner: Named; reclaims: boolean }): string {
+function claimWords(c: { claimant: Named; owner: Named; reclaims: boolean; handed?: true }): string {
   if (c.claimant.id === c.owner.id) return `${nameOf(c.owner)}, its owner, started this workspace anew.`;
   return c.reclaims
     ? `${nameOf(c.claimant)} says they are ${nameOf(c.owner)}, its owner, with a new identity key, and reclaims this workspace.`
-    : `${nameOf(c.claimant)} claims ownership of this workspace, in place of ${nameOf(c.owner)}.`;
+    : `${nameOf(c.claimant)} claims ownership of this workspace, in place of ${nameOf(c.owner)}.${c.handed ? ` That copy is ${nameOf(c.owner)}’s again.` : ''}`;
 }
 
 /** That the workspace goes on as two copies, and whose the other is (1050); null where it does not, or where its owner is told how to bring the other's changes back instead (1048). */
@@ -37,6 +37,6 @@ export function copiesSaid(p: Pick<PeersStatus, 'settling' | 'people' | 'removed
   const two = p.removed ? null : twoCopies(p);
   return [
     ...(two ? [{ key: TWO_COPIES_KEY, claim: false, fact: two.owners.join(','), text: two.text }] : []),
-    ...(p.people?.claims ?? []).map((c) => ({ key: claimKey(c.fork), claim: true, fact: c.fork, text: claimWords(c) })),
+    ...(p.people?.claims ?? []).map((c) => ({ key: claimKey(c.fork), claim: true, fact: c.handed ? `${c.fork} handed` : c.fork, text: claimWords(c) })),
   ];
 }

@@ -162,8 +162,11 @@ function open(f: File, e?: MouseEvent) {
   props.ctx.window.showPage('file', fileShown({ id, title: item.value?.title || S.untitled, from: item.value?.source.label ?? '' }, f), { in: e ? openIn(e) : 'here' });
 }
 
-/** Any file kept at the library: saved, by its name, how far it has come shown as it comes. */
-async function save(f: File) {
+/** A copy offered to this device's other apps (1152), where it can: what is changed in it there does not come back. */
+const offer = computed(() => props.ctx.platform('open')?.file ?? null);
+
+/** Any file kept at the library: saved, or offered to another app (`to`), by its name, how far it has come shown as it comes. */
+async function save(f: File, to?: (file: { name: string; data: Blob }) => Promise<void>) {
   if (saving.value) return;
   saving.value = { key: f.key, got: 0, total: null };
   stopSaving = new AbortController();
@@ -181,8 +184,10 @@ async function save(f: File) {
   } finally {
     saving.value = null;
   }
+  const file = { name: f.name ?? f.title, data: blob };
+  if (to) return to(file).catch((e: unknown) => props.ctx.notify(props.ctx.explain(e).text, 'warn'));
   // Saved where the person says (0369).
-  await props.ctx.platform('save')?.save({ name: f.name ?? f.title, data: blob });
+  await props.ctx.platform('save')?.save(file);
 }
 
 /** Back to the document last open, and cite the item at its cursor there, once its editor is ready. */
@@ -353,7 +358,10 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
                 <template v-else-if="f.kind === 'stored'">
                   <button v-if="opens(f)" type="button" class="library-link" :data-testid="`item-show:${f.key}`" @click="open(f)">{{ S.openFile }}</button>
                   <span v-if="saving?.key === f.key" class="muted" :data-testid="`item-saving:${f.key}`">{{ saving.total ? S.savingOf(Math.floor((saving.got / saving.total) * 100)) : S.saving(sizeOf(saving.got)) }}</span>
-                  <button v-else type="button" class="library-link" :disabled="!!saving" :data-testid="`item-save:${f.key}`" @click="save(f)">{{ S.saveFile }}</button>
+                  <template v-else>
+                    <button v-if="offer" type="button" class="library-link" :disabled="!!saving" :title="S.openFileInTitle" :data-testid="`item-open-in:${f.key}`" @click="save(f, offer)">{{ S.openFileIn }}</button>
+                    <button type="button" class="library-link" :disabled="!!saving" :data-testid="`item-save:${f.key}`" @click="save(f)">{{ S.saveFile }}</button>
+                  </template>
                 </template>
               </span>
               <!-- On the person's devices (0251): how each link stands, and what can be done with it. -->

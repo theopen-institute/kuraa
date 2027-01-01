@@ -413,6 +413,8 @@
       "components.parts.workspaceAboutNone": "Workspace: on or off for everyone in the open workspace.",
       "components.parts.youAbout": "You: on or off for you, in every workspace.",
       "components.remove": "Remove",
+      "components.serverMissingAdd": "Add…",
+      "components.serverMissingAsk": "Ask whoever runs the server where to get it.",
       "components.slots.device": "Which one is used here",
       "components.slots.deviceAbout": "Where several components can do the same thing, the one this device uses.",
       "components.slots.mayNot": "Only people who can change the workspace’s settings choose these.",

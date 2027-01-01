@@ -108,6 +108,10 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   const was = parseFloat((await fontSize())!);
   await view.getByTestId('epub-file-larger').click();
   await expect.poll(async () => parseFloat((await fontSize()) ?? '0')).toBeGreaterThan(was);
+  // Its font another than the book's, and its lines longer (1152).
+  await view.getByTestId('epub-file-font').selectOption('sans');
+  await view.getByTestId('epub-file-width').selectOption('wide');
+  await expect.poll(async () => (await chapterWith(page, 'The Homecoming'))?.evaluate(() => getComputedStyle(document.querySelector('p')!).fontFamily)).toContain('system-ui');
   await view.getByTestId('epub-file-flow').click();
   await expect(view.getByTestId('epub-file-flow')).toHaveText('Scroll');
 
@@ -141,6 +145,8 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   await page.getByTestId(`file:${path}`).click();
   const again = page.getByTestId('shown-file');
   await expect(again.getByTestId('epub-file-flow')).toHaveText('Scroll', { timeout: 15_000 });
+  await expect(again.getByTestId('epub-file-font')).toHaveValue('sans');
+  await expect(again.getByTestId('epub-file-width')).toHaveValue('wide');
   await expect(again.getByTestId('epub-file-contents')).toHaveValue(/c1\.xhtml$/);
 
   expect(readFileSync(join(E2E.dir, path)).equals(bytes)).toBe(true);

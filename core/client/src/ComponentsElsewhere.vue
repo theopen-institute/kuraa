@@ -8,7 +8,7 @@
 // Your components (0925): added from a git repository (its branch followed, an update offered as it gets a newer commit),
 // a zip file (updated from another) or a folder, each saying where it came from; an update in use when the app starts
 // again, as a removal is.
-import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { ComponentInfo, HubApi } from './api.js';
 import type { ComponentFrom, ComponentSource } from './hubHostSettings.js';
 import { ago } from './labels.js';
@@ -24,6 +24,8 @@ const props = defineProps<{
   form: HostSettingsForm;
   /** The component whose row is brought into view (1143: from the notification of its update). */
   at?: string;
+  /** A repository to add from, filled in where it is added (1152): of a component your server has on for you. */
+  offered?: { url: string; branch?: string; folder?: string } | null;
 }>();
 
 const view = props.form.view;
@@ -38,6 +40,13 @@ const notice = ref('');
 const picking = shallowRef(false);
 /** The git form, open (0925 §1). */
 const git = ref<{ url: string; branch: string; folder: string } | null>(null);
+const gitForm = useTemplateRef<HTMLElement>('gitForm');
+watch(() => canAdd.value && props.offered, async (o) => {
+  if (!o) return;
+  git.value = { url: o.url, branch: o.branch ?? '', folder: o.folder ?? '' };
+  await nextTick();
+  gitForm.value?.scrollIntoView({ block: 'center' });
+}, { immediate: true, flush: 'post' });
 /** What a row is doing: checking, updating. */
 const doing = ref<{ id: string; what: 'check' | 'update' } | null>(null);
 const zipInput = ref<HTMLInputElement | null>(null);
@@ -247,7 +256,7 @@ const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
     <p v-if="error" class="elsewhere-problem" role="alert" data-testid="component-add-error">{{ error }}</p>
     <p v-if="notice" class="menu-facts" role="status" data-testid="component-added">{{ notice }}</p>
     <!-- Three ways in (0925 §1): a git repository first, a zip file, a folder. -->
-    <form v-if="canAdd && git" class="elsewhere-git" data-testid="component-git" @submit.prevent="addGit">
+    <form v-if="canAdd && git" ref="gitForm" class="elsewhere-git" data-testid="component-git" @submit.prevent="addGit">
       <label><span>{{ S.elsewhere.gitUrl }}<HelpTip :text="S.elsewhere.gitAbout" :about="S.elsewhere.gitUrl" /></span> <input v-model="git.url" type="url" required :placeholder="S.elsewhere.gitUrlPlaceholder" data-testid="component-git-url" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
       <label>{{ S.elsewhere.gitBranch }} <input v-model="git.branch" type="text" :placeholder="S.elsewhere.gitBranchPlaceholder" data-testid="component-git-branch" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
       <label>{{ S.elsewhere.gitFolder }} <input v-model="git.folder" type="text" :placeholder="S.elsewhere.gitFolderPlaceholder" data-testid="component-git-folder" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>

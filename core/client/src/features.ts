@@ -13,6 +13,7 @@ import { dialogOpen } from './focus.js';
 import { defaultForYou, fixedForYou, namedAs, onForYou, switchedAs, offersOf, pointOwner, servedHere, serves, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type PersonChoices, type ServicePoint } from '@kuraa-writer/feature-kit';
 import { KURAA_PAGE_NOTIFICATIONS, KURAA_SYNC_STATE, type PageNotificationsService, type SyncStateService } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
+import type { ComponentSet } from '@kuraa-writer/core-routes';
 import type { HostApi } from './api.js';
 import type { RouteDef } from '@kuraa-writer/feature-kit';
 import type { EditorView } from 'prosemirror-view';
@@ -285,6 +286,7 @@ export class FeatureContexts {
  * host reads them too (feature-kit's `PersonChoices`, 1000 R7), with this device's and the server's name.
  */
 export interface FeatureChoices extends PersonChoices {
+  server?: Readonly<Record<string, Readonly<ComponentSet>>>;
   device: Readonly<Record<string, boolean>>;
   /** That server's name, to say where a switch is not offered. */
   serverName?: string;

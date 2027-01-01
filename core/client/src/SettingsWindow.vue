@@ -253,6 +253,8 @@ const hostForm = useHostSettings(props.hub, props.canChangeSettings, () => emit(
 const available = ref<ComponentsAvailable | null>(null);
 /** Whether Components shows its whole list (0592, step 3): components from elsewhere beneath it only then, not under a page or Needs attention. */
 const componentsListed = ref(true);
+/** A component your server has on for you, asked to be added from Components' list (1152): its repository, for Your components' form. */
+const componentOffered = shallowRef<{ url: string; branch?: string; folder?: string } | null>(null);
 /** What each section is called in the list, with what it is about now beneath. */
 const nav = computed(() => SETTINGS_GROUPS.map((g) => ({ id: g.id, sections: g.sections.filter((id) => id === section.value || !topicOf(id) || topics.value.some((t) => t === id)).map((id) => ({
   id,
@@ -550,10 +552,11 @@ function onEscape() {
             @list="section = 'components'"
             @you="show('you')"
             @workspace="showWorkspaceCard"
+            @add="(from) => (componentOffered = { ...from })"
           />
           <SettingsAcknowledgments v-if="section === 'acknowledgments'" :hub="hub" />
           <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; at the foot of the Device tab (0614). -->
-          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsListed" :hub="hub" :shell="shell" :form="hostForm" :at="componentsAt?.added" />
+          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsListed" :hub="hub" :shell="shell" :form="hostForm" :at="componentsAt?.added" :offered="componentOffered" />
         </div>
       </div>
 

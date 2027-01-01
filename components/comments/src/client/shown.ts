@@ -8,8 +8,12 @@
 // selected and draws the marks; this draws the rest: what it offers for a passage selected (Highlight, Comment: in the
 // file's right-click menu, 0794), a ＋ in the page's margin to comment on it, and a card at a mark with its thread (the
 // comment and its replies, as an inline comment's), or a highlight's maker, and Remove.
+//
+// On a picture (1152) a comment is on an area of it, or a spot, named as a media fragment (`xywh=percent:…`): chosen in
+// its view, the ＋ beside it; the rest is as on a PDF.
+import type { AreaMark, FileArea } from '@kuraa-writer/format-kit';
 import type { FeatureMenuItem, FileSelection, Json, PassageMark } from '@kuraa-writer/page-kit';
-import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, resolvedIn, selectorsFor, textOf, type AnnotatedFile, type ClientKind, type Item } from '@kuraa-writer/annotations/contract';
+import { SHOWN, SUFFIX, aboutOf, areaSelector, creatorColourOf, findPassage, kindOf, readPage, resolvedIn, selectorsFor, textOf, type AnnotatedFile, type ClientKind, type Item } from '@kuraa-writer/annotations/contract';
 import { composer, openCard, type Card } from './commentbox.js';
 import { threadView, type Message, type Thread, type ThreadView } from './inline.js';
 import { lineIcon } from '@kuraa-writer/annotations/contract';
@@ -38,6 +42,7 @@ const T = {
   highlight: 'Highlight',
   comment: 'Comment',
   commentOn: 'Comment on this passage',
+  commentOnArea: 'Comment here',
   write: 'Write a comment…',
   save: 'Comment',
   reply: 'Reply…',
@@ -46,17 +51,20 @@ const T = {
   noIdentity: 'Set your name in Settings first',
   failed: (why: string) => `Not kept: ${why}`,
   you: 'You',
-  thread: 'A comment on the PDF',
-  highlightCard: 'A highlight on the PDF',
+  thread: 'A comment and its replies',
+  highlightCard: 'A highlight',
   comments: (n: number) => (n ? String(n) : ''),
-  commentsTitle: 'Comments on this PDF',
+  commentsTitle: 'Comments on this file',
   commentsHeading: (n: number) => `${n} ${n === 1 ? 'comment' : 'comments'}`,
   highlightsHeading: (n: number) => `${n} ${n === 1 ? 'highlight' : 'highlights'}`,
-  replies: (n: number) => `${n} ${n === 1 ? 'reply' : 'replies'}`,
-  showIt: 'Show it in the PDF',
+  replyTo: 'Reply',
+  area: 'An area of the picture',
+  spot: 'A spot in the picture',
+  showIt: 'Show where it is',
   resolvedHeading: (n: number) => `Resolved (${n})`,
-  notFound: 'No longer found in the PDF',
+  notFound: 'No longer found in the file',
   none: 'No comments or highlights yet. Select text to add one.',
+  nonePicture: 'No comments yet. Click the picture, or drag over part of it, to add one.',
 };
 
 const COLOUR = /^#[0-9a-f]{6}$/i;
@@ -66,6 +74,9 @@ const NEW_COMMENT_ICON = `${COMMENT_ICON} M8 5.25v4.5M5.75 7.5h4.5`;
 const DEFAULT_COLOUR = '#e0b000';
 /** The layer its marks are drawn in: the feature's id. */
 const LAYER = 'annotations';
+
+/** Where an annotation is in the file: a passage of its text, or an area of a picture (1152). */
+type Place = { from: number; to: number } | { area: FileArea };
 
 export interface Held {
   person: string;
@@ -82,8 +93,9 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   let reading: string | null = null;
   const drafts = new Map<string, string>();
 
-  const passageOf = (item: Item): { from: number; to: number } | null => {
+  const placeOf = (item: Item): Place | null => {
     const about = aboutOf(item);
+    if (about?.kind === 'area') return places.areas ? { area: about.area } : null;
     return about?.kind === 'passage' ? findPassage(places.text, about) : null;
   };
   // Yours in your colour as it is now; others' in the colour their annotation kept (0129).
@@ -95,43 +107,51 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
 
   function draw() {
     const marks: PassageMark[] = [];
+    const areas: AreaMark[] = [];
     const done = resolved();
     for (const a of held) {
       const kind = kindOf(a.item);
       if (kind !== 'highlight' && kind !== 'comment') continue;
       if (done.has(String(a.item.id)) && reading !== a.item.id) continue;
-      const at = passageOf(a.item);
+      const at = placeOf(a.item);
       if (!at) continue;
       const who = whoOf(a).name;
-      marks.push({ id: String(a.item.id), from: at.from, to: at.to, color: colourOf(a), kind: kind === 'comment' ? 'comment' : 'highlight', title: kind === 'comment' ? `${who}: ${textOf(a.item)}` : T.highlighted(who, '') });
+      const mark = { id: String(a.item.id), color: colourOf(a), title: kind === 'comment' ? `${who}: ${textOf(a.item)}` : T.highlighted(who, '') };
+      if ('area' in at) areas.push({ ...mark, area: at.area });
+      else marks.push({ ...mark, from: at.from, to: at.to, kind: kind === 'comment' ? 'comment' : 'highlight' });
     }
     places.mark(LAYER, marks);
+    places.areas?.mark(LAYER, areas);
     drawChip();
     for (const fn of [...entry.listeners]) fn();
   }
 
-  // The Comments panel's view of this PDF (0214): its annotations, and how to go to one.
+  // The Comments panel's view of this file (0214): its annotations, how to go to one, and to reply to one (1152).
   const entry: ShownComments = {
     path: ctx.path,
     listeners: new Set(),
     list: () => {
       const done = resolved();
-      return held.map((a) => ({ ...a, resolved: done.has(String(a.item.id)), kind: kindOf(a.item), at: passageOf(a.item), who: whoOf(a).name, when: h.when(String(a.item.created ?? '')), color: colourOf(a) }));
+      return held.map((a) => ({ ...a, resolved: done.has(String(a.item.id)), kind: kindOf(a.item), at: placeOf(a.item), who: whoOf(a).name, when: h.when(String(a.item.created ?? '')), color: colourOf(a) }));
     },
     open: (id) => void goTo(id),
+    picture: !!places.areas,
+    canReply: () => !!me(),
+    reply: (id, text) => reply(id, text),
   };
 
   /** An annotation brought into view, and its card opened beside its mark. */
   async function goTo(id: string) {
     const a = held.find((x) => String(x.item.id) === id);
-    const at = a ? passageOf(a.item) : null;
+    const at = a ? placeOf(a.item) : null;
     if (!a || !at) return;
     closeCard();
     if (resolved().has(id)) {
       reading = id;
       draw();
     }
-    await places.reveal(at.from);
+    if ('area' in at) places.areas?.reveal(at.area);
+    else await places.reveal(at.from);
     if (stopped) return;
     const rect = places.markRect?.(LAYER, id) ?? ctx.layer.getBoundingClientRect();
     openMark(id, rect);
@@ -183,11 +203,23 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     }
   }
 
-  /** A passage's target, as a W3C annotation names it: its page, its quote with what is around it, and its place. */
-  const targetOf = (from: number, to: number): Json => {
+  /** A reply of yours to a comment; whether it was kept. */
+  const reply = (id: string, text: string): Promise<boolean> => {
+    const mine = me();
+    return mine ? change({ put: h.newItem(ctx, mine, 'replying', text, id) }) : Promise.resolve(false);
+  };
+
+  /**
+   * A place's target, as a W3C annotation names it: a passage's page, its quote with what is around it, and its place; an
+   * area as a part of the picture.
+   */
+  const targetOf = (at: Place): Json => {
+    const source = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
+    if ('area' in at) return { source, selector: [areaSelector(at.area)] };
+    const { from, to } = at;
     const page = places.fragment(from);
     return {
-      source: ctx.path.slice(ctx.path.lastIndexOf('/') + 1),
+      source,
       selector: [...(page ? [{ type: 'FragmentSelector', conformsTo: page.conformsTo, value: page.value }] : []), ...selectorsFor(places.text, from, to)],
     };
   };
@@ -205,8 +237,14 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   /** What it offers for a passage selected (0215; in the file's right-click menu, 0794): Highlight, Comment. */
   const selectionActions = (sel: FileSelection): FeatureMenuItem[] => (!passage(sel) ? [] : [
     { label: T.highlight, testid: 'pdf-highlight', run: () => void highlight(sel) },
-    { label: T.comment, testid: 'pdf-comment', run: () => beginComment(sel) },
+    { label: T.comment, testid: 'pdf-comment', run: () => beginComment(passage(sel), sel.rect) },
   ]);
+
+  /** Nothing chosen in the file any more: no passage, no area. */
+  const clear = () => {
+    places.clearSelection();
+    places.areas?.choose(null);
+  };
 
   async function highlight(s: FileSelection) {
     const p = passage(s);
@@ -214,20 +252,18 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     if (!p) return;
     if (!mine) return void h.notify(T.noIdentity, 'warn');
     places.clearSelection();
-    await change({ put: h.newItem(ctx, mine, 'highlighting', '', targetOf(p.from, p.to)) });
+    await change({ put: h.newItem(ctx, mine, 'highlighting', '', targetOf(p)) });
   }
 
-  /** A card below the passage, to write a comment on it. */
-  function beginComment(s: FileSelection) {
-    const p = passage(s);
+  /** A card below the passage, or the area, to write a comment on it. */
+  function beginComment(p: Place | null, rect: DOMRect) {
     const mine = me();
     if (!p) return;
     if (!mine) return void h.notify(T.noIdentity, 'warn');
     closeCard();
-    const rect = s.rect;
     const c = openCard(ctx.window, {
       testid: 'pdf-comment-card',
-      label: T.commentOn,
+      label: places.areas ? T.commentOnArea : T.commentOn,
       at: () => box(rect),
       holding: () => !!drafts.get('new')?.trim(),
       draw: (el) => el.append(composer({
@@ -240,8 +276,8 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
         save: (text) => {
           drafts.delete('new');
           c.close('done');
-          places.clearSelection();
-          void change({ put: h.newItem(ctx, mine, 'commenting', text, targetOf(p.from, p.to)) });
+          clear();
+          void change({ put: h.newItem(ctx, mine, 'commenting', text, targetOf(p)) });
         },
         cancel: () => c.close('done'),
       })),
@@ -320,10 +356,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
       id,
       model: () => threadOf(id),
       drafts,
-      send: (text) => {
-        const mine = me();
-        if (mine) void change({ put: h.newItem(ctx, mine, 'replying', text, id) });
-      },
+      send: (text) => void reply(id, text),
       edit: (mid, text) => {
         const m = held.find((x) => String(x.item.id) === mid && x.person === me());
         if (m) void change({ put: { ...m.item, body: { type: 'TextualBody', value: text, format: 'text/markdown', purpose: m.item.motivation === 'replying' ? 'replying' : 'commenting' } } });
@@ -362,19 +395,19 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
 
   /**
    * A ＋ to comment on the passage selected (0794, as a document's, 0791): a speech bubble with ＋, beside the page it
-   * ends on, at its first line; just inside the page where the pane has no room beside it. Not on a file edited as it is
-   * shown, which keeps no annotations; gone as the file is scrolled, which would leave it behind.
+   * ends on, at its first line, or beside the area chosen; just inside where the pane has no room beside it. Not on a file
+   * edited as it is shown, which keeps no annotations; gone as the file is scrolled, which would leave it behind.
    */
   let plus: HTMLButtonElement | null = null;
   const hidePlus = () => {
     plus?.remove();
     plus = null;
   };
-  const showPlus = (sel: FileSelection | null) => {
+  const showPlus = (p: Place | null, rect: DOMRect, page: DOMRect) => {
     hidePlus();
-    if (!sel || places.live || !passage(sel)) return;
+    if (!p || places.live) return;
+    const label = 'area' in p ? T.commentOnArea : T.commentOn;
     const at = ctx.layer.getBoundingClientRect();
-    const page = sel.page ?? sel.rect;
     const size = 26;
     let left = page.right + 6 - at.left;
     if (left + size > at.width - 4) left = page.right - size - 6 - at.left;
@@ -382,16 +415,16 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     b.type = 'button';
     b.className = 'comments-shown-new';
     b.dataset.testid = 'pdf-comment-new';
-    b.title = T.commentOn;
-    b.setAttribute('aria-label', T.commentOn);
+    b.title = label;
+    b.setAttribute('aria-label', label);
     b.style.left = `${Math.max(4, left)}px`;
-    b.style.top = `${Math.max(4, sel.rect.top - at.top - 4)}px`;
+    b.style.top = `${Math.max(4, rect.top - at.top - 4)}px`;
     b.append(lineIcon(NEW_COMMENT_ICON, 'comments-shown-new-icon'));
     // Not taking the selection away as it is pressed.
     b.addEventListener('mousedown', (e) => e.preventDefault());
     b.addEventListener('click', () => {
       hidePlus();
-      beginComment(sel);
+      beginComment(p, rect);
     });
     ctx.layer.append(b);
     plus = b;
@@ -401,7 +434,8 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   scroller?.addEventListener('scroll', scrolled, { capture: true, passive: true });
 
   const stops = [
-    places.onSelection(showPlus),
+    places.onSelection((sel) => (sel ? showPlus(passage(sel), sel.rect, sel.page ?? sel.rect) : hidePlus())),
+    places.areas?.onChoose((area, rect) => (area && rect ? showPlus({ area }, rect, rect) : hidePlus())) ?? (() => undefined),
     () => scroller?.removeEventListener('scroll', scrolled, { capture: true }),
     places.onMarkClick((layer, id, rect) => {
       if (layer === LAYER) openMark(id, rect);
@@ -424,30 +458,38 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
       chip?.remove();
       hidePlus();
       places.mark(LAYER, []);
+      places.areas?.mark(LAYER, []);
     },
   };
 }
 
 // ---------------------------------------------------------------------------
-// The Comments panel beside a PDF (docs/decisions/0214-reading-pdfs.md)
+// The Comments panel beside a PDF (docs/decisions/0214-reading-pdfs.md), or a picture (1152)
 
-/** An annotation of a PDF as the panel lists it. */
+/** An annotation of a file shown as it is, as the panel lists it. */
 export interface ListedAnnotation extends Held {
   kind: ReturnType<typeof kindOf>;
   /** A comment whose thread is resolved. */
   resolved: boolean;
-  /** Where its passage is in the PDF's text; null where it is no longer found (or it has none: a reply). */
-  at: { from: number; to: number } | null;
+  /** Where it is in the file; null where it is no longer found (or it has no place of its own: a reply). */
+  at: Place | null;
   who: string;
   when: string;
   color: string;
 }
 
-/** A PDF open now, for the Comments panel: its annotations, and how to go to one (its passage shown, its card opened). */
+/**
+ * A file open now, for the Comments panel: its annotations, how to go to one (its place shown, its card opened), and to
+ * reply to a comment (told whether it was kept), where you may.
+ */
 export interface ShownComments {
   path: string;
   list(): ListedAnnotation[];
   open(id: string): void;
+  /** Whether it is a picture, its comments on areas of it. */
+  picture: boolean;
+  canReply(): boolean;
+  reply(id: string, text: string): Promise<boolean>;
   listeners: Set<() => void>;
 }
 
@@ -473,17 +515,80 @@ export function onShownComments(fn: () => void): () => void {
   return () => openListeners.delete(fn);
 }
 
+/** Where in the file a place comes, to list them in its order: along its text, or down a picture, then across it. */
+const along = (at: Place | null): [number, number] => (!at ? [Infinity, 0] : 'area' in at ? [at.area.y, at.area.x] : [at.from, 0]);
+function inOrder(a: ListedAnnotation, b: ListedAnnotation): number {
+  const [x, y] = [along(a.at), along(b.at)];
+  if (x[0] !== y[0]) return x[0] < y[0] ? -1 : 1;
+  return x[1] - y[1] || String(a.item.created ?? '').localeCompare(String(b.item.created ?? ''));
+}
+
 /**
- * The panel's list for a PDF: its comments in the order of their passages, then its highlights, then the comments
- * resolved, folded; in each, those no longer found last.
+ * The panel's list for a file shown as it is: its comments in the order of their places, each with its replies and a box
+ * to reply in (1152), then its highlights, then the comments resolved, folded; in each, those no longer found last.
  */
 export function mountShownComments(root: HTMLElement, e: ShownComments): () => void {
   const body = document.createElement('div');
   body.className = 'annotations-panel comments-shown-comments';
   body.dataset.testid = 'pdf-comments-panel';
   root.append(body);
-  const byPlace = (a: ListedAnnotation, b: ListedAnnotation) => (a.at?.from ?? Infinity) - (b.at?.from ?? Infinity) || a.when.localeCompare(b.when);
-  const row = (a: ListedAnnotation, replies: number) => {
+  /** The comment being replied to, and what is typed to each: kept as the list is drawn again. */
+  let replyingTo: string | null = null;
+  const drafts = new Map<string, string>();
+  const said = (a: ListedAnnotation) => {
+    const text = document.createElement('div');
+    text.className = 'comments-shown-text';
+    text.append(...written(textOf(a.item)));
+    return text;
+  };
+  const byline = (a: ListedAnnotation) => {
+    const meta = document.createElement('div');
+    meta.className = 'comments-shown-meta';
+    meta.textContent = [a.who, a.when].filter(Boolean).join(' · ');
+    return meta;
+  };
+  /** What is under a comment: its replies, and Reply, or the box to write one in. */
+  const thread = (id: string, replies: ListedAnnotation[]): HTMLElement[] => {
+    const under = replies.map((a) => {
+      const r = document.createElement('div');
+      r.className = 'comments-reply';
+      r.dataset.testid = 'pdf-comments-reply';
+      r.append(byline(a), said(a));
+      return r;
+    });
+    if (!e.canReply()) return under;
+    const stop = () => {
+      drafts.delete(id);
+      if (replyingTo === id) replyingTo = null;
+      draw();
+    };
+    if (replyingTo === id) {
+      return [...under, composer({
+        testid: 'pdf-comments-reply-text',
+        placeholder: T.reply,
+        action: T.replyTo,
+        initial: drafts.get(id) ?? '',
+        input: (t) => drafts.set(id, t),
+        // Kept as typed until it is: one that could not be said stays in its box.
+        save: (text) => void e.reply(id, text).then((kept) => {
+          if (kept) stop();
+        }),
+        cancel: stop,
+      })];
+    }
+    const begin = document.createElement('button');
+    begin.type = 'button';
+    begin.className = 'comments-card-link';
+    begin.dataset.testid = 'pdf-comments-reply-begin';
+    begin.textContent = T.replyTo;
+    begin.addEventListener('click', () => {
+      replyingTo = id;
+      draw();
+      body.querySelector('textarea')?.focus();
+    });
+    return [...under, begin];
+  };
+  const row = (a: ListedAnnotation, replies: ListedAnnotation[]) => {
     const r = document.createElement('div');
     r.className = 'comments-shown-row';
     r.dataset.testid = `pdf-comments-row:${String(a.item.id)}`;
@@ -492,20 +597,12 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
     const quote = document.createElement('button');
     quote.type = 'button';
     quote.className = 'annotations-quote';
-    quote.textContent = about?.kind === 'passage' ? about.exact : '';
+    quote.textContent = about?.kind === 'passage' ? about.exact : about?.kind === 'area' ? (about.area.w || about.area.h ? T.area : T.spot) : '';
     quote.title = a.at ? T.showIt : T.notFound;
     quote.disabled = !a.at;
     quote.addEventListener('click', () => e.open(String(a.item.id)));
-    const meta = document.createElement('div');
-    meta.className = 'comments-shown-meta';
-    meta.textContent = [a.who, a.when, replies ? T.replies(replies) : ''].filter(Boolean).join(' · ');
-    r.append(quote, meta);
-    if (a.kind === 'comment') {
-      const text = document.createElement('div');
-      text.className = 'comments-shown-text';
-      text.append(...written(textOf(a.item)));
-      r.append(text);
-    }
+    r.append(quote, byline(a));
+    if (a.kind === 'comment') r.append(said(a), ...thread(String(a.item.id), replies));
     return r;
   };
   /** What was drawn last: drawn again only if it changed. Any file changed in the workspace reads the annotations
@@ -515,18 +612,27 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
   let unfolded = false;
   const draw = () => {
     const all = e.list();
-    const replies = (id: string) => all.filter((a) => a.kind === 'reply' && (aboutOf(a.item) as { id?: string } | null)?.id === id).length;
-    const comments = all.filter((a) => a.kind === 'comment' && !a.resolved).sort(byPlace);
-    const done = all.filter((a) => a.kind === 'comment' && a.resolved).sort(byPlace);
-    const highlights = all.filter((a) => a.kind === 'highlight').sort(byPlace);
-    const now = JSON.stringify([...comments, ...highlights, ...done].map((a) => [a.item, a.resolved, a.at, a.who, a.when, a.color, replies(String(a.item.id))]));
+    const replies = (id: string) => all.filter((a) => a.kind === 'reply' && (aboutOf(a.item) as { id?: string } | null)?.id === id).sort(inOrder);
+    const comments = all.filter((a) => a.kind === 'comment' && !a.resolved).sort(inOrder);
+    const done = all.filter((a) => a.kind === 'comment' && a.resolved).sort(inOrder);
+    const highlights = all.filter((a) => a.kind === 'highlight').sort(inOrder);
+    const now = JSON.stringify([replyingTo, e.canReply(), all.map((a) => [a.item, a.resolved, a.at, a.who, a.when, a.color])]);
     if (now === drawn) return;
     drawn = now;
+    // The focus kept in the box a reply is being written in, where it was.
+    const active = document.activeElement;
+    const typing = active instanceof HTMLTextAreaElement && body.contains(active) ? [active.selectionStart, active.selectionEnd] as const : null;
+    queueMicrotask(() => {
+      const box = typing && body.querySelector('textarea');
+      if (!box) return;
+      box.focus();
+      box.setSelectionRange(...typing);
+    });
     body.replaceChildren();
     if (!comments.length && !highlights.length && !done.length) {
       const none = document.createElement('p');
       none.className = 'muted comments-shown-none';
-      none.textContent = T.none;
+      none.textContent = e.picture ? T.nonePicture : T.none;
       body.append(none);
       return;
     }

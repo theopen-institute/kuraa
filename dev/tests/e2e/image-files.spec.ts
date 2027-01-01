@@ -6,7 +6,7 @@
 // image opens from its bar, and is listed by its Files… (1109); one dragged
 // from the file list onto a document's text with ⌥ held is shown there.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { E2E } from './env.js';
@@ -335,4 +335,62 @@ test('a picture in a document set shows the fields it was given (1115)', async (
   await page.getByTestId(`folder:${folder}`).click({ timeout: 15_000 });
   await expect(page.getByTestId(`set-file:${folder}/map.png`)).toHaveText('The bay');
   await expect(page.getByTestId(`set-file-field:${folder}/map.png:status`)).toHaveText('Checked');
+});
+
+test('a picture is commented on, at a spot and on an area of it, and its comments are in the panel (1152)', async ({ page }) => {
+  const path = `figures-${Date.now().toString(36)}/Map.png`;
+  write(path, png(400, 200));
+  const kept = () => {
+    const folder = join(E2E.dir, `${path}.annotations`);
+    return existsSync(folder) ? readdirSync(folder).flatMap((n) => (JSON.parse(readFileSync(join(folder, n), 'utf8')) as { items: { motivation: string; target: { selector?: { value: string }[] } }[] }).items) : [];
+  };
+  const errors = await open(page);
+  await page.getByTestId(`file:${path}`).click();
+  const view = page.getByTestId('shown-file');
+  const img = view.getByTestId('image-file-img');
+  await expect(img).toBeVisible();
+  await expect(page.getByTestId('pdf-comments-open')).toBeVisible();
+
+  // A spot: a click, then the ＋ beside it.
+  await img.click({ position: { x: 100, y: 50 } });
+  await expect(view.getByTestId('image-file-chosen')).toBeVisible();
+  await page.getByTestId('pdf-comment-new').click();
+  await page.getByTestId('pdf-comment-box').fill('The old ferry.');
+  await page.getByTestId('pdf-comment-box').press('Enter');
+  const marks = view.getByTestId('image-file-mark');
+  await expect(marks).toHaveCount(1);
+  await expect(view.getByTestId('image-file-chosen')).toHaveCount(0);
+  await expect.poll(() => kept().map((a) => a.target.selector?.[0]?.value)).toEqual(['xywh=percent:25,25,0,0']);
+
+  // An area: dragged over.
+  const box = (await img.boundingBox())!;
+  await page.mouse.move(box.x + 200, box.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 250, box.y + 130, { steps: 4 });
+  await page.mouse.move(box.x + 300, box.y + 150, { steps: 4 });
+  await page.mouse.up();
+  await page.getByTestId('pdf-comment-new').click();
+  await page.getByTestId('pdf-comment-box').fill('Who lived here?');
+  await page.getByTestId('pdf-comment-box').press('Enter');
+  await expect(marks).toHaveCount(2);
+  await expect.poll(() => kept().map((a) => a.target.selector?.[0]?.value).sort()).toEqual(['xywh=percent:25,25,0,0', 'xywh=percent:50,50,25,25']);
+
+  // In the panel, down the picture; one opened there shows its thread at its mark, replied to there.
+  await page.getByTestId('pdf-comments-open').click();
+  const panel = page.getByTestId('pdf-comments-panel');
+  await expect(panel.locator('.comments-shown-text')).toHaveText(['The old ferry.', 'Who lived here?']);
+  await panel.locator('.annotations-quote').nth(1).click();
+  const thread = page.getByTestId('pdf-thread-card');
+  await expect(thread).toContainText('Who lived here?');
+  await thread.getByTestId('inline-reply-text').fill('The pilot.');
+  await thread.getByTestId('inline-reply-text').press('Enter');
+  await expect(panel.getByTestId('pdf-comments-reply')).toContainText('The pilot.');
+  await page.keyboard.press('Escape');
+  await expect(thread).toHaveCount(0);
+
+  // Its thread from its mark, which is larger with the picture.
+  await view.getByTestId('image-file-in').click();
+  await marks.nth(0).click();
+  await expect(thread).toContainText('The old ferry.');
+  expect(errors).toEqual([]);
 });

@@ -502,6 +502,10 @@ export const settingsStrings = {
     onlyEditor: 'The only editor in use. Turn another on first.',
     /** A component the server keeping your identity set always on or off (0699). */
     setByServer: (server: string) => `Set by ${server || 'your server'}`,
+    /** What a server has on for its people that their Kuraa does not have (1152). */
+    serverMissing: (server: string) => `Set by ${server || 'your server'}, not in this Kuraa`,
+    serverMissingAsk: 'Ask whoever runs the server where to get it.',
+    serverMissingAdd: 'Add…',
     /** A feature the workspace has on that this host lacks (0201). */
     featureMissing: 'On for this workspace, but this host doesn’t have it.',
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */

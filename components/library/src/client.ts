@@ -15,6 +15,7 @@ import { SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import { NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import { quoteIn } from './quote.js';
+import { ITEM_PAGES } from '@kuraa-writer/devices/contract';
 import { REFERENCE_SERVICE } from './contract.js';
 import { referenceService } from './reference-service.js';
 import { citing } from './citing.js';
@@ -59,6 +60,8 @@ export const libraryClient = definePage('library', (ctx) => {
       }),
       // An item, whole, in the main area (0179): its row clicked in the Library.
       contribute(SHELL_TABS_2, { shows: 'page', id: 'item', label: S.itemPage, mount: (element, tab) => drawn(ItemPage, { ctx, tab })(element) }),
+      // And from a PDF on a device that is one of its files (1152).
+      contribute(ITEM_PAGES, { show: (item, how) => void ctx.window.showPage('item', { ...item }, { in: how }) }),
       // One of its files, a PDF or an image, in a tab of its own (0185): opened from the item's page, fetched only then.
       contribute(SHELL_TABS_2, { shows: 'page', id: 'file', label: S.filePage, mount: (element, tab) => drawn(FilePage, { ctx, tab })(element) }),
     ],

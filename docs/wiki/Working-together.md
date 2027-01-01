@@ -250,7 +250,8 @@ recovery key, has no folder to claim it from: someone in the workspace claims it
 owner, then gives it back by **Claimed for Ada?** › **Invite Ada back as its owner…**, in the claim's last step or under
 People for as long as the claim is theirs: a link for one person, sent once they are sure who it is, whose holder takes
 the places the owner had and the owner's role as they join, the claimant staying an admin
-([0862](../decisions/0862-an-owner-who-lost-everything-and-what-comes-back.md)). The others open an invite link from the
+([0862](../decisions/0862-an-owner-who-lost-everything-and-what-comes-back.md)). Those who stayed in the workspace it was claimed from are then
+told that the copy is its owner's again, once someone is in both ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)). The others open an invite link from the
 claimant and choose **Move my copy over** (with what the claim says, and *Move your copy over to Ana’s?*), or **Keep both**, which joins the claim into a folder of its own and leaves nothing (not offered where encrypted spaces wait for them to move over: [1075](../decisions/1075-a-claim-joined-beside-the-copy-here.md)). Moved over, their copy is let in there first, and only then leaves
 the workspace it was in, so one no one lets in stays where it was ([1065](../decisions/1065-let-in-before-leaving.md)); their
 places are given back ([0688](../decisions/0688-a-workspace-founded-again.md)): by the claimant's computer, or by any other

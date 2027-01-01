@@ -12,7 +12,7 @@ import { LONG_PRESS_MENU } from './longPress.js';
 import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { workspacePath } from '@kuraa-writer/kernel';
-import { creditChangesTo, type HubWorkspace, type NotKeptFile, type TreeFile, type WorkspaceInfo } from './api.js';
+import { creditChangesTo, type ComponentSet, type HubWorkspace, type NotKeptFile, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
 import { isComplete, loadSettings, type Settings } from './settings.js';
@@ -82,7 +82,7 @@ import FilesList from './FilesList.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import ContextMenu from './ContextMenu.vue';
 import DocumentMenu from './DocumentMenu.vue';
-import { offerToDevice, openInWay } from './openIn.js';
+import { offerToDevice, openInWay, withOpenIn } from './openIn.js';
 import NoticeToast from './NoticeToast.vue';
 import ModalDialog from './ModalDialog.vue';
 import AwaySignIn from './AwaySignIn.vue';
@@ -298,7 +298,7 @@ function openPermissions(p: string) {
 /** The ⋯ menu, open under its button. */
 const docMenu = shallowRef<{ anchor: HTMLElement } | null>(null);
 /** Open in… (0527): the file whose apps the dialog lists, on a computer whose host opens files. */
-const openInFor = ref<string | null>(null);
+const openInFor = ref<{ path: string; copy?: string } | null>(null);
 /** How this device hands a file to another app, if it can (openIn.ts). */
 const openInWayOf = (p: string) => openInWay(p, !!workspace.value?.opensFiles, props.shell.platform ?? NO_PLATFORM);
 /** For the open file's ⋯ menu; a draft, not yet a file, is not offered (below). */
@@ -306,9 +306,13 @@ const openInHow = computed(() => (path.value ? openInWayOf(path.value) : null));
 /** Open in…: Kuraa's list of this computer's apps, else the device's own sheet. */
 async function openInApp(p: string) {
   const way = openInWayOf(p);
-  if (way === 'apps') openInFor.value = p;
+  if (way === 'apps') openInFor.value = { path: p };
   else if (way) await offerToDevice(api.value, p, props.shell.platform ?? NO_PLATFORM, way).catch((e: unknown) => notify(S.openIn.failed(e instanceof Error ? e.message : String(e)), 'warn'));
 }
+/** The device's services, as components have them: a file of theirs offered to this computer's apps too (1152: a library's PDF). */
+const platformForParts = withOpenIn(() => props.shell.platform ?? NO_PLATFORM, () => !!workspace.value?.opensFiles, async ({ name, data }) => {
+  openInFor.value = { path: name, copy: await api.value.copyToOpen(name, data as Blob) };
+});
 const helpOpen = ref(false);
 /** The shortcuts sheet opened to change them (0526: Go to file's Change shortcuts…). */
 const helpChanging = ref(false);
@@ -423,7 +427,7 @@ const deviceFeatures = useDeviceFeatures({ owner: () => canChangeSettings.value 
 onBeforeUnmount(deviceFeatures.stop);
 const queries = useQueryClient();
 /** What the server keeping your identity sets for you (0699), as your settings come with it: taken from `you`, below. */
-const serverSets = shallowRef<{ name: string; components: Record<string, { on: boolean; fixed: boolean }> } | undefined>(undefined);
+const serverSets = shallowRef<{ name: string; components: Record<string, ComponentSet> } | undefined>(undefined);
 // What the features' runtime is given of the app (featureApp.ts): what is made further down, as functions.
 const fh = useFeatureHost(makeFeatureApp(shellState, {
   queries,
@@ -469,7 +473,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   // A file shown by its format inside a component's element (0417 §3: `shown.view`).
   shownView: () => shownView,
   // The system's voices, for reading aloud (0254): the desktop app's.
-  platform: () => props.shell.platform ?? NO_PLATFORM,
+  platform: platformForParts,
   // How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`).
   syncState: () => syncState,
   // The device's notifications (1114 §2: `kuraa.page.notifications`).
@@ -2127,7 +2131,7 @@ watch([treeListed, folderMarks, orders, folderIcons, marksAsked, features, path,
     <SendReportDialog v-if="reporting && hubApi" :hub="hubApi" @done="reporting = false" />
     <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
     <NotKeptDialog v-if="notKeptShown" :api="api" :files="notKeptShown" :platform="shell.platform" @close="closeNotKept()" @open="closeNotKept" @saved="(f) => seeNotKept([f])" />
-    <OpenInDialog v-if="openInFor" :api="api" :path="openInFor" :name="openInFor === path ? fileName : null" @close="openInFor = null" />
+    <OpenInDialog v-if="openInFor" :api="api" :path="openInFor.path" :copy="openInFor.copy" :name="openInFor.path === path ? fileName : null" @close="openInFor = null" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <ClaimOwnershipDialog v-if="claiming" :api="hubApi.workspaceApi(claiming.id)" :workspace="claiming.name" @cancel="claiming = null" @claimed="claiming = null; void loadHub()" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" :share="shell.platform?.get('share')" @close="inviting = null; void loadHub(); void checkShared()" />

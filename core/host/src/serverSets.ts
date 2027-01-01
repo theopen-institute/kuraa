@@ -16,6 +16,26 @@ export interface SetForYou {
 /** The most components a server's word names, as kept here. */
 const MOST = 500;
 
+/**
+ * A component as set, checked: on or off, fixed or not; for one that is not part of Kuraa (1152), what it is called and
+ * the repository it is added from, where that is a web address with no one's name or password in it. Null for anything else.
+ */
+export function componentSetOf(v: unknown): ComponentSet | null {
+  const s = v as Partial<ComponentSet> | null;
+  if (!s || typeof s.on !== 'boolean') return null;
+  const text = (x: unknown, most: number) => (typeof x === 'string' && x.trim() && x.length <= most ? x.trim() : undefined);
+  const label = text(s.label, 200);
+  const url = text(s.git?.url, 2000);
+  const branch = text(s.git?.branch, 200);
+  const folder = text(s.git?.folder, 500);
+  return {
+    on: s.on,
+    fixed: s.fixed === true,
+    ...(label ? { label } : {}),
+    ...(url && /^https:\/\/[^\s/@]+(\/\S*)?$/.test(url) ? { git: { url, ...(branch ? { branch } : {}), ...(folder ? { folder } : {}) } } : {}),
+  };
+}
+
 /** What a server said it sets for you, checked: components by id, each on or off, fixed or not; null for anything else. */
 export function setsOf(v: unknown): SetForYou | null {
   const c = (v as { components?: unknown } | null)?.components;
@@ -24,9 +44,8 @@ export function setsOf(v: unknown): SetForYou | null {
   const reportsTo = typeof said === 'string' ? reportsOrigin(said) : null;
   const out: Record<string, ComponentSet> = {};
   for (const [id, x] of Object.entries(c as Record<string, unknown>).slice(0, MOST)) {
-    const s = x as Partial<ComponentSet> | null;
-    if (id.length > 100 || !s || typeof s.on !== 'boolean') continue;
-    out[id] = { on: s.on, fixed: s.fixed === true };
+    const s = componentSetOf(x);
+    if (s && id.length <= 100) out[id] = s;
   }
   return { components: out, ...(reportsTo ? { reportsTo } : {}) };
 }

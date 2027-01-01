@@ -2,7 +2,7 @@
 // when opened is shown in its folder instead. Nothing is opened here: the routes are asked how they would open one.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
@@ -58,6 +58,30 @@ describe('opening a file in its own app (0301)', () => {
     expect((await call('/api/open-file?path=../x')).status).toBe(400);
     expect((await call('/api/open-file?path=.git/config')).status).toBe(400);
     expect((await call('/api/open-file?path=missing.zip')).status).toBe(404);
+  });
+
+  it('keeps a copy of a file that is not the workspace’s, read only, to be opened as one of its own is (1152)', async () => {
+    await start(true);
+    const before = process.env.KURAA_CACHE;
+    const cache = mkdtempSync(join(tmpdir(), 'kuraa-open-cache-'));
+    process.env.KURAA_CACHE = cache;
+    try {
+      const copied = await call(`/api/open-copy?name=${encodeURIComponent('../Haraway: 1988.pdf')}`, { method: 'POST', body: new Uint8Array([37, 80, 68, 70]), headers: { 'content-type': 'application/octet-stream' } });
+      expect(copied.status).toBe(200);
+      const { copy } = (await copied.json()) as { copy: string };
+      expect(copy).toMatch(/^[0-9a-f]{16}\/[^/\\:]+\.pdf$/);
+      const abs = join(cache, 'opened', ...copy.split('/'));
+      expect(readFileSync(abs, 'latin1')).toBe('%PDF');
+      if (process.platform !== 'win32') expect(statSync(abs).mode & 0o222).toBe(0);
+      const how = async (c: string) => call(`/api/open-file?copy=${encodeURIComponent(c)}`);
+      expect(await (await how(copy)).json()).toMatchObject({ how: 'app' });
+      // Only one of these copies, by its own name for it.
+      for (const c of ['../../etc/hosts', `${copy.slice(0, 16)}/../x`, `${'0'.repeat(16)}/x.pdf`, '/etc/hosts']) expect((await how(c)).status).toBe(404);
+    } finally {
+      if (before === undefined) delete process.env.KURAA_CACHE;
+      else process.env.KURAA_CACHE = before;
+      rmSync(cache, { recursive: true, force: true });
+    }
   });
 
   it('lists the apps that open a file, and opens it only in one listed (0527)', async () => {

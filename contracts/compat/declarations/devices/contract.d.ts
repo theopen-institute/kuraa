@@ -505,6 +505,19 @@ declare const PDF_LINKS_SERVICE: _kuraa_writer_feature_kit.ServicePoint<PdfLinkS
  * send a document to, the marks made on what was sent, their libraries and notebooks. `CoreHost.devices` until 0298.
  */
 declare const DEVICE_SERVICE: _kuraa_writer_feature_kit.ServicePoint<DeviceService>;
+/**
+ * A library's own page for its items (1152): what Devices opens from a PDF on a device that is one of them. The Library's.
+ * @since devices.item-pages 1.0
+ */
+interface ItemPages {
+    /** An item shown by its address, its title where known, in the pane there or another, as the click said (`how`). */
+    show(item: {
+        id: string;
+        title?: string;
+    }, how: 'here' | 'tab' | 'beside'): void;
+}
+/** `devices.item-pages` 1.x, a contribution point: `contribute(ITEM_PAGES, { show(item, how) { … } })`. @since devices.item-pages 1.0 */
+declare const ITEM_PAGES: _kuraa_writer_feature_kit.ContributionPoint<ItemPages>;
 /** A PDF on a device linked to a library's file, as it stands (0251). */
 interface PdfLinkView {
     id: string;
@@ -973,5 +986,5 @@ interface DeviceService {
     onChange(fn: () => void): () => void;
 }
 
-export { DEVICE_CONNECTIONS, DEVICE_KINDS, DEVICE_SERVICE, PDF_LINKS_SERVICE };
-export type { Capture, CaptureContent, CaptureView, DeviceAccount, DeviceCaptures, DeviceConnection, DeviceConnections, DeviceDocument, DeviceDocumentPages, DeviceKind, DeviceLibrary, DeviceLibraryEntry, DeviceListed, DeviceMark, DeviceMarks, DeviceNotebookBlock, DeviceOverview, DevicePage, DevicePageEdit, DevicePageGroup, DevicePageHighlight, DevicePageStroke, DevicePages, DeviceSend, DeviceSendOptions, DeviceService, DeviceView, DrawnDocument, DrawnPage, FolderLinkView, LibraryEntry, MarkedPage, NotebookBlock, OpenedDocument, PageEdit, PageGroup, PageHighlight, PageParagraph, PageStroke, PageTextEdit, PdfLinkMatch, PdfLinkService, PdfLinkTarget, PdfLinkView, PdfOrigin, PdfPage, SentDocument, SentItem };
+export { DEVICE_CONNECTIONS, DEVICE_KINDS, DEVICE_SERVICE, ITEM_PAGES, PDF_LINKS_SERVICE };
+export type { Capture, CaptureContent, CaptureView, DeviceAccount, DeviceCaptures, DeviceConnection, DeviceConnections, DeviceDocument, DeviceDocumentPages, DeviceKind, DeviceLibrary, DeviceLibraryEntry, DeviceListed, DeviceMark, DeviceMarks, DeviceNotebookBlock, DeviceOverview, DevicePage, DevicePageEdit, DevicePageGroup, DevicePageHighlight, DevicePageStroke, DevicePages, DeviceSend, DeviceSendOptions, DeviceService, DeviceView, DrawnDocument, DrawnPage, FolderLinkView, ItemPages, LibraryEntry, MarkedPage, NotebookBlock, OpenedDocument, PageEdit, PageGroup, PageHighlight, PageParagraph, PageStroke, PageTextEdit, PdfLinkMatch, PdfLinkService, PdfLinkTarget, PdfLinkView, PdfOrigin, PdfPage, SentDocument, SentItem };

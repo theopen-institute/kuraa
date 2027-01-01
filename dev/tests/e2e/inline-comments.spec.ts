@@ -162,6 +162,23 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   await expect(panel.getByTestId('annotations-thread')).toHaveCount(2);
   await expect(panel.getByTestId('annotations-inline-note')).toHaveCount(2);
 
+  // Shown in the margin instead, then in the text again (1152): the same comment, not said as edited.
+  const second = editor.getByTestId('inline-thread').nth(1);
+  await second.getByTestId('inline-comment').hover();
+  await second.getByTestId('inline-to-margin').click();
+  await expect(editor.getByTestId('inline-thread')).toHaveCount(1);
+  const styles = () => annotations(path).filter((a) => a.body.value.startsWith('Ask who')).map((a) => (a.target as { styleClass?: string }).styleClass ?? null);
+  await expect.poll(styles).toEqual([null]);
+  await page.getByTestId('feature-mark').click();
+  const card = page.getByTestId('comment-thread');
+  await expect(card).toContainText('Ask who she means by nobody.');
+  await expect(card).not.toContainText('edited');
+  await card.getByTestId('thread-to-inline').click();
+  await expect(card).toHaveCount(0);
+  await expect(editor.getByTestId('inline-thread')).toHaveCount(2);
+  await expect(page.getByTestId('feature-mark')).toHaveCount(0);
+  await expect.poll(styles).toEqual(['inline-comment']);
+
   // Your own, deleted from the text: gone from it.
   await editor.getByTestId('inline-thread').nth(1).getByTestId('inline-comment').hover();
   await editor.getByTestId('inline-thread').nth(1).getByTestId('inline-delete').click();

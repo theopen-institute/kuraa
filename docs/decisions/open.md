@@ -8,18 +8,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-195 not decided and 350 left for later, in 304 records.
+181 not decided and 351 left for later, in 296 records.
 
-- [Writing in the editor](#writing-in-the-editor): 14
-- [Formats and files](#formats-and-files): 22
-- [Reading and research](#reading-and-research): 74
-- [The window](#the-window): 78
+- [Writing in the editor](#writing-in-the-editor): 12
+- [Formats and files](#formats-and-files): 21
+- [Reading and research](#reading-and-research): 71
+- [The window](#the-window): 76
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
 - [Running code](#running-code): 5
-- [Sync, history and backups](#sync-history-and-backups): 96
-- [Identity, keys and permissions](#identity-keys-and-permissions): 95
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 27
-- [Components and the core](#components-and-the-core): 48
+- [Sync, history and backups](#sync-history-and-backups): 95
+- [Identity, keys and permissions](#identity-keys-and-permissions): 94
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 26
+- [Components and the core](#components-and-the-core): 46
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
 - [How Kuraa is made](#how-kuraa-is-made): 32
 
@@ -70,18 +70,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Quarto's prefixes for other kinds (`lst-` listings, `sol-`, `rem-`), and its options (`crossref:` titles, `fig-prefix`).
 
-### [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) A causal diagram drawn as other drawing apps draw
-
-*Not decided* ([Not decided](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md#not-decided)):
-
-- Code and drawing side by side (Both, in the proposal): the block's header switches between them (0475 §3); showing both at once is the core's to do, for every renderer that edits.
-
-### [0791](0791-the-texts-right-click-menu.md) The text's right-click menu, and no bar beside a selection
-
-*Not decided* ([Not decided](0791-the-texts-right-click-menu.md#not-decided)):
-
-- Whether the text's menu should offer formatting (a Format submenu) for whoever hides the formatting bar: the system's pop-up menus have no submenus yet.
-
 ### [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) A picture not here yet, shown on its way
 
 *Later* ([Later](0882-a-picture-not-here-yet-shown-on-its-way.md#later)):
@@ -127,12 +115,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0199-word-comments-imported.md#not-yet)):
 
 - Tracked changes kept as suggestions, rather than accepted: Kuraa has no suggestions yet.
-
-### [0209](0209-images-a-format-shown-as-they-are.md) Images: a format shown as they are, added to a folder, opened from a document
-
-*Not decided* ([Not decided](0209-images-a-format-shown-as-they-are.md#not-decided)):
-
-- Comments on a place in an image: A PDF's passages have them since 0202, through places its view names (`FilePlaces`, `FormatViewContext.offer`).
 
 ### [0213](0213-search-finds-text-in-pdfs.md) Search finds text in PDFs
 
@@ -204,7 +186,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided here](0133-inline-comments.md#not-decided-here)):
 
-- Turning a margin comment into an inline one or back; resolving a thread (done in 1109); an inline comment on the document as a whole.
+- Turning a margin comment into an inline one or back (done in 1152); resolving a thread (done in 1109); an inline comment on the document as a whole.
 
 ### [0177](0177-reference-libraries.md) Reference libraries
 
@@ -267,7 +249,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0251-a-tablets-marks-written-to-zotero.md#not-decided)):
 
 - Zotero to the tablet: Zotero's annotations drawn into the PDF when sent (seen, not erasable there), the PDF replaced in place with them (marks keep their places, as pages do not move; untried), or written into the…
-- Opening the item from a PDF's bar: in the Devices view: it names the item, but the Library's page for it is another feature's (0236's `shownAt` is a linked document's banner's, the core's).
 - Always on: a server: A seat (0170) can hold its person's key and pairing (0206), and is one of their computers; but a seat stops 15 minutes after it was last used, so a server would need a keeper per seat that runs…
 - Text typed on a page: on the tablet: whether it can be read on a PDF, and whether Zotero takes a text annotation from its API.
 - Writing to the owner's library from their tablet, on real papers: theirs to try (step 5).
@@ -340,7 +321,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0600-a-khaani-projects-zotero-group.md#not-decided)):
 
 - Reading responses already linked to items outside the group: are left as they are, and not marked.
-- The `source:` field typed by hand: under a reading response's title is not checked against the group.
 - Several groups for a project (a class's group and a writer's own library): one for now, as asked.
 
 ### [0607](0607-items-and-categories-in-place.md) A shape's items and their categories, managed in place
@@ -401,12 +381,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB, against the 23.5 MB the whole of it adds), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
 - The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.
-
-### [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) A Khaani project's codes arranged safely, a merge asked first and undone
-
-*Not decided* ([Not decided](0843-codes-arranged-safely-merges-asked-and-undone.md#not-decided)):
-
-- Code groups (ATLAS.ti's, MAXQDA's code sets): codes bundled without a hierarchy, one code in several.
 
 ### [0873](0873-a-site-linked-whole.md) A site linked whole: Sites, and Ghost
 
@@ -535,12 +509,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A floating inspector in composition mode.
 
-### [0232](0232-the-views-under-the-files-name.md) The sidebar's views under the files' name
-
-*Not decided* ([What is not decided here](0232-the-views-under-the-files-name.md#what-is-not-decided-here)):
-
-- Whether the menu should show each view's icon and keys.
-
 ### [0343](0343-small-screens-and-touch.md) Small screens and touch: menus, tabs, a page that never scrolls sideways
 
 *Later* ([Not done](0343-small-screens-and-touch.md#not-done)):
@@ -557,7 +525,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided here](0393-move-to-another-workspace.md#not-decided-here)):
 
-- A drag from the file list onto another workspace in the workspace menu; a move between two devices' workspaces.
+- A drag from the file list onto another workspace in the workspace menu (decided against in 1152); a move between two devices' workspaces.
 
 ### [0396](0396-a-formatting-bar-over-the-text.md) A formatting bar over the text
 
@@ -617,8 +585,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0527-open-in-another-app.md#not-decided)):
 
 - The desktop app at a server's workspace: the file is not on this computer.
-- Office documents (0219: a Word file, a spreadsheet, edited by LibreOffice in the host): no button yet.
-- A library item's PDF (shown inside a component): the component could offer it with a service of its own.
 - Tests: the host's (`open-files.test.ts`: the list's shape on whatever computer runs it, an app not listed refused, `tidy`, `gio mime` read, an open text written before another app has it).
 
 ### [0538](0538-search-shows-properties-by-name.md) Search shows a property by its name
@@ -658,12 +624,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0764-a-shown-files-bar-where-the-formatting-bar-is.md#not-decided)):
 
 - Whether a shown file's bar fades while typing in it (an office document), as the formatting bar does where the person keeps it so (0525): that setting is the editor's own, which the shell does not read.
-
-### [0847](0847-a-folder-called-by-its-workspaces-name.md) A folder called by its workspace's name
-
-*Not decided* ([Not decided](0847-a-folder-called-by-its-workspaces-name.md#not-decided)):
-
-- Whether the id a workspace is joined under (`shared-workspace`), which stays on the list and in the page's addresses, should be its name too.
 
 ### [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) The iPhone's keyboard, and its folders as the app starts
 
@@ -784,6 +744,16 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1149-ten-more-open-questions-bibliographies-and-back.md#later)):
 
 - A file linked by someone who has since closed the document is said not to be in the workspace until it comes, as a picture is (0882).
+
+### [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) Twenty more open questions: pictures commented on, and files opened elsewhere
+
+*Not decided* ([Not decided](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md#not-decided)):
+
+- Coding a place in a picture, as comments have: a code's passages are listed by their words, and a place has none.
+
+*Later* ([Later](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md#later)):
+
+- A spot in a picture chosen by the keyboard alone.
 
 ## Rendering, export and publishing
 
@@ -1105,12 +1075,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Folds that did not follow the tester: Folds follow you with your settings (0379), seats included (0384).
 
-### [0927](0927-a-first-copy-shows-how-far-it-has-come.md) A first copy shows how far it has come
-
-*Not decided* ([Not decided](0927-a-first-copy-shows-how-far-it-has-come.md#not-decided)):
-
-- How fast: A rate and the time left could be said from the same count; left out until a copy shows whether the bytes come evenly enough for a time left to be true.
-
 ### [0961](0961-a-copy-that-cannot-fill-says-why.md) A copy that cannot fill says why, and sealed refs wait to be let in
 
 *Not decided* ([Not decided](0961-a-copy-that-cannot-fill-says-why.md#not-decided)):
@@ -1365,10 +1329,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Whether members' devices also wait at the meeting points of the people in their workspaces' (by their backup keys), so that even pulling needs no link: one topic more on each device for each person it works with.
 
 ### [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) An owner who lost everything, and what comes back
-
-*Not decided* ([Not decided](0862-an-owner-who-lost-everything-and-what-comes-back.md#not-decided)):
-
-- Whether a claim handed back should say so to those who stay (the `founded` record still shows it as made in the owner's place, contesting it).
 
 *Later* ([Later](0862-an-owner-who-lost-everything-and-what-comes-back.md#later)):
 
@@ -1736,7 +1696,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Settings beyond components: the theme, the formatting bar, a component's own settings (a spell-check language, a read-aloud voice).
 - Servers paired for them: and a help link in Kuraa: 0697's fourth item.
-- A component a server sets that their Kuraa does not have: said nowhere; it could be offered for them to add.
 - Limits per person, not the same for all; and a limit on what is given (0698), not only what they hand it.
 
 ### [0726](0726-workspaces-opened-in-turn.md) Workspaces opened in turn, the one asked for first
@@ -1803,12 +1762,6 @@ not listed. See the [index](README.md) for the records themselves.
 - A template refreshed for its shape: a template's text brought up to a shape that changed, by the shape's repairs applied there, from the shapes page.
 - A component's shapes offered in New from template…, where a component wants it.
 
-### [0614](0614-components-in-tabs-by-level.md) Settings › Components in tabs by level, each group a card
-
-*Not decided* ([Not decided](0614-components-in-tabs-by-level.md#not-decided)):
-
-- Whether Components from elsewhere belongs under Device or, as an owner's tool, apart from the tabs.
-
 ### [0627](0627-the-session-engine-neutral.md) The session engine-neutral: ProseMirror's binding its own, runs the run broker's words
 
 *Later* ([Not done](0627-the-session-engine-neutral.md#not-done)):
@@ -1820,12 +1773,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0629-the-persons-workspaces-a-service.md#not-decided)):
 
 - Person part or the hub's point: 0628 (notices out of the core, on `main` beside this) moved notices out as a device's feature contributing to a point the hub reads; this moves system search out as a person's part…
-
-### [0669](0669-your-component-settings-set-otherwise.md) A component's settings for you set otherwise in a workspace or on this device
-
-*Not decided* ([Not decided](0669-your-component-settings-set-otherwise.md#not-decided)):
-
-- Settings › You's own settings (your name, email, colour, theme…) set otherwise for a workspace: your email per workspace (one for work, one for yourself) is the case for it; not done here.
 
 ### [0841](0841-kuraas-own-components-made-from-their-manifests.md) Kuraa's own components made from their manifests
 

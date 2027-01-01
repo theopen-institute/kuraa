@@ -213,6 +213,9 @@ before anything else's ([decision 0426](../decisions/0426-every-component-sealed
 
 Any other class it draws is its own, and its `styles` style it. A class added to the list is feature-ui's next minor.
 
+What more there is to say about a heading or a control goes behind a **(?)**, as in the app's own Settings:
+`<HelpTip :text="…" :about="…" />` from `@kuraa-writer/feature-ui/HelpTip.vue` (since 0.8), the page's own.
+
 A box it draws itself by something on screen (a menu at the text, a list that follows typing), fixed on the page, is
 placed by feature-ui's `placeBy(box, at)` (since 0.4): under what it is by, above it where there is no room below,
 kept inside the window and no taller than the room there is, and placed again as that moves, the page scrolls or the

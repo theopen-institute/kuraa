@@ -175,8 +175,9 @@ export const POINTS = Object.freeze({
   // deleted with its backup where asked (`remove(name, { repository: true })`).
   'kuraa.backups': '1.1', // service point
   // The device's notifications to a page part (1113, 1114 §2: `PageNotificationsService`): the list, what its person
-  // makes of each, one opened; for a part that may `notifications.read`.
-  'kuraa.page.notifications': '1.1', // service point
+  // makes of each, one opened; for a part that may `notifications.read`. 1.2: how an event is said together with
+  // others about the same document (`together`, 1157).
+  'kuraa.page.notifications': '1.2', // service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

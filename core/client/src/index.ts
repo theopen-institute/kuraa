@@ -2,7 +2,8 @@
 import { createApp } from 'vue';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import App from './App.vue';
-import { pageQueryClient } from '@kuraa-writer/feature-ui/queries';
+import { drawHelp, pageQueryClient } from '@kuraa-writer/feature-ui/queries';
+import HelpTip from './HelpTip.vue';
 import { longPress } from './longPress.js';
 import { keyboardFit } from './keyboard.js';
 import { putCommonStyles } from './style.js';
@@ -34,6 +35,8 @@ export function mountApp(element: HTMLElement, props: AppProps): () => void {
   const stopLongPress = longPress(element.ownerDocument);
   // The page's common classes (0426 H1), before anything is drawn with them.
   putCommonStyles(element.ownerDocument);
+  // The (?) components show is the page's own (1157).
+  drawHelp(HelpTip);
   // No focus ring on a button after a click, in WebKit as in Chromium (0462).
   const stopLastInput = trackLastInput(element.ownerDocument);
   // Scroll bars that take room drawn thin, and shown only under the pointer.

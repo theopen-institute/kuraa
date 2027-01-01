@@ -30,7 +30,7 @@
       "kuraa.file-marks": "1.0",
       "kuraa.notices": "1.2",
       "kuraa.page.files": "1.0",
-      "kuraa.page.notifications": "1.1",
+      "kuraa.page.notifications": "1.2",
       "platform.notify": "1.5"
     },
     "may": ["notify", "notifications.read"]

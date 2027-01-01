@@ -12,6 +12,8 @@ if [ "$(cat /work/installed 2>/dev/null)" != "$want" ]; then
     tail -20 /out/install.log
     exit 1
   fi
+  # Put in place here: pnpm runs no script of ours where no package has changed.
+  node core/git-native/build/use-pin.mjs
   echo "$want" > /work/installed
 fi
 rm -rf /sim && mkdir -p /sim

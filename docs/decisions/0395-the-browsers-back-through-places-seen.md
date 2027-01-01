@@ -4,6 +4,10 @@ area: interface
 ---
 # 0395 · The browser's Back goes through the places seen
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
+<!-- /made -->
+
 > Adds to [0192](0192-one-page-tabs-and-beside.md) (each tab keeps the way back, by ‹ ›, keys and a mouse's buttons):
 > there, a tab's own Back; here, the browser's, for the window.
 

@@ -1782,6 +1782,7 @@
       "editor.couldNotOpen": "Could not open {name}.",
       "editor.inTheDocument": "In the document",
       "editor.label": "Editor",
+      "editor.onItsWay": "On its way: {name}",
       "editor.opening": "Opening {name}…",
       "editor.typedAsItOpened": "Typed as it opened",
       "editor.typedNotKept": "You can no longer change this document, so what you just typed was not kept.",

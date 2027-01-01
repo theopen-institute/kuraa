@@ -6,7 +6,7 @@ changes: [1007, 0064, 0585, 0662]
 # 1009 · Components' settings by topic, in the Settings sidebar
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1019](1019-documents-open-as-formatted-text-or-source.md), [1027](1027-a-components-settings-on-its-page-too.md), [1086](1086-connections-a-line-each.md), [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) and [1121](1121-nothing-moves-as-it-opens.md).
+> Changed by [1019](1019-documents-open-as-formatted-text-or-source.md), [1027](1027-a-components-settings-on-its-page-too.md), [1086](1086-connections-a-line-each.md), [1113](1113-notifications-kept-by-the-core-said-by-a-component.md), [1121](1121-nothing-moves-as-it-opens.md) and [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
 <!-- /made -->
 
 **Status: built: step 1 (Editor and Notifications) on 2026-12-22, the rest on 2026-12-23, asked for by the owner; Links stays on its page (step 4).** The owner, after [1008](1008-the-main-panels-drawn-by-the-core.md):
@@ -159,7 +159,7 @@ Acknowledgments
 
 - Whether to go on after step 1. *Settled: the owner, 2026-12-23, steps 2 to 4.*
 - Whether *Connections* is the right word: it holds your library's sources, your devices, your sites and your backups,
-  and not the servers a workspace syncs with.
+  and not the servers a workspace syncs with. *Settled by [1149](1149-ten-more-open-questions-bibliographies-and-back.md): it is.*
 - Whether Links' filter should be reached from anywhere but its page. *Settled: the owner, 2026-12-23, no; step 4 is
   closed without it, as the filter is used outside Kuraa.*
 - Whether Read aloud is looked for in Settings enough to be a topic of its own.

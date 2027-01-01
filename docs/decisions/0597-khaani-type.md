@@ -5,6 +5,10 @@ changes: [0570]
 ---
 # 0597 · A document's Khaani kind in `khaani-type:`, so Khaani's fields can be `khaani-…`
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
+<!-- /made -->
+
 Revises the header field of [0570](0570-kuraa-khaani.md) step 1 (`khaani: field-memo`), as the shapes of
 [0586](0586-shapes.md) apply by it and the graph of [0572](0572-the-graph.md) §1b finds by it.
 
@@ -45,5 +49,6 @@ for one field would be read everywhere the field is (the shapes, the graph, a se
 
 - Which of Khaani's other fields take the prefix: `from:`, `argument:`, `source:` and `code:` are bare as 0570 named
   them. The owner's new fields will say; a field any document could have (a status, a date) may well stay bare.
+  *Decided against in [1149](1149-ten-more-open-questions-bibliographies-and-back.md): they keep their names.*
 - When the move step goes: once the owner's workspaces have no `khaani:` left.
   *Done in [0754](0754-transitions-marked-to-go.md): the move step is gone.*

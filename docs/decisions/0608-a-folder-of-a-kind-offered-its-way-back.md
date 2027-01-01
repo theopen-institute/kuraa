@@ -5,6 +5,10 @@ changes: [0571]
 ---
 # 0608 · A folder of a kind is offered only its way back
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
+<!-- /made -->
+
 Narrows [0571](0571-import-adds-any-file-and-create-in-plus.md)'s grouping of components' items in a folder's menu.
 
 **Status: decided; built.**
@@ -35,4 +39,4 @@ rest, as before.
 ## Not decided
 
 - A folder inside a templates folder is a templates folder too (its documents templates): Templates offers it nothing,
-  but Sets and Khaani still offer theirs there.
+  but Sets and Khaani still offer theirs there. *Done in [1149](1149-ten-more-open-questions-bibliographies-and-back.md): none is offered there.*

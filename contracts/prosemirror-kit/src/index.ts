@@ -391,6 +391,13 @@ export interface ProseMirrorRoom {
 }
 
 /**
+ * The presence field by which a page tells the files it put in the document (1149): their paths in the workspace, a
+ * list. The text, and a link to one, reach the others before the file does; told, a link followed says it is on its way.
+ * @since kuraa.prosemirror 1.12
+ */
+export const FILES_TOLD = 'files';
+
+/**
  * The room's presence (y-protocols' awareness, as cursors and typing are told: 0436): ephemeral, each page's word gone
  * with the page. A field's value should be small and plain (JSON).
  * @since kuraa.prosemirror 1.7

@@ -827,6 +827,25 @@ test('a (?) on a phone (1108): a sheet at the window\'s foot, closed by its hand
   await expect(tip).toBeVisible();
 });
 
+test('the browser\'s Back in Settings on a phone (1149): a section back to the list of them, then Settings closed', async ({ page }) => {
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId('sidebar-settings').tap();
+  const list = page.getByTestId('settings-tab-you');
+  await list.tap();
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await page.goBack();
+  await expect(list).toBeVisible();
+  await expect(page.getByTestId('settings-title')).toBeHidden();
+  // In and out again: as many steps back as pages gone into.
+  await list.tap();
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await page.goBack();
+  await expect(list).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+});
+
 test('back in Settings by a swipe (0992): drawn in from the left edge, a section back to the list and a component\'s page back to its section; a short draw or a scroll does nothing, and the drawer behind is left as it was', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
   const drawerOpen = page.locator('.panes.nav-drawer:not(.nav-hidden)');

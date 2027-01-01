@@ -170,7 +170,8 @@ sort them, and `@gls-mean-free-path` refers to one by its words
 Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
-marked. With your Zotero API key added in Settings › Connections, under *Library*, `@`
+marked. Move or rename the document or its bibliography's file, and the header still names it
+([1149](../decisions/1149-ten-more-open-questions-bibliographies-and-back.md)). With your Zotero API key added in Settings › Connections, under *Library*, `@`
 offers your libraries too (*From Zotero*; switch off any you do not cite from on the **Library**'s page, under *Library sources*,
 [decisions 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md) and [0667](../decisions/0667-library-sources-listed-with-the-library.md)): taking an item copies its entry into the
 workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
@@ -241,7 +242,8 @@ how large it is, lets you make it smaller, and says what it removes from the fil
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).
 **Files…**, in the document's ⋯ menu where it keeps any, lists them: open one by its name, or **Remove** it, with **Undo**
 beside ([1109](../decisions/1109-ten-more-open-questions-answered.md)). A file of any other kind (a PDF, a spreadsheet) pasted
-or dropped in the text is kept there too, and linked where you put it ([1111](../decisions/1111-ten-more-open-questions-answered-again.md)).
+or dropped in the text is kept there too, and linked where you put it ([1111](../decisions/1111-ten-more-open-questions-answered-again.md)). Opened from its link on a device
+it has not reached yet, it is said to be on its way.
 A picture added any other way (dropped onto a folder, imported, or in a Notion export, a Scrivener project or a Word
 file) is kept the same way, known by what it is whatever its name: a PNG, JPEG, GIF, WebP or SVG, a phone's HEIC or
 AVIF photo and a TIFF scan, without where it was taken, the camera or when. A camera's raw file, whose details cannot be
@@ -734,7 +736,7 @@ workspace sees the same sections; whether one is folded is yours ([0685](../deci
 ## Document sets
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
-document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). An ordinary folder's menu offers each kind (a document set, a templates folder, a Khaani project, a section) together, after **Delete…**, and a folder that is one already offers only its way back to an ordinary folder ([0608](../decisions/0608-a-folder-of-a-kind-offered-its-way-back.md)). Clicked, it shows as a **List**: a row
+document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). An ordinary folder's menu offers each kind (a document set, a templates folder, a Khaani project, a section) together, after **Delete…**, and a folder that is one already offers only its way back to an ordinary folder ([0608](../decisions/0608-a-folder-of-a-kind-offered-its-way-back.md)); one inside a templates folder offers none. Clicked, it shows as a **List**: a row
 for each of its documents, with its title, its text below (an image by its description, and the images it has said
 first, as *2 images*; a - where there is nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
@@ -813,7 +815,8 @@ whose name beside *New reading response* opens it there: kept in the project's f
 items are then found and linked from that library alone (none, and why, where your key does not reach it or it is
 switched off in Settings › Connections, under *Library*); **Every library of yours** unties it.
 Under them, the project in figures, a word over each number (its words, those written today and this week, days
-written in a row, and with Coding on its codes), then its three lines of work side by side, each its latest few with
+written in a row, and with Coding on its codes; click its words for those written each day,
+[1149](../decisions/1149-ten-more-open-questions-bibliographies-and-back.md)), then its three lines of work side by side, each its latest few with
 what is written from them under each: **Field**, a running list of observations under the days they were observed
 (*Today*, *Yesterday*, *Tuesday*, *Last Friday*, *March 3rd*), each with its field memos; **Reading**, the latest reading
 responses, each with its literature memos; **Concepts**, the latest concept maps, each with its theory memos. Documents
@@ -893,7 +896,8 @@ Khaani keeps each kind in a folder of its own inside the project (*Observations*
 *Literature memos*, *Concept maps*, *Theory memos*): a document given a kind, or another, anywhere else in the project
 moves into its kind's folder a moment later, with its links, its tab and its own files following it, as moving it in the
 file list would; so do those already out of place when a folder is made a project (a Notion import, say). Folders you
-make inside a kind's folder (*Observations/Site A*) are yours and kept. Rename a kind's folder in the file list and
+make inside a kind's folder (*Observations/Site A*) are yours and kept. However many it moves at once, that is one step in
+History ([1149](../decisions/1149-ten-more-open-questions-bibliographies-and-back.md)). Rename a kind's folder in the file list and
 Khaani keeps that kind's documents under the new name. Documents of no kind stay where they are
 ([0599](../decisions/0599-khaani-keeps-each-kind-in-its-folder.md)).
 
@@ -1210,7 +1214,7 @@ file open it at the document, a component's link at its own settings
 ([0483](../decisions/0483-settings-open-at-you.md)). On a phone, the list of sections is a screen of its own, as the
 phone's own settings have it ([0879](../decisions/0879-settings-on-a-phone-a-list-then-a-section.md)): the gear and the
 menu's **Settings…** open it at the list, each section a row with what it is about beneath; a row opens its section,
-whose **‹ Settings**, or a swipe in from the left edge, goes back to the list; what asks for a section opens at that section, the list behind **‹ Settings**. To change several workspaces' settings in turn, open another
+whose **‹ Settings**, a swipe in from the left edge, or your browser's Back goes back to the list (at any width, Back goes out of a page in Settings, then closes it: [1149](../decisions/1149-ten-more-open-questions-bibliographies-and-back.md)); what asks for a section opens at that section, the list behind **‹ Settings**. To change several workspaces' settings in turn, open another
 from Settings: by its key (⌘1, ⌘2…, as in [Workspaces](Workspaces-and-hubs.md)) or **Workspace** at the bottom left of the
 window (on a phone, at the foot of the list of sections); Settings stays open on it, at the section shown ([0552](../decisions/0552-another-workspace-from-settings.md)). In the menu of the workspace's name, ⟳ at the right
 of a workspace's row, where it syncs, syncs it now (with how many saves your backup lacks). A light left of the workspace's name

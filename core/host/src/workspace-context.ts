@@ -265,6 +265,22 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       for (const p of new Set([from, to])) if (!(await port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
       await port.renameFile(from, to, { ...(o?.title !== undefined ? { title: o.title } : {}), ...(o?.message ? { message: o.message } : {}), by: o?.by ?? null });
     },
+    renameAll: async (given, o) => {
+      live();
+      may('workspace.move', `renames ${given.map((m) => m.from).join(', ')}`);
+      const refused: { from: string; why: string }[] = [];
+      const moves: { from: string; to: string }[] = [];
+      for (const m of given) {
+        try {
+          const move = { from: workspaceFile(m.from), to: workspaceFile(m.to) };
+          for (const p of [move.from, move.to]) if (!(await port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
+          moves.push(move);
+        } catch (e) {
+          refused.push({ from: m.from, why: (e as Error).message });
+        }
+      }
+      return [...refused, ...(await port.renameFiles(moves, { ...(o?.message ? { message: o.message } : {}), by: o?.by ?? null }))];
+    },
     remove: async (given, o) => {
       live();
       may('workspace.delete', `deletes ${given}`);

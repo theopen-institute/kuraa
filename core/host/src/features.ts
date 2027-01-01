@@ -135,6 +135,8 @@ export interface FeaturePort {
   setHeader(turn: Turn, path: string, fields: Record<string, unknown>): Promise<boolean>;
   /** A file or folder renamed or moved as the file tree does it (file-moves.ts, 0465): its commit. */
   renameFile(from: string, to: string, o: { title?: string; message?: string; by: Person | null }): Promise<string | null>;
+  /** Several, in one commit (1149): those refused, and why. */
+  renameFiles(moves: readonly { from: string; to: string }[], o: { message?: string; by: Person | null }): Promise<{ from: string; why: string }[]>;
   /** A file or folder deleted as the file tree does it, undoably (file-moves.ts, 0397, 0465): its commit. */
   deleteFile(path: string, o: { message?: string; by: Person | null }): Promise<string | null>;
   /**

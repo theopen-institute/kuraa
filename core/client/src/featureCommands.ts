@@ -216,10 +216,21 @@ export function useFeatureCommands(o: CommandsShell, from: CommandsFrom) {
       }
     });
   }
+  /** Whether a component says a folder is of its kind by the folder it is in (1149: inside a templates folder). */
+  function ofKind(folder: string): boolean {
+    return features.value.some((f) => {
+      try {
+        return ownTo(f, SHELL_MENUS_2).some((m) => m.ofKind?.(folder) ?? false);
+      } catch (e) {
+        console.error(`[kuraa] the feature ${f.feature.id} could not say what kind of folder ${folder} is`, e);
+        return false;
+      }
+    });
+  }
   /** Their lines on the Markdown and shortcuts sheet, as editor modules' are given: their commands' keys, then their own lines. */
   const help = computed(() => Object.fromEntries(features.value.flatMap((f) => {
     const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id), { keyless: true }), ...ownTo(f, SHELL_MENUS_2).flatMap((m) => m.help ?? [])];
     return lines.length ? [[`feature:${f.feature.id}`, { help: lines }]] : [];
   })));
-  return { commands, claimed, shownKeys, editorCommandList, runCommand, commandKey, typedKeys, featureCommandList, menuLines, menuItems, documentMenu, fileMenu, help };
+  return { commands, claimed, shownKeys, editorCommandList, runCommand, commandKey, typedKeys, featureCommandList, menuLines, menuItems, documentMenu, fileMenu, ofKind, help };
 }

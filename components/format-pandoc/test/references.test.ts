@@ -34,6 +34,22 @@ describe('pandoc references', () => {
     ]);
   });
 
+  it('writes the bibliographies of the header again, in the quotes they had (1149)', () => {
+    const moved = movedBy([['refs.bib', 'sources/all refs.bib'], ['ch/a.md', 'ch/deep/a.md']]);
+    const again = (header: string) => {
+      const text = `---\ntitle: A # kept\n${header}\n---\n\nText.\n`;
+      return rewriteReferences(text, pandocReferences(text), 'ch/a.md', 'ch/deep/a.md', moved)?.replace(/^---\ntitle: A # kept\n|\n---\n\nText\.\n$/g, '') ?? null;
+    };
+    expect(again('bibliography: ../refs.bib # ours')).toBe('bibliography: ../../sources/all refs.bib # ours');
+    expect(again('bibliography: "../refs.bib"')).toBe('bibliography: "../../sources/all refs.bib"');
+    expect(again("bibliography: ['../refs.bib', own.bib]")).toBe("bibliography: ['../../sources/all refs.bib', ../own.bib]");
+    expect(again('bibliography:\n  - ../refs.bib\n  - https://example.org/b.bib')).toBe('bibliography:\n  - ../../sources/all refs.bib\n  - https://example.org/b.bib');
+    expect(again('other: ../refs.bib')).toBeNull();
+    // Lines ended as Windows ends them, and a name that needs quotes.
+    const text = '---\r\ntitle: A\r\nbibliography: refs.bib\r\n---\r\n\r\nText.\r\n';
+    expect(rewriteReferences(text, pandocReferences(text), 'a.md', 'a.md', movedBy([['refs.bib', 'a, b: c.bib']]))).toBe(text.replace('refs.bib', '"a, b: c.bib"'));
+  });
+
   it('counts nothing in code', () => {
     expect(targets('```\n![x](a.png)\n```\n\nAnd `[y](b.md)` too.\n')).toEqual([]);
   });

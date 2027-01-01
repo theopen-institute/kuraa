@@ -6,7 +6,7 @@ changes: [0390]
 # 0720 · PDFs and EPUBs dropped on a tablet's folder in the Devices view
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+> Changed by [1106](1106-small-open-items-the-easy-ones.md) and [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).
 <!-- /made -->
 
 > Widens [0390](0390-folders-and-trash-on-a-tablet.md)'s changes to a device's library (folders made, things moved to the
@@ -59,4 +59,4 @@ folder or a ＋ menu item: *"yes, add drop onto a tablet folder"*.
 
 ## Later
 
-- **Larger files**: sent in parts, as Import sends a large file, were 64 MB too little.
+- **Larger files**: sent in parts, as Import sends a large file, were 64 MB too little. *Done in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).*

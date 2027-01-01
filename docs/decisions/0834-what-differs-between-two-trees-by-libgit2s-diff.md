@@ -69,3 +69,4 @@ it. No history Kuraa has made holds one (git never writes one).
 - libgit2's cache of trees (`GIT_OPT_SET_CACHE_OBJECT_LIMIT`, 4 KiB for trees by default) raised, so that a large
   folder is not inflated again at each read: what both ways of reading spent most of their time on. es-git does not
   offer it yet.
+  *Measured in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md): 0.29 s in place of 1.13 for 400 commits of 11,122 files, for about 60 MB. Waits for a build of libgit2.*

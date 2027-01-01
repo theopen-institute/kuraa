@@ -34,4 +34,4 @@ on, a passage stood twice; where it had been deleted, it could come back.
 ## Not decided
 
 - What a page of an earlier version kept is read as it is: a document clicked in then may have others' words carried
-  into it once more, the first time it is opened after the update.
+  into it once more, the first time it is opened after the update. *Known limit.*

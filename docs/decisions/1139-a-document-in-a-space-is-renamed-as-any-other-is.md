@@ -36,4 +36,4 @@ beside one that is, which no one else may. The first half was kept and the secon
 
 ## Not decided
 
-- Comments lost so before this stay in the space's history, and are not put back by themselves.
+- Comments lost so before this stay in the space's history, and are not put back by themselves. *Known limit.*

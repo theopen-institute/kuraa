@@ -112,6 +112,6 @@ window's buttons and to drag it by.
 ## Left for later
 
 - The other things that wait for you, in the sign's place. *Settled by [1113](1113-notifications-kept-by-the-core-said-by-a-component.md): the notifications’ list.*
-- The window's buttons drawn by the page on Windows and Linux, if they are wanted there too.
+- The window's buttons drawn by the page on Windows and Linux, if they are wanted there too. *Decided against in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).*
 - The document's ⋯ menu stays the pane's, at its top right; it could be the row's while there is one pane.
   *Done in [0564](0564-the-row-only-with-tabs.md).*

@@ -5,6 +5,10 @@ changes: [0177]
 ---
 # 0195 · The workspace's own bibliography
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).
+<!-- /made -->
+
 **Status: built.** What is cited from a reference library goes into `.kuraa/references.json`, the
 workspace's own bibliography. Every document reads it, no header names it, and the sidebar does not
 show it. Headers name only the bibliographies people keep themselves, and Kuraa never writes into
@@ -118,6 +122,6 @@ versions: the next release takes a minor version.
 ## Left for later
 
 - Saying in Document settings, for someone who renders by hand, the flag that gives Pandoc the
-  workspace's bibliography, or offering to name it in the header.
+  workspace's bibliography, or offering to name it in the header. *Done in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).*
 - A bibliography of its own for a folder or a book, should one workspace hold several projects that
   must not share keys.

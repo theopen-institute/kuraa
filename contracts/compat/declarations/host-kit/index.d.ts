@@ -600,6 +600,13 @@ interface DocumentHeaderFields {
      * there is no header. Never throws.
      */
     withBody(text: string, body: string): string;
+    /**
+     * What a header was read as before (`read`'s answer for `text`, a header and the blank lines after it), given back as
+     * the host starts, so that `read` and the title answer for that text without reading it again (1157). A format that
+     * reads its headers quickly has none.
+     * @since kuraa.format 4.22
+     */
+    recall?(text: string, fields: Record<string, unknown>): void;
 }
 /**
  * A type's header (0428 §2), the one object every reader of a header uses, whether the file is open or not, in the host
@@ -630,6 +637,14 @@ interface DocumentHeader extends DocumentHeaderFields {
      * @since kuraa.format 4.14
      */
     words?: HeaderWords;
+    /**
+     * What a person who renders the document themselves, outside Kuraa, gives the format's own program for it to read the
+     * workspace's bibliography, which no header names (0195): options in a line, run in the document's folder, from the
+     * header's fields and the bibliography's path from there. Document settings shows it, under `words.byHand`, where the
+     * workspace has one.
+     * @since kuraa.format 4.22
+     */
+    byHand?(fields: Record<string, unknown>, bibliography: string): string;
 }
 /** What Document settings' form says of a format's header (`DocumentHeader.words`), each one left out as for any file's fields. @since kuraa.format 4.14 */
 interface HeaderWords {
@@ -650,6 +665,9 @@ interface HeaderWords {
     changedMeanwhile?: string;
     /** Asked before writing them whole over someone else's change. */
     overwriteAsk?: string;
+    /** Over what `byHand` gives, and behind its (?). @since kuraa.format 4.22 */
+    byHand?: string;
+    byHandAbout?: string;
 }
 /**
  * The block that holds a header in a document (`DocumentHeader.block`): what tells it, and its fields read and written
@@ -3024,7 +3042,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.16";
+    readonly 'kuraa.host': "6.17";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";

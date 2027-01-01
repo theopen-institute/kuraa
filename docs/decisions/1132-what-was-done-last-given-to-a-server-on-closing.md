@@ -34,4 +34,4 @@ written since the last commit.
 ## Not decided
 
 - A computer shut or put to sleep with no word to Kuraa gives nothing: what was not committed yet waits for it. An
-  encrypted workspace could commit sooner while a server is connected and no one else is.
+  encrypted workspace could commit sooner while a server is connected and no one else is. *Known limit.*

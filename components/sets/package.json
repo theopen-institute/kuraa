@@ -16,10 +16,11 @@
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],
     "brings": {
-      "features": ["sets"]
+      "features": ["sets"],
+      "formats": ["document-set"]
     },
     "requires": {
-      "kuraa.host": "6.10",
+      "kuraa.host": "6.12",
       "kuraa.drag": "1.0",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.11",
@@ -67,6 +68,7 @@
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/inspector": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/text-type": "workspace:*",
     "lucide": "^1.87.0",
     "vue": "^3.5.45",
     "yaml": "^2.9.1",

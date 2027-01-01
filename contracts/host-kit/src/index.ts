@@ -12,6 +12,7 @@
 // them all.
 export * from '@kuraa-writer/feature-kit';
 export * from './host.js';
+export { broughtText } from './brought-text.js';
 export * from './person.js';
 export * from './server.js';
 export * from './credentials.js';

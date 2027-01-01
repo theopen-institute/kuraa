@@ -558,8 +558,8 @@ describe('a server in a workspace (0099)', () => {
     const dir = join(tmp('second'), 'notes');
     await joinWorkspace({ dir, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), name: 'srv-2', person: null, signing: second, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, log: (m) => void logged.push(m) });
     expect(logged.filter((m) => /trying another device|no copy of the workspace/.test(m))).toEqual([]);
-    // Not always the last said: let in over TCP first, its join report comes after (0996).
-    expect(logged.find((m) => m.startsWith('joined: '))).toMatch(/let in by .*: its history comes from the workspace's devices or its sealed packs/);
+    // The join's report may be said after it.
+    expect(logged.join('\n')).toMatch(/let in by .*: its history comes from the workspace's devices or its sealed packs/);
     expect(git(dir, 'for-each-ref', '--format=%(refname)', 'refs/heads/', 'refs/remotes/')).toBe('');
     expect(git(dirA, 'log', '--format=%s')).toContain('Initial');
   });

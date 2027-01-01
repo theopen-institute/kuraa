@@ -28,4 +28,8 @@ export const SETTINGS_GROUPS: { id: 'core' | 'components' | 'about'; sections: E
 ];
 
 /** Where in Components to open, of a place: its kind's tab, and the component; or the tab of this device's (`device`). */
-export type ComponentsPlace = Omit<Extract<SettingsPlace, { section: 'components' }>, 'section'> & { tab?: 'device' };
+export type ComponentsPlace = Omit<Extract<SettingsPlace, { section: 'components' }>, 'section'> & {
+  tab?: 'device';
+  /** One of Your components (0925), its row there brought into view (1143). */
+  added?: string;
+};

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SLOW, dirs, inviteFrom, joinWorkspace, pair, personFor, start, testnet, until } from './peers-setup.js';
+import { BO, NOTES, SLOW, connect, dirs, file, insertAt, inviteFrom, joinWorkspace, pair, personFor, start, testnet, until } from './peers-setup.js';
 
 describe('a device that reads itself as out (1039)', () => {
   it('told of its removal by an admin already taken out, comes back in once it hears from the others', async () => {
@@ -41,4 +41,30 @@ describe('a device that reads itself as out (1039)', () => {
     await until(async () => (await a2.host.peers!.status()).devices.some((d) => d.key === cyKey && d.online), 30_000 * SLOW, 'Ada’s device and Cy’s syncing');
     expect((await a2.host.peers!.node.policy()).policy.role(cy)).toBe('member');
   }, 240_000);
+});
+
+describe('someone taken out while their device was off (1145)', () => {
+  it('is told as they open it, though only the device that took them out is there', async () => {
+    const { a, b, dirB } = await pair();
+    const bo = (await personFor(dirB)).id;
+    await until(async () => (await a.host.peers!.node.policy()).policy.role(bo) === 'member', 15_000, 'Bo in, on Ada’s device');
+    await b.close();
+    await a.host.peers!.removePerson(bo);
+    const b2 = await start(dirB);
+    await until(async () => (await b2.host.peers!.status()).removed, 20_000 * SLOW, 'Bo’s device reads itself as out');
+    expect((await b2.host.peers!.node.policy()).policy.role(bo)).toBeNull();
+  }, 90_000);
+});
+
+describe('someone who leaves (1140)', () => {
+  it('leaves what they typed a moment before to the others', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const c = await connect(b, BO);
+    c.write(insertAt(c.read(), 'It rained.', ' And then we left.'));
+    await new Promise((r) => setTimeout(r, 60));
+    expect(file(dirB)).toBe(NOTES);
+    await b.host.peers!.removePerson((await personFor(dirB)).id);
+    await until(() => file(dirA).includes('And then we left.'), 15_000, 'Bo’s last words at Ada’s');
+    expect((await a.host.peers!.node.policy()).policy.role((await personFor(dirB)).id)).toBeNull();
+  }, 60_000);
 });

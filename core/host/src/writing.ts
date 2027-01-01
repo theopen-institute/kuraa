@@ -23,7 +23,7 @@ import { z } from 'zod';
 import { creditFor } from './committer.js';
 import { HttpError } from './base/errors.js';
 import { given, personOf } from './input.js';
-import { absent, MAX_FILE_BYTES, unportablePath, writeAtomic } from './base/files.js';
+import { absent, isThereAsync, MAX_FILE_BYTES, unportablePath, writeAtomic } from './base/files.js';
 import { filesFolderOf, relativeTarget, shownTypeFor } from '@kuraa-writer/kernel';
 import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage as sniff, type ImageDetail } from '@kuraa-writer/kernel/images';
 import { cleanBy, imageKindOf } from './image-check.js';
@@ -470,7 +470,10 @@ const served = servedBy<HostPorts>();
 
 export const writingRoutes: Route[] = [
   served(WRITING.raw, async ({ host, res, q }) => {
-    const { abs, rel } = workspaceFile(host, String(q.get('path') ?? ''));
+    // A picture a draft began with, not copied beside it yet (1143): the one it is to be a copy of.
+    const asked = String(q.get('path') ?? '');
+    const there = await isThereAsync(host.resolvePath(asked));
+    const { abs, rel } = workspaceFile(host, there ? asked : (host.begunFrom(asked) ?? asked));
     const ext = /\.([A-Za-z0-9]+)$/.exec(rel)?.[1]?.toLowerCase() ?? '';
     const type = TYPES[ext];
     // Opened before anything is said (1000 B3): a file that cannot be read (gone since the look, not this user's to read,

@@ -32,7 +32,7 @@ import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedFile, keepTaken, readTaken, signKept, storeAllSince, take, takenFile, takenText, type Judge } from './settingsTaken.js';
 import { signHex, type SigningKey } from './signer.js';
-import { readStatesSaid, saveReadState, type ReadKeys } from './readCarried.js';
+import { clearReadStates, readStatesSaid, saveReadState, type ReadKeys } from './readCarried.js';
 import type { ReadEntries } from './notificationList.js';
 import { carrySettings } from './carries/index.js';
 import type { SettingsStore } from './carries/carry.js';
@@ -913,6 +913,7 @@ export class YouKeeper {
     const s = await this.saying().catch(() => null);
     if (!s) return false;
     await saveReadState(r.host, read, s.signing, Date.now(), keys);
+    await clearReadStates(r.host, s.judge, Date.now());
     return true;
   }
 

@@ -5,6 +5,10 @@ changes: [0066, 0067]
 ---
 # 0069 · Permissions on files and folders, one model for reading and changing
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md).
+<!-- /made -->
+
 *Since [0078](0078-restrictive-wins.md):* no email checks; permissions made at the same time on one path count narrowed (what both name).
 
 > Changes how 0066's write rules and audiences are set and kept ([0066](0066-permissions-without-a-centre.md),

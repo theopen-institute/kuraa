@@ -6,7 +6,7 @@ changes: [0475]
 # 0784 · A causal diagram drawn as other drawing apps draw
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md).
+> Changed by [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) and [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-14); built.** The owner: *"the interface for dagitty isn't very good. Look at
@@ -80,7 +80,9 @@ variable again, so that dagitty.net shows the whole of a model pasted into it.
 ## Later
 
 - An arrow's bend dragged: a bend the text gives (`a -> b [pos="…"]`) is drawn, but cannot yet be changed in the drawing.
+  *Done in [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).*
 - Several variables selected at once (a box dragged round them, Shift-click), to move or mark together.
+  *Done in [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).*
 - The analysis for direct effects and instruments, which DAGitty's library also works out. *Done: once an exposure and an
   outcome are marked, the panel also says what to adjust for to estimate the direct effect (or that it is the total
   effect, where nothing lies between), and, for one exposure and one outcome, the instruments and what each is given

@@ -3,9 +3,12 @@
 // each change here and each change of the store, what is taken from elsewhere not written back as this device's.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { randomBytes } from '../src/base/crypto.js';
 import { NotificationList, type ReadEntries } from '../src/notificationList.js';
-import { ReadCarrier, readCanonical, readFileSaid, readFileText, type ReadStore } from '../src/readCarried.js';
+import { clearReadStates, ReadCarrier, readCanonical, readFileSaid, readFileText, type ReadStore } from '../src/readCarried.js';
 import { signKept } from '../src/settingsTaken.js';
 import type { SigningKey } from '../src/signer.js';
 
@@ -41,6 +44,31 @@ describe('a device’s file of what was read (1113 §3)', () => {
     expect(readFileSaid(JSON.stringify({ ...file, at: 101 }), hex(mine), said, [settingsKey])).toBeNull();
     expect(readFileSaid('{ not json', hex(mine), said, [settingsKey])).toBeNull();
     expect(readFileSaid('null', hex(mine), said, [settingsKey])).toBeNull();
+  });
+
+  it('is taken away by another of your devices once a month old, or once its device is not yours (1143)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-read-'));
+    try {
+      const day = 24 * 3600_000;
+      const now = 100 * day;
+      const [me, idle, recent, cut, forged] = [key(), key(), key(), key(), key()];
+      const put = (k: SigningKey, text: string) => {
+        mkdirSync(join(dir, 'notifications', hex(k)), { recursive: true });
+        writeFileSync(join(dir, 'notifications', hex(k), 'read.json'), text);
+      };
+      const text = (k: SigningKey, at: number) => readFileText({ 'core::update': { seen: at } }, k, at, settingsKey);
+      put(me, text(me, now - 60 * day));
+      put(idle, text(idle, now - 31 * day));
+      put(recent, text(recent, now - 29 * day));
+      put(cut, text(cut, now - day));
+      // Said to be old by who did not sign it: left.
+      put(forged, JSON.stringify({ ...(JSON.parse(text(forged, now)) as object), at: now - 90 * day }));
+      const host = { dir, replaceFolder: async (folder: string) => (rmSync(join(dir, folder), { recursive: true }), { created: [], skipped: [] }) };
+      await clearReadStates(host, { me: hex(me), mine: new Set([hex(idle), hex(recent)]), gone: new Set([hex(cut)]) }, now);
+      expect(readdirSync(join(dir, 'notifications')).sort()).toEqual([hex(me), hex(recent), hex(forged)].sort());
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('is the same however its entries were made, and leaves out what is none', () => {
@@ -79,12 +107,14 @@ function device(files: Map<string, ReadEntries>, name: string, workspaces: Recor
 describe('what was read, carried between a person’s devices (1113 §3)', () => {
   it('dismissed on one device is gone on another, which names the workspace its own way; nothing written back', async () => {
     const files = new Map<string, ReadEntries>();
+    // A comment's time is its own, one on every device: read from the clock on each, a millisecond on, it is a newer one.
+    const at = Date.now();
     // The same workspace (its own id `ab12`), called `notes` on the Mac and `field-notes` on the phone.
     const mac = device(files, 'mac', { ab12: 'notes' });
     const phone = device(files, 'phone', { ab12: 'field-notes' });
-    mac.list.raise('comments', 'notes', { key: 'c1', kind: 'comments', title: 'Ana replied', at: Date.now() });
-    phone.list.raise('comments', 'field-notes', { key: 'c1', kind: 'comments', title: 'Ana replied', at: Date.now() });
-    phone.list.raise('comments', 'field-notes', { key: 'c2', kind: 'comments', title: 'Ben replied', at: Date.now() });
+    mac.list.raise('comments', 'notes', { key: 'c1', kind: 'comments', title: 'Ana replied', at });
+    phone.list.raise('comments', 'field-notes', { key: 'c1', kind: 'comments', title: 'Ana replied', at });
+    phone.list.raise('comments', 'field-notes', { key: 'c2', kind: 'comments', title: 'Ben replied', at });
     mac.carrier.look();
     await mac.carrier.settled();
     expect(files.get('mac')).toEqual({});
@@ -111,7 +141,7 @@ describe('what was read, carried between a person’s devices (1113 §3)', () =>
     mac.carrier.look();
     await mac.carrier.settled();
     expect(mac.saves()).toBe(macSaves);
-    mac.list.raise('comments', 'notes', { key: 'c2', kind: 'comments', title: 'Ben replied', at: Date.now() });
+    mac.list.raise('comments', 'notes', { key: 'c2', kind: 'comments', title: 'Ben replied', at });
     expect(mac.list.listed().find((n) => n.key === 'comments:notes:c2')?.unseen).toBeUndefined();
   });
 

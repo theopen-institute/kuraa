@@ -40,6 +40,7 @@ import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { fedBy } from './feedSays.js';
 import { useNotificationList, useWhileLooking, waitingOf } from './notificationList.js';
+import { useOwnWindows } from './ownWindows.js';
 import { useRenames } from './renames.js';
 import { RecentFiles } from './recentFiles.js';
 import { notYoursOf } from './notYours.js';
@@ -101,7 +102,7 @@ import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, withException, withoutExceptions } from './features.js';
 import { contributedTo, providersFor } from './pointsInUse.js';
-import { CORE_RECOVERY, CORE_SERVER_NEWER, coreOwn, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
+import { CORE_COMPONENT_NEWER, CORE_RECOVERY, CORE_SERVER_NEWER, coreOwn, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
@@ -711,6 +712,7 @@ const fileOps = useFileOps({
   newItems: () => viewItems(),
   orders: () => orders.value,
   folderText: (folder, names) => fh.folderText(folder, names),
+  newExtension: (folder) => fh.newExtension(folder),
   ways: () => waysToOpen(room()),
   reveals: () => !!workspace.value?.opensFiles,
   isWhole: (folder) => fh.fileMarks(`${folder}/`).some((m) => m.whole),
@@ -755,7 +757,7 @@ watch(scope, () => {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, workspaceAdded, newWorkspace, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, workspaceAdded, newWorkspace, openYours, copyYours, copyAsked, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
   hub,
   chosen,
   canAdd,
@@ -775,6 +777,10 @@ const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, w
   claiming,
   historyKey,
 });
+// Yours asked for here before the page was closed, and not here yet (1140): copied now.
+watch(hubKnown, (known) => {
+  if (known && canAdd.value) void copyAsked();
+}, { immediate: true });
 
 // A workspace and a document opened from outside the page (0391: a notification clicked, a link from another app), a
 // file's row dragged out of it (0469), and a link to the open document copied (0502) (externalOpen.ts).
@@ -794,7 +800,7 @@ const { openIn: openInWorkspace, copyLink } = useExternalOpen({
 });
 
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
-const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, openYourServer, hostSettingsSaved } = useSettingsWindow({ docMenu });
+const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, openYourServer, openAddedComponent, hostSettingsSaved } = useSettingsWindow({ docMenu });
 
 
 /**
@@ -1365,6 +1371,17 @@ const { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab,
     if (was instanceof HTMLElement && !pane?.contains(was)) was.blur();
   }),
 });
+// Windows of their own opened again as the desktop app starts (1137, ownWindows.ts).
+useOwnWindows({
+  shell: props.shell,
+  own: ownWindow,
+  workspaces: () => (hubKnown.value ? (hub.value ?? []).map((w) => w.id) : null),
+  shown: () => {
+    const t = ready.value ? tabOf(layout.value.active) : null;
+    if (!t || t.kind === 'making' || (t.kind === 'file' && drafts.value.has(t.path))) return null;
+    return { ...(chosen.value ? { workspace: chosen.value } : {}), shows: L.targetOf(t) as unknown as Json };
+  },
+});
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
 useBrowserTrail({
@@ -1496,6 +1513,8 @@ function windowAnswers(n: NotificationListed | undefined): Record<string, () => 
   if (coreOwn(n, CORE_RECOVERY)) return { save: () => void openSettingsAt({ section: 'you', open: 'save-recovery' }) };
   // A server you run that could be updated (0951): its own view, where Update… is.
   if (coreOwn(n, CORE_SERVER_NEWER)) return { see: () => openYourServer(n.id.slice(CORE_SERVER_NEWER.length)) };
+  // A component you added that could be updated (1143): its row in Settings, where Update is.
+  if (coreOwn(n, CORE_COMPONENT_NEWER)) return { see: () => openAddedComponent(n.id.slice(CORE_COMPONENT_NEWER.length)) };
   // What a workspace's host says of its copies (1074) and of the backup it is still to be given (1077): People, and
   // the address asked for, in that workspace, gone to first where it is another.
   const ws = n.about?.workspace;

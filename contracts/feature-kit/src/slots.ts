@@ -9,7 +9,7 @@
  * A workspace's slots, by name: the page's providers (`citing`, `search`, `openLink` and `folderText`: `shell.citing`,
  * `shell.search`, `shell.open-link`, `shell.folder-text`, 0434 §5) and the host's one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`,
  * `kuraa.render-links`; `folderText` is `kuraa.folder-text` too, one choice for both halves, as one feature says which
- * file is a folder's text on both).
+ * file is a folder's text on both, and `draftText` is `shell.new-document` too, a new document's kind).
  */
 export const WORKSPACE_SLOTS = ['citing', 'search', 'openLink', 'folderText', 'compileFolder', 'sendBack', 'draftText', 'renderLinks'] as const;
 export type WorkspaceSlot = (typeof WORKSPACE_SLOTS)[number];

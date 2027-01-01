@@ -4,6 +4,7 @@
 import { shallowRef, watch, type Ref } from 'vue';
 import type { CopiedFolder, HostApi, HubWorkspace, NotRepository, YourWorkspace } from './api.js';
 import { askChoice, askChoiceChecked, askConfirm, askConfirmChecked, askConfirmOneOf, askTell, askText } from './ask.js';
+import { askCopies, copiesAsked } from './copiesAsked.js';
 import { lackingOf, type PutAway } from './hubApi.js';
 import type { Shell } from './shell.js';
 import { useShellState } from './shellState.js';
@@ -263,10 +264,13 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
    * you in: 0387), each said as it is copied; the first copied opened, where you are still where you were as you asked:
    * not where you went elsewhere meanwhile, nor where another copy asked for alongside (Download on two of them, one
    * after the other) opened its own as it came first. One not copied (none of your computers holding it on) is said,
-   * and the others still copied.
+   * and the others still copied. Kept as asked for until each is here or said not to be (copiesAsked.ts), for the page
+   * closed meanwhile.
    */
   async function copyYours(list: YourWorkspace[]) {
     const from = chosen.value;
+    const hubAsked = hubApi.value;
+    askCopies(hubAsked, list);
     for (const w of list) {
       const source = w.on[0] ?? (w.backups?.[0] ? `your backup at ${w.backups[0]}` : '');
       const backup = w.backups?.[0];
@@ -284,13 +288,24 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       try {
         // Listed (as opening) from as its copy begins, not once it is here: a copy may take minutes.
         const added = await ctx.whileUnderWay(hubApi.value.openYours(w.id)).finally(following);
+        askCopies(hubAsked, [], [w.id]);
         if (chosen.value === from) await choose(added.id);
         else await ctx.loadHub();
         notice.value = { kind: 'info', text: S.workspaceSwitcher.copied(added.name, added.backup, added.waiting) };
       } catch (e) {
+        // Its host gone as it copied (an app closing): still asked for.
+        if ((e as { status?: number }).status) askCopies(hubAsked, [], [w.id]);
         fail(e);
       }
     }
+  }
+
+  /** Those asked for before the page was closed, and not here yet: copied now. One being copied is another window's to say. */
+  async function copyAsked() {
+    const here = new Set((hub.value ?? []).map((w) => w.workspace).filter(Boolean));
+    const left = copiesAsked(hubApi.value).filter((w) => !here.has(w.id));
+    askCopies(hubApi.value, [], [...here].map(String));
+    if (left.length) await copyYours(left);
   }
 
   /**
@@ -450,5 +465,5 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (now && was && now !== was) void ctx.loadHub();
   });
 
-  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, newWorkspace, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace, takeBackWorkspace };
+  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, newWorkspace, openYours, copyYours, copyAsked, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace, takeBackWorkspace };
 }

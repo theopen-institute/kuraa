@@ -1,13 +1,13 @@
 // A shape's items and their categories managed in place (0607): the edits the editor's controls make, over Pandoc's
 // Markdown, in an open document whose guard sees each of them.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Transaction } from 'prosemirror-state';
+import { TextSelection, type Transaction } from 'prosemirror-state';
 import { fakeEditorDocument, fakePageContext } from '@kuraa-writer/component-fakes';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { partTakes, readShape, type Shape } from '@kuraa-writer/shapes/contract';
 import { checkDocument } from '../src/check.js';
 import { shapesEditor } from '../src/editor.js';
-import { addGroup, addItem, deleteGroup, holdersOf, itemUnderHeading, moveGroupBy, moveItem, moveItemBy, ungroup, type Holder } from '../src/lists.js';
+import { addGroup, addItem, deleteGroup, holdersOf, itemUnderHeading, moveGroupBy, moveGroupTo, moveItem, moveItemAtCursor, moveItemBy, ungroup, type Holder } from '../src/lists.js';
 import { forget, known } from '../src/store.js';
 
 const MAP_SHAPE: Shape = readShape({
@@ -132,6 +132,50 @@ describe('items and categories managed in place', () => {
     d.apply(moveItemBy(d.view.state, d.group('At the market').items[1]!, -1));
     expect(d.text()).toContain('- Prices say who belongs\n- Stalls are kept by families');
     expect(moveItemBy(d.view.state, second!, 1)).toBeNull();
+  });
+
+  it('moves the item at the cursor from place to place, through the categories and back, the cursor staying in it', () => {
+    const d = opened(MAP);
+    const holders = () => holdersOf(checkDocument(pandocMarkdown, d.view.state.doc, 'study/map.md').checked, d.view.state.doc, sem);
+    const step = (by: -1 | 1) => d.apply(moveItemAtCursor(d.view.state, sem, holders(), by));
+    const inIt = () => {
+      const { $head } = d.view.state.selection;
+      return [$head.parent.textContent, $head.parentOffset];
+    };
+    const slow = d.section('Arguments').items[0]!;
+    d.view.dispatch(d.view.state.tr.setSelection(TextSelection.create(d.view.state.doc, slow.from + 7)));
+    const at = inIt();
+    expect(at[0]).toBe('Trust is slow');
+    // Into the category after, first in it; through it; into the last, whose end is the end.
+    step(1);
+    expect(d.text()).toContain('## Arguments {#arguments}\n\n### At the market\n\n- Trust is slow\n- Prices say who belongs');
+    step(1);
+    step(1);
+    expect(d.text()).toContain('- Stalls are kept by families\n- Trust is slow\n\n### At home');
+    step(1);
+    step(1);
+    expect(d.text()).toContain('- Credit is given to kin\n- Trust is slow\n\n## Next steps');
+    expect(moveItemAtCursor(d.view.state, sem, holders(), 1)).toBeNull();
+    expect(inIt()).toEqual(at);
+    // And back, to where it began: the section itself, its list begun again.
+    for (let i = 0; i < 5; i++) step(-1);
+    expect(d.text()).toBe(MAP);
+    expect(inIt()).toEqual(at);
+    expect(moveItemAtCursor(d.view.state, sem, holders(), -1)).toBeNull();
+    // In no item: nothing to move.
+    d.view.dispatch(d.view.state.tr.setSelection(TextSelection.create(d.view.state.doc, d.section('Arguments').from + 1)));
+    expect(moveItemAtCursor(d.view.state, sem, holders(), 1)).toBeNull();
+  });
+
+  it('puts a category dragged before another or last, with all it holds, and leaves one dropped where it is', () => {
+    const d = opened(MAP);
+    const args = () => d.section('Arguments');
+    expect(moveGroupTo(d.view.state, args(), d.group('At home'), 1)).toBeNull();
+    expect(moveGroupTo(d.view.state, args(), d.group('At home'), 2)).toBeNull();
+    d.apply(moveGroupTo(d.view.state, args(), d.group('At home'), 0));
+    expect(d.text()).toContain('- Trust is slow\n\n### At home\n\n- Credit is given to kin\n\n### At the market');
+    d.apply(moveGroupTo(d.view.state, args(), d.group('At home'), 2));
+    expect(d.text()).toBe(MAP);
   });
 
   it('moves a category, takes one away keeping what it holds, and deletes one', () => {

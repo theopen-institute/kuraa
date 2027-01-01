@@ -8,18 +8,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-221 not decided and 367 left for later, in 314 records.
+220 not decided and 355 left for later, in 319 records.
 
-- [Writing in the editor](#writing-in-the-editor): 22
+- [Writing in the editor](#writing-in-the-editor): 18
 - [Formats and files](#formats-and-files): 24
-- [Reading and research](#reading-and-research): 86
-- [The window](#the-window): 86
+- [Reading and research](#reading-and-research): 82
+- [The window](#the-window): 83
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
 - [Running code](#running-code): 5
-- [Sync, history and backups](#sync-history-and-backups): 95
-- [Identity, keys and permissions](#identity-keys-and-permissions): 98
+- [Sync, history and backups](#sync-history-and-backups): 99
+- [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
-- [Components and the core](#components-and-the-core): 55
+- [Components and the core](#components-and-the-core): 50
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 33
 
@@ -44,7 +44,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Comments following a split (0146's `subdocuments.split`, its step 3).
 - Merging several chosen documents at once (the tree chooses one at a time), or with a folder after.
-- A Scrivener project's documents with documents in them imported as folders with text (0116 makes their text the folder's first, untitled document).
 - The top level's own text; a document set's (0142) folder text left out of its list.
 
 ### [0439](0439-text-colour-and-alignment-by-named-classes.md) Text colour, background and alignment: named classes on Pandoc's spans and divs
@@ -76,11 +75,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md#not-decided)):
 
 - Code and drawing side by side (Both, in the proposal): the block's header switches between them (0475 §3); showing both at once is the core's to do, for every renderer that edits.
-
-*Later* ([Later](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md#later)):
-
-- An arrow's bend dragged: a bend the text gives (`a -> b [pos="…"]`) is drawn, but cannot yet be changed in the drawing.
-- Several variables selected at once (a box dragged round them, Shift-click), to move or mark together.
 
 ### [0791](0791-the-texts-right-click-menu.md) The text's right-click menu, and no bar beside a selection
 
@@ -116,7 +110,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1016-the-ways-of-opening-one-list.md#later)):
 
 - Tried in the desktop app by hand: two windows writing in one document, ⌘W, signing out with one open.
-- Such windows opened again at the next start.
 
 ## Formats and files
 
@@ -280,7 +273,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0214-reading-pdfs.md#not-decided)):
 
-- Where you were in a PDF on another device: As a document's place, it is kept in this browser only.
 - A PDF's comments in Recent comments' order, and replying from the panel: The panel lists; the thread, opened from it, is where to reply.
 
 ### [0233](0233-the-devices-view-is-for-browsing.md) The Devices view is for browsing; copy or link from there; handwriting where it was written
@@ -389,21 +381,18 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0602-an-observations-date-from-another-field.md#not-decided)):
 
 - Whether the field the date came from should be taken away once copied (it is left; it is the import's).
-- Whether other kinds want a date of their own (a reading response's when read).
 
 ### [0606](0606-khaani-dashboard-pared-back.md) Khaani's dashboard pared back, a page of its own for each line
 
 *Not decided* ([Not decided](0606-khaani-dashboard-pared-back.md#not-decided)):
 
 - Whether Words over time comes back somewhere (a figure that opens it, say).
-- How many of each line the dashboard shows (eight, five, five) and whether a person sets it.
 
 ### [0607](0607-items-and-categories-in-place.md) A shape's items and their categories, managed in place
 
 *Not decided* ([Not decided](0607-items-and-categories-in-place.md#not-decided)):
 
-- Dragging a category (its menu moves it up and down) and an item to another map.
-- Keys: for moving an item between categories (⌥⌘↑/↓ move a block in many editors).
+- Dragging an item: to another map.
 - The Concepts page: could show a map's categories as well as its claims; it shows its claims, as before.
 
 ### [0609](0609-a-khaani-projects-codes-managed.md) A Khaani project's codes managed
@@ -615,7 +604,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not done](0375-a-sets-fields-under-the-title.md#not-done)):
 
-- Other components' fields under the title (details' status and label are the obvious next ones): the place is there for them.
 - Moving between the title and the line with the keyboard: ↓ and Tab from the title go to the text, as before; the line is reached by Tab from the browser's order or by clicking.
 
 ### [0393](0393-move-to-another-workspace.md) Move to another workspace
@@ -635,7 +623,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not done](0413-a-documents-icon.md#not-done)):
 
-- An uploaded picture as an icon (Notion's Custom): asked about and left out for now.
 - Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.
 
 ### [0414](0414-header-art.md) Header art
@@ -818,7 +805,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1036-the-iphones-page-kept-as-its-host-starts-again.md#later)):
 
 - Tried on an iPhone: left and come back to, with a document open and something half typed; and a document made from a set, the keyboard staying up.
-- A set's documents read again only where they changed: the host reads each of them for every answer, one to two seconds for four hundred on a phone, and up to ten as the app starts.
 - A set's last rows kept from one start of the app to the next.
 - What makes typing slow on an older iPhone: its log is needed.
 
@@ -848,7 +834,6 @@ not listed. See the [index](README.md) for the records themselves.
 - A part asking whether its kind is wanted before it works anything out (`ctx.notifications`), when one's work is heavy enough to be worth a point of the kit.
 - Several events about one document said as one line of words (Mateo and Ana commented), the words the raising component's; they are folded under their count meanwhile.
 - A component drawing its own row in the list.
-- Something put off until later (Remind me tomorrow).
 
 ### [1121](1121-nothing-moves-as-it-opens.md) Nothing moves as it opens: the margin's room, Settings, and what the window's buttons cover
 
@@ -860,6 +845,12 @@ not listed. See the [index](README.md) for the records themselves.
 
 - What a component draws in its own card in Settings (a site's links, tablets) says nothing of waiting: it may still grow as it is answered.
 - Edit › Select All chosen from the menu with the mouse, in a title, is still the browser's.
+
+### [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) Ten more open questions: windows opened again, items moved by keys, and Scrivener's folders with text
+
+*Later* ([Later](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md#later)):
+
+- A published link that ends on a date (6).
 
 ## Rendering, export and publishing
 
@@ -889,7 +880,7 @@ not listed. See the [index](README.md) for the records themselves.
 - A setting of the owner's: turning publishing off for the workspace, or keeping it to admins: an operation of its own, under later rules.
 - R Markdown: A server runs no code.
 - Review before a comment is shown (`reviewed`): a member's `moderating` annotation approving it.
-- Search engines, a publication's own address (`/p/my-essay`), a link that ends on a date, a book compiled from a folder (0093) published as one.
+- Search engines, a publication's own address (`/p/my-essay`), a book compiled from a folder (0093) published as one.
 - Copying a visitor's comment into the workspace: for good, as a member's, so it outlives the server.
 
 ### [0471](0471-export-styles.md) Export styles: how a document looks to its readers, in every format
@@ -1311,7 +1302,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1125-what-the-people-sim-found-mended.md#later)):
 
 - A comment saved in the moment before its document's room is replaced, and not yet sent to the host, is not carried into the new one, as unsent words are.
-- Words caught half typed by a commit (counted few for counted fewer) are not known for the same as the whole ones, where two devices apart both commit what one of them typed: a stray half sentence stays beside the whole.
 - A document deleted within a second of the app opening: the notice with Undo went as the workspace's files came, before it could be pressed.
 
 ### [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) A conflict is a set of versions, never one within another
@@ -1325,6 +1315,36 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](1132-what-was-done-last-given-to-a-server-on-closing.md#not-decided)):
 
 - A computer shut or put to sleep with no word to Kuraa gives nothing: what was not committed yet waits for it.
+
+### [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) A device that stops keeps only what was edited on it, and edits kept go with a file renamed
+
+*Not decided* ([Not decided](1136-a-device-that-stops-keeps-only-its-own-edits.md#not-decided)):
+
+- A device cut off without stopping (its power gone, the app killed) while it leads still keeps what others typed since the file was last written, and merges it in as the document is next opened there.
+
+### [1138](1138-what-was-not-sent-is-what-was-typed-here.md) What was not sent is what was typed here, never what others typed
+
+*Not decided* ([Not decided](1138-what-was-not-sent-is-what-was-typed-here.md#not-decided)):
+
+- What a page of an earlier version kept is read as it is: a document clicked in then may have others' words carried into it once more, the first time it is opened after the update.
+
+### [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) A document in a space is renamed as any other is
+
+*Not decided* ([Not decided](1139-a-document-in-a-space-is-renamed-as-any-other-is.md#not-decided)):
+
+- Comments lost so before this stay in the space's history, and are not put back by themselves.
+
+### [1141](1141-a-document-both-renamed-alike-merged-as-one.md) A document both renamed alike is merged as one (merge version 14)
+
+*Not decided* ([Not decided](1141-a-document-both-renamed-alike-merged-as-one.md#not-decided)):
+
+- A document the two sides gave different names is two documents, each with all of it.
+
+### [1142](1142-what-one-side-went-on-with-follows-the-other.md) A comment made as its document is renamed goes with it, and a paragraph typed on in is one
+
+*Not decided* ([Not decided](1142-what-one-side-went-on-with-follows-the-other.md#not-decided)):
+
+- A paragraph both put in, and both typed on in: they begin alike and end differently, and are still kept as two.
 
 ## Identity, keys and permissions
 
@@ -1355,12 +1375,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0686-a-new-identity-takes-a-lost-ones-place.md#not-decided)):
 
 - The mark elsewhere: History, comments and authorship still show the old identity's name alone.
-
-### [0687](0687-new-private-file.md) New private file, and the owner's list by audience
-
-*Not decided* ([Not decided](0687-new-private-file.md#not-decided)):
-
-- Search, links and graph views may still find the owner's not-listed files: only the file list (and what is chosen from it, as quick open) leaves them out.
 
 ### [0689](0689-continuity-carried-further.md) Continuity carried further
 
@@ -1855,8 +1869,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Templates of other kinds of file (a data file, a script): a template is a document with a title.
 - New from template from the document's ⋯ menu or a command with keys (0192: what makes documents is in the tree's menus).
-- A template's companions (comments, its images folder) copied with it.
-- New document making a document of the template's kind (an R Markdown template for an R Markdown document).
 
 ### [0403](0403-one-manifest-versioned-points.md) A component said by its manifest alone; everything it meets a point with a version
 
@@ -1899,7 +1911,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0614-components-in-tabs-by-level.md#not-decided)):
 
-- Whether the tab shown should be remembered between openings of Settings.
 - Whether Components from elsewhere belongs under Device or, as an owner's tool, apart from the tabs.
 
 ### [0627](0627-the-session-engine-neutral.md) The session engine-neutral: ProseMirror's binding its own, runs the run broker's words
@@ -1941,7 +1952,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0925-your-components-from-a-git-repository-or-a-zip.md#later)):
 
 - A tag followed instead of a branch, and a version chosen from the repository's tags.
-- Told without opening Settings: an update offered said where the person will see it, and checked for in the background.
 - The `kuraa` command: adding, checking and updating components, for a server with no page open on it.
 
 ### [0926](0926-the-kits-from-kuraas-source.md) The kits from Kuraa's source, until they are on npm
@@ -2009,7 +2019,6 @@ not listed. See the [index](README.md) for the records themselves.
 - A digest, by mail or otherwise, as another way to tell.
 - A widget reading the shelf's list.
 - From the review of 2026-12-30, left as they are for now: a notification's words are those of the day it was raised (an event kept thirty days stays in the language it was said in); an event stays after its component…
-- The files of devices long gone, in the store's `notifications/`, cleared.
 - What a person saw in a browser on a server carried to their other devices (a server device has no settings key).
 
 ## The desktop and phone apps

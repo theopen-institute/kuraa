@@ -337,9 +337,9 @@ export class Hearing {
     // One that may come back (0433) is heard out: shown to know the secret, its proof may show a new key (shownIn).
     if (this.ctx.isOut(link.key) && !(this.ctx.mayComeBack(link.key) && same)) {
       // Told so, once (1040): its connection shows it holds the key removed, whatever secret it still has; with what
-      // says its key was revoked, where that is why, which it can check for itself.
+      // says why, which it can check for itself: its key revoked, or its person taken out while it was off (1145).
       if (same) {
-        const told = await this.ctx.identity.revocationsOf(link.key);
+        const told = await this.ctx.identity.whyOut(link.key);
         if (told.length) link.send({ type: 'records', records: told });
       }
       // Turned away unheard from now on, whatever workspace its hello named: one that names another is told as much

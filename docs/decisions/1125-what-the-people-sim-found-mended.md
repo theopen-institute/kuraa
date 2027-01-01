@@ -5,6 +5,10 @@ changes: [0077, 1119]
 ---
 # 1125 · What the people sim found, mended: words kept as the leading device goes, and thirteen more
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md), [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) and [1142](1142-what-one-side-went-on-with-follows-the-other.md).
+<!-- /made -->
+
 > After the first night of [1119](1119-people-simulated.md), the owner: *"fix all remaining bugs observed"*.
 
 **Status: asked for by the owner (2026-12-31); built.**
@@ -73,6 +77,6 @@ changes: [0077, 1119]
   the new one, as unsent words are. Read in the code, not seen.
 - Words caught half typed by a commit (*counted few* for *counted fewer*) are not known for the same as the whole ones, where
   two devices apart both commit what one of them typed: a stray half sentence stays beside the whole. It is the merge's to
-  mend, which is every device's alike, so it goes with the next merge version, as 1087's change does.
+  mend, which is every device's alike, so it goes with the next merge version, as 1087's change does. *Done in [1142](1142-what-one-side-went-on-with-follows-the-other.md), where they end so.*
 - A document deleted within a second of the app opening: the notice with Undo went as the workspace's files came, before
   it could be pressed. Seen once in the third run.

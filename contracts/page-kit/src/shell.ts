@@ -748,6 +748,19 @@ export interface FolderTextProvider {
 export const SHELL_FOLDER_TEXT = contributionPoint<FolderTextProvider>('shell.folder-text', 1);
 
 /**
+ * The kind of file New document (＋) makes in a folder ('' the top level), by its extension (`.Rmd`); null: the usual one,
+ * as is one no format here offers. Asked as the document is made, so it answers at once. The same choice as the host's
+ * `kuraa.draft-text`, which begins its text: one slot for both halves.
+ * @since shell.new-document 1.0
+ */
+export interface NewDocumentProvider {
+  extension(folder: string): string | null;
+}
+
+/** `shell.new-document` 1.x, a contribution point: the kind of a folder's new documents (1143; the slot, `draftText`): `contribute(SHELL_NEW_DOCUMENT, { extension })`. @since shell.new-document 1.0 */
+export const SHELL_NEW_DOCUMENT = contributionPoint<NewDocumentProvider>('shell.new-document', 1);
+
+/**
  * `shell.theme-editor` 1.x, a contribution point: a theme made or changed (0212), in a window opened from Settings › You › Theme: not a slot, as a person's, with no workspace open as with
  * one; each in use is offered there, by its name. Version 1: `contribute(SHELL_THEME_EDITOR, { label, mount })`.
  * @since shell.theme-editor 1.0

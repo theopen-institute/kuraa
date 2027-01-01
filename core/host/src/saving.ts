@@ -6,7 +6,7 @@ import { isUtf8 } from 'node:buffer';
 import { lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { type FeatureView, type Relay, type RoomMessage } from '@kuraa-writer/session/server';
-import type { ParsedDocument } from '@kuraa-writer/kernel';
+import { workspacePath, type ParsedDocument } from '@kuraa-writer/kernel';
 import type { Committer } from './committer.js';
 import { withTrailers } from './committer.js';
 import { HttpError } from './base/errors.js';
@@ -51,7 +51,7 @@ export interface SavingPort {
 
 /** Rooms saved. */
 export class Saving {
-  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'readGitState' | 'folder' | 'peers' | 'spaceForNewFile' | 'peerRooms' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit' | 'placeNew'>, private readonly port: SavingPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'readGitState' | 'folder' | 'peers' | 'spaceForNewFile' | 'peerRooms' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit' | 'placeNew' | 'createFiles' | 'readPathBytes'>, private readonly port: SavingPort) {}
 
   /**
    * Serialize the room to its file if the text changed. Only onto the branch the
@@ -122,7 +122,7 @@ export class Saving {
       const making = rec.draft && !(await isThereAsync(abs));
       // Nothing written in it yet (0682): its id (0182) and a title typed and taken away again are not, nor its folder's
       // template untouched; it stays a draft, no file made, until something is.
-      if (making && !notText && nothingWritten(rec.type, text, rec.begun ?? (await this.host.features.draftText(rec.path)) ?? '')) return;
+      if (making && !notText && nothingWritten(rec.type, text, rec.begun ?? (await this.host.features.draftText(rec.path))?.text ?? '')) return;
       if (making) rec.madeIn(this.host.peers ? await this.host.peers.spaceForNew(rec.path) : null);
       try {
         if (making) await mkdir(dirname(abs), { recursive: true });
@@ -138,6 +138,8 @@ export class Saving {
           // Named at the top of an arranged folder (0306), so it stays there when it is given a title. Not waited for:
           // this runs in the workspace's turn, where the order's commit takes its turn after.
           void this.host.placeNew([rec.path]);
+          // So are the files its text began with, copied (1143): shown as those they are copies of until then.
+          void this.copyBegun(rec, text).catch((e: unknown) => this.host.log(`could not copy the files ${rec.path} began with: ${(e as Error).message}`));
         }
       } catch (e) {
         // Not written (on Windows another program may hold the file): the edits wait, and it is tried again.
@@ -196,6 +198,14 @@ export class Saving {
       state: () => this.port.relay().diff(rec.room, new Uint8Array()),
     } : undefined;
     await this.port.roomCache().removeUnsaved(rec.key, again);
+  }
+
+  /** The files a draft began with (1143: its folder's template's pictures) made its own, now it has a file: those its text still names. */
+  private async copyBegun(rec: RoomRecord, text: string): Promise<void> {
+    const named = new Set((rec.type.references?.(text) ?? []).map((r) => workspacePath(rec.path, r.target)));
+    const copies: { path: string; bytes: Uint8Array }[] = [];
+    for (const f of rec.begunFiles) if (named.has(f.path) && !(await isThereAsync(this.host.resolvePath(f.path)))) copies.push({ path: f.path, bytes: await this.host.readPathBytes(f.from) });
+    if (copies.length) await this.host.createFiles(copies, { message: `Copy the files ${rec.path} began with` });
   }
 
   /** A room's file written in a moment, git writing the folder now. */
@@ -449,7 +459,7 @@ export class Saving {
 
   /** Keep a room's edits not yet written, for the next time the host starts (only while they cannot be written). */
   async saveUnsaved(rec: RoomRecord): Promise<void> {
-    if (!rec.dirty) return;
+    if (!rec.dirty || rec.othersToWrite) return;
     const held = await this.unwritten(rec);
     if (!held) return;
     const { pending, companions } = held;

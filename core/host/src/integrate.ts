@@ -47,7 +47,7 @@ export interface IntegratorPort {
 
 /** Work brought in, and merges made. */
 export class Integrator {
-  constructor(private readonly host: Pick<HostPorts, 'merge' | 'integrate' | 'bringBranch' | 'bringSpace' | 'git' | 'readGitState' | 'gate' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'merge' | 'integrate' | 'bringBranch' | 'bringSpace' | 'git' | 'readGitState' | 'gate' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences' | 'spaces'>, private readonly port: IntegratorPort) {}
 
   /** How this host merges as every device does (merging.ts: mergeJudged), reading files with its document types. */
   private judged(): JudgedMerge {
@@ -107,18 +107,20 @@ export class Integrator {
   /**
    * Where a commit took a room's file, if one did (it is in no file now, and the
    * commit that took it away is in the history): its new path if renamed (and where later ones took it from there), else null.
-   * Undefined if no commit did (deleted outside git, say).
+   * Undefined if no commit did (deleted outside git, say). Looked for in the history the room's file was in: the
+   * space's it was opened for (1139), or the workspace's own.
    */
-  async takenByCommit(path: string, times = 0): Promise<string | null | undefined> {
-    if (await this.host.git.has(`HEAD:${path}`)) return undefined;
-    const [deleted] = await this.host.git.log({ from: ['HEAD'], paths: [path], max: 1, deleted: true });
+  async takenByCommit(path: string, space: string | null = null, times = 0): Promise<string | null | undefined> {
+    const ref = space ? this.host.spaces?.refOf(space) : 'HEAD';
+    if (!ref || (await this.host.git.has(`${ref}:${path}`))) return undefined;
+    const [deleted] = await this.host.git.log({ from: [ref], paths: [path], max: 1, deleted: true });
     if (!deleted) return undefined;
     const parent = deleted.parents[0];
     if (!parent) return null;
     const changed = await this.host.git.changes(parent, deleted.oid, { renames: true }).catch(() => []);
     const next = changed.find((c) => c.from === path)?.path ?? null;
     if (next === null || times >= RENAMES_MOST) return next;
-    const further = await this.takenByCommit(next, times + 1);
+    const further = await this.takenByCommit(next, space, times + 1);
     return further === undefined ? next : further;
   }
 
@@ -394,14 +396,14 @@ export class Integrator {
   /**
    * Companions whose documents a merge renamed (0082), made where the feature
    * was not there to move them (another app, an older host): moved to their
-   * documents' new names, as a commit of this device's. A companion whose
+   * documents' new names, as a commit of this device's: those this person may
+   * move, others' own files being theirs to (1139), whose devices do. A companion whose
    * document was deleted is left, and shows in the file list on its own.
    */
   private async followRenamedDocuments(turn: Turn, changed: string[]): Promise<void> {
     const moves: [string, string][] = [];
     for (const p of changed) {
       if (this.host.features.documentOf(p) || (await exists(this.host.resolvePath(p, { link: 'self' })))) continue;
-      // Everyone's files go: moved, unchanged, which anyone may (the gate takes a move of someone's own file).
       // And the document's own files (0109) added meanwhile at its old name, which its references then follow.
       const left = [...(await this.host.features.filesOf(p)), ...(await this.host.filesOfDocument(p))];
       if (!left.length) continue;
@@ -409,15 +411,18 @@ export class Integrator {
       if (!to) continue;
       for (const c of left) {
         const next = `${to}${c.slice(p.length)}`;
-        if (!(await exists(this.host.resolvePath(next)))) moves.push([c, next]);
+        if (await exists(this.host.resolvePath(next))) continue;
+        // Its document moved in a commit of its own, so not a move with it (gate.ts, ownMoves): judged as put there by this person.
+        if (this.host.peers && !(await this.host.peers.mayChangeHere(next))) continue;
+        moves.push([c, next]);
       }
     }
     if (!moves.length) return;
     for (const [from, to] of moves) {
       await mkdir(dirname(this.host.resolvePath(to)), { recursive: true });
       await renameOver(this.host.resolvePath(from), this.host.resolvePath(to));
-      await this.host.carrySpaces(turn, from, to, false);
     }
+    await this.host.carrySpaces(turn, moves);
     // The folders they left, where now empty (git keeps no folders: nothing to commit).
     for (const dir of new Set(moves.map(([from]) => dirname(this.host.resolvePath(from))))) await rmdir(dir).catch(() => undefined);
     const { changed: rewritten } = await this.host.rewriteReferences(turn, moves);

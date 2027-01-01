@@ -36,7 +36,7 @@ export const S = {
   // Items and their categories, in place (0607).
   add: (name: string) => `＋ ${name}`,
   itemHandle: 'Drag to move, or click for more',
-  groupHandle: 'Move or remove',
+  groupHandle: 'Drag to move, or click for more',
   unnamed: (name: string) => `${name} name`,
   moveTo: (name: string) => `Move to ${name}`,
   quoted: (words: string) => `“${words}”`,
@@ -44,6 +44,12 @@ export const S = {
   moveOutOf: (name: string) => `Move out of ${name}`,
   moveUp: 'Move up',
   moveDown: 'Move down',
+  // The same by keys (1137), past a category's end into the next.
+  helpGroup: 'Items and categories',
+  itemUp: 'Move item up',
+  itemDown: 'Move item down',
+  itemUpHelp: 'Move the item up, or into the category before',
+  itemDownHelp: 'Move the item down, or into the category after',
   deleteItem: (name: string) => `Delete ${lower(name)}`,
   ungroup: (name: string) => `Remove ${lower(name)}, keep what it holds`,
   deleteGroup: (name: string) => `Delete ${lower(name)} and all it holds`,

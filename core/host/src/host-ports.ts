@@ -258,7 +258,7 @@ export interface HostGit {
   integrate(turn: Turn, ref: string): Promise<MergeOutcome>;
   bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome>;
   bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome>;
-  carrySpaces(turn: Turn, from: string, to: string, isFolder: boolean): Promise<void>;
+  carrySpaces(turn: Turn, moves: readonly (readonly [string, string])[]): Promise<void>;
   refreshName(): Promise<string | null>;
 }
 
@@ -284,6 +284,7 @@ export interface HostRooms {
   dropRoomsUnder(turn: Turn, folder: string, to?: string | null): Promise<void>;
   liveTextOf(path: string): Promise<string | undefined>;
   writeOpen(path: string): Promise<void>;
+  begunFrom(path: string): string | undefined;
 }
 
 /** The workspace's files listed, made, changed and moved. */

@@ -50,8 +50,10 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 //    changed, and blocks both sides put in at one place both kept, beside each other.
 // 13: an item there more than once, which the base matched with each side apart takes as a different one on each, no
 //    anchor: a change both made alike taken once, not twice (0894).
-// Decided, to go with the next: a set's file merged by its settings, the later choice kept (1087).
-export const MERGE_VERSION = 13;
+// 14: a file both sides moved to the same new name is merged from what it was at the old one (1141); a type may be told
+//    when each side last changed the file (mergeByTime: a set's file merged by its settings, the later choice kept, 1087);
+//    a file one side added in a folder the other moved goes where the folder went (1142).
+export const MERGE_VERSION = 14;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,
@@ -285,7 +287,7 @@ function followRenames(s: Map<string, Change>, o: Map<string, Change>, renames: 
  * `a` moved it (followRenames, when nothing is kept): old path → the new
  * paths, by the same rule as merging's (the same content under a new name, or
  * a move the host recorded), of files `b` changed and did nothing at the new
- * name of. For peers/gate.ts (0066): a change it refuses is refused where the
+ * name of; and of files `b` added in a folder `a` moved (addedInMoved). For peers/gate.ts (0066): a change it refuses is refused where the
  * file went too, else a merge made without keeping it out there (by another
  * version of merging, or another program) would bring it in unseen. Where the
  * two have several merge bases (merged with each other first, when merging),
@@ -306,8 +308,87 @@ export async function renamesFollowed(git: Repository, a: string, b: string): Pr
       const had = out.get(from) ?? [];
       if (!had.includes(to)) out.set(from, [...had, to].sort(byCodeUnit));
     }
+    for (const [from, to] of await addedInMoved(git, da, db, a, bases)) if (!out.get(from)?.includes(to)) out.set(from, [...(out.get(from) ?? []), to].sort(byCodeUnit));
   }
   return out;
+}
+
+/**
+ * Files both sides moved to the same new name (1141: a document named by its title on two devices apart), each with what
+ * it was at the old one as what both started from there: else each is new on both sides, and two versions of one text
+ * are merged as two texts, all they share kept twice. A move as either side's rename is known (renamesOf).
+ */
+async function movedAlike(git: Repository, d1: Map<string, Change>, d2: Map<string, Change>, ctx: MergeContext): Promise<[from: string, to: string][]> {
+  const differ = [...d1].some(([p, c]) => !c.old && c.new && d2.get(p)?.new && !d2.get(p)!.old && !sameEntry(c.new, d2.get(p)!.new));
+  const gone = differ ? [...d1].filter(([p, c]) => c.old && !c.new && d2.get(p)?.old && !d2.get(p)!.new).map(([p]) => p) : [];
+  if (!gone.length) return [];
+  const movesOf = async (d: Map<string, Change>, side: string | undefined) => {
+    const same = renamesIn(d);
+    const said = side && ctx.bases ? await recordedMoves(git, side, ctx.bases) : [];
+    return (p: string) => same.get(p) ?? followMoves(p, said);
+  };
+  const [m1, m2] = [await movesOf(d1, ctx.commits?.[0]), await movesOf(d2, ctx.commits?.[1])];
+  const from = new Map<string, string[]>();
+  for (const p of gone) {
+    const to = m1(p);
+    if (to && to === m2(p)) from.set(to, [...(from.get(to) ?? []), p]);
+  }
+  const out: [string, string][] = [];
+  for (const [to, [p, ...more]] of from) {
+    const [x, y] = [d1.get(to), d2.get(to)];
+    if (more.length || !x?.new || x.old || !y?.new || y.old) continue;
+    const { old } = d1.get(p!)!;
+    d1.set(to, { old, new: x.new });
+    d2.set(to, { old, new: y.new });
+    out.push([p!, to]);
+  }
+  return out;
+}
+
+/**
+ * The two sides, each with when it last changed a file since what both started from (1087): its commits', merges left
+ * out, not its newest commit's, which may have changed something else. Not said in a merge of merge bases.
+ */
+async function changedAt(git: Repository, paths: string[], ctx: MergeContext): Promise<[MergeSide, MergeSide]> {
+  const { commits, bases } = ctx;
+  if (!commits || !bases) return ctx.sides;
+  const at = async (i: 0 | 1): Promise<MergeSide> => {
+    const times = (await git.log({ from: [commits[i]], not: bases, paths, merges: 'none' })).map((c) => c.committer.time);
+    return times.length ? { ...ctx.sides[i], changed: Math.max(...times) } : ctx.sides[i];
+  };
+  return [await at(0), await at(1)];
+}
+
+/**
+ * Files one side (`o`) added in a folder the other (`s`) moved, by the moves its commits say, each with where the folder
+ * went (1142): a reply made as its document is renamed, whose comments' folder went with it. The folder one of the
+ * base's, or beside a file of it (its comments', none there before), gone from where it was; and nothing at the new name.
+ */
+async function addedInMoved(git: Repository, s: Map<string, Change>, o: Map<string, Change>, side: string | undefined, bases: string[] | undefined): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const gone = [...s].filter(([, c]) => c.old && !c.new).map(([p]) => p);
+  const added = [...o].filter(([p, c]) => !c.old && c.new && !s.has(p)).map(([p]) => p);
+  if (!side || !bases || !gone.length || !added.length) return out;
+  const moves = (await recordedMoves(git, side, bases)).filter(([f]) => gone.some((p) => p.startsWith(`${f}/`) || f.startsWith(`${p}.`)));
+  const there = async (path: string) => (await git.list(side, { paths: [path], mayFail: true })).length > 0;
+  for (const p of added) {
+    const folders = moves.filter(([f]) => p.startsWith(`${f}/`));
+    const to = folders.length ? followMoves(p, moves) : null;
+    if (!to || o.has(to) || (await Promise.all(folders.map(([f]) => there(f)))).some(Boolean)) continue;
+    // Both have one of that name there: merged as two made apart are. One there from before stays, and this where it is.
+    if (s.get(to)?.old || (!s.has(to) && (await there(to)))) continue;
+    out.set(p, to);
+  }
+  return out;
+}
+/** Those files put where their folder went; not one kept out (0066), which comes in nowhere. */
+function followFolders(o: Map<string, Change>, moved: Map<string, string>, keeps: Map<string, string | null>): void {
+  for (const [from, to] of moved) {
+    if (keeps.has(from) || keeps.has(to)) continue;
+    const added = o.get(from)!.new;
+    o.set(from, { old: null, new: null });
+    o.set(to, { old: null, new: added });
+  }
 }
 
 interface MergeContext {
@@ -333,12 +414,12 @@ interface TreeMerge {
 }
 
 /** How a text both sides changed is merged: the core's own files as what they are, a document by its type, else by lines. */
-function mergeText(path: string, base: string, a: string, b: string, ctx: MergeContext): MergeResult {
+function mergeText(path: string, base: string, a: string, b: string, ctx: MergeContext, sides = ctx.sides): MergeResult {
   const type = ctx.typeFor(path, a.slice(0, 256));
   // The core's files about features, and what a Kuraa must know (0208), as JSON, which a line's conflict would leave not JSON at all.
   return mergeFeatureFile(path, base, a, b)
     ?? (path === FORMAT_FILE ? mergeFormatFile(base, a, b) : null)
-    ?? (type?.merge ? type.merge(base, a, b, ctx.sides) : mergeLines(base, a, b, ctx.sides));
+    ?? (type?.merge ? type.merge(base, a, b, sides) : mergeLines(base, a, b, sides));
 }
 
 /**
@@ -366,6 +447,12 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
   const keptMoved = new Map<string, string>();
   followRenames(d1, d2, r1, ctx.keeps, keptMoved);
   followRenames(d2, d1, r2, ctx.keeps, keptMoved);
+  const alike = await movedAlike(git, d1, d2, ctx);
+  const [f1, f2] = [await addedInMoved(git, d1, d2, ctx.commits?.[0], ctx.bases), await addedInMoved(git, d2, d1, ctx.commits?.[1], ctx.bases)];
+  followFolders(d2, f1, ctx.keeps);
+  followFolders(d1, f2, ctx.keeps);
+  // What each file was called before a side moved it.
+  const before = new Map([...r1, ...r2, ...alike].map(([from, to]) => [to, from]));
 
   const result = new Map<string, Entry | null>();
   const toMerge: { path: string; old: Entry | null; a: Entry; b: Entry; mode: string }[] = [];
@@ -419,7 +506,9 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
       }
       continue;
     }
-    const merged = mergeText(m.path, b0?.toString('utf8') ?? '', b1.toString('utf8'), b2.toString('utf8'), ctx);
+    const [was, one, two] = [b0?.toString('utf8') ?? '', b1.toString('utf8'), b2.toString('utf8')];
+    const timed = ctx.typeFor(m.path, one.slice(0, 256))?.mergeByTime ? await changedAt(git, [m.path, ...(before.has(m.path) ? [before.get(m.path)!] : [])], ctx) : undefined;
+    const merged = mergeText(m.path, was, one, two, ctx, timed);
     if (merged.conflicts > 0) conflicts.push({ path: m.path, count: merged.conflicts });
     texts.push({ path: m.path, mode: m.mode, text: merged.text });
   }

@@ -90,6 +90,9 @@ the browser then keeps the access code, so a bookmark works after a restart too)
 (`Kuraa --background`). On Linux it needs libayatana-appindicator (the `.deb` and `.rpm` recommend it);
 where the desktop shows no tray, opening Kuraa again shows its window.
 
+**A document in a window of its own** (**Open in a new window**) is opened again, where it was, as Kuraa next starts,
+unless you closed it ([1137](../decisions/1137-ten-more-open-questions-windows-items-and-scrivener-folders.md)).
+
 **Several people signed in at once** on one computer, each in a window of their own
 ([0479](../decisions/0479-several-people-signed-in-at-once.md)): the **Accounts** menu's **New Window As** signs in someone kept on this computer, or someone new, whose
 window then asks who they are, beside whoever is signed in; nobody is signed out. Each person's workspaces sync
@@ -227,7 +230,7 @@ Each look asks GitHub, which sees the computer's address. **Look for updates aut
 computer, turns looking off ([0964](../decisions/0964-looking-for-updates-turned-off-and-the-source-linked.md)): the
 app then looks only from **Check for Updates…**, which also has Kuraa's catalogue of components read, or when it
 cannot start. The same switch stops the daily read of the catalogue, and the look at a component's repository as
-Settings › Components opens (its **Check for updates** still asks). Where several people are signed in, the app looks
+the app starts and as Settings › Components opens (its **Check for updates** still asks). Where several people are signed in, the app looks
 only if none of them turned it off.
 
 Where it looks is set when it is built, with `KURAA_UPDATES`: `github:<owner>/<repo>` for GitHub

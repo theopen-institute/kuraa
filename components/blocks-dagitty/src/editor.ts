@@ -8,10 +8,10 @@
 import type { BlockEditing, BlockEditOptions } from '@kuraa-writer/format-kit';
 import {
   analyse, freeName, keepBounds, kindOf, link, linkKey, nameProblem, relink, roleOf, ROLES, setRole,
-  type Analysis, type DagittyLibrary, type Edge, type Graph, type LinkKind, type Role,
+  type Analysis, type DagittyLibrary, type Edge, type Graph, type LinkKind, type Role, type Vertex,
 } from './model.js';
 import {
-  bendOf, crowdedLinks, drawLink, drawNode, fit, FONT_PX, linkColour, NODE_H, nodeShapes, nodeSize, palette,
+  bendOf, bendThrough, crowdedLinks, drawLink, drawNode, fit, FONT_PX, linkColour, linkShape, NODE_H, nodeShapes, nodeSize, palette,
   ROLE_FILL, svgEl, toModel, toScreen, type Measure, type NodeShape, type Palette, type View,
 } from './scene.js';
 import { W } from './words.js';
@@ -26,7 +26,15 @@ export interface EditorModel {
   measure(font: string): Measure;
 }
 
-type Selection = { kind: 'node'; id: string } | { kind: 'link'; key: string } | null;
+type Selection =
+  | { kind: 'node'; id: string }
+  /** Several variables, two at least (1137): moved, marked and deleted together. */
+  | { kind: 'nodes'; ids: string[] }
+  | { kind: 'link'; key: string }
+  | null;
+
+/** These variables selected: none, one, or several. */
+const selecting = (ids: string[]): Selection => (ids.length > 1 ? { kind: 'nodes', ids } : ids.length ? { kind: 'node', id: ids[0]! } : null);
 
 /** A name being typed: a new variable's (at a place, perhaps joined to another), or one being renamed. */
 type Naming =
@@ -34,7 +42,12 @@ type Naming =
   | { kind: 'rename'; id: string; then?: string };
 
 type Gesture =
-  | { kind: 'move'; id: string; dx: number; dy: number; x0: number; y0: number; moved: boolean }
+  /** The variables selected moved, `placed` where each was, and each bend of a link between two of them; `id` is the one pressed, null with Shift. */
+  | { kind: 'move'; id: string | null; placed: { of: Vertex | Edge; x: number; y: number }[]; x0: number; y0: number; moved: boolean }
+  /** A box drawn with Shift: the variables in it selected, beside those that were (`had`). */
+  | { kind: 'box'; had: string[]; x: number; y: number; x0: number; y0: number }
+  /** A link bent by the dot at its middle (1143), `dx`, `dy` from where it was pressed to the middle itself. */
+  | { kind: 'bend'; key: string; dx: number; dy: number; x0: number; y0: number; moved: boolean }
   | { kind: 'join'; from: string; x: number; y: number; x0: number; y0: number; over: string | null }
   | { kind: 'pan'; x0: number; y0: number; ox: number; oy: number; moved: boolean };
 
@@ -131,6 +144,7 @@ class DiagramEditor implements BlockEditing {
       `${e} .kd-svg [data-node] { cursor: grab; }`,
       `${e} .kd-svg [data-handle] { cursor: crosshair; }`,
       `${e} .kd-svg [data-link] { cursor: pointer; }`,
+      `${e} .kd-svg [data-bend] { cursor: move; }`,
       `${e} .kd-toolbar { position: absolute; display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; background: var(--kd-surface); border: 1px solid var(--kd-border); border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.16); max-width: calc(100% - 8px); box-sizing: border-box; }`,
       `${e} .kd-toolbar button { border-color: transparent; padding: 0 7px; gap: 5px; font-size: 12.5px; }`,
       `${e} .kd-toolbar button[aria-pressed="true"] { border-color: var(--kd-accent); }`,
@@ -294,7 +308,7 @@ class DiagramEditor implements BlockEditing {
     }
     this.g = g;
     this.analysis = analyse(this.m.lib, g);
-    if (this.sel?.kind === 'node' && !g.getVertex(this.sel.id)) this.sel = null;
+    if (this.sel?.kind !== 'link') this.sel = selecting(this.chosen().filter((id) => g.getVertex(id)));
     if (this.sel?.kind === 'link' && !this.edge(this.sel.key)) this.sel = null;
     if (first) this.fitView(false);
     this.renderPanel();
@@ -313,6 +327,42 @@ class DiagramEditor implements BlockEditing {
     if (t === this.last) return;
     this.last = t;
     this.o.change(t);
+  }
+
+  /** The variables selected. */
+  private chosen(): string[] {
+    const sel = this.sel;
+    return sel?.kind === 'node' ? [sel.id] : sel?.kind === 'nodes' ? sel.ids : [];
+  }
+
+  /** These variables, and the bends of the links between them, each with where it is: what moves as they are moved. */
+  private placed(ids: string[]): { of: Vertex | Edge; x: number; y: number }[] {
+    const g = this.g;
+    if (!g) return [];
+    const bent = g.getEdges().filter((e) => e.layout_pos_x !== undefined && ids.includes(e.v1.id) && ids.includes(e.v2.id));
+    const moving = [...ids.flatMap((id) => g.getVertex(id) ?? []), ...bent];
+    return moving.map((of) => ({ of, x: of.layout_pos_x ?? 0, y: of.layout_pos_y ?? 0 }));
+  }
+
+  /** Where a link's middle is drawn. */
+  private middle(e: Edge, a: NodeShape, b: NodeShape): { x: number; y: number } {
+    return linkShape(a, b, bendOf(this.view, e, a, b, !!this.g && crowdedLinks(this.g).has(e)), false, false).mid;
+  }
+
+  /** A link bent so that its middle is at `at`; all but straight, as it is drawn with no bend of its own. */
+  private bend(key: string, at: { x: number; y: number }): void {
+    const e = this.edge(key);
+    const a = e && this.shapes.get(e.v1.id);
+    const b = e && this.shapes.get(e.v2.id);
+    if (!e || !a || !b) return;
+    const to = bendThrough(a, b, at);
+    if (to) {
+      const m = toModel(this.view, to.x, to.y);
+      Object.assign(e, { layout_pos_x: m.x, layout_pos_y: m.y });
+    } else {
+      delete e.layout_pos_x;
+      delete e.layout_pos_y;
+    }
   }
 
   private edge(key: string): Edge | undefined {
@@ -381,6 +431,7 @@ class DiagramEditor implements BlockEditing {
     const over = svgEl('g', {});
     this.shapes = g ? nodeShapes(g, this.view, this.measure) : new Map();
     const p = this.pal;
+    const selected = new Set(this.chosen());
     if (g) {
       const crowded = crowdedLinks(g);
       for (const e of g.getEdges()) {
@@ -393,6 +444,11 @@ class DiagramEditor implements BlockEditing {
         const { el, shape } = drawLink(e, a, b, bend, chosen ? p.accent : linkColour(e, this.analysis, p), chosen ? 2.5 : 1.5);
         const hit = svgEl('path', { d: shape.d, fill: 'none', stroke: 'transparent', 'stroke-width': 14, 'data-link': key, 'pointer-events': 'stroke' });
         links.append(el, hit);
+        // The dot it is bent by, on the one selected.
+        if (chosen && !this.naming) {
+          over.append(svgEl('circle', { cx: shape.mid.x, cy: shape.mid.y, r: 13, fill: 'transparent', 'data-bend': key }));
+          over.append(svgEl('circle', { cx: shape.mid.x, cy: shape.mid.y, r: 5, fill: p.surface, stroke: p.accent, 'stroke-width': 2, 'data-bend': key }));
+        }
       }
       for (const n of this.shapes.values()) {
         const naming = this.naming?.kind === 'rename' && this.naming.id === n.id;
@@ -400,7 +456,7 @@ class DiagramEditor implements BlockEditing {
         node.setAttribute('data-node', n.id);
         if (naming) node.setAttribute('opacity', '0');
         nodes.append(node);
-        const chosen = this.sel?.kind === 'node' && this.sel.id === n.id;
+        const chosen = selected.has(n.id);
         const target = this.gesture?.kind === 'join' && this.gesture.over === n.id;
         if (chosen || target) {
           over.append(svgEl('circle', { cx: n.x, cy: n.y, r: n.w / 2 + 4, fill: 'none', stroke: p.accent, 'stroke-width': 2, 'pointer-events': 'none' }));
@@ -426,6 +482,9 @@ class DiagramEditor implements BlockEditing {
         const a = this.shapes.get(gs.from);
         const b = gs.over ? this.shapes.get(gs.over) : null;
         if (a) over.append(this.ghost(a, b ?? { x: gs.x, y: gs.y }));
+      }
+      if (gs?.kind === 'box') {
+        over.append(svgEl('rect', { x: Math.min(gs.x0, gs.x), y: Math.min(gs.y0, gs.y), width: Math.abs(gs.x - gs.x0), height: Math.abs(gs.y - gs.y0), fill: p.accent, 'fill-opacity': 0.12, stroke: p.accent, 'pointer-events': 'none' }));
       }
       // A new variable being named, and the link it will have.
       const nm = this.naming;
@@ -479,27 +538,29 @@ class DiagramEditor implements BlockEditing {
     const tb = this.toolbar;
     const sel = this.sel;
     const g = this.g;
-    if (!g || !sel || this.gesture?.kind === 'move' || this.gesture?.kind === 'join' || this.naming) {
+    if (!g || !sel || this.gesture?.kind === 'move' || this.gesture?.kind === 'join' || this.gesture?.kind === 'box' || this.gesture?.kind === 'bend' || this.naming) {
       tb.hidden = true;
       return;
     }
     /** Where it may go: centred on `x`, with its top at `top` (below) or its bottom at `bottom` (above). */
     let spots: ({ x: number; top: number } | { x: number; bottom: number })[];
     tb.replaceChildren();
-    if (sel.kind === 'node') {
-      const n = this.shapes.get(sel.id);
-      const v = g.getVertex(sel.id);
-      if (!n || !v) return void (tb.hidden = true);
-      tb.setAttribute('aria-label', W.variableToolbar(sel.id));
-      const role = roleOf(g, v);
+    if (sel.kind !== 'link') {
+      const ids = this.chosen();
+      const at = ids.flatMap((id) => this.shapes.get(id) ?? []);
+      if (!at.length) return void (tb.hidden = true);
+      tb.setAttribute('aria-label', sel.kind === 'node' ? W.variableToolbar(sel.id) : W.variablesToolbar(ids.length));
       for (const r of ROLES) {
-        const b = this.button(W.role[r], W.roleTitle[r], () => this.toggleRole(sel.id, r));
+        const b = this.button(W.role[r], W.roleTitle[r], () => this.toggleRole(ids, r));
         b.prepend(this.swatch(r));
-        b.setAttribute('aria-pressed', String(role === r));
+        b.setAttribute('aria-pressed', String(this.allAre(ids, r)));
         tb.append(b);
       }
-      tb.append(this.sep(), this.button(W.rename, 'Enter', () => this.rename(sel.id)), this.button(W.remove, 'Delete', () => this.removeSelected(), 'kd-danger'));
-      spots = [{ x: n.x, top: n.y + n.h / 2 + 10 }, { x: n.x, bottom: n.y - n.h / 2 - 10 }];
+      tb.append(this.sep());
+      if (sel.kind === 'node') tb.append(this.button(W.rename, 'Enter', () => this.rename(sel.id)));
+      tb.append(this.button(W.remove, 'Delete', () => this.removeSelected(), 'kd-danger'));
+      const x = (Math.min(...at.map((n) => n.x)) + Math.max(...at.map((n) => n.x))) / 2;
+      spots = [{ x, top: Math.max(...at.map((n) => n.y + n.h / 2)) + 10 }, { x, bottom: Math.min(...at.map((n) => n.y - n.h / 2)) - 10 }];
     } else {
       const e = this.edge(sel.key);
       const a = e && this.shapes.get(e.v1.id);
@@ -514,9 +575,9 @@ class DiagramEditor implements BlockEditing {
       }
       if (kind === 'directed') tb.append(this.button(W.flip, W.flipTitle, () => this.relink(e, 'directed', true)));
       tb.append(this.sep(), this.button(W.remove, 'Delete', () => this.removeSelected(), 'kd-danger'));
-      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const top = Math.min(a.y - a.h / 2, b.y - b.h / 2);
-      const bottom = Math.max(a.y + a.h / 2, b.y + b.h / 2);
+      const mid = this.middle(e, a, b);
+      const top = Math.min(a.y - a.h / 2, b.y - b.h / 2, mid.y);
+      const bottom = Math.max(a.y + a.h / 2, b.y + b.h / 2, mid.y);
       spots = [{ x: mid.x, bottom: mid.y - 14 }, { x: mid.x, top: mid.y + 14 }, { x: mid.x, bottom: top - 10 }, { x: mid.x, top: bottom + 10 }];
     }
     tb.hidden = false;
@@ -614,11 +675,21 @@ class DiagramEditor implements BlockEditing {
 
   // --- Changes ----------------------------------------------------------------------------------------------------------
 
-  private toggleRole(id: string, r: Role): void {
+  /** Whether each of these variables is marked so. */
+  private allAre(ids: string[], r: Role): boolean {
     const g = this.g;
-    const v = g?.getVertex(id);
-    if (!g || !v) return;
-    setRole(g, id, roleOf(g, v) === r ? null : r);
+    return !!g && ids.every((id) => {
+      const v = g.getVertex(id);
+      return !!v && roleOf(g, v) === r;
+    });
+  }
+
+  /** These variables marked so, or, where each is already, no longer. */
+  private toggleRole(ids: string[], r: Role): void {
+    const g = this.g;
+    if (!g || !ids.length) return;
+    const to = this.allAre(ids, r) ? null : r;
+    for (const id of ids) setRole(g, id, to);
     this.commit();
   }
 
@@ -653,9 +724,11 @@ class DiagramEditor implements BlockEditing {
     const g = this.g;
     const sel = this.sel;
     if (!g || !sel) return;
-    if (sel.kind === 'node') {
-      const v = g.getVertex(sel.id);
-      if (v) g.deleteVertex(v);
+    if (sel.kind !== 'link') {
+      for (const id of this.chosen()) {
+        const v = g.getVertex(id);
+        if (v) g.deleteVertex(v);
+      }
     } else {
       const e = this.edge(sel.key);
       if (e) g.deleteEdge(e.v1.id, e.v2.id, e.directed);
@@ -828,8 +901,11 @@ class DiagramEditor implements BlockEditing {
     };
     switch (ev.key) {
       case 'Escape':
-        // A selection let go first; with none, the editor closes (the block's own Esc).
-        if (sel) {
+        // What is being dragged put back; then a selection let go; with neither, the editor closes (the block's own Esc).
+        if (this.gesture) {
+          done();
+          this.cancelGesture();
+        } else if (sel) {
           done();
           this.sel = null;
           this.render();
@@ -859,15 +935,16 @@ class DiagramEditor implements BlockEditing {
       case 'ArrowRight':
       case 'ArrowUp':
       case 'ArrowDown': {
-        if (sel?.kind !== 'node') return;
-        const v = g.getVertex(sel.id);
-        if (!v) return;
+        const placed = this.placed(this.chosen());
+        if (!placed.length) return;
         done();
         const step = (ev.shiftKey ? 40 : 8) / this.view.scale;
         const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
         const [dx, dy] = moves[ev.key]!;
-        v.layout_pos_x = (v.layout_pos_x ?? 0) + dx;
-        v.layout_pos_y = (v.layout_pos_y ?? 0) + dy;
+        for (const { of, x, y } of placed) {
+          of.layout_pos_x = x + dx;
+          of.layout_pos_y = y + dy;
+        }
         this.commit();
         return;
       }
@@ -877,12 +954,13 @@ class DiagramEditor implements BlockEditing {
       done();
       return this.newAtCentre();
     }
-    if (sel?.kind !== 'node') return;
+    const ids = this.chosen();
+    if (!ids.length) return;
     const role = ({ e: 'exposure', o: 'outcome', a: 'adjusted', u: 'latent', s: 'selected' } as Record<string, Role>)[k];
     if (role) {
       done();
-      this.toggleRole(sel.id, role);
-    } else if (k === 'r') {
+      this.toggleRole(ids, role);
+    } else if (k === 'r' && sel?.kind === 'node') {
       done();
       this.rename(sel.id);
     } else if (k === 'd') {
@@ -912,15 +990,25 @@ class DiagramEditor implements BlockEditing {
     const handle = t.closest('[data-handle]')?.getAttribute('data-handle');
     const node = t.closest('[data-node]')?.getAttribute('data-node');
     const linkKeyHit = t.closest('[data-link]')?.getAttribute('data-link');
-    if (handle) {
+    const bent = this.edge(t.closest('[data-bend]')?.getAttribute('data-bend') ?? '');
+    const [a, b] = [bent && this.shapes.get(bent.v1.id), bent && this.shapes.get(bent.v2.id)];
+    if (bent && a && b) {
+      const mid = this.middle(bent, a, b);
+      this.gesture = { kind: 'bend', key: linkKey(bent), dx: mid.x - p.x, dy: mid.y - p.y, x0: p.x, y0: p.y, moved: false };
+    } else if (handle) {
       this.gesture = { kind: 'join', from: handle, x: p.x, y: p.y, x0: p.x, y0: p.y, over: null };
     } else if (node) {
-      const n = this.shapes.get(node)!;
-      this.sel = { kind: 'node', id: node };
-      this.gesture = { kind: 'move', id: node, dx: p.x - n.x, dy: p.y - n.y, x0: p.x, y0: p.y, moved: false };
+      const had = this.chosen();
+      // With Shift, put among those selected or taken from them; without, one of them pressed moves them all.
+      if (ev.shiftKey) this.sel = selecting(had.includes(node) ? had.filter((id) => id !== node) : [...had, node]);
+      else if (!had.includes(node)) this.sel = { kind: 'node', id: node };
+      const ids = this.chosen();
+      this.gesture = ids.includes(node) ? { kind: 'move', id: ev.shiftKey ? null : node, placed: this.placed(ids), x0: p.x, y0: p.y, moved: false } : null;
     } else if (linkKeyHit) {
       this.sel = { kind: 'link', key: linkKeyHit };
       this.gesture = null;
+    } else if (ev.shiftKey) {
+      this.gesture = { kind: 'box', had: this.chosen(), x: p.x, y: p.y, x0: p.x, y0: p.y };
     } else {
       this.sel = null;
       this.gesture = { kind: 'pan', x0: p.x, y0: p.y, ox: this.view.ox, oy: this.view.oy, moved: false };
@@ -955,11 +1043,21 @@ class DiagramEditor implements BlockEditing {
     if (gs.kind === 'move') {
       if (!gs.moved && !far) return;
       gs.moved = true;
-      const v = this.g?.getVertex(gs.id);
-      if (!v) return;
-      const at = toModel(this.view, p.x - gs.dx, p.y - gs.dy);
-      v.layout_pos_x = at.x;
-      v.layout_pos_y = at.y;
+      const a = toModel(this.view, gs.x0, gs.y0);
+      const b = toModel(this.view, p.x, p.y);
+      for (const { of, x, y } of gs.placed) {
+        of.layout_pos_x = x + b.x - a.x;
+        of.layout_pos_y = y + b.y - a.y;
+      }
+    } else if (gs.kind === 'bend') {
+      if (!gs.moved && !far) return;
+      gs.moved = true;
+      this.bend(gs.key, { x: p.x + gs.dx, y: p.y + gs.dy });
+    } else if (gs.kind === 'box') {
+      gs.x = p.x;
+      gs.y = p.y;
+      const inside = [...this.shapes.values()].filter((n) => n.x >= Math.min(gs.x0, p.x) && n.x <= Math.max(gs.x0, p.x) && n.y >= Math.min(gs.y0, p.y) && n.y <= Math.max(gs.y0, p.y));
+      this.sel = selecting([...new Set([...gs.had, ...inside.map((n) => n.id)])]);
     } else if (gs.kind === 'join') {
       gs.x = p.x;
       gs.y = p.y;
@@ -984,8 +1082,13 @@ class DiagramEditor implements BlockEditing {
     if (!gs || !g) return this.render();
     if (gs.kind === 'move') {
       if (gs.moved) return this.commit();
+      if (gs.id === null) return this.render();
+      // One of several pressed and not moved: it alone.
+      this.sel = { kind: 'node', id: gs.id };
       return this.tapped(p, gs.id);
     }
+    if (gs.kind === 'bend') return gs.moved ? this.commit() : this.render();
+    if (gs.kind === 'box') return this.render();
     if (gs.kind === 'join') {
       if (gs.over) {
         const refused = link(this.m.lib, g, gs.from, gs.over);
@@ -1018,7 +1121,7 @@ class DiagramEditor implements BlockEditing {
     const gs = this.gesture;
     this.gesture = null;
     // A move given up mid-way: back where the text has it.
-    if (gs?.kind === 'move' && gs.moved) this.load(this.last, false);
+    if ((gs?.kind === 'move' || gs?.kind === 'bend') && gs.moved) this.load(this.last, false);
     else this.render();
   }
 

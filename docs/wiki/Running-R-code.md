@@ -63,8 +63,10 @@ variable's place):
   points to, Shift-Tab one pointing to it.
 - **Change one**: click a variable, and its toolbar marks it as the exposure, the outcome, adjusted for, unobserved or
   selected on (E, O, A, U, S), renames it (Enter, or double-click) or deletes it (Delete). Click an arrow, and its toolbar
-  makes it one way, both ways (a common cause left out, `<->`) or of no direction (`--`), flips it or deletes it. An
+  makes it one way, both ways (a common cause left out, `<->`) or of no direction (`--`), flips it or deletes it; drag the dot at its middle to bend it. An
   arrow that would make a cycle in a DAG is refused, saying which.
+- **Several at once**: Shift-click variables, or draw a box round them with Shift; they are then moved, marked and
+  deleted together ([1137](../decisions/1137-ten-more-open-questions-windows-items-and-scrivener-folders.md)).
 - **Move about**: drag a variable to move it (the arrow keys nudge it), drag empty space to move the whole drawing,
   pinch to zoom; **Fit** shows it all again, **Tidy layout** lays it out anew.
 - **Analysis**, beside or below the drawing, says what DAGitty works out as you draw: what to adjust for to estimate the

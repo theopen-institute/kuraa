@@ -5,6 +5,10 @@ changes: [0376]
 ---
 # 0387 · Welcome to Kuraa offers your workspaces
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1140](1140-what-was-asked-or-written-last-is-kept.md).
+<!-- /made -->
+
 When the welcome signs you in from another device ([0386](0386-welcome-signs-you-in-from-another-device.md)), it
 also lists the workspaces your other devices hold ([0376](0376-your-workspaces-on-all-your-computers.md)), for you to
 tick the ones to copy here. Changes where 0376 offers them, not what it offers.

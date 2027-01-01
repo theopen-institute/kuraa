@@ -198,6 +198,48 @@ export function moveItemBy(state: EditorState, item: Range, by: -1 | 1): Transac
   return state.tr.insert(after, node).delete(item.from, item.to).scrollIntoView();
 }
 
+/**
+ * The item the cursor is in moved one place up or down (1137): among its list's items, and past its first or last into
+ * the category before or after, among those its section takes that hold items of its part; into one with none, begun
+ * there. The cursor stays where it is in it. Null where the cursor is in no item, or there is nowhere further.
+ */
+export function moveItemAtCursor(state: EditorState, sem: DocumentSemantics, holders: readonly Holder[], by: -1 | 1): Transaction | null {
+  const { from, to, anchor, head } = state.selection;
+  const item = itemAtCursor(state, holders);
+  if (!item) return null;
+  const { holder, top } = itemHolder(holders, item.from)!;
+  let start: number;
+  let tr = moveItemBy(state, item, by);
+  if (tr) {
+    const $at = state.doc.resolve(item.from);
+    start = by < 0 ? item.from - $at.parent.child($at.index() - 1).nodeSize : item.from + $at.parent.child($at.index() + 1).nodeSize;
+  } else {
+    // Where items may be, in the document's order: each list of a holder's own, or, where it has none, where one would begin.
+    const places = everyHolder([top]).filter((h) => h.takes.items?.part === holder.takes.items?.part)
+      .flatMap((h) => (h.lists.length ? h.lists : [null]).map((list) => ({ h, list })));
+    const next = places[places.findIndex((p) => p.list && p.list.from < item.from && item.to < p.list.to) + by];
+    const node = state.doc.nodeAt(item.from);
+    if (!next || !node) return null;
+    const made = next.list ? node : sem.make?.list?.([node]);
+    if (!made) return null;
+    const at = next.list ? (by < 0 ? next.list.to - 1 : next.list.from + 1) : next.h.ownEnd;
+    const span = itemSpan(state.doc, item);
+    tr = state.tr.insert(at, made);
+    tr.delete(tr.mapping.map(span.from, 1), tr.mapping.map(span.to, -1));
+    start = tr.mapping.slice(1).map(at, 1) + (next.list ? 0 : 1);
+  }
+  const moved = start - item.from;
+  if (state.selection instanceof TextSelection) tr.setSelection(TextSelection.create(tr.doc, anchor + moved, head + moved));
+  else tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(from, to) + moved)));
+  return tr.scrollIntoView();
+}
+
+/** The item of a holder's the whole selection is in, if it is in one. */
+export function itemAtCursor(state: EditorState, holders: readonly Holder[]): Range | null {
+  const { from, to } = state.selection;
+  return everyHolder(holders).flatMap((h) => h.items).find((i) => i.from < from && to < i.to) ?? null;
+}
+
 /** An item deleted, with its list where it was the list's only one. */
 export function deleteItem(state: EditorState, item: Range): Transaction {
   const span = itemSpan(state.doc, item);
@@ -213,6 +255,16 @@ export function moveGroupBy(state: EditorState, parent: Holder, group: Holder, b
   // The second put before the first: the two swapped, nothing between them.
   const moved = state.doc.slice(second.from, second.to).content;
   return state.tr.delete(second.from, second.to).insert(first.from, moved).scrollIntoView();
+}
+
+/** A group moved, with all it holds, to before its holder's group at `slot`, or to after its last (1143). Null where that is where it is. */
+export function moveGroupTo(state: EditorState, parent: Holder, group: Holder, slot: number): Transaction | null {
+  const i = parent.groups.findIndex((g) => g.from === group.from);
+  const last = parent.groups[parent.groups.length - 1];
+  if (i < 0 || !last || slot === i || slot === i + 1) return null;
+  const at = parent.groups[slot]?.from ?? last.to;
+  const tr = state.tr.insert(at, state.doc.slice(group.from, group.to).content);
+  return tr.delete(tr.mapping.map(group.from, 1), tr.mapping.map(group.to, -1)).scrollIntoView();
 }
 
 /**

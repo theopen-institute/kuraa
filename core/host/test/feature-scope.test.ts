@@ -181,8 +181,8 @@ describe('a device’s features, switched on this device (0417 §10)', () => {
     expect(h.hub.device.deviceFeatureOn('notifications')).toBe(true);
     // Said with no workspace open (an update ready, said by the app): told to it.
     h.hub.notice({ kind: 'update', title: 'Kuraa 9 is ready' });
-    // Through the list, so under its key there (1113), with its kind as the core declares it (1113 §4); one that is not the core's is not the app's to say.
-    await expect.poll(() => heard).toEqual([{ kind: 'said', workspace: null, notice: { kind: 'update', title: 'Kuraa 9 is ready', tag: 'core::said' }, declared: { id: 'update', label: 'An update ready' } }]);
+    // Through the list, so under a key of its own there (1113), with its kind as the core declares it (1113 §4); one that is not the core's is not the app's to say.
+    await expect.poll(() => heard).toEqual([{ kind: 'said', workspace: null, notice: { kind: 'update', title: 'Kuraa 9 is ready', tag: expect.stringMatching(/^core::said\/./) }, declared: { id: 'update', label: 'An update ready' } }]);
     h.hub.notice({ kind: 'comments', title: 'Not the app’s' });
     // Off here: kept, and the hub's notices told to it no more.
     expect((await call('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id: 'notifications', on: false }) })).body).toEqual({ features: { notifications: false } });

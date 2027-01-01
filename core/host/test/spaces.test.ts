@@ -16,6 +16,7 @@ import { subdocumentsFeature } from '@kuraa-writer/subdocuments';
 import { standardManifests } from '@kuraa-writer/own-components';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { startHost, type RunningHost } from './kuraa-host.js';
+import { signCommitObject } from '../src/signing.js';
 import type { Spaces } from '../src/spaces.js';
 
 const NOTES = '---\ntitle: Field notes\n---\n\n# Day one\n\nThe tide was out.\n';
@@ -56,7 +57,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what =
 }
 
 /** Ada's workspace, on her one device: plans/ read by her and Bo alone (a space of its own). */
-async function workspace(features: HostFeature[] = [], timings: NonNullable<Parameters<typeof startHost>[0]['timings']> = FAST, manifests?: Parameters<typeof startHost>[0]['manifests']): Promise<{ h: RunningHost; dir: string; ada: Person; bo: Person; again: (meanwhile: () => void) => Promise<RunningHost>; start: () => Promise<RunningHost> }> {
+async function workspace(features: HostFeature[] = [], timings: NonNullable<Parameters<typeof startHost>[0]['timings']> = FAST, manifests?: Parameters<typeof startHost>[0]['manifests']): Promise<{ h: RunningHost; dir: string; ada: Person; bo: Person; signing: { publicKey: Buffer; secretKey: Buffer }; again: (meanwhile: () => void) => Promise<RunningHost>; start: () => Promise<RunningHost> }> {
   const people = temp('people');
   const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
   const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
@@ -81,7 +82,7 @@ async function workspace(features: HostFeature[] = [], timings: NonNullable<Para
     meanwhile();
     return start();
   };
-  return { h, dir, ada, bo, again, start };
+  return { h, dir, ada, bo, signing, again, start };
 }
 
 const api = (h: RunningHost, path: string, init: RequestInit = {}) =>
@@ -175,6 +176,56 @@ describe('a space’s files', () => {
     // Nothing of it on the workspace's own branch, ever; plain git sees nothing out of place.
     expect(git(dir, 'log', '--format=%H', 'HEAD', '--', 'plans/')).toBe('');
     await until(() => git(dir, 'status', '--porcelain') === '', 10_000, 'nothing left uncommitted');
+  });
+
+  it('renamed take what is kept beside them in the same commit, others’ own files too, which may move only so (1139)', async () => {
+    const { h, dir, bo } = await workspace([marksFeature]);
+    expect((await api(h, '/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on: true, by: ADA }) })).status).toBe(200);
+    await make(h, 'plans/party.md', '# Party\n');
+    const ref = spaceRef(dir);
+    const bos = `plans/party.md.marks/@${bo.id}.json`;
+    mkdirSync(join(dir, 'plans/party.md.marks'));
+    writeFileSync(join(dir, bos), '{"m1": {"by": "Bo"}}\n');
+    await h.host.serial((turn) => h.host.commitIntoSpace(turn, h.host.spaceOf('plans/party.md')!, [bos], 'Bo’s marks'));
+    expect((await api(h, '/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'plans/party.md', to: 'plans/feast.md' }) })).status).toBe(200);
+    expect(files(dir, ref).sort()).toEqual(['plans/feast.md', `plans/feast.md.marks/@${bo.id}.json`]);
+    expect(git(dir, 'diff-tree', '-r', '--no-commit-id', '--name-only', ref).split('\n').sort()).toEqual(['plans/feast.md', `plans/feast.md.marks/@${bo.id}.json`, 'plans/party.md', bos].sort());
+    expect(git(dir, 'log', '-1', '--format=%s', ref)).toBe('Rename plans/party.md to plans/feast.md');
+  });
+
+  it('beside a document renamed elsewhere without them follow it where they are this person’s; others’ stay, theirs to move (1139)', async () => {
+    const { h, dir, ada, bo, signing } = await workspace([marksFeature]);
+    expect((await api(h, '/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on: true, by: ADA }) })).status).toBe(200);
+    mkdirSync(join(dir, 'notes.md.marks'));
+    const marks = [ada, bo].map((p) => `notes.md.marks/@${p.id}.json`);
+    for (const p of marks) writeFileSync(join(dir, p), '{"m1": {"by": "someone"}}\n');
+    await h.host.serial((turn) => h.host.commitPaths(turn, marks, 'Marks'));
+    // Renamed by another app on a device of Ada's: the document alone.
+    const made = await h.host.git.commitFiles({ base: git(dir, 'rev-parse', 'HEAD'), changes: [{ path: 'notes.md', content: null }, { path: 'days.md', content: NOTES }], message: 'Rename\n', sign: (raw) => signCommitObject(raw, signing) });
+    await h.host.serial((turn) => h.host.integrate(turn, made!.commit));
+    expect(files(dir, 'HEAD').filter((p) => p.includes('.marks/')).sort()).toEqual([`days.md.marks/@${ada.id}.json`, `notes.md.marks/@${bo.id}.json`]);
+  });
+
+  it('renamed on another device while someone types in them here follow it, with what was typed: never two documents (1139)', async () => {
+    const { h, dir, signing } = await workspace();
+    await make(h, 'plans/party.md', 'The surprise is on Friday.\n');
+    const ref = spaceRef(dir);
+    const space = h.host.spaceOf('plans/party.md')!;
+    const c = await open(h, 'plans/party.md');
+    const text = readFileSync(join(dir, 'plans/party.md'), 'utf8');
+    const made = await h.host.git.commitFiles({ base: git(dir, 'rev-parse', ref), changes: [{ path: 'plans/party.md', content: null }, { path: 'plans/feast.md', content: text }], message: 'Rename\n', sign: (raw) => signCommitObject(raw, signing) });
+    // Typed as it comes in: after what the room held was committed, before its file goes.
+    const real = h.host.spaces.changes.bind(h.host.spaces);
+    h.host.spaces.changes = async (...args) => {
+      h.host.spaces.changes = real;
+      c.write(pandocMarkdown.parse('The surprise is on Friday.\n\nBring a cake.\n').doc);
+      await new Promise((r) => setTimeout(r, 500));
+      return real(...args);
+    };
+    await h.host.serial((turn) => h.host.bringSpace(turn, space, 'main', made!.commit));
+    await until(() => git(dir, 'show', `${ref}:plans/feast.md`).includes('Bring a cake.'), 10_000, 'what was typed committed where the file went');
+    expect(files(dir, ref)).toEqual(['plans/feast.md']);
+    expect(git(dir, 'show', `${ref}:plans/feast.md`)).toContain('The surprise is on Friday.');
   });
 
   it('moved to fewer readers stay where they were when the move fails half-way, never in no history (0066)', async () => {

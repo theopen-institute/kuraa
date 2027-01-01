@@ -494,7 +494,7 @@ const fileRoutes: Route[] = [
       // eslint-disable-next-line kuraa/read-not-absent -- delete of an empty doc refused (kept)
       const text = (await host.liveTextOf(path).catch(() => undefined)) ?? (await readFile(abs, 'utf8').catch(() => null));
       if (text === null) return { path, commit: null, undo: null, kept: true };
-      if (!type || !nothingWritten(type, text, (await host.features.draftText(path)) ?? '')) return { path, commit: null, undo: null, kept: true };
+      if (!type || !nothingWritten(type, text, (await host.features.draftText(path))?.text ?? '')) return { path, commit: null, undo: null, kept: true };
       const { commit, undo } = await deleteFile(host, path, { message: `Delete ${path} (nothing written in it)`, by });
       return { path, commit, undo };
     }

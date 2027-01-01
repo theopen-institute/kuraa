@@ -375,7 +375,8 @@ each stays as you leave it, in this browser ([1007](../decisions/1007-a-componen
 - **Device**: the device's (Code and rendering, The system), then the downloads no component gives and, for whoever
   runs the host, **Your components**: those not part of Kuraa, added from a git repository (its branch followed, a
   newer commit offered as an update), a zip file or a folder, each saying where it came from; an update or a removal
-  in use when Kuraa starts again ([0925](../decisions/0925-your-components-from-a-git-repository-or-a-zip.md)).
+  in use when Kuraa starts again ([0925](../decisions/0925-your-components-from-a-git-repository-or-a-zip.md)). An update of
+  one from a repository is told of in your notifications too ([1143](../decisions/1143-ten-more-open-questions-templates-arrows-and-updates.md)).
 
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
@@ -478,7 +479,7 @@ section), its comments as comments on the words they were on, with their replies
 that lays out a page (a CV's, a form's: cells joined, lists in cells) as the paragraphs and lists in it
 ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and back out: the Comments panel's **Export to Word with
 comments** saves a document as Word with its comments and their replies as Word's own threads, those resolved marked so, each on its words
-([0216](../decisions/0216-comments-exported-to-word.md)), and a book's Export its documents' ([0999](../decisions/0999-a-books-comments-in-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
+([0216](../decisions/0216-comments-exported-to-word.md)), and a book's Export its documents' ([0999](../decisions/0999-a-books-comments-in-word.md)); a Scrivener project its binder's folders and documents in order (a document with others in it, a folder with that text of its own, where **Documents in documents** is on), with each one's synopsis,
 label, status and keywords, what goes in its book and its title, author and target for its book, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on; those written in the line, on the word before them) and its footnotes, linked or in the line, as footnotes ([0116](../decisions/0116-importing.md), [1134](../decisions/1134-ten-more-open-questions-lists-chapters-and-openings.md)).
@@ -592,11 +593,12 @@ shown ([1006](../decisions/1006-the-iphones-reports-of-21-december.md)).
 **Templates** are documents to start new ones from. Right-click a folder for **Use as templates folder**: its documents,
 and those in folders inside it, are templates (a pages icon marks it; it is kept in the folder's `.kuraa-templates.yml`).
 **New from template…** on a folder's menu, or ＋'s, lists them: choose one and give the new document a title, and it is
-made with the template's text and its label, status and keywords. **Save as template** on a document's menu copies it
+made with the template's text, its pictures, and its label, status and keywords. **Save as template** on a document's menu copies it
 into the templates folder, making a `Templates` folder where there is none. **Template for new documents…** on a folder's menu
 chooses one for the folder: a new document made there (＋ with the folder shown) begins with its text, the title left for you
 to type, and nothing is saved until you type ([0211](../decisions/0211-templates.md)). The folders inside it begin new
 documents with it too, until one of them chooses another, or **A blank document**, for itself ([1111](../decisions/1111-ten-more-open-questions-answered-again.md)).
+It is of the template's kind: from an R Markdown template, an R Markdown document ([1143](../decisions/1143-ten-more-open-questions-templates-arrows-and-updates.md)).
 
 A template fills in three words, once, as a document is made from it: `{{date}}` (the day, as 2026-12-30), `{{name}}` (your
 name) and `{{folder}}` (the folder the document goes in, or the workspace at the top level). Type them in its text, its
@@ -782,7 +784,8 @@ a document with it, and those with no date are listed below ([1117](../decisions
 
 The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
-([0142](../decisions/0142-document-sets.md)).
+([0142](../decisions/0142-document-sets.md)). Changed by two people while apart, each keeps what they changed; of one
+setting both changed, such as the sort, the later is kept ([1087](../decisions/1087-a-sets-file-merged-by-its-settings.md)).
 
 ## Kuraa Khaani
 
@@ -911,9 +914,10 @@ Each of a concept map's three sections is a list of items (locations, claims, st
 ([0607](../decisions/0607-items-and-categories-in-place.md)). In the section you are writing in, its foot offers
 **＋ Claim** (or **＋ Location**, **＋ Step**) and **＋ Category**, and each category its own **＋ Claim**; a section
 with nothing in it yet shows them too. Enter at the end of a section's or a category's heading begins its first item.
-Point at an item or a category for its handle (⋮⋮) at its side: drag an item's to move it, or click either for a menu —
+Point at an item or a category for its handle (⋮⋮) at its side: drag it to move the item, or the category with its items, or click it for a menu —
 move an item to another category, out of its own, up or down, or delete it; move a category up or down, remove it
-keeping what it holds, or delete it with everything in it. It is all still Markdown: a category is a `###` heading, its
+keeping what it holds, or delete it with everything in it. With the cursor in an item, ⌃⌘↑ and ⌃⌘↓ (Alt+Shift+↑ and ↓
+away from a Mac) move it, past the end of its category into the next ([1137](../decisions/1137-ten-more-open-questions-windows-items-and-scrivener-folders.md)). It is all still Markdown: a category is a `###` heading, its
 items a list, Next steps' items tasks (`- [ ]`). Any shape can ask for the same (a section part whose content names a
 list of items and a part with `heading: {}`, each with a `label:`), and gets the same controls.
 

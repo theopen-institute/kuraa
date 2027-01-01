@@ -550,7 +550,7 @@ function onEscape() {
           />
           <SettingsAcknowledgments v-if="section === 'acknowledgments'" :hub="hub" />
           <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; at the foot of the Device tab (0614). -->
-          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsListed" :hub="hub" :shell="shell" :form="hostForm" />
+          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsListed" :hub="hub" :shell="shell" :form="hostForm" :at="componentsAt?.added" />
         </div>
       </div>
 

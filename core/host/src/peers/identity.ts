@@ -672,6 +672,30 @@ export class Identity {
   }
 
   /**
+   * The records that say why a device is out, for it to know (1145): what revoked its key (revocationsOf), and what
+   * took its person, or its key, out of the workspace, with all that came before those and who made them: an operation
+   * counts only with its past. What it would have been given had it been connected as it was taken out.
+   */
+  async whyOut(device: string): Promise<MemberRecord[]> {
+    const records = await this.records();
+    const who = await this.who(records);
+    const key = who.signsWith.get(device) ?? device;
+    const person = who.personOf.get(key)?.key;
+    const ops = new Map(records.filter((r) => r.kind === 'policy').map((r) => [r.subject, r]));
+    const said = new Map<string, MemberRecord>();
+    const next = [...ops.values()].filter(({ op }) => (op?.t === 'revoke' && op.group === WORKSPACE && (op.who === person || op.who === key)) || (op?.t === 'drop' && op.key === key));
+    for (let r = next.pop(); r; r = next.pop()) {
+      if (said.has(r.subject)) continue;
+      said.set(r.subject, r);
+      for (const p of r.parents ?? []) if (ops.has(p)) next.push(ops.get(p)!);
+    }
+    const signers = new Set([...said.values()].map((r) => r.signer));
+    const people = new Set([...signers].map((k) => k && who.personOf.get(k)?.key));
+    const makers = records.filter((r) => ((r.kind === 'signs' || r.kind === 'vouch') && signers.has(r.subject)) || (r.kind === 'key-event' && people.has(r.subject)));
+    return [...new Set([...(await this.revocationsOf(device)), ...(said.size ? makers : []), ...said.values()])];
+  }
+
+  /**
    * The server a device runs on, where it is a person's server device (0702: their identity's statement for the key it
    * signs with names the server, by its key); null where it is not one.
    */

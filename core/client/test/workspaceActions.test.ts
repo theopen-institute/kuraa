@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef, watch } from 'vue';
 import { ApiError, HostApi, type HubWorkspace, type TreeFile, type WorkspaceInfo } from '../src/api.js';
+import { askCopies, copiesAsked } from '../src/copiesAsked.js';
 import { HubApi } from '../src/hubApi.js';
 import type { Settings } from '../src/settings.js';
 import { useRenames } from '../src/renames.js';
@@ -302,5 +303,42 @@ describe('Duplicate… (0914, 1070, 1074)', () => {
     expect(no.duplicate).toHaveBeenCalledTimes(1);
     expect(no.win.w.chosen.value).toBe('old');
     expect(no.win.error.value).toBeNull();
+  });
+});
+
+describe('workspaces of yours asked for here (1140)', () => {
+  const NOVEL = { id: 'novel', name: 'Novel', on: ['Ada’s Mac'] };
+  const GRANT = { id: 'grant', name: 'Grant', on: ['Ada’s Mac'] };
+  beforeEach(() => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('are kept until each is here, or said not to be: a page closed meanwhile copies the rest as it is next opened', async () => {
+    const win = await aWindow();
+    const hub = win.w.hubApi.value;
+    const opened: string[] = [];
+    let answer: (id: string) => Promise<HubWorkspace> = () => Promise.reject(new ApiError(0, 'Failed to fetch'));
+    vi.spyOn(HubApi.prototype, 'openYours').mockImplementation((id: string) => (opened.push(id), answer(id)) as never);
+    // Its host gone as the first is copied: both still asked for.
+    await win.actions.copyYours([NOVEL, GRANT]);
+    expect(copiesAsked(hub).map((w) => w.id)).toEqual(['novel', 'grant']);
+    // Opened again: one comes, and none of your devices has the other, which is said once.
+    answer = (id) => (id === 'novel' ? Promise.resolve(NEW) : Promise.reject(new ApiError(404, 'None of your devices has it')));
+    await win.actions.copyAsked();
+    expect(opened).toEqual(['novel', 'grant', 'novel', 'grant']);
+    expect(copiesAsked(hub)).toEqual([]);
+    // One here by then is not asked for again.
+    askCopies(hub, [NOVEL]);
+    win.answer([OLD, { ...NEW, workspace: 'novel' }]);
+    await win.w.load();
+    await win.actions.copyAsked();
+    expect(opened).toHaveLength(4);
+    expect(copiesAsked(hub)).toEqual([]);
   });
 });

@@ -5,10 +5,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { isShownType, TypeRegistry, type DocumentType } from '@kuraa-writer/kernel';
+import { isShownType, TypeRegistry, type DocumentType, type MergeSide } from '@kuraa-writer/kernel';
+import { createTextType } from '@kuraa-writer/text-type';
 import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { Git } from '../src/git.js';
-import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
+import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer, renamesFollowed } from '../src/merging.js';
 import { DeviceBudget, startHost, type RunningHost } from './kuraa-host.js';
 import { backupsWith, giveWorkspaceId, withBackups } from './backupStore.js';
 import { repositoryAt } from '../src/repositoryAt.js';
@@ -380,6 +381,87 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     const r = await mergeCommits(ProgramRepository.at(dir), ada, bo, opts);
     expect(r.commit).toMatch(/^[0-9a-f]{64}$/);
     expect(r.conflicts).toEqual([{ path: 'notes.md', count: 1 }]);
+  });
+
+  it('merges a document both sides gave the same new name from what it was before, not as two that say the same (1141)', async () => {
+    const dir = repo();
+    const text = 'My grandmother said the water came at night.';
+    const named = (more: string) => `---\ntitle: The north wall\n---\n\n${more}\n`;
+    // As a host does: the move said, with what was written.
+    const renamed = async (name: string, body: string) => {
+      const made = await repositoryAt(dir).commitFiles({ base: git(dir, 'rev-parse', 'main'), changes: [{ path: 'untitled.md', content: null }, { path: 'north.md', content: named(body) }], message: `${name}\n\n${movedTrailer('untitled.md', 'north.md')}\n` });
+      return made!.commit;
+    };
+    writeFileSync(join(dir, 'untitled.md'), named(text));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Untitled');
+    const merged = async (x: string, y: string) => {
+      const r = await mergeCommits(repositoryAt(dir), x, y, opts);
+      expect((await mergeCommits(repositoryAt(dir), y, x, opts)).commit).toBe(r.commit);
+      return { ...r, text: show(dir, `${r.commit}:north.md`), files: git(dir, 'ls-tree', '--name-only', r.commit).split('\n') };
+    };
+    // Written apart, in two places: both, and what they share once.
+    const ada = await renamed('ada', `${text}\n\nThe council remembered it differently.`);
+    const bo = await renamed('bo', `Nobody agreed about the date.\n\n${text}`);
+    const both = await merged(ada, bo);
+    expect(both.conflicts).toEqual([]);
+    expect(both.text).toBe(named(`Nobody agreed about the date.\n\n${text}\n\nThe council remembered it differently.`).trimEnd());
+    expect(both.files).not.toContain('untitled.md');
+    // One only renamed it: the other's text.
+    expect((await merged(ada, await renamed('cy', text))).text).toBe(show(dir, `${ada}:north.md`));
+    // At one place: two versions to choose from, said so.
+    const clash = await merged(await renamed('ada', `**${text} So said the council.**`), await renamed('bo', `**${text} Nobody agreed.**`));
+    expect(clash.conflicts).toEqual([{ path: 'north.md', count: 1 }]);
+  });
+
+  it('puts what one side added in a folder the other moved where the folder went (1142)', async () => {
+    const dir = repo();
+    const start = git(dir, 'rev-parse', 'main');
+    const on = async (changes: Parameters<ReturnType<typeof repositoryAt>['commitFiles']>[0]['changes'], message: string) => (await repositoryAt(dir).commitFiles({ base: start, changes, message }))!.commit;
+    const text = readFileSync(join(dir, 'notes.md'), 'utf8');
+    // The document renamed, and its comments' folder with it, as a host does though none is there yet.
+    const moves = `Rename\n\n${movedTrailer('notes.md', 'tide.md')}\n${movedTrailer('notes.md.annotations', 'tide.md.annotations')}\n`;
+    const renamed = await on([{ path: 'notes.md', content: null }, { path: 'tide.md', content: text }], moves);
+    const files = async (x: string, y: string) => {
+      const r = await mergeCommits(repositoryAt(dir), x, y, opts);
+      expect((await mergeCommits(repositoryAt(dir), y, x, opts)).commit).toBe(r.commit);
+      return git(dir, 'ls-tree', '-r', '--name-only', r.commit).split('\n').filter((p) => p.includes('.md'));
+    };
+    const replied = await on([{ path: 'notes.md.annotations/@bo.jsonld', content: '{}\n' }], 'A reply');
+    expect(await files(renamed, replied)).toEqual(['gone.md', 'tide.md', 'tide.md.annotations/@bo.jsonld']);
+    expect(await renamesFollowed(repositoryAt(dir), renamed, replied)).toEqual(new Map([['notes.md.annotations/@bo.jsonld', 'tide.md.annotations/@bo.jsonld']].map(([a, b]) => [a, [b]])));
+    // Not to be changed by who made it: it comes in nowhere.
+    const kept = await mergeCommits(repositoryAt(dir), renamed, replied, { ...opts, keeps: new Map([['notes.md.annotations/@bo.jsonld', null], ['tide.md.annotations/@bo.jsonld', null]]) });
+    expect(git(dir, 'ls-tree', '-r', '--name-only', kept.commit)).not.toContain('@bo');
+    // A folder still there, with something in it, has not gone: what is added in it stays.
+    const partly = await on([{ path: 'notes.md', content: null }, { path: 'tide.md', content: text }, { path: 'notes.md.annotations/@ada.jsonld', content: '{}\n' }], moves);
+    expect(await files(partly, replied)).toEqual(['gone.md', 'notes.md.annotations/@ada.jsonld', 'notes.md.annotations/@bo.jsonld', 'tide.md']);
+  });
+
+  it('tells a type that asks when each side last changed the file, whatever else it changed since, or was moved (1087)', async () => {
+    const dir = repo();
+    const told: (number | undefined)[][] = [];
+    const type: DocumentType = { ...createTextType({ id: 'settings', label: 'Settings', files: [{ extensions: ['.settings'] }], version: 1 }), mergeByTime: true, merge: (_: string, a: string, b: string, sides: [MergeSide, MergeSide]) => {
+      told.push(sides.map((s) => s.changed));
+      return { text: (sides[1].changed ?? 0) > (sides[0].changed ?? 0) ? b : a, conflicts: 0 };
+    } };
+    const at = async (base: string, path: string, content: string, time: number, message = path) => {
+      const who = { name: 'Ada', email: 'ada@example.org', time, zone: '+0000' };
+      return (await repositoryAt(dir).commitFiles({ base, changes: [{ path, content }], message, author: who, committer: who }))!.commit;
+    };
+    const start = await at(git(dir, 'rev-parse', 'main'), 'a.settings', 'sort: none\n', 1_000);
+    // The older choice on the side with the newer commit.
+    const older = await at(await at(start, 'a.settings', 'sort: done\n', 2_000), 'other.md', 'Ticked.\n', 9_000);
+    const newer = await at(start, 'a.settings', 'sort: modified\n', 3_000);
+    const merge = async (x: string, y: string, path = 'a.settings') => show(dir, `${(await mergeCommits(repositoryAt(dir), x, y, { typeFor: () => type })).commit}:${path}`);
+    expect(await merge(older, newer)).toBe('sort: modified');
+    expect(told.pop()!.sort()).toEqual([2_000, 3_000]);
+    expect(await merge(newer, older)).toBe('sort: modified');
+    // Moved on one side: the other's change of it, under its old name, is still that side's last.
+    const who = { name: 'Bo', email: 'bo@example.org', time: 1_500, zone: '+0000' };
+    const moved = (await repositoryAt(dir).commitFiles({ base: start, changes: [{ path: 'a.settings', content: null }, { path: 'b.settings', content: 'sort: title\n' }], message: `Moved\n\n${movedTrailer('a.settings', 'b.settings')}\n`, author: who, committer: who }))!.commit;
+    expect(await merge(moved, older, 'b.settings')).toBe('sort: done');
+    expect(told.pop()!.sort()).toEqual([1_500, 2_000]);
   });
 
   it('says nothing of which git merges, which stores the objects only (0222)', () => {

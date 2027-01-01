@@ -53,6 +53,12 @@ export function useSettingsWindow(ctx: SettingsWindowContext) {
     settingsYouAt.value = { open: 'your-server', key };
     asked.value++;
   }
+  /** Settings › Components at one of the components you added (1143), by its id: its Update there. */
+  function openAddedComponent(id: string) {
+    openSettings('components');
+    settingsAt.value = { tab: 'device', added: id };
+    asked.value++;
+  }
   /** How many times a place was asked for: the window open already goes to each. */
   const asked = ref(0);
   /** The host's settings saved: it has reopened every workspace with them; the page starts again with them too. */
@@ -60,5 +66,5 @@ export function useSettingsWindow(ctx: SettingsWindowContext) {
     location.reload();
   }
 
-  return { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked: asked, openSettings, openSettingsAt, openYourServer, hostSettingsSaved };
+  return { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked: asked, openSettings, openSettingsAt, openYourServer, openAddedComponent, hostSettingsSaved };
 }

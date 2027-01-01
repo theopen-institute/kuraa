@@ -9,6 +9,11 @@ interface MergeSide {
     by: string;
     /** The commit it came from, if any. */
     commit?: string;
+    /**
+     * When it last changed the file, in seconds, since what both started from: told to a type that asks
+     * (`DocumentType.mergeByTime`), where it is known. @since kuraa.format 4.17
+     */
+    changed?: number;
 }
 interface MergeResult {
     text: string;
@@ -379,6 +384,11 @@ interface DocumentType {
      * them makes the merges they share; see the host's merging.ts).
      */
     merge?(base: string, a: string, b: string, sides: [MergeSide, MergeSide]): MergeResult;
+    /**
+     * Its `merge` is told when each side last changed the file (`MergeSide.changed`), for a file of settings, where the
+     * later choice is kept: read from history for each file merged, so not asked for by documents. @since kuraa.format 4.17
+     */
+    mergeByTime?: boolean;
     /** How many conflicts a merge left in this text (with `merge`); without it, git's markers are counted. */
     conflicts?(text: string): number;
     /**
@@ -2109,6 +2119,13 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
      */
     live(path: string): Promise<string | null>;
     /**
+     * What a file's text or bytes are known by, without reading them: another once the file has changed, so a part that
+     * keeps what it read of many files reads again only those that did. Null where there is no such file (as `read`'s: not
+     * a link, not a folder). Its file's: a document open in a room is as `live` has it.
+     * @since kuraa.host 6.12
+     */
+    stamp(path: string): Promise<string | null>;
+    /**
      * A file shown as it is (0198: a PDF) as text, where its format reads one (0213): its text as places in it are
      * counted (0202: what its view brings into view; a PDF's, its pages' text one after another), and where each of its
      * pages starts in it. Null where no shown type claims the file, its format reads no text, or it cannot be read
@@ -2406,6 +2423,17 @@ interface WorkspacePart {
 declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
 
 /**
+ * A document's text (`from`'s) as another document (`to`) has it, and the files to make beside that one: those of the
+ * first one's own that the text names, each under a name not taken there (one with the same bytes already there is used
+ * as it is). Nothing is written: the files are given to `ctx.create`.
+ * @since kuraa.host 6.13
+ */
+declare function broughtText(ctx: Pick<WorkspaceContext, 'list' | 'readBytes' | 'typeOf'>, text: string, from: string, to: string): Promise<{
+    text: string;
+    files: NewFile[];
+}>;
+
+/**
  * A folder compiled into one document to render (COMPILE_FOLDER,
  * 0126): its text, pandoc's Markdown; the workspace's folders where what it
  * refers to is found (its documents' images, say); and workspace files to put
@@ -2520,7 +2548,20 @@ declare const MOVED_IN: _kuraa_writer_feature_kit.ContributionPoint<MovedIn>;
  * throws or rejects is logged and taken as giving none). `by`: who makes it, where the host was told.
  */
 interface DraftText {
-    text(path: string, by?: DraftBy | null): Promise<string | null> | string | null;
+    text(path: string, by?: DraftBy | null): Promise<string | DraftBegun | null> | string | DraftBegun | null;
+}
+/**
+ * What a draft begins with where its text names files of its own (1143: its template's pictures): each by its place
+ * beside the draft (in `filesFolderOf` its path), and the workspace file it is a copy of. The first is shown as the
+ * second until the draft is written; then those its text still names are copied.
+ * @since kuraa.draft-text 1.2
+ */
+interface DraftBegun {
+    text: string;
+    files: readonly {
+        path: string;
+        from: string;
+    }[];
 }
 /**
  * Who makes a draft, as their page says: their name, and the day it is where they are (YYYY-MM-DD).
@@ -2949,7 +2990,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.11";
+    readonly 'kuraa.host': "6.13";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";
@@ -2966,7 +3007,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.new-document': "1.0";
     readonly 'kuraa.send-back': "1.0";
     readonly 'kuraa.moved-in': "1.0";
-    readonly 'kuraa.draft-text': "1.1";
+    readonly 'kuraa.draft-text': "1.2";
     readonly 'kuraa.render-links': "1.0";
     readonly 'kuraa.document-comments': "1.1";
     readonly 'kuraa.outside-links': "1.0";
@@ -2989,5 +3030,5 @@ declare const SERVED: Readonly<{
 /** Every step of host-kit's translations: `kuraa.host` 5 → 6 (0434 §5, its person part, credentials and downloads split out). */
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
-export { COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, GIT_SITES, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVER_PACES, SERVER_REQUEST_KIND, SERVER_WHO, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route, serverRequest, serverRoute };
-export type { BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftBy, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureNotifications, FeatureRoom, FileAt, FileChange, FolderText, GitSite, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonOffContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };
+export { COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, GIT_SITES, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVER_PACES, SERVER_REQUEST_KIND, SERVER_WHO, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, broughtText, callRoute, commentMarks, defineHost, hostListed, route, serverRequest, serverRoute };
+export type { BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftBegun, DraftBy, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureNotifications, FeatureRoom, FileAt, FileChange, FolderText, GitSite, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonOffContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

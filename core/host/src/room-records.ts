@@ -1,6 +1,7 @@
 // A room as the host keeps it (host.ts): one session of a file (0077), its file as last written or seen, its edits
 // and waits; and the table of the rooms open here, by file and branch and by their names in the relay.
 import { randomBytes } from './base/crypto.js';
+import type { DraftBegun } from '@kuraa-writer/host-kit';
 import type { DocumentType, ParsedDocument } from '@kuraa-writer/kernel';
 import { covers, type PresenceUser } from '@kuraa-writer/session/server';
 import type { Mine } from './features.js';
@@ -27,6 +28,7 @@ export type RecordInit = Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | '
   keptCompanions?: Record<string, string | null> | null;
   draft?: boolean;
   begun?: string | null;
+  begunFiles?: RoomRecord['begunFiles'];
 };
 
 /**
@@ -200,10 +202,14 @@ export class RoomRecord {
   #draft: boolean | undefined;
   /** What a draft's text began with, as a feature gave it (0211: its folder's template, filled in): null where not known (edits kept from before a restart). */
   readonly begun: string | null;
+  /** The files that text names, each beside the document and the one it is a copy of (1143): copied as its file is made. */
+  readonly begunFiles: DraftBegun['files'];
   #madeInSpace: string | null | undefined;
   #openedIn: string | null;
   #gone: boolean | undefined;
   #marked: boolean | undefined;
+  #editedHere = false;
+  #handedOn = false;
   /** Companions' text kept with edits not written when the host last stopped: the room's features start from these. */
   get keptCompanions(): Record<string, string | null> | null {
     return this.#keptCompanions;
@@ -227,6 +233,14 @@ export class RoomRecord {
   get gone(): boolean | undefined {
     return this.#gone;
   }
+  /** The lead of its session handed on to another device as the host stops. */
+  get handedOn(): boolean {
+    return this.#handedOn;
+  }
+  /** What it holds and its file does not is all other devices', the lead handed on to one of them: nothing for this one to keep. */
+  get othersToWrite(): boolean {
+    return this.#handedOn && !this.#editedHere;
+  }
   /** Noted in the room cache as written and not yet committed (markWritten), for a host that stops before its commit. */
   get marked(): boolean | undefined {
     return this.#marked;
@@ -245,11 +259,12 @@ export class RoomRecord {
     this.#previous = init.previous;
     this.#lastHash = init.lastHash;
     this.#state = init.state;
-    this.#dirty = init.dirty ?? false;
+    this.#dirty = this.#editedHere = init.dirty ?? false;
     this.#needsOutsideCheck = init.needsOutsideCheck ?? false;
     this.#keptCompanions = init.keptCompanions ?? null;
     this.#draft = init.draft;
     this.begun = init.begun ?? null;
+    this.begunFiles = init.begunFiles ?? [];
     this.#bases = init.baseCommit ? [init.baseCommit] : [];
     this.#openedIn = openedIn;
     this.#room = roomName(workspace, this);
@@ -438,6 +453,17 @@ export class RoomRecord {
   /** Edited (by someone in it, a change merged in, an edit made from outside it): the room holds what its file does not, to be written. */
   edited(): void {
     this.#dirty = true;
+    this.#editedHere = true;
+  }
+
+  /** Edited on another device, which holds the edit: to be written, by whoever leads the session. */
+  editedElsewhere(): void {
+    this.#dirty = true;
+  }
+
+  /** The lead of its session handed on as the host stops: what other devices type is no longer this one's to write, or to keep. */
+  handOn(): void {
+    this.#handedOn = true;
   }
 
   /**
@@ -446,11 +472,13 @@ export class RoomRecord {
    */
   editsTaken(): void {
     this.#dirty = false;
+    this.#editedHere = false;
   }
 
   /** Left, in a session another device led: what it held is that device's to write, not this one's. */
   editsLeftToLeader(): void {
     this.#dirty = false;
+    this.#editedHere = false;
   }
 
   /** Its file (or a companion of it, 0082) holds what no commit does: to be committed. */
@@ -567,6 +595,7 @@ export class RoomRecord {
 export interface PreparedRecord extends Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'previous' | 'state' | 'baseCommit' | 'lastHash' | 'dirty' | 'needsOutsideCheck' | 'keptCompanions'> {
   draft?: boolean;
   begun?: string | null;
+  begunFiles?: RoomRecord['begunFiles'];
   /** The file's text as read. */
   text: string;
 }
@@ -687,6 +716,12 @@ export class RoomTable {
   ofPath(path: string): RoomRecord[] {
     const folded = this.fold(path);
     return [...this.byKey.values()].filter((rec) => rec.path === path || this.fold(rec.path) === folded);
+  }
+
+  /** The file one beside a draft is to be a copy of, while it is not copied yet (1143: its template's picture); undefined for any other. */
+  begunFrom(path: string): string | undefined {
+    for (const rec of this.byKey.values()) for (const f of rec.begunFiles) if (f.path === path) return f.from;
+    return undefined;
   }
 
   /** The rooms of the files in a folder (at any depth), on every branch: the folder by any spelling the disk takes for it. */

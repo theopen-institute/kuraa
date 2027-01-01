@@ -96,6 +96,22 @@ describe('merging documents', () => {
     expect(merge(o, ada.replace('type this is', 'type that was'), bo.replace('I can connect and type\n', 'I cannot type\n')).conflicts).toBe(1);
   });
 
+  it('has once a block both sides put in that one of them typed on in, the longer, whichever side is first (1142)', () => {
+    const both = (a: string, b: string) => {
+      const r = merge(doc('One.'), a, b);
+      expect(pandocMarkdown.merge!(doc('One.'), b, a, [sides[1], sides[0]])).toEqual(r);
+      expect(r.conflicts).toBe(0);
+      return r.text;
+    };
+    // As the people sim had it: typed on in on one side, more put in after it on the other.
+    const said = 'Nobody in the village spoke.';
+    expect(both(doc('One.', 'Both.', `${said}Our survey agreed.`), doc('One.', 'Both.', said, 'Everyone left.', 'It rained.'))).toBe(doc('One.', 'Both.', `${said}Our survey agreed.`, 'Everyone left.', 'It rained.'));
+    // Caught half typed.
+    expect(both(doc('One.', 'The council counted few', 'Ada’s.'), doc('One.', 'The council counted fewer herons.'))).toBe(doc('One.', 'The council counted fewer herons.', 'Ada’s.'));
+    // A word or two alike is chance: both kept.
+    expect(both(doc('One.', 'Yes.'), doc('One.', 'Yes. And we said so.'))).toBe(doc('One.', 'Yes.', 'Yes. And we said so.'));
+  });
+
   it('reads an emptied document as every block deleted: changed on the other side, kept changed (0892)', () => {
     const changed = doc('# Notes', 'One, changed.', 'Two.');
     expect(merge(base, changed, '')).toEqual({ text: changed, conflicts: 0 });

@@ -5,7 +5,7 @@ area: sync
 # 0724 · Thin packs: a changed file sent as its change
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md).
+> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) and [1151](1151-a-change-undone-in-a-folder.md).
 <!-- /made -->
 
 Interprets [0227](0227-libgit2-in-the-host.md)'s packs between devices and

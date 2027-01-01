@@ -220,10 +220,17 @@ test('from a document’s settings: an admin says only she can change it; then b
     await expect(his.getByTestId('document-permissions')).toHaveCount(0);
     await bo.keyboard.press('Escape');
 
-    // Ada sets it back: as the workspace says (no rule of its own). Bo can change it again.
+    // Ada sets it back: as the workspace says (no rule of its own). Bo can change it again. Who reads it is answered late:
+    // the dialog shows no choice before it knows them all, or the one made here would be put back.
+    await ada.route('**/api/access?*', async (r) => {
+      await new Promise((done) => setTimeout(done, 700));
+      await r.continue();
+    });
     await ada.getByTestId('document-menu-button').click();
     await ada.getByTestId('menu-document').click();
     await ada.getByTestId('document-permissions').click();
+    // Read once, as soon as it is there: what it is now, not what it comes to.
+    expect(await dialog.getByTestId('write-me').isChecked()).toBe(true);
     await dialog.getByTestId('write-inherit').check();
     await dialog.getByTestId('permissions-save').click();
     await expect(dialog).toBeHidden();

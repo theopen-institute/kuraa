@@ -58,6 +58,10 @@ function up() {
       execFileSync('podman', ['machine', 'init', '--rootful', '--cpus', '4', '--memory', '7168', '--disk-size', '40', MACHINE], { stdio: 'inherit' });
     }
     if (state !== 'running') execFileSync('podman', ['machine', 'start', '--quiet', MACHINE], { stdio: 'inherit' });
+    // Swap, which the machine comes without: a short want of memory slows it then; without any, it stood still for good.
+    const swap = '/var/people.swap';
+    const swapped = spawnSync('podman', ['machine', 'ssh', MACHINE, `swapon --show=NAME --noheadings | grep -q . || { [ -f ${swap} ] || { fallocate -l 4G ${swap} && chmod 600 ${swap} && mkswap -q ${swap}; }; swapon ${swap}; }`], { encoding: 'utf8' });
+    if (swapped.status !== 0) say(`no swap in the machine: ${swapped.stderr.trim()}`);
   }
   // The container of a run that has ended, with this image, does for the next.
   const there = has(['container', 'exists', BOX]);

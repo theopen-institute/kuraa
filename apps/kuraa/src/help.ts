@@ -53,6 +53,7 @@ export function serverTopics(run = 'kuraa server', base = 'server'): HelpTopic[]
             ['--bootstrap <host:port>', 'A private network’s DHT nodes. Repeatable.'],
             ['--relay <key>', 'Relays to go through. Repeatable.'],
             ['--keep-removed-days <days>', 'How long it keeps a workspace’s copy once its owner takes it out (default 7).'],
+            ['--no-look-for-updates', 'Never ask GitHub for a newer release on its own, nor update itself. Its owner can still update it from the app.'],
           ],
         },
         {

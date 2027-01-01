@@ -5,6 +5,10 @@ changes: [0108, 0630, 0792, 0848, 0972]
 ---
 # 0976 · A browser opened by a code good once, and phones' photos kept without where they were taken
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
+<!-- /made -->
+
 > Settles the two items [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) left for the owner. Changes how
 > Open in Browser hands the browser its way in ([0848](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md)),
 > adds one open path to the hub's list ([0792](0792-what-the-architecture-review-of-15-december-found.md) A5), and
@@ -125,3 +129,4 @@ real iPhone's photo was not at hand: files made by the Mac's ImageIO stood for t
   sample tables read too. *Known limit.*
 - TIFF cleaned (its directories rewritten without EXIF, GPS and XMP), so that a scan or a camera's raw file can be
   added; until then it is left out.
+  *Done in [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) for pictures; a camera's raw file is still left out.*

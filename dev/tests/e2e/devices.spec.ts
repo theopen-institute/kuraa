@@ -6,6 +6,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { KEYS } from './env.js';
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,6 +62,7 @@ test('people on two devices edit one document; a member made owner renames their
   git(dirA, 'config', 'user.name', 'Ada');
   git(dirA, 'config', 'user.email', 'ada@example.org');
   writeFileSync(join(dirA, 'notes.md'), '---\ntitle: Field notes\n---\n\nThe tide was out.\n');
+  writeFileSync(join(dirA, 'sound.bin'), randomBytes(40_000));
   git(dirA, 'add', '-A');
   git(dirA, 'commit', '-q', '-m', 'Initial');
   const peers = { bootstrap: testnet.bootstrap as never };
@@ -109,6 +111,8 @@ test('people on two devices edit one document; a member made owner renames their
     await expect(ada.getByTestId('devices').getByRole('button', { name: /Remove|Lost/ })).toHaveCount(0);
     // Tidy the record of changes… (1020): the owner's, on the primary device; asked first.
     await ada.getByTestId('kept-open').click();
+    // The files whose versions take the most room in the history (1147).
+    await expect(ada.getByTestId('kept-history-files').getByRole('listitem')).toHaveText([/sound\.bin.*1 version/]);
     await ada.getByTestId('begin-again').click();
     await expect(ada.getByText('Who is in, and what they can do, stays exactly as it is now.', { exact: false })).toBeVisible();
     await ada.getByRole('button', { name: 'Cancel' }).click();

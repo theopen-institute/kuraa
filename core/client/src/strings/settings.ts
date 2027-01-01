@@ -436,6 +436,8 @@ export const settingsStrings = {
     noHistory: 'Nothing saved yet.',
     historyLine: message('{count, plural, one {# version} other {# versions}} since {since}; {week} in the last week', 'count', 'since', 'week'),
     byWhom: 'Versions by each person',
+    historyLargest: 'The files whose versions take the most room',
+    historyFile: (versions: string, bytes: string, deleted: boolean) => `${versions}, ${bytes}${deleted ? '; deleted' : ''}`,
     records: 'Records',
     recordsLine: message('{count, plural, one {# record} other {# records}}; {settled} of {inOrder} in the order settled', 'count', 'settled', 'inOrder'),
     noOrder: 'No order settled yet. The owner’s devices haven’t opened it since this version.',

@@ -73,7 +73,8 @@ export const POINTS = Object.freeze({
   // `@since editor.footer 1.n` and so on. The editor's own points (`editor.plugins`, the bands over and under the title,
   // `editor.embed`) are its component's (0423 step 4), provided by text-editor's manifest, their versions in the
   // contract's own `POINTS`; these three are the core's, which no manifest provides (0434 §1).
-  'editor.footer': '1.0', 'shown.places': '1.0', // contribution point
+  // shown.places 1.1 (1147): entries for a shown file's ⋯ menu (`ShownParts.menu`).
+  'editor.footer': '1.0', 'shown.places': '1.1', // contribution point
   // A file shown by its format's view, a service a page part asks for by its token (0417 §3, 0468: `ctx.service(SHOWN_VIEW)`); 1.1, a layer over each page (0426 H9); 1.2, Open in… for a file in its own tab (`FormatViewContext.openIn`, 0527); 1.3, the pane's top band for its bar (`FormatViewContext.top`, 0764); 1.4, what can be done with a passage selected in it (`ShownViewOptions.selectionActions`, 1117); 1.5, a point of a page's own space placed in its layer (`PageLayer.place`, 1118).
   'shown.view': '1.5', // service point
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`; 1.1, a folder that

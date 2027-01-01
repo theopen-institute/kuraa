@@ -3,7 +3,7 @@
 // `autoUpdate` alone is the other way about, as the service it was installed as gives --auto-update to every start.
 //
 // What may be set here is what cannot cut the app off from the server: its name, accounts and their mail, what server devices
-// keep, how long a removed workspace's copy is kept, and whether it updates itself. Its ports, addresses, certificates
+// keep, how long a removed workspace's copy is kept, and whether it looks for updates and takes them itself. Its ports, addresses, certificates
 // and folder stay on its command line.
 //
 // A setting saved takes effect as the server next starts (the app offers to restart it, where a service starts it
@@ -40,6 +40,8 @@ export interface ServerSettings {
   deviceMemory?: number;
   /** How long a workspace's copy is kept once its owner takes the server out (0112). */
   keepRemovedDays?: number;
+  /** Whether it looks for newer releases on its own (1147): absent, it does. Off, only as its owner asks, and it does not update itself. */
+  lookForUpdates?: boolean;
   /** Whether a release updates itself (0052, 0284). */
   autoUpdate?: boolean;
   /**
@@ -97,7 +99,7 @@ export async function mayHaveDevice(devicesFor: DevicesFor | undefined, asked: '
   return d === 'members' && (await who.member());
 }
 export type { ServerSettingsChange, ServerSettingsShown };
-export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'mailFrom', 'smtp', 'devicesFor', 'deviceMemory', 'keepRemovedDays', 'autoUpdate', 'reports'];
+export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'mailFrom', 'smtp', 'devicesFor', 'deviceMemory', 'keepRemovedDays', 'lookForUpdates', 'autoUpdate', 'reports'];
 /** Accounts' own: given on the command line (--accounts), all of them are the command line's. */
 export const ACCOUNT_KEYS: readonly SettingKey[] = ['accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'mailFrom', 'smtp'];
 
@@ -147,6 +149,7 @@ export const settingsChange = z.object({
   devicesFor: z.enum(['anyone', 'members', 'admins', 'none']).optional(),
   deviceMemory: z.number().int().min(DEVICE_MEMORY_LEAST).max(DEVICE_MEMORY_MOST).nullable().optional(),
   keepRemovedDays: z.number().int().min(0).max(3650).optional(),
+  lookForUpdates: z.boolean().optional(),
   autoUpdate: z.boolean().optional(),
   reports: z.boolean().optional(),
 }).strict();
@@ -187,6 +190,7 @@ const keptShape = z.object({
   devicesFor: z.enum(['anyone', 'admins', 'none']).optional().catch(undefined),
   deviceMemory: z.number().int().min(DEVICE_MEMORY_LEAST).max(DEVICE_MEMORY_MOST).optional().catch(undefined),
   keepRemovedDays: z.number().int().min(0).optional().catch(undefined),
+  lookForUpdates: z.boolean().optional().catch(undefined),
   autoUpdate: z.boolean().optional().catch(undefined),
   components: z.record(z.string().max(100), z.boolean()).optional().catch(undefined),
   componentOptions: z.record(z.string().max(100), z.record(z.string().max(40), z.union([z.string().max(4096), z.number(), z.boolean(), z.array(z.string().max(4096)).max(100)]))).optional().catch(undefined),
@@ -363,6 +367,7 @@ export class ServerSettingsFile {
       devicesForAnyone: true,
       deviceMemory: s.deviceMemory ?? defaultDeviceMemory(),
       keepRemovedDays: s.keepRemovedDays ?? DEFAULT_KEEP_REMOVED_DAYS,
+      lookForUpdates: s.lookForUpdates !== false,
       autoUpdate: s.autoUpdate ?? !!this.o.applied.autoUpdate,
       reports: reportsTaken(kept.settings),
       fixed: [...this.o.fixed].filter((k) => k !== 'reports'),
@@ -410,6 +415,8 @@ export class ServerSettingsFile {
     if (c.devicesFor !== undefined) set('devicesFor', c.devicesFor === 'members' ? null : c.devicesFor);
     set('deviceMemory', c.deviceMemory);
     set('keepRemovedDays', c.keepRemovedDays);
+    // Looking, the default, kept as none.
+    if (c.lookForUpdates !== undefined) set('lookForUpdates', c.lookForUpdates ? null : false);
     set('autoUpdate', c.autoUpdate);
     if (next.accounts) {
       if (!this.o.web) throw new Error('Accounts need a web side: start the server with --web-domain');

@@ -44,7 +44,8 @@ export const POINTS = Object.freeze({
   // kuraa.format 4.16 (1111): a file of any kind kept with a document (`WorkspaceFiles.uploadFile`).
   // kuraa.format 4.17 (1087): a type's merge told when each side last changed the file (`DocumentType.mergeByTime`,
   // `MergeSide.changed`).
-  'kuraa.format': '4.17', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
+  // kuraa.format 4.18 (1147): a TIFF picture cleaned by a shown type (`CleanedType`).
+  'kuraa.format': '4.18', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
   // A block renderer: a drawing made of a code block's text (Mermaid's).
   // kuraa.block 1.2 (0475): what it needs fetched first (`needs`, given as `downloads`), and the block changed from its
   // drawing (`edit`).

@@ -282,8 +282,10 @@ final class KuraaHost {
     if let call = told["call"] as? Int, let service = told["service"] as? String, let method = told["method"] as? String {
       // The host asking the app's platform (0391), from a round in the background too.
       let args = told["args"] as? [Any] ?? []
+      // Each answer brought to the main thread here, whatever thread its service gives it on: the system answers some on a
+      // queue of its own (the number on the icon, 1114), and taken there as the main actor's it ended the app (0.39.8).
       PlatformServices.hostCall(service, method, args) { [weak self] ok, error in
-        MainActor.assumeIsolated { self?.answer(call, ok, error) }
+        DispatchQueue.main.async { MainActor.assumeIsolated { self?.answer(call, ok, error) } }
       }
     } else if let text = told["log"] as? String {
       switch told["level"] as? String {

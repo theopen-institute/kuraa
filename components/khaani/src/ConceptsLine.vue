@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The Concepts line's page (0606): the line's next steps (a few); beside the project's codes (each with its passages and
 // concept maps, ＋ one), every concept map, the favorites (1033) and then the latest first, with the code it explains (chosen here where it names
-// none of the project's), what its sections hold, and each of its arguments with the theory memos taking it up, ＋ one
+// none of the project's), what its sections hold, its categories (1147), and each of its arguments with the theory memos taking it up, ＋ one
 // where none does; its other theory memos under them; and the theory memos taking up no concept map, apart.
 import { computed } from 'vue';
 import CodesBlock from './CodesBlock.vue';
@@ -21,6 +21,8 @@ const loose = computed(() => favoritesFirst(pairsOf(p.documents.value, line).loo
 /** Each concept map's arguments, each with the theory memos taking it up, and its other theory memos. */
 const claimsOf = computed(() => new Map(p.ofKind('concept-map').map((m) => [m.path, argumentsOf(m, p.documents.value)])));
 const claims = (m: KhaaniDocument) => claimsOf.value.get(m.path) ?? { claims: [], other: [] };
+/** A map's categories of observations, each with how many locations it has (1147). */
+const categories = (m: KhaaniDocument) => (m.map?.observations ?? []).filter((o) => o.category);
 /** A map's code, among the project's; and whether one is to be chosen (it names none of them, or it is being changed). */
 const codeOf = (m: KhaaniDocument) => mapCode(m, p.codes.value);
 const choosing = (m: KhaaniDocument) => !!p.root.value && (p.choosingCode.value === m.path || !codeOf(m));
@@ -48,6 +50,9 @@ const choosing = (m: KhaaniDocument) => !!p.root.value && (p.choosingCode.value 
               <button v-else type="button" class="khaani-link" :title="S.chooseCode" @click="p.chooseCode(m.path)">{{ codeOf(m)!.label }}</button>
             </p>
             <p v-else-if="m.code" class="khaani-item-meta">{{ S.code }}: {{ m.code }}</p>
+            <ul v-if="categories(m).length" class="khaani-categories" :aria-label="S.categories">
+              <li v-for="(c, i) in categories(m)" :key="i">{{ c.category }} <span class="khaani-count" :title="S.locations(c.count)">{{ c.count }}</span></li>
+            </ul>
             <div class="khaani-claims">
               <div v-for="c in claims(m).claims" :key="c.claim" class="khaani-claim" data-kind="theory-memo">
                 <p class="khaani-claim-text">“{{ c.claim }}”</p>

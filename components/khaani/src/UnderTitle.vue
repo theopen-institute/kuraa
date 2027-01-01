@@ -2,13 +2,14 @@
 // Under the title of an open document of a Khaani project: its star (1033, 1111), one of the project's favorites or not;
 // and for an observation (0604) the field memos written from it, each opened at a click, and ＋ Field memo, a new one
 // begun as a copy of it (its second draft: its body, under a header of the field memo's own, `from` linking back to it),
-// opened to be rewritten. Nothing for a document of no kind.
+// opened to be rewritten. For a document of the project with no kind yet, the kinds to choose from (1147), as the dashboard
+// lists them, where the person may change it; once of one, Shapes says it, and changes it (0594).
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import type { TitleDocument } from '@kuraa-writer/editor/contract';
 import FavoriteStar from './FavoriteStar.vue';
-import { isKind, KIND_FIELD, titleFrom } from './method.js';
-import { FAVORITE, NEW_DOCUMENT, WRITTEN_FROM } from './routes.js';
+import { isKind, KIND, KIND_FIELD, KINDS, titleFrom, type Kind } from './method.js';
+import { FAVORITE, NEW_DOCUMENT, SET_KIND, WRITTEN_FROM } from './routes.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; document: TitleDocument }>();
@@ -16,10 +17,12 @@ const { ctx, document: doc } = props;
 
 const stemOf = (p: string) => p.slice(p.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
 
-/** Its kind, as its header says now: the line is drawn for a document of one. */
+/** Its kind, as its header says now. */
 const kind = ref<unknown>(null);
 const title = ref('');
+const readOnly = ref(false);
 function read() {
+  readOnly.value = doc.readOnly();
   const h = doc.header();
   kind.value = h?.get(KIND_FIELD) ?? null;
   const t = h?.get('title');
@@ -28,11 +31,10 @@ function read() {
 const isObservation = computed(() => kind.value === 'observation');
 
 /** Its project, whether it is a favorite of it, and what has been written from it there (the host's). */
-const found = shallowRef<{ folder: string | null; favorite?: boolean | undefined; written: { path: string; title: string; kind: string }[] } | null>(null);
+const found = shallowRef<{ folder: string | null; favorite?: boolean | undefined; unkinded?: boolean | undefined; written: { path: string; title: string; kind: string }[] } | null>(null);
 const memos = computed(() => (found.value?.written ?? []).filter((w) => w.kind === 'field-memo'));
 let asked = 0;
 async function load() {
-  if (!isKind(kind.value)) return;
   const n = ++asked;
   try {
     const r = await ctx.route(WRITTEN_FROM, { query: { path: doc.path() } });
@@ -54,6 +56,18 @@ async function setFavorite(path: string, favorite: boolean) {
     await ctx.route(FAVORITE, { body: { folder, path, favorite } });
   } catch (e) {
     show(!favorite);
+    ctx.notify(ctx.explain(e).text, 'warn');
+  }
+}
+
+/** A kind given to a document with none (1147): its header's, as the dashboard's choice gives it. */
+async function choose(list: HTMLSelectElement) {
+  const to = list.value;
+  if (!isKind(to)) return;
+  try {
+    await ctx.route(SET_KIND, { body: { path: doc.path(), kind: to satisfies Kind } });
+  } catch (e) {
+    list.value = '';
     ctx.notify(ctx.explain(e).text, 'warn');
   }
 }
@@ -99,5 +113,11 @@ onBeforeUnmount(() => {
       </template>
       <button type="button" class="khaani-memos-copy" :title="S.copyToFieldMemoAbout" :disabled="making" data-testid="khaani-copy-field-memo" @click="copy">{{ S.copyToFieldMemo }}</button>
     </template>
+  </div>
+  <div v-else-if="found?.unkinded && !isKind(kind) && !readOnly" class="khaani-memos" data-testid="khaani-under-title">
+    <select class="khaani-kind-choice" :aria-label="S.chooseKind" data-testid="khaani-choose-kind" @change="choose($event.target as HTMLSelectElement)">
+      <option value="">{{ S.chooseKind }}</option>
+      <option v-for="k in KINDS" :key="k" :value="k">{{ KIND[k].one }}</option>
+    </select>
   </div>
 </template>

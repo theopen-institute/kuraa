@@ -14,7 +14,7 @@ test('a newer server release said on its row and in its view; updated by its own
   const settings = {
     name: 'Shelf', accounts: false, accountDomains: [], accountsByInvitation: false, accountsKeepWorkspaces: false, accountsEmailPasskeys: false,
     accountsRecovery: false, mailFrom: null, smtp: null, deviceBackups: true, deviceCredentials: true, deviceMemory: 1024, keepRemovedDays: 7,
-    autoUpdate: false, reports: false, fixed: [], web: false, released: true, pending: [], canRestart: true, changes: [],
+    lookForUpdates: true, autoUpdate: false, reports: false, fixed: [], web: false, released: true, pending: [] as string[], canRestart: true, changes: [],
   };
   const about = () => updated
     ? { release: '0.36.0', started: 2, service: true, disk: null, workspaces: [], newer: null, placed: null, canUpdate: true }
@@ -27,6 +27,10 @@ test('a newer server release said on its row and in its view; updated by its own
     if (path === `/${KEY}/status`) return route.fulfill({ json: { reached: true, role: 'owner', release: about().release, ...(updated ? {} : { newer: '0.36.0' }) } });
     if (path === `/${KEY}/people`) return route.fulfill({ json: { owner: ME, admins: [], you: 'owner', me: ME.id } });
     if (path === `/${KEY}/workspaces`) return route.fulfill({ json: { workspaces: [] } });
+    if (path === `/${KEY}/settings` && method !== 'GET') {
+      Object.assign(settings, (route.request().postDataJSON() as { change: object }).change, { pending: ['lookForUpdates'] });
+      return route.fulfill({ json: { settings } });
+    }
     if (path === `/${KEY}/settings`) return route.fulfill({ json: { settings } });
     if (path === `/${KEY}/about`) return route.fulfill({ json: { about: about() } });
     if (path === `/${KEY}/update` && method === 'POST') {
@@ -60,4 +64,12 @@ test('a newer server release said on its row and in its view; updated by its own
   await expect(page.getByTestId('your-server-update')).toHaveCount(0);
   await expect(page.getByTestId(`your-server-release:${KEY}`)).toHaveText('0.36.0');
   await expect(page.getByTestId('your-server-restart-banner')).toHaveCount(0);
+
+  // It no longer looks on its own (1147): nor can it update itself then, and its owner may have it look now.
+  await expect(page.getByTestId('your-server-setting-update')).toBeVisible();
+  await page.getByTestId('your-server-setting-look').uncheck();
+  await expect(page.getByTestId('your-server-restart-banner')).toContainText('looking for updates');
+  await expect(page.getByTestId('your-server-setting-update')).toHaveCount(0);
+  await page.getByTestId('your-server-update').click();
+  await expect(ask).toContainText('Update Shelf to the latest Kuraa?');
 });

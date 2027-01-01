@@ -725,7 +725,7 @@ export function autoUpdate(o: {
  * A server's releases as its owner and admins see them in the app (0951), whether or not it updates itself: the latest
  * looked for a minute after starting and every six hours, said where it is newer than the one it runs and one it would
  * take (not one that did not start here, nor one already put in place); and the latest put in place when its owner asks,
- * for the app to restart it to. Null where it is not installed, or built without a place to look.
+ * for the app to restart it to. Where it is not to look on its own (1147), it looks only as its owner asks. Null where it is not installed, or built without a place to look.
  */
 export function watchReleases(o: {
   here: string;
@@ -737,6 +737,8 @@ export function watchReleases(o: {
   fetch?: (url: string, max: number) => Promise<Buffer>;
   /** When it first looks (tests); default a minute after starting. */
   firstMs?: number;
+  /** Whether it looks on its own; default it does. */
+  looks?: boolean;
 }): ServerReleases | null {
   const root = installedRoot(o.here);
   const repo = o.build.repo;
@@ -750,8 +752,10 @@ export function watchReleases(o: {
       o.log(`looking for a newer release: ${(e as Error).message}`);
     }
   };
-  setTimeout(() => void look(), o.firstMs ?? 60_000).unref();
-  setInterval(() => void look(), EVERY_MS).unref();
+  if (o.looks !== false) {
+    setTimeout(() => void look(), o.firstMs ?? 60_000).unref();
+    setInterval(() => void look(), EVERY_MS).unref();
+  }
   const placed = (): string | null => {
     const v = readMark(root, 'current');
     return v && isVersion(v) && compareVersions(v, o.build.version) > 0 ? v : null;

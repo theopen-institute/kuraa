@@ -434,6 +434,28 @@ async function attribute(git: Repository, c: string, ctx: GateContext, message?:
 }
 
 /**
+ * Whether a commit was made by someone out of the workspace who has come back since (1148): their removal did not keep
+ * it, and it names no policy made knowing of the return. It counts now, as their work does, but a merge that kept it
+ * out while they were out was right to, and stays so: judged as if it had not been, such a merge was its maker's own
+ * change to files no one else may change (their comments), and no one joining later could take the history that holds
+ * it, unless a device that still had them put them back. By the commit's own word, its maker's, of the policy it was made under: what they make once
+ * back is no one's to keep out.
+ */
+async function madeWhileOut(git: Repository, c: string, by: string, ctx: GateContext): Promise<boolean> {
+  const ended = ctx.policy.ended.get(by);
+  if (!ended) return false;
+  const named = trailers((await git.commit(c))?.message ?? '', POLICY_TRAILER).flatMap((n) => n.split(/\s+/)).filter(isHexKey);
+  const held = ctx.held ?? ctx.known;
+  if (!named.length || !named.every((h) => held.has(h))) return false;
+  for (const { cut, back } of ended) {
+    if (named.some((h) => back.has(h))) continue;
+    const under = await judgeUnder(git, c, cut, ctx.space ?? null);
+    if (under.is !== 'counts' && !under.absent.length) return true;
+  }
+  return false;
+}
+
+/**
  * Whether what the gate says of a commit rests on a commit its maker's cut names that is not here (1000, A1): refused by
  * what is here, it may count once that comes. For who refuses more than the change by it (a join: join.ts).
  */
@@ -919,7 +941,7 @@ async function mergeChanges(git: Repository, merge: string, parents: string[], m
       const counts = async (c: string) => {
         const a = await attribute(git, c, ctx);
         attributed?.(a);
-        return !a.cut && !!a.by && (await countsByRule(git, ctx, c, a.by, path));
+        return !a.cut && !!a.by && !(await madeWhileOut(git, c, a.by, ctx)) && (await countsByRule(git, ctx, c, a.by, path));
       };
       if (!changes.length) continue;
       if (await counts(changes[0]!)) return false;

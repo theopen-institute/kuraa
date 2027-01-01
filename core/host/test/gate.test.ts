@@ -562,6 +562,38 @@ describe('the gate, step 4', () => {
     expect(await offered([], true)).toMatch(/does not hold what the link/);
   });
 
+  it('takes a merge that kept out what someone wrote while taken out, once they are back; not one that keeps out anything else of theirs (1148)', async () => {
+    const r = repo();
+    const own = `notes.md.annotations/@${bo.id}.jsonld`;
+    mkdirSync(join(r.dir, 'notes.md.annotations'));
+    const adas = await commit(r, 'free.md', 'Ada’s.\n', ada.key);
+    // Bo's comment, naming the policy his device held as he made it; and a merge that says it kept it out, signed by no one.
+    const comment = async (on: string, text: string, under: string) => {
+      run(r.dir, 'checkout', '-q', '-f', '-B', 'bos', on);
+      mkdirSync(join(r.dir, 'notes.md.annotations'), { recursive: true });
+      writeFileSync(join(r.dir, own), text);
+      return commitSigned(r.git, [own], `A comment\n\nKuraa-Policy: ${under}`, bo.key);
+    };
+    const keptOut = (c: string) => run(r.dir, 'commit-tree', `${adas}^{tree}`, '-p', adas, '-p', c, '-m', `Merge\n\nKept ${own} as it was: not Bo to change\n\nKuraa-Merge: ${MERGE_VERSION}`);
+    const refused = async (c: string, p: ReturnType<typeof policy>) => (await gate(r.git, r.base, keptOut(c), { ...p, from: ada.id })).refused.map((x) => x.path);
+    const out = (cutoff: string[]): PolicyOp => ({ t: 'revoke', group: 'workspace', who: bo.id, cutoff });
+    const back: PolicyOp = { t: 'grant', group: 'workspace', who: bo.id, role: 'member' };
+    const returned = policy(out([r.base]), back);
+    const [, asMember, , asReturned] = returned.policy.applied as [string, string, string, string];
+    // Made not having heard he was out: kept out rightly then, and so still once he is back.
+    const away = await comment(r.base, '{"said":"away"}\n', asMember);
+    expect(await refused(away, policy(out([r.base])))).toEqual([]);
+    expect(await refused(away, returned)).toEqual([]);
+    // Taken out again and back again: each removal is judged by itself, whatever the other kept.
+    expect(await refused(away, policy(out([r.base]), back, out([away]), back))).toEqual([]);
+    // Made once back: no one's to keep out, whatever a merge says.
+    expect(await refused(await comment(r.base, '{"said":"back"}\n', asReturned), returned)).toEqual([own]);
+    // Made before, and kept by the removal: likewise.
+    expect(await refused(away, policy(out([away]), back))).toEqual([own]);
+    // And where he was never out.
+    expect(await refused(away, policy())).toEqual([own]);
+  });
+
   it('makes merges again: one holding a change of its own is judged as that change; an honest one, or one that kept a side, is not', async () => {
     const r = repo();
     const ctx: GateContext = { ...policy({ t: 'perm', path: 'notes.md', write: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };

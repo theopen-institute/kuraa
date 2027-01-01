@@ -430,6 +430,11 @@ export class HubComponents {
     return this.p.settingsView();
   }
 
+  /** Each added component's repository looked at now, and nothing else (1147: `kuraa components check`). */
+  checkAdded(): Promise<void> {
+    return this.checkRepositories(0);
+  }
+
   /** The components from repositories looked at, those not looked at for `kept` (0: each, as was asked for). */
   private async checkRepositories(kept: number): Promise<void> {
     const dir = this.p.o.componentsDir;

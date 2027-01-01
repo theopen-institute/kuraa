@@ -184,9 +184,10 @@ type ImageDetail = 'location' | 'camera' | 'date' | 'author' | 'description' | '
 declare const IMAGE_DETAILS: readonly ImageDetail[];
 /**
  * The kinds an image is cleaned as (ShownType.clean): those that may be added to a document (ImageType), and the
- * photos of phones and cameras, HEIC and AVIF (0976), cleaned to be kept as files of their own. @since kuraa.format 4.12
+ * photos of phones and cameras, HEIC and AVIF (0976), cleaned to be kept as files of their own, as are
+ * TIFF pictures (4.18, 1147). @since kuraa.format 4.12
  */
-type CleanedType = ImageType | 'heic' | 'avif';
+type CleanedType = ImageType | 'heic' | 'avif' | 'tiff';
 /** An image cleaned (ShownType.clean, 0108): its kind, its bytes as kept, and what was removed. @since kuraa.format 4.6 */
 interface CleanedImage {
     type: CleanedType;
@@ -793,7 +794,7 @@ declare function versionParts(version: PointVersion): {
 
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.17";
+    readonly 'kuraa.format': "4.18";
     readonly 'kuraa.block': "1.2";
 }>;
 /**

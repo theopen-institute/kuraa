@@ -51,11 +51,11 @@ function mountBare(setup: () => void) {
   return app;
 }
 
-/** A host answering its three questions; `peers` as given. */
+/** A host answering its three questions; its devices and people as given. */
 function host(baseUrl: string, peers: () => Promise<PeersInfo>) {
   return {
     baseUrl,
-    peers: vi.fn(peers),
+    peersNow: vi.fn(peers),
     backups: vi.fn(async () => ({ backups: [] })),
     notKept: vi.fn(async () => ({ files: [] })),
   };
@@ -73,18 +73,18 @@ describe('the open workspace’s link', () => {
     expect(link.value).toBeNull();
     await vi.advanceTimersByTimeAsync(0);
     expect(link.value).toMatchObject({ reachable: true, devices: null, online: null, notKept: [] });
-    expect(a.peers).toHaveBeenCalledTimes(1);
+    expect(a.peersNow).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(5000);
-    expect(a.peers).toHaveBeenCalledTimes(2);
+    expect(a.peersNow).toHaveBeenCalledTimes(2);
     expect(a.notKept).toHaveBeenCalledTimes(2);
     // Hidden: nothing asked.
     focusManager.setFocused(false);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(a.peers).toHaveBeenCalledTimes(2);
+    expect(a.peersNow).toHaveBeenCalledTimes(2);
     // Seen again: asked again.
     focusManager.setFocused(true);
     await vi.advanceTimersByTimeAsync(5000);
-    expect(a.peers).toHaveBeenCalledTimes(3);
+    expect(a.peersNow).toHaveBeenCalledTimes(3);
     app.unmount();
   });
 
@@ -115,7 +115,7 @@ describe('the open workspace’s link', () => {
     const app = mountBare(() => {
       ({ link } = useWorkspaceLink({ api, ready: ref(true), savingBattery: () => false }));
     });
-    await vi.waitFor(() => expect(slow.peers).toHaveBeenCalled());
+    await vi.waitFor(() => expect(slow.peersNow).toHaveBeenCalled());
     api.value = quick as unknown as HostApi;
     await vi.waitFor(() => expect(link.value?.devices).toEqual({ online: 1, total: 1, servers: 0 }));
     // The first workspace's answer comes late: kept under its own host, not shown for this one.

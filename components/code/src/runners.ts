@@ -16,7 +16,10 @@ interface Made {
   readonly given: CodeRunner;
   /** Its room is ready: its outputs may be shown. */
   ready: boolean;
-  loaded: boolean;
+  /** Its outputs: being asked for, here, or neither (not asked yet, or not answered: asked again, 1153). */
+  outputs: 'none' | 'asked' | 'here';
+  /** Said that they could not be loaded: once, until they are. */
+  failed: boolean;
   closed: boolean;
   stop: () => void;
 }
@@ -59,12 +62,22 @@ export function codeRunners(ctx: PageContext): { service: CodeRunnerService; sto
     });
     return r;
   };
-  /** Its outputs loaded, once its room is ready and code runs somewhere for it. */
+  /**
+   * Its outputs loaded, once its room is ready and code runs somewhere for it. Not answered, they are asked for again as
+   * the room connects again, or what the host runs changes (1153): asked once, they were missing until the document was
+   * opened again.
+   */
   const show = (m: Made) => {
-    if (m.closed || !m.ready || m.loaded || !runsAnywhere(m.runner)) return;
-    m.loaded = true;
-    m.runner.load().catch(() => {
-      if (!m.closed) ctx.notify(S.outputsFailed, 'warn', { document: true });
+    if (m.closed || !m.ready || m.outputs !== 'none' || !runsAnywhere(m.runner)) return;
+    m.outputs = 'asked';
+    m.runner.load().then(() => {
+      m.outputs = 'here';
+      m.failed = false;
+    }, () => {
+      m.outputs = 'none';
+      if (m.closed || m.failed) return;
+      m.failed = true;
+      ctx.notify(S.outputsFailed, 'warn', { document: true });
     });
   };
   const letGo = (room: Room, m: Made) => {
@@ -83,17 +96,29 @@ export function codeRunners(ctx: PageContext): { service: CodeRunnerService; sto
       const r = routes();
       const runner = new ChunkRunner(r, room.path, r.info());
       const d = documentRunner(runner);
+      let { connection } = room.standing();
+      const stops = [
+        // The run broker's word (0627): the document's runs, its session, packages.
+        room.onWord(RUNS_WORD, (word) => {
+          if (!m.closed) runner.receive(word as unknown as RunsWord);
+        }),
+        room.onStanding((now) => {
+          const was = connection;
+          connection = now.connection;
+          if (connection === 'connected' && was !== 'connected') show(m);
+        }),
+      ];
       const m: Made = {
         path: room.path,
         runner,
         given: { ...d, close: () => letGo(room, m) },
         ready: false,
-        loaded: false,
+        outputs: 'none',
+        failed: false,
         closed: false,
-        // The run broker's word (0627): the document's runs, its session, packages.
-        stop: room.onWord(RUNS_WORD, (word) => {
-          if (!m.closed) runner.receive(word as unknown as RunsWord);
-        }),
+        stop: () => {
+          for (const stop of stops) stop();
+        },
       };
       made.set(room, m);
       order.push(m);

@@ -67,9 +67,14 @@ class KuraaPlugin: Plugin {
     observers.append(centre.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
       MainActor.assumeIsolated { KuraaHost.shared.toBackground() }
     })
-    observers.append(centre.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-      MainActor.assumeIsolated { KuraaHost.shared.toForeground() }
-    })
+    // Back as the app begins to come to the front (1153), not once it is active: its page is awake by then, and asks a
+    // host that does not listen yet (the phone being unlocked, the app opening). And once it is active too, which does
+    // nothing but where a round the system woke suspended the host in between.
+    for back in [UIApplication.willEnterForegroundNotification, UIApplication.didBecomeActiveNotification] {
+      observers.append(centre.addObserver(forName: back, object: nil, queue: .main) { _ in
+        MainActor.assumeIsolated { KuraaHost.shared.toForeground() }
+      })
+    }
     observers.append(centre.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
       appLog.warning("memory warning: \(Memory.said, privacy: .public)")
       // Told to the host (0401), which lets go of what it can make again: iOS ends an app that keeps too much.

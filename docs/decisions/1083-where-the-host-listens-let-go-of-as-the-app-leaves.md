@@ -6,7 +6,7 @@ changes: [0984, 1015, 1079]
 # 1083 · Where the host listens let go of as the app leaves, and listened at again as it returns
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md).
+> Changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) and [1153](1153-a-reading-not-answered-asked-again.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-29), from the open items, on the condition that it improve the code generally

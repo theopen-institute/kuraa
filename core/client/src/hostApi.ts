@@ -1,5 +1,6 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef } from '@kuraa-writer/run-kit';
+import { askAgain } from './askAgain.js';
 import { inLane } from './openingLane.js';
 import { lastOr } from './lastAnswers.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
@@ -34,6 +35,12 @@ export const wentOf = (e: unknown): { to: string | null } | null => (e instanceo
 
 /** The host not reached at all (0): said as every call says it. */
 const unreached = (baseUrl: string, err: unknown) => new ApiError(0, `Cannot reach the host at ${baseUrl}: ${(err as Error).message}`);
+
+/** An answer's JSON; cut off on its way, the host not reached, as before it began. */
+const jsonOf = (baseUrl: string, res: Response): Promise<unknown> =>
+  res.json().catch((e: Error) => {
+    throw e instanceof SyntaxError || e.name === 'AbortError' ? e : unreached(baseUrl, e);
+  });
 
 /**
  * A stream's chunks as they come (0907): a line of JSON each (`StreamLine`), read from the response as it arrives, on
@@ -191,9 +198,16 @@ export class HostApi {
   /**
    * A core route asked as its definition says (0831 R10e): its params in its path, its query, its body as JSON (or
    * bytes, as their type says, else as bytes); its reply as JSON, the response itself where it is bytes, nothing where
-   * it says none. Fails as every request here does (req).
+   * it says none. Fails as every request here does (req); a reading of this device's own host, only once it was asked
+   * again for a while (1153).
    */
   protected call<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<CoreReply<D>> {
+    const { signal } = (input ?? {}) as { signal?: AbortSignal };
+    return askAgain(this.baseUrl, def.method, () => this.callOnce(def, ...([input] as CallInput<D>)), signal);
+  }
+
+  /** The same asked once, failing at once: for what asks whether the host is there. */
+  private callOnce<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<CoreReply<D>> {
     // A reading asked again while the same one is on its way shares its answer, each its own copy (0911): a page's
     // parts starting together ask for the same thing, and on a slow line each asking costs a round trip. Anything
     // else asked forgets those on their way, as it may change what they would say.
@@ -232,7 +246,7 @@ export class HostApi {
     });
     if (isBytes(def.reply)) return res as CoreReply<D>;
     if (!def.reply) return undefined as CoreReply<D>;
-    return (await res.json()) as CoreReply<D>;
+    return (await jsonOf(this.baseUrl, res)) as CoreReply<D>;
   }
 
   /**
@@ -313,7 +327,7 @@ export class HostApi {
       const body = await res.clone().json().catch(() => undefined);
       return (await this.recovered(res, body, headers, ask)) ?? res;
     };
-    return ask({});
+    return askAgain(this.baseUrl, method, () => ask({}), o.signal);
   }
   /** Keep an image beside a document (in images/ next to it); its path, and its address relative to the document. */
   uploadImage(doc: string, name: string, image: Blob, by: { name: string; email: string }) {
@@ -390,6 +404,8 @@ export class HostApi {
   downloadTool(id: string) { return this.call(TOOLS.download, { body: { id } }); }
   removeTool(id: string) { return this.call(TOOLS.remove, { body: { id } }); }
   peers() { return this.call(PEERS.status); }
+  /** The same asked once: what the connection to the host is told by (navigation.ts's peersForLink), so said at once where it is lost. */
+  peersNow() { return this.callOnce(PEERS.status); }
   peerLinks() { return this.call(PEERS.links).then((r) => r.links); }
   /** An invite link: for one person (`once`) or anyone, lasting `hours` (null: no expiry). Turns syncing on if it is not. */
   /** Who may change a file (0066). */
@@ -666,11 +682,13 @@ export class HostApi {
       if (again) return again;
       throw ApiError.of(res.status, said, res.statusText);
     };
-    const res = await ask(headers);
-    if (isBytes(def.reply)) return res;
-    if (isStream(def.reply)) return streamed(res, this.baseUrl);
-    if (!def.reply) return undefined;
-    return res.json();
+    return askAgain(this.baseUrl, def.method, async () => {
+      const res = await ask(headers);
+      if (isBytes(def.reply)) return res;
+      if (isStream(def.reply)) return streamed(res, this.baseUrl);
+      if (!def.reply) return undefined;
+      return jsonOf(this.baseUrl, res);
+    }, input.signal);
   }
   clearRuns(path: string, chunk?: ChunkRef) { return this.call(RUNS.clear, { body: { path, chunk } }); }
 }

@@ -555,8 +555,13 @@ test('a document’s own window is opened again as the app next starts, showing 
   /** Open notes.md in a window of its own, from its row's menu, as the app draws it. */
   const openWindow = async () => {
     const before = (await own()).length;
-    await app.evaluate(inPage(`$t('file:notes.md').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 }));`));
-    await click(app, 'context:open-window');
+    // Asked for again where it has gone: a menu closes as its window loses the focus, which the window opened before this
+    // one takes only after it is there (on Windows).
+    await app.waitFor(inPage(`
+      const e = $t('context:open-window');
+      if (shown(e)) { e.click(); return true; }
+      $t('file:notes.md').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 }));
+      return false;`));
     await expect.poll(async () => (await own()).length).toBe(before + 1);
   };
   let quit = false;

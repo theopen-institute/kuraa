@@ -82,7 +82,7 @@ function up() {
     const kept = join(ROOT, 'node_modules/.cache/people');
     mkdirSync(kept, { recursive: true });
     if (!existsSync(join(kept, name))) execFileSync('gh', ['release', 'download', older, '-p', name, '-D', kept], { cwd: ROOT, stdio: 'inherit' });
-    podman(['exec', '-i', BOX, 'bash', '-c', 'mkdir -p "/work/older/$0" && tar -xzf - -C "/work/older/$0" --strip-components=1 --no-same-owner', older], { input: readFileSync(join(kept, name)) });
+    podman(['exec', '-i', BOX, 'bash', '-c', 'mkdir -p "/work/older/$0" && tar -xzf - -C "/work/older/$0" --strip-components=1 --no-same-owner', older], { input: readFileSync(join(kept, name)), stdio: ['pipe', 'pipe', 'pipe'] });
     rest[rest.indexOf('--older') + 1] = `/work/older/${older}`;
   }
   say(`sending the checkout (${files.length} files and the web client)…`);

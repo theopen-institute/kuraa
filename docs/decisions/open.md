@@ -8,37 +8,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-223 not decided and 360 left for later, in 319 records.
-220 not decided and 355 left for later, in 319 records.
-216 not decided and 350 left for later, in 317 records.
-195 not decided and 350 left for later, in 304 records.
-168 not decided and 322 left for later, in 272 records.
+168 not decided and 321 left for later, in 272 records.
 
 - [Writing in the editor](#writing-in-the-editor): 11
 - [Formats and files](#formats-and-files): 19
 - [Reading and research](#reading-and-research): 65
 - [The window](#the-window): 61
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
-- [Running code](#running-code): 5
-- [Sync, history and backups](#sync-history-and-backups): 97
-- [Identity, keys and permissions](#identity-keys-and-permissions): 97
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
-- [Components and the core](#components-and-the-core): 50
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 44
-- [How Kuraa is made](#how-kuraa-is-made): 32
-- [Sync, history and backups](#sync-history-and-backups): 96
-- [Identity, keys and permissions](#identity-keys-and-permissions): 95
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 27
-- [Components and the core](#components-and-the-core): 48
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 42
-- [How Kuraa is made](#how-kuraa-is-made): 32
 - [Running code](#running-code): 4
 - [Sync, history and backups](#sync-history-and-backups): 90
 - [Identity, keys and permissions](#identity-keys-and-permissions): 91
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 25
 - [Components and the core](#components-and-the-core): 43
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 41
-- [How Kuraa is made](#how-kuraa-is-made): 28
+- [How Kuraa is made](#how-kuraa-is-made): 27
 
 ## Writing in the editor
 

@@ -381,7 +381,7 @@ const servers = places.map((s) => new Place(s));
 
 /**
  * More memory than a Kuraa with these few documents has a use for. One that takes it is stopped and said, before it has
- * all there is: in the night of 31 December two did within seconds of starting (1150), and everything here stood still,
+ * all there is: in the night of 31 December two did within seconds of starting (1151), and everything here stood still,
  * the computer it ran on too.
  */
 const RUNAWAY_MB = 1_500;

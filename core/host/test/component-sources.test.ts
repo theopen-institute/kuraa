@@ -101,6 +101,25 @@ describe('a component from a git repository (0925)', () => {
     expect(existsSync(join(folder, '.updates', 'acme.sepia'))).toBe(false);
   });
 
+  it('is told of in the notifications while it could be updated, looked for as the hub starts (1143)', async () => {
+    const { h, base } = await ownHub();
+    const r = sepiaRepository(base);
+    await post(h, '/hub/api/components', { git: { url: r.url } });
+    const said = (x: RunningHub) => x.hub.notifications!.current().filter((n) => n.id.startsWith('component-newer/')).map((n) => [n.id, n.title, n.body]);
+    await post(h, '/hub/api/components/check', { force: true });
+    expect(said(h)).toEqual([]);
+    release(r, '1.1.0');
+    await h.close();
+    running.splice(running.indexOf(h), 1);
+    const again = await ownHub({ base });
+    await expect.poll(() => said(again.h)).toEqual([['component-newer/acme.sepia', '@acme/kuraa-sepia can be updated', 'Version 1.1.0 is out.']]);
+    // Updated, it waits for Kuraa to start again: nothing more to do.
+    await post(again.h, '/hub/api/components/acme.sepia/update');
+    expect(said(again.h)).toEqual([]);
+    await post(again.h, '/hub/api/components/check', { force: true });
+    expect(said(again.h)).toEqual([]);
+  });
+
   it('says, and does not offer, an older version or another component on the branch', async () => {
     const { h, base } = await ownHub();
     const r = sepiaRepository(base);

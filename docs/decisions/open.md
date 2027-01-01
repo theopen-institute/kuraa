@@ -8,18 +8,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-223 not decided and 361 left for later, in 319 records.
+220 not decided and 355 left for later, in 319 records.
 
-- [Writing in the editor](#writing-in-the-editor): 19
+- [Writing in the editor](#writing-in-the-editor): 18
 - [Formats and files](#formats-and-files): 24
-- [Reading and research](#reading-and-research): 84
-- [The window](#the-window): 84
+- [Reading and research](#reading-and-research): 82
+- [The window](#the-window): 83
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 99
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
-- [Components and the core](#components-and-the-core): 55
+- [Components and the core](#components-and-the-core): 50
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 33
 
@@ -75,10 +75,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md#not-decided)):
 
 - Code and drawing side by side (Both, in the proposal): the block's header switches between them (0475 §3); showing both at once is the core's to do, for every renderer that edits.
-
-*Later* ([Later](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md#later)):
-
-- An arrow's bend dragged: a bend the text gives (`a -> b [pos="…"]`) is drawn, but cannot yet be changed in the drawing.
 
 ### [0791](0791-the-texts-right-click-menu.md) The text's right-click menu, and no bar beside a selection
 
@@ -385,20 +381,18 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0602-an-observations-date-from-another-field.md#not-decided)):
 
 - Whether the field the date came from should be taken away once copied (it is left; it is the import's).
-- Whether other kinds want a date of their own (a reading response's when read).
 
 ### [0606](0606-khaani-dashboard-pared-back.md) Khaani's dashboard pared back, a page of its own for each line
 
 *Not decided* ([Not decided](0606-khaani-dashboard-pared-back.md#not-decided)):
 
 - Whether Words over time comes back somewhere (a figure that opens it, say).
-- How many of each line the dashboard shows (eight, five, five) and whether a person sets it.
 
 ### [0607](0607-items-and-categories-in-place.md) A shape's items and their categories, managed in place
 
 *Not decided* ([Not decided](0607-items-and-categories-in-place.md#not-decided)):
 
-- Dragging a category (its menu moves it up and down) and an item to another map.
+- Dragging an item: to another map.
 - The Concepts page: could show a map's categories as well as its claims; it shows its claims, as before.
 
 ### [0609](0609-a-khaani-projects-codes-managed.md) A Khaani project's codes managed
@@ -629,7 +623,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not done](0413-a-documents-icon.md#not-done)):
 
-- An uploaded picture as an icon (Notion's Custom): asked about and left out for now.
 - Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.
 
 ### [0414](0414-header-art.md) Header art
@@ -1876,8 +1869,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Templates of other kinds of file (a data file, a script): a template is a document with a title.
 - New from template from the document's ⋯ menu or a command with keys (0192: what makes documents is in the tree's menus).
-- A template's companions (comments, its images folder) copied with it.
-- New document making a document of the template's kind (an R Markdown template for an R Markdown document).
 
 ### [0403](0403-one-manifest-versioned-points.md) A component said by its manifest alone; everything it meets a point with a version
 
@@ -1920,7 +1911,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0614-components-in-tabs-by-level.md#not-decided)):
 
-- Whether the tab shown should be remembered between openings of Settings.
 - Whether Components from elsewhere belongs under Device or, as an owner's tool, apart from the tabs.
 
 ### [0627](0627-the-session-engine-neutral.md) The session engine-neutral: ProseMirror's binding its own, runs the run broker's words
@@ -1962,7 +1952,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0925-your-components-from-a-git-repository-or-a-zip.md#later)):
 
 - A tag followed instead of a branch, and a version chosen from the repository's tags.
-- Told without opening Settings: an update offered said where the person will see it, and checked for in the background.
 - The `kuraa` command: adding, checking and updating components, for a server with no page open on it.
 
 ### [0926](0926-the-kits-from-kuraas-source.md) The kits from Kuraa's source, until they are on npm
@@ -2030,7 +2019,6 @@ not listed. See the [index](README.md) for the records themselves.
 - A digest, by mail or otherwise, as another way to tell.
 - A widget reading the shelf's list.
 - From the review of 2026-12-30, left as they are for now: a notification's words are those of the day it was raised (an event kept thirty days stays in the language it was said in); an event stays after its component…
-- The files of devices long gone, in the store's `notifications/`, cleared.
 - What a person saw in a browser on a server carried to their other devices (a server device has no settings key).
 
 ## The desktop and phone apps

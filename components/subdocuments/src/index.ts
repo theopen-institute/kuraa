@@ -14,10 +14,9 @@
 //                POST split {path,title,text}  the new document a split makes, after the one split
 //                POST text {folder}         a folder given a text of its own, titled by its name
 import { routeError } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, FOLDER_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { broughtText, contribute, defineHost, FOLDER_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { arranged, byShownName, draftNames } from '@kuraa-writer/feature-kit/workspace';
 import { inAppFolder, isAppPath, KEEP_FILE, pathForTitle } from '@kuraa-writer/feature-kit/workspace';
-import { brought } from './bring.js';
 import { folderTextName, placeAfter } from './contract.js';
 import { BRING, GIVE_TEXT, NEIGHBOURS, SPLIT, TEXTS } from './routes.js';
 import { S } from './strings.js';
@@ -104,7 +103,7 @@ export const subdocumentsFeature = defineHost({
           if (bad(into) || !isDocument(ctx, into)) throw routeError('bad-request', 'into: the document it is merged into');
           const now = await textNow(ctx, path);
           if (now === null) throw routeError('not-found', `No ${path} here`);
-          const { text, files } = await brought(ctx, now, path, into);
+          const { text, files } = await broughtText(ctx, now, path, into);
           if (files.length) await ctx.create(files, { message: `Copy files of ${path} to ${into}`, by: person });
           return { text };
         }),
@@ -120,7 +119,7 @@ export const subdocumentsFeature = defineHost({
           // The split is said in its commit, for every device (0146: what follows a split).
           const message = `Split ${made} from ${path}\n\nKuraa-Split: ${path} -> ${made}`;
           // A copy of part of the one split: read by whoever reads that, and none of it new writing.
-          const { text, files } = await brought(ctx, body.text, path, made);
+          const { text, files } = await broughtText(ctx, body.text, path, made);
           const { created } = await ctx.create([{ path: made, text, copiedFrom: path }, ...files], { message, by: person });
           if (!created.includes(made)) throw routeError('conflict', `${made} was not made`);
           const names = placeAfter(await shownNames(ctx, folder, await ctx.list()), nameOf(made), nameOf(path));

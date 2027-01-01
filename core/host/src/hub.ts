@@ -59,7 +59,7 @@ import { hubProfile, type HubProfile } from './hub-profile.js';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { Notices } from './notices.js';
 import type { NotificationList } from './notificationList.js';
-import { RECOVERY_KEY, SERVER_NEWER, recoveryCondition, serverNewerCondition } from './host-conditions.js';
+import { COMPONENT_NEWER, RECOVERY_KEY, SERVER_NEWER, componentNewerCondition, recoveryCondition, serverNewerCondition } from './host-conditions.js';
 import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
@@ -347,6 +347,12 @@ export class Hub implements HubServed, HubParts {
       // A private repository's sign-in (0925 §4): the one Kuraa keeps for its site, as a personal backup's.
       signIn: (url) => backupSignIn(this.personFile, this.you ?? null, url),
       tokensAt: () => this.tokensAt(),
+      newerSaid: (c, newer) => {
+        if (!this.notifications) return;
+        const core = this.services.core(null);
+        if (newer !== null) core.raise(componentNewerCondition(c, newer));
+        else core.withdraw(`${COMPONENT_NEWER}${c.id}`);
+      },
     });
     this.preferences = new HubSettings({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(), shownComponents: (list) => this.components.shown(list), catalogue: () => this.components.catalogueStanding(),

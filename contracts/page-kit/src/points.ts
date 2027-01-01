@@ -125,6 +125,8 @@ export const POINTS = Object.freeze({
   'shell.search': '1.2', // contribution point, passed on by the navigation frame (NavigationRegion.search())
   'shell.open-link': '1.0', // contribution point, passed on by kuraa.page.window (openLink()) and kuraa.page (provider('openLink'))
   'shell.folder-text': '1.0', // contribution point, passed on by kuraa.page.files (folderText())
+  // The kind of file New document makes in a folder (1143).
+  'shell.new-document': '1.0', // contribution point
   'shell.theme-editor': '1.3', // contribution point
   // The list of the device's notifications (1114 §2), drawn by one part in the frame the shell opens from its mark.
   'shell.notifications': '1.0', // contribution point

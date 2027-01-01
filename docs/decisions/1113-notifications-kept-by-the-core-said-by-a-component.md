@@ -5,6 +5,10 @@ changes: [0351, 0391, 0400, 0628, 1009, 1084]
 ---
 # 1113 · Notifications: kept by the core, said by a component, reaching a phone that sleeps
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).
+<!-- /made -->
+
 > The owner (2026-12-30): *"I want to start thinking about a notifications framework, available to both core and
 > components. How should it be organized, in core itself or as a component? I'd like to think first about data
 > structure and then UI/UX."* Shown the split and the shape below, with three questions, and asked to explain each and
@@ -149,7 +153,7 @@ the two (`comments:field-notes:c_81f2`; of no workspace, `core::update`): a docu
   the store for each: no timer. A device removed leaves its file, no longer taken: what was dismissed only there,
   and on no device that wrote since, is as it was before. *Known limits:* a browser on a server (a server device)
   has no settings key and signs nothing there, so what is seen there is not carried; nor is it where a hub only
-  reads the store (0582). The files of devices long gone are not cleared.
+  reads the store (0582). The files of devices long gone are cleared since [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).
 - **No new way in**: another person reaches you only through shared data you already take. A notification is not a
   message anyone can send you (§8 keeps to this).
 
@@ -365,5 +369,5 @@ read state checked in the extension, and other providers than Apple's until ther
   (an event kept thirty days stays in the language it was said in); an event stays after its component is turned
   off, its buttons then answered by nobody ("Nothing here answers that now"); a button's answer has no time limit;
   a notification for named persons (`for`) raised before the host knows whose it is, is not listed.
-- The files of devices long gone, in the store's `notifications/`, cleared.
+- The files of devices long gone, in the store's `notifications/`, cleared. *Done in [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).*
 - What a person saw in a browser on a server carried to their other devices (a server device has no settings key).

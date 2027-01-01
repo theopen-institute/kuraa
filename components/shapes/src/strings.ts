@@ -36,7 +36,7 @@ export const S = {
   // Items and their categories, in place (0607).
   add: (name: string) => `＋ ${name}`,
   itemHandle: 'Drag to move, or click for more',
-  groupHandle: 'Move or remove',
+  groupHandle: 'Drag to move, or click for more',
   unnamed: (name: string) => `${name} name`,
   moveTo: (name: string) => `Move to ${name}`,
   quoted: (words: string) => `“${words}”`,

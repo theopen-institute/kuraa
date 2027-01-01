@@ -19,15 +19,16 @@
       "features": ["templates"]
     },
     "requires": {
-      "kuraa.host": "6.8",
+      "kuraa.host": "6.13",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
       "shell.menus": "2.2",
+      "shell.new-document": "1.0",
       "shell.surfaces": "2.0"
     },
     "uses": {
-      "kuraa.draft-text": "1.1",
+      "kuraa.draft-text": "1.2",
       "kuraa.file-marks": "1.0",
       "shapes.set-aside": "1.0",
       "shapes.workspace": "1.1"

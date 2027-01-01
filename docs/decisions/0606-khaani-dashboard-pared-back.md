@@ -6,7 +6,7 @@ changes: [0570]
 # 0606 · Khaani's dashboard pared back, a page of its own for each line
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1033](1033-a-khaanis-favorites.md) and [1108](1108-ten-open-questions-answered.md).
+> Changed by [1033](1033-a-khaanis-favorites.md), [1108](1108-ten-open-questions-answered.md) and [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).
 <!-- /made -->
 
 Narrows [0570](0570-kuraa-khaani.md)'s dashboard; moves [0604](0604-observations-by-day-and-a-field-memo-copied.md)'s
@@ -80,3 +80,4 @@ first kind where one written from it matches.
   *Settled by the owner (2026-12-30): dropped, in [1108](1108-ten-open-questions-answered.md).*
 - Whether *Words over time* comes back somewhere (a figure that opens it, say).
 - How many of each line the dashboard shows (eight, five, five) and whether a person sets it.
+  *Decided against in [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).*

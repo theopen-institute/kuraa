@@ -5,6 +5,10 @@ changes: [0051, 0925, 0944]
 ---
 # 0964 · Looking for updates can be turned off, and Kuraa's source is linked
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
+<!-- /made -->
+
 > Builds [0051](0051-the-app-updates-itself.md)'s item left open (*a setting to stop looking for updates*) and
 > [0707](0707-kuraa-under-the-agpl.md)'s (*source offered from the app*). Changes when the catalogue
 > ([0944](0944-components-released-on-their-own.md)) and a component's repository
@@ -60,5 +64,6 @@ to anyone using one.
 
 - A server's own looking (0951: every six hours, whether or not it updates itself) cannot be turned off. It would be a
   setting of the server's, with *updates* in its view (0638).
+  *Done in [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).*
 - A changed Kuraa run for others must offer *its* source: the link is Kuraa's repository, with no setting for another
   address.

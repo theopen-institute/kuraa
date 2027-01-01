@@ -14,6 +14,7 @@ export { refuseDownloads } from './downloads.js';
 export { gitIdentity, initWorkspace, inspectFolder, readWorkspaceName, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './run-environment.js';
 export { runProviders, type RunProviders } from './run-providers.js';
+export { componentsCommand } from './components-cli.js';
 export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostLanguage, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
 /** What this host serves of the core's points: the kits' newest versions, older majors and translations (0434 §2, §4). */
 export { CORE_POINTS, manifestSchema, ofOptionType, scopeOf, scopeProblem, type OptionSchema, type OptionsSchema } from './manifest-schema.js';

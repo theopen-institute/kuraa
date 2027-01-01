@@ -554,7 +554,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     });
   }
 
-  const { shownFile, offerActions } = useShownFrame({ api, features, menu: (at, items) => o.window.menu(at, items) });
+  const { shownFile, shownMenu, offerActions } = useShownFrame({ api, features, menu: (at, items) => o.window.menu(at, items) });
 
   /** A page part's points as its manifest passed with it says them (Kuraa's own), for before the host has said. */
   const manifestPoints = computed(() => {
@@ -704,7 +704,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, commandKey, typedKeys, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, shownFile, offerActions, openLink, restoreKeeps, ownHeaderFields,
+    documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, shownFile, shownMenu, offerActions, openLink, restoreKeeps, ownHeaderFields,
     navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages, documentTabs, documentSurfaceOwners, documentSurfaceOffered,
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,
     // Which file is a folder's own text (0147), as components are told it: for the way back from a document (0574).

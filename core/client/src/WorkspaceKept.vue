@@ -68,6 +68,13 @@ const history = computed(() => {
   const h = counted.value?.history;
   return h && { line: S.kept.historyLine(h.versions, h.since ? at(h.since) : '—', h.lastWeek), by: h.by };
 });
+/** The files whose versions take the most room in the history (1147): read as Statistics is first opened, as it walks it all. */
+const heavy = ref<{ path: string; versions: number; bytes: number; deleted: boolean }[] | null>(null);
+async function opened(e: Event) {
+  if (!(e.target as HTMLDetailsElement).open || heavy.value) return;
+  // A host from before says none.
+  heavy.value = (await props.api.historyFiles().catch(() => null))?.files ?? [];
+}
 /** Where the whole history is kept (0771), said here since Health shows nothing when all is well (0876). */
 const wholeKept = computed(() => (props.facts ? wholeKeptLine(props.facts) : null));
 
@@ -135,7 +142,7 @@ const split = (path: string) => {
 
 <template>
   <section class="settings-part" data-testid="workspace-kept">
-    <details class="kept-all">
+    <details class="kept-all" @toggle="opened">
       <summary data-testid="kept-open">{{ S.kept.legend }}</summary>
       <p v-if="!facts" class="muted">{{ S.kept.counting }}</p>
       <template v-else>
@@ -165,6 +172,15 @@ const split = (path: string) => {
                 <h5>{{ S.kept.byWhom }}</h5>
                 <ul class="kept-list">
                   <li v-for="b in history.by" :key="b.name"><span class="kept-name">{{ b.name }}</span><span class="kept-count">{{ S.health.versions(b.versions) }}</span></li>
+                </ul>
+              </template>
+              <template v-if="heavy?.length">
+                <h5>{{ S.kept.historyLargest }}</h5>
+                <ul class="kept-list" data-testid="kept-history-files">
+                  <li v-for="f in heavy" :key="f.path" :title="f.path">
+                    <span class="kept-path"><span v-if="split(f.path).folder" class="kept-folder">{{ split(f.path).folder }}</span><span class="kept-file">{{ split(f.path).name }}</span></span>
+                    <span class="kept-count">{{ S.kept.historyFile(S.health.versions(f.versions), S.images.bytes(f.bytes), f.deleted) }}</span>
+                  </li>
                 </ul>
               </template>
             </dd>

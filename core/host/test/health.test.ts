@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileKind, filesHealth, historyHealth, recordsHealth, workspaceHealth } from '../src/health.js';
+import { fileKind, filesHealth, historyFiles, historyHealth, recordsHealth, workspaceHealth } from '../src/health.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { PastVersionsFacts } from '../src/peers/letGo.js';
 import type { MemberRecord, RecordKind } from '../src/peers/records.js';
@@ -91,6 +91,30 @@ describe('history', () => {
     const dir = temp();
     git(dir, 'init', '-q', '-b', 'main');
     expect(await historyHealth(repositoryAt(dir), NOW)).toBeNull();
+  });
+});
+
+describe('the files whose versions take the most room', () => {
+  it('weighs each binary file by all its versions, one deleted too, and no text', async () => {
+    const dir = temp();
+    git(dir, 'init', '-q', '-b', 'main');
+    const save = (file: string, bytes: Buffer | null) => {
+      if (bytes) writeFileSync(join(dir, file), bytes);
+      else rmSync(join(dir, file));
+      git(dir, 'add', '-A');
+      git(dir, '-c', 'user.name=Ana', '-c', 'user.email=x@example.org', 'commit', '-qm', file);
+    };
+    const bytes = (size: number, fill: number) => Buffer.alloc(size, Buffer.from([0, fill]));
+    save('paper.pdf', bytes(3000, 1));
+    save('paper.pdf', bytes(4000, 2));
+    save('old.png', bytes(5000, 3));
+    save('old.png', null);
+    save('long.md', Buffer.from('words '.repeat(5000)));
+    save('small.png', bytes(100, 4));
+    expect(await historyFiles(repositoryAt(dir), 1000)).toEqual([
+      { path: 'paper.pdf', versions: 2, bytes: 7000, deleted: false },
+      { path: 'old.png', versions: 1, bytes: 5000, deleted: true },
+    ]);
   });
 });
 

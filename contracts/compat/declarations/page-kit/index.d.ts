@@ -1307,7 +1307,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.drag': "1.2";
     readonly 'shell.surfaces': "2.10";
     readonly 'editor.footer': "1.0";
-    readonly 'shown.places': "1.0";
+    readonly 'shown.places': "1.1";
     readonly 'shown.view': "1.5";
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.3";

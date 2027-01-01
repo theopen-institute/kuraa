@@ -6,7 +6,7 @@ changes: [0196, 0905]
 # 0925 · Your components, from a git repository or a zip file
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0944](0944-components-released-on-their-own.md), [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) and [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).
+> Changed by [0944](0944-components-released-on-their-own.md), [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) and [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-19); built.** The owner: *"Installing and updating from a git repo should be a
@@ -68,3 +68,4 @@ and adding the new one.
 - **Told without opening Settings**: an update offered said where the person will see it, and checked for in the
   background. *Done in [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md).*
 - **The `kuraa` command** adding, checking and updating components, for a server with no page open on it.
+  *Done in [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).*

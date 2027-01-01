@@ -471,3 +471,39 @@ test('an item of a concept map moved by keys, past its category’s end into the
   await expect.poll(text).toContain('## Arguments\n\n### Away\n\n- Care is paid\n\n### Home\n\n- Care is shared\n- Care is work too\n\n## Next steps');
   for (const p of [map, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
 });
+
+test('a document of no kind is given one under its title; the Concepts page lists a map’s categories (1147)', async ({ page }) => {
+  const run = Date.now().toString(36);
+  const folder = `khaani-kinds-${run}`;
+  const seen = `seen-${run}.md`;
+  for (const [path, content] of [
+    [`${folder}/.kuraa-khaani.yml`, '# Kuraa Khaani project\n'],
+    [`${folder}/plain-${run}.md`, `---\ntitle: Plain ${run}\n---\n\nThe stalls go up.\n`],
+    [`${folder}/Observations/${seen}`, `---\ntitle: Seen ${run}\nkhaani-type: observation\nkhaani-date: 2026-12-09\n---\n\nRain.\n`],
+    [`${folder}/Concept maps/care-${run}.md`, `---\ntitle: Care ${run}\nkhaani-type: concept-map\n---\n\n## Observations\n\n### At home\n\n- [Seen ${run}](../Observations/${seen}): rain\n\n## Arguments\n\n- Care is work\n\n## Next steps\n`],
+  ]) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
+  }
+  const kindOf = async (title: string) => {
+    const p = (await (await api(`/api/features/khaani/project?folder=${encodeURIComponent(folder)}`)).json()) as { documents: { title: string; kind: string | null }[] };
+    return p.documents.find((d) => d.title === title)?.kind;
+  };
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await openComponents(page, 'workspace');
+  if (!(await page.getByTestId('feature-khaani').isChecked())) await settingsSave(page, 'feature-khaani', true, '/api/features/khaani');
+  await page.getByTestId('settings-close').click();
+  await page.getByTestId(`folder:${folder}`).click();
+
+  await page.getByTestId('khaani-tidy').locator('summary').click();
+  await page.getByTestId('khaani-unkinded').getByRole('button', { name: `Plain ${run}` }).click();
+  await page.getByTestId('khaani-choose-kind').selectOption('field-memo');
+  await expect.poll(() => kindOf(`Plain ${run}`)).toBe('field-memo');
+  await expect(page.getByTestId('khaani-choose-kind')).toHaveCount(0);
+  await expect(page.getByTestId('khaani-under-title')).toHaveAttribute('data-kind', 'field-memo');
+
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId('khaani-show-line:concepts').click();
+  await expect(page.locator('.khaani-categories')).toHaveText(/At home\s*1/);
+  for (const p of readdirSync(join(E2E.dir, folder), { recursive: true, encoding: 'utf8' }).filter((n) => /\.(md|yml)$/.test(n))) await api(`/api/files?path=${encodeURIComponent(`${folder}/${p}`)}`, { method: 'DELETE' });
+});

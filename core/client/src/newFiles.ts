@@ -147,7 +147,9 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (nothingOpen()) void makeBlank(nothingOpen);
   });
 
-  /** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
+  /** An image the dialog can draw, by its type or its name: one to ask about there (which says if it cannot be added). */
+  const isDrawn = (f: File) => (f.type.startsWith('image/') ? /^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(f.type) : /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name));
+  /** An image of any kind. */
   const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
   /**
    * Files dropped on the file list from the computer (a dropped folder's too, each at its path in it: `paths`), or
@@ -156,7 +158,7 @@ export function useNewFiles(ctx: NewFilesContext) {
    *
    * - **Images on their own** are asked about as images pasted into a document are (0108: their size, what is removed
    *   from them, what they add to the workspace; no description, which only a document keeps).
-   * - **Any other file, and a dropped folder's images**, are added as they are (images cleaned by the host), whether
+   * - **Any other file, an image no browser here draws (1147: a HEIC photo, a TIFF), and a dropped folder's images**, are added as they are (images cleaned by the host), whether
    *   the app opens their kind or not (Import… is for making documents of other things); asked about first where they
    *   are large or many (FilesDialog), and sent a good many at once, each lot one commit.
    * - **A dropped folder** keeps its name where the folder has none like it; where it has, it is asked whether to merge
@@ -227,7 +229,7 @@ export function useNewFiles(ctx: NewFilesContext) {
       if (failed.length) notice.value = { kind: 'warn', text: [...failed, ...(already.length ? [S.addFiles.already(already)] : [])].join(' ') };
       else if (already.length) notice.value = { kind: 'info', text: S.addFiles.already(already) };
     };
-    const images = items.filter((x) => !x.path.includes('/') && isImageFile(x.file));
+    const images = items.filter((x) => !x.path.includes('/') && isDrawn(x.file));
     const asIs: typeof items = [];
     for (const x of items) {
       if (images.includes(x)) continue;

@@ -45,7 +45,7 @@ describe('help (cli-help.ts)', () => {
   });
 
   it('has a topic for every peer command and its other names, and an index listing them', () => {
-    for (const c of PEER_COMMANDS) expect(findTopic([c], topics), c).not.toBeNull();
+    for (const c of [...PEER_COMMANDS, 'components']) expect(findTopic([c], topics), c).not.toBeNull();
     expect(findTopic(['run'], topics)?.command).toBe('');
     expect(findTopic([], topics)?.command).toBe('');
     const index = helpFor([], 'kuraa', topics);
@@ -77,6 +77,7 @@ describe('help (cli-help.ts)', () => {
     const gone = new Set(['format', 'feature', 'auto-update-all']);
     // The host's command line is the server package's (host-cli.ts, 0633); its topic is the host's, beside the peer commands'.
     for (const [name, type] of declaredOptions(join(src, '../../../apps/kuraa/src/host-cli.ts'))) if (!gone.has(name)) expect(documented([findTopic([], topics)!], name, type), `--${name}`).toBe(true);
+    for (const [name, type] of declaredOptions(join(src, 'components-cli.ts'))) expect(documented([findTopic(['components'], topics)!], name, type), `--${name}`).toBe(true);
     for (const [name, type] of declaredOptions(join(src, 'peers/cli.ts'))) expect(documented(topics.filter((t) => t.command), name, type), `--${name}`).toBe(true);
   });
 });

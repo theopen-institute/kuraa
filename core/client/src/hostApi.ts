@@ -397,6 +397,7 @@ export class HostApi {
   rules() { return this.call(ACCESS.rules); }
   /** What the workspace is made of, counted (0744): its owner's and admins'. */
   health() { return this.call(ACCESS.health); }
+  historyFiles() { return this.call(ACCESS.historyFiles); }
   /** Make a clash's losing change again, on purpose, after both (0078). */
   redoClash(op: string) { return this.call(ACCESS.redo, { params: { op } }); }
   dismissClash(op: string) { return this.call(ACCESS.dismissClash, { params: { op } }); }

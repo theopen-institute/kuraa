@@ -47,7 +47,9 @@ makes a service that does not update itself: whoever runs it updates it, as belo
 service starts it again; the version before is kept. `kuraa update` takes the
 latest by hand, for the next start; `--version` says which runs. Whether or not it updates itself, an installed server
 looks for a newer release every six hours and tells its owner and admins in the app, where its owner can take it with
-**Update…** (below, [0951](../decisions/0951-a-newer-server-said-and-taken-from-the-app.md)). Run from the repository (`pnpm
+**Update…** (below, [0951](../decisions/0951-a-newer-server-said-and-taken-from-the-app.md)), unless it is told not to look
+(`--no-look-for-updates`, or *Look for updates* in its settings: [1147](../decisions/1147-ten-more-open-questions-tiff-components-and-looking.md)): then nothing is asked until its owner chooses
+**Update…**, and it does not update itself. Run from the repository (`pnpm
 host`), a server does not update itself: `git pull`, `pnpm install` and `pnpm web:build`.
 
 ## A server in your workspaces
@@ -172,7 +174,7 @@ to its owner and its admins, each in a card of its own:
   each saved as it is changed ([0947](../decisions/0947-a-servers-settings-saved-as-changed.md)): a box as it is
   ticked, a field as you leave it, and the Mail card's as a whole as you leave the card: its **name** (in pairing words, on its sign-in page and in the app, on
   its row once it restarts with it, and under People in each workspace it holds, as its device there is called; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
-  **updates automatically**, whether it **collects error logs and crash reports from users**, **who can use it from a
+  **looks for updates** ([1147](../decisions/1147-ten-more-open-questions-tiff-components-and-looking.md)) and, where it does, **updates automatically**, whether it **collects error logs and crash reports from users**, **who can use it from a
   browser** as one of their devices (**Anyone using Kuraa**, from a server on 0.37 or later, **Anyone in its workspaces**,
   **Its owner and admins** or **No one**; people with accounts always can, so where accounts are on **No one** reads
   **Only people with accounts**, and the others say so; [0950](../decisions/0950-who-uses-a-server-from-a-browser.md)) and how much memory each person may take (`--device-memory`, below), and **accounts** with
@@ -206,7 +208,7 @@ copying, and the service starts it again; the panel says it is restarting until 
 settings are in effect); started by hand, restart it where it runs. Changing settings and letting a workspace go need
 the device keeping your identity, as making admins does; seeing them, the test mail, restarting and updating do not.
 
-**The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation` and `--accounts-keep-workspaces`) is shown as set
+**The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, `--no-look-for-updates`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation` and `--accounts-keep-workspaces`) is shown as set
 there and not changed from the app. Updating itself is the other way about: it is offered in the app only where its
 service was installed with `--auto-update`, and the app can turn it off there (and on again). Its ports, addresses,
 certificates and folder are the command line's alone: nothing set from the app can keep it from starting, and accounts

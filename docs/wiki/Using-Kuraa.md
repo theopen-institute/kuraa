@@ -243,10 +243,10 @@ was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decis
 beside ([1109](../decisions/1109-ten-more-open-questions-answered.md)). A file of any other kind (a PDF, a spreadsheet) pasted
 or dropped in the text is kept there too, and linked where you put it ([1111](../decisions/1111-ten-more-open-questions-answered-again.md)).
 A picture added any other way (dropped onto a folder, imported, or in a Notion export, a Scrivener project or a Word
-file) is kept the same way, known by what it is whatever its name: a PNG, JPEG, GIF, WebP or SVG, and a phone's HEIC or
-AVIF photo, without where it was taken, the camera or when. A TIFF (a scan, a camera's raw file), whose details cannot
-be removed yet, is left out and said so; a BMP holds none, and is kept as it is
-([decision 0976](../decisions/0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md)).
+file) is kept the same way, known by what it is whatever its name: a PNG, JPEG, GIF, WebP or SVG, a phone's HEIC or
+AVIF photo and a TIFF scan, without where it was taken, the camera or when. A camera's raw file, whose details cannot be
+removed, is left out and said so; a BMP holds none, and is kept as it is
+([decisions 0976](../decisions/0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md), [1147](../decisions/1147-ten-more-open-questions-tiff-components-and-looking.md)).
 On another device the image's line arrives before its file does: there it shows as a frame of the picture's shape,
 *On its way*, until the file has synced, then as the picture; an image whose file no device tells of says *Image not
 found*, and shows the moment the file is there ([0882](../decisions/0882-a-picture-not-here-yet-shown-on-its-way.md)).
@@ -377,6 +377,7 @@ each stays as you leave it, in this browser ([1007](../decisions/1007-a-componen
   newer commit offered as an update), a zip file or a folder, each saying where it came from; an update or a removal
   in use when Kuraa starts again ([0925](../decisions/0925-your-components-from-a-git-repository-or-a-zip.md)). An update of
   one from a repository is told of in your notifications too ([1143](../decisions/1143-ten-more-open-questions-templates-arrows-and-updates.md)).
+  On a computer with no page open, `kuraa components` does the same ([Running a host](Running-a-host.md)).
 
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
@@ -820,6 +821,8 @@ of no kind yet, and the project's own steps (kinds copied from an import's field
 folded at the foot under **To tidy**, there only when there is something
 ([0606](../decisions/0606-khaani-dashboard-pared-back.md)).
 
+A document of no kind yet has the kinds to choose from under its title too, where it is open ([1147](../decisions/1147-ten-more-open-questions-tiff-components-and-looking.md)).
+
 The star beside a document's title, in a list or under the title of the one open, makes it a favorite, first in each list it is in (observations by day have theirs
 under **Favorites**, above the days). Favorites are the project's, the same for everyone in the workspace, kept in its
 folder's `.kuraa-khaani-favorites`: the document itself is not changed
@@ -834,7 +837,7 @@ screen, in the week) makes an observation of that day by its title. Under a day'
 the dashboard lists them, with where it was observed and **＋ field memo** where none is written from it. **Reading**:
 New reading response, the line's next steps, every reading response with what it reads and its literature memos (＋
 literature memo where none). **Concepts**: the line's next steps, the project's codes beside every concept map, with
-its code, what its sections hold and each of its arguments with the theory memos taking it up (＋ theory memo where
+its code, what its sections hold, its categories, each with how many locations it has ([1147](../decisions/1147-ten-more-open-questions-tiff-components-and-looking.md)), and each of its arguments with the theory memos taking it up (＋ theory memo where
 none). Each page's next steps are five, a nudge rather than a list of everything (an observation with no field memo, a
 reading response with no literature memo or no `source:`, a concept map's argument with no theory memo, its sections
 left empty, a plan under its Next steps not yet ticked; and what a document lacks of its kind's shape: a field memo
@@ -1194,7 +1197,7 @@ workspace…**; for its owner and admins, **Health** first, a warning shown only
 what the sync light warns of, changes to who is in it not settling, its records growing unusually fast or put in
 their order twice, anything Kuraa could not bring up to its version there, and a workspace your own devices alone keep, with no one else, no server and no personal backup, which losing them would lose ([0862](../decisions/0862-an-owner-who-lost-everything-and-what-comes-back.md)), and, where it uses the new encrypted sync (sealed refs), a device's full copy of the history found missing a part, which is then not read, or, this device's own, not sent ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md)), and a device not in step, its copy having no history in common with the workspace's: it adds its work by itself once it is on and has the workspace's history, or once its Kuraa is updated where that is older ([0962](../decisions/0962-health-says-a-device-not-in-step.md)); beneath, quietly, what it did bring up
 to its version since it started ([0754](../decisions/0754-transitions-marked-to-go.md)), and the changes to the workspace itself made in the last 30 days from a server someone made their device or keeps their identity on, each with who, from which server and when ([0870](../decisions/0870-a-server-you-sign-in-to-is-trusted-as-your-device.md)); packages, people and computers, its groups and permissions, which feature does what where several
-offer to; for its owner and admins, **Statistics**, folded until you open it: its files, their history, its people and rules,
+offer to; for its owner and admins, **Statistics**, folded until you open it: its files, their history, with the five files whose versions take the most room in it ([1147](../decisions/1147-ten-more-open-questions-tiff-components-and-looking.md)), its people and rules,
 how it syncs, with the Kuraa each device runs, and its records, each said in a line and counted
 ([0744](../decisions/0744-a-workspaces-health-in-settings-workspace.md), [1085](../decisions/1085-once-each-and-said-plainly.md)); the sites and the tablet's folders linked to it and your personal backup of it, which are yours alone ([1086](../decisions/1086-connections-a-line-each.md)); and removing it from the list; in the
 workspace) and **Host** ([0485](../decisions/0485-this-host.md):

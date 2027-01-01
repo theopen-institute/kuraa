@@ -171,6 +171,38 @@ export function recordsHealth(all: readonly MemberRecord[], settled: SettledReco
   };
 }
 
+/** A file whose versions take room in the history: how many it has there, their length in all, and whether it is there still. */
+export interface HistoryFile {
+  path: string;
+  versions: number;
+  bytes: number;
+  /** No longer in the workspace: its versions are kept all the same. */
+  deleted: boolean;
+}
+
+/** Versions smaller than this are not weighed: many small ones of one file still are, from a document of this size. */
+const WEIGHED_BYTES = 16 * 1024;
+
+/**
+ * The files whose versions take the most room in the history (1147), the most first. Binary files alone (pictures,
+ * PDFs, office documents), each version of which is kept almost whole; a text's are kept as what changed, and weigh
+ * little. A version this device let go of (0756) is not here, and not counted. A file renamed is counted under each name
+ * its versions had. It walks the whole history, so it is asked for apart, as Statistics is opened.
+ */
+export async function historyFiles(repo: Repository, minBytes = WEIGHED_BYTES): Promise<HistoryFile[]> {
+  const head = await repo.head();
+  if (!head) return [];
+  const by = new Map<string, HistoryFile>();
+  for (const v of await repo.binaryFiles([head], [], minBytes)) {
+    const f = by.get(v.path) ?? { path: v.path, versions: 0, bytes: 0, deleted: false };
+    f.versions++;
+    f.bytes += v.size;
+    by.set(v.path, f);
+  }
+  const most = [...by.values()].sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path)).slice(0, LARGEST);
+  return Promise.all(most.map(async (f) => ({ ...f, deleted: !(await repo.objectAt(head, f.path)) })));
+}
+
 /** The history's versions counted: in all, since when, lately, by whom. Null where there is none to read. */
 export async function historyHealth(repo: Repository, now = Date.now()): Promise<HistoryHealth | null> {
   try {

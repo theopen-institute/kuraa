@@ -5,6 +5,10 @@ changes: [0046]
 ---
 # 0048 · A shared workspace always syncs; syncing is not a setting
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
+<!-- /made -->
+
 > Supersedes in part [0028](0028-peers.md) (syncing is no longer turned on with `--peer`) and
 > [0046](0046-desktop-preferences.md) (the `--peer` row: **Sync every workspace with the other
 > computers it is on** is gone from Preferences).
@@ -40,3 +44,4 @@ carries it with it, so it is shared and syncs anyway.
 
 A switch the other way, **pausing** syncing for a shared workspace (on a metered connection, say),
 would be a real setting. It is not needed yet.
+*Decided against in [1147](1147-ten-more-open-questions-tiff-components-and-looking.md): a pause is easy to forget.*

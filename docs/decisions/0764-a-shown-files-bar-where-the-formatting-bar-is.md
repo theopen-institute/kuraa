@@ -6,7 +6,7 @@ changes: [0527]
 # 0764 · A shown file's bar where the formatting bar is
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0766](0766-fields-and-settings-for-every-file.md) and [1106](1106-small-open-items-the-easy-ones.md).
+> Changed by [0766](0766-fields-and-settings-for-every-file.md), [1106](1106-small-open-items-the-easy-ones.md) and [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-14), of a PDF open in its pane: *"PDF top bars are interfering with the standard display,
@@ -52,5 +52,6 @@ A shown file in its own tab has the frame a document has.
   keeps it so (0525): that setting is the editor's own, which the shell does not read.
 - The features' entries in a shown file's ⋯ menu (Read aloud's panel beside a PDF, 0254): `shell.menus` gives an entry
   a document's context; a file's would be an addition to that point.
+  *Done in [1147](1147-ten-more-open-questions-tiff-components-and-looking.md), as an addition to `shown.places`.*
 - The way back to a set or a folder (0167, 0574) over a shown file, as a document has it.
   *Done in [1106](1106-small-open-items-the-easy-ones.md).*

@@ -5,6 +5,10 @@ changes: [0570]
 ---
 # 0599 · Khaani keeps each kind in its folder
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
+<!-- /made -->
+
 Revises [0570](0570-kuraa-khaani.md) step 1, where a project's file said only where *new* documents of each kind are
 put (`folders:`), and its documents could be anywhere in the project's folder.
 
@@ -58,6 +62,7 @@ be managed: the file tree, a Mac's Finder and every other tool that sees the fol
 
 - **A project that keeps its own arrangement:** no switch to turn the moves off yet; a writer's arrangement inside a
   kind's folder is kept, which may be enough.
+  *Decided against in [1147](1147-ten-more-open-questions-tiff-components-and-looking.md): it is enough.*
 - **One commit for many:** each document moved is a commit of its own (the host's `rename` moves one), so a project made
   of a large import is put in order in as many commits. A move of several in one commit would want host-kit's
   `rename` to take several.

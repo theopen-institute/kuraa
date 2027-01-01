@@ -5,6 +5,10 @@ changes: [0586]
 ---
 # 0594 · A document's kind under its title, changed there; no count of what to put right
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
+<!-- /made -->
+
 Revises the line under a document's title of [0586](0586-shapes.md) §6, as Kuraa Khaani's documents
 ([0570](0570-kuraa-khaani.md)) show it.
 
@@ -41,4 +45,5 @@ line, a missing section as a faint line in the text, a block out of place marked
 
 - Giving a kind to a document of a Khaani project that has none, from under its title (its dashboard lists those, with
   a choice of kind): Shapes does not know projects, so it would be Khaani's own line.
+  *Done in [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).*
 - Whether changing the kind should move the document into the new kind's folder (*Field memos*, …): it stays where it is. *Settled by [0599](0599-khaani-keeps-each-kind-in-its-folder.md).*

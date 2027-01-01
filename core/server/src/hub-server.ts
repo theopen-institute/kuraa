@@ -264,10 +264,14 @@ export class ServerPart implements ServerRole {
    * owner, or blocked; its copy goes within the minute (sweep).
    */
   private async listing(): Promise<HeldWorkspace[]> {
+    const entries = new Map(this.hub.entries().map((e) => [e.id, e]));
     return Promise.all(this.hub.list().map(async (w) => {
+      // Its own id, asked for where the list has not read it yet: by it someone's settings are known for theirs.
+      const entry = entries.get(w.id);
+      const workspace = w.workspace ?? (entry ? await this.hub.ownId(entry).catch(() => null) : null);
       const out = await this.outOf(w.id);
-      const settingsOf = w.workspace ? (this.o.settingsOf?.(w.workspace) ?? null) : null;
-      return { id: w.id, name: w.name, ...(w.workspace ? { workspace: w.workspace } : {}), ...(settingsOf !== null ? { settingsOf } : {}), path: w.path, in: !out && (await this.isIn(w.id)), ...(out ? { out } : {}), ...(this.hub.opening(w.id) ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}) };
+      const settingsOf = workspace ? (this.o.settingsOf?.(workspace) ?? null) : null;
+      return { id: w.id, name: w.name, ...(workspace ? { workspace } : {}), ...(settingsOf !== null ? { settingsOf } : {}), path: w.path, in: !out && (await this.isIn(w.id)), ...(out ? { out } : {}), ...(this.hub.opening(w.id) ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}) };
     }));
   }
 

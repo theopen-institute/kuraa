@@ -428,3 +428,31 @@ test('an image is copied from its menu; copied with text around it, it is kept w
   // In this workspace: the same file, named from here, as wide as it was; the text around it with it.
   await expect.poll(saved(join(E2E.dir, dir, 'later', 'other.md'))).toMatch(/Above\.[\s\S]*!\[The coast\]\(\.\.\/report\.md\.files\/blue\.png\)\{width=50%\}[\s\S]*Below\./);
 });
+
+test('a picture dragged says the file it is of, for the app to give another app (1150): selected or not', async ({ page }) => {
+  const { dir } = await open(page, '# Report\n\nAbove the picture.\n\n![The coast](report.md.files/blue.png)\n\nBelow it.\n');
+  const editor = page.getByTestId('editor');
+  const image = editor.getByTestId('image');
+  await expect(image.locator('img')).toHaveAttribute('src', /^blob:/);
+  // What a drag starts from, as the page's own listener is told of it (dragOut.ts).
+  await page.evaluate(() => {
+    const w = window as unknown as { dragged: (string | null)[] };
+    w.dragged = [];
+    window.addEventListener('dragstart', (e) => w.dragged.push((e.target as Element).closest?.('[data-dragged-file]')?.getAttribute('data-dragged-file') ?? null));
+  });
+  const dragged = () => page.evaluate(() => (window as unknown as { dragged: (string | null)[] }).dragged);
+  const drag = async () => {
+    const box = (await image.locator('img').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 + 20, { steps: 6 });
+    await page.mouse.up();
+  };
+  await drag();
+  await expect.poll(dragged).toEqual([`${dir}/report.md.files/blue.png`]);
+  // Selected by a click away from where the drag begins: pressed again in the same place, it would be a double click.
+  await image.locator('img').click({ position: { x: 20, y: 120 } });
+  await expect(image.getByTestId('image-bar')).toBeVisible();
+  await drag();
+  await expect.poll(dragged).toEqual([`${dir}/report.md.files/blue.png`, `${dir}/report.md.files/blue.png`]);
+});

@@ -7,7 +7,17 @@ import type { Notice, RoomStatus } from './types.js';
 export function useNotices() {
   /** What went wrong last (an Error from the host, or a message), shown in plain words (ErrorBanner). */
   const error = shallowRef<unknown>(null);
-  const notice = shallowRef<Notice | null>(null);
+  const said = shallowRef<Notice | null>(null);
+  /** News that came while a note that holds its place was shown (1154): the last of it, shown after. */
+  let after: Notice | null = null;
+  const notice = computed({
+    get: () => said.value,
+    set: (n) => {
+      if (said.value?.holds && n?.kind === 'info' && !n.holds) return void (after = n);
+      said.value = n ?? after;
+      after = null;
+    },
+  });
   const fail = (e: unknown) => {
     error.value = e;
   };
@@ -47,7 +57,7 @@ export function useDocumentNotices(ctx: DocumentNoticesContext) {
   watch(() => ctx.status()?.notice, (n) => {
     if (n) documentSaidLast.value = true;
   });
-  const shownNotice = computed(() => (documentSaidLast.value ? documentNotice.value ?? notice.value : notice.value ?? documentNotice.value));
+  const shownNotice = computed(() => (notice.value?.holds ? notice.value : documentSaidLast.value ? documentNotice.value ?? notice.value : notice.value ?? documentNotice.value));
   /** A note dismissed, or faded: the app's is let go of; the document's is not shown again. */
   function dismissNotice(n: Notice) {
     if (n === notice.value) notice.value = null;

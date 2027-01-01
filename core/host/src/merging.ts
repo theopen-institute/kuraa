@@ -201,6 +201,9 @@ export const movedTrailer = (from: string, to: string): string => `${MOVED_TRAIL
 
 const MOVED = new RegExp(String.raw`^${MOVED_TRAILER}: ("(?:[^"\\]|\\.)*") ("(?:[^"\\]|\\.)*")$`, 'gm');
 
+/** Whether a commit the host made says it moved something. */
+export const saysMoved = (message: string): boolean => message.search(MOVED) >= 0;
+
 /** The moves the commits on one side since the bases say they made. */
 async function recordedMoves(git: Repository, side: string, bases: string[]): Promise<[string, string][]> {
   const log = (await git.log({ from: [side], not: bases })).map((c) => c.message).join('\n');

@@ -9,7 +9,7 @@ import { droppedTree, SHELL_NOTIFICATIONS, type ConnectionInfo, type DocumentVer
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
-import { takePastedFiles } from './pastedFiles.js';
+import { pastingInto, takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { workspacePath } from '@kuraa-writer/kernel';
 import { creditChangesTo, type ComponentSet, type HubWorkspace, type NotKeptFile, type TreeFile, type WorkspaceInfo } from './api.js';
@@ -74,7 +74,7 @@ import { addBlockRenderer, blocksService, installBlockDownloads } from './blockD
 import ErrorBanner from './ErrorBanner.vue';
 import { explain, newerData } from './errors.js';
 import { loadServersYouRun } from './serversYouRun.js';
-import { ownFilesOf } from './tree.js';
+import { fileTypeChoices, ownFilesOf } from './tree.js';
 import FileActions from './FileActions.vue';
 import { useFileOps } from './fileOps.js';
 import FallbackMenu from './FallbackMenu.vue';
@@ -707,6 +707,8 @@ const { sharedWithDevices, sharedKnown, youOwn, youAdmin, sealed, privateSealed,
 });
 
 // What can be done to files (0087): the core's, whatever shows them; their dialogs drawn by FileActions.vue (fileOps.ts).
+/** The folder a Paste in its menu is for (1154). */
+const pasteInto = pastingInto(window);
 const fileOps = useFileOps({
   api: () => filesApi.value,
   files: () => shownFiles.value,
@@ -727,6 +729,8 @@ const fileOps = useFileOps({
   newExtension: (folder) => fh.newExtension(folder),
   ways: () => waysToOpen(room()),
   reveals: () => !!workspace.value?.opensFiles,
+  // The desktop app alone: the system draws the menu, and its Paste brings files (1154).
+  pasting: () => (workspace.value?.opensFiles && fh.systemMenus() ? pasteInto.opened : null),
   isWhole: (folder) => fh.fileMarks(`${folder}/`).some((m) => m.whole),
   openIn: { offers: (p) => !!openInWayOf(p), open: (p) => void openInApp(p) },
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
@@ -1005,15 +1009,16 @@ const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !
 // Files and folders copied in the Finder and pasted outside text, a field or the file list (0481: pastedFiles.ts): added
 // where ＋ makes a new document (0378), as dropped files are.
 onBeforeUnmount(
-  takePastedFiles(window, (items) => {
+  takePastedFiles(window, (items, into) => {
     if (!ready.value || editingSettings.value || !fileOps.live.value) return false;
-    const folder = newDocumentFolder.value;
+    const folder = into ?? newDocumentFolder.value;
     void droppedTree(items).then(({ files: found, emptyFolders }) => {
       if (found.length || emptyFolders.length) void addFiles(folder, found.map((f) => f.file), found.map((f) => f.path), emptyFolders);
     });
     return true;
-  }),
+  }, pasteInto.take),
 );
+onBeforeUnmount(pasteInto.stop);
 // A new document opened with the cursor at the start of its text (0303), once it is open: asked of the shell, which holds it.
 watch(textFocus, (p) => {
   if (!p) return;
@@ -2166,6 +2171,7 @@ watch([treeListed, folderMarks, orders, folderIcons, marksAsked, features, path,
       :document-view="activeDocView"
       :document-header="activeDocHeader"
       :workspace="workspace"
+      :documents="fileTypeChoices(hostRegistry).find((t) => t.isDefault) ?? null"
       :can-remove-workspace="canAdd && !!chosen"
       :can-duplicate-workspace="canOpenFolder && canAdd && !!chosen"
       :can-add-workspace="canAdd"
@@ -2195,6 +2201,7 @@ watch([treeListed, folderMarks, orders, folderIcons, marksAsked, features, path,
       @listed="loadHub()"
       @editing="setEditing"
       @rename-workspace="renameWorkspace"
+      @workspace-behaves="void refreshTree()"
       @remove-workspace="chosen && removeWorkspace(chosen)"
       @delete-workspace="chosen && deleteWorkspace(chosen)"
       @duplicate-workspace="chosen && duplicateWorkspace(chosen)"

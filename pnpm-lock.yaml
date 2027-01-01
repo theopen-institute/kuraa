@@ -2994,6 +2994,9 @@ importers:
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../../contracts/host-kit
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@kuraa-writer/language-en':
         specifier: workspace:*
         version: link:../../components/language-en

@@ -5,7 +5,7 @@ import { inLane } from './openingLane.js';
 import { lastOr } from './lastAnswers.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, ROUTE_ERRORS, RouteError, codeOfStatus, failureOf, isBytes, isStream, pathWith, queryString, type FeatureSettings, type Json, type RouteDef, type RouteErrorCode, type StreamLine } from '@kuraa-writer/feature-kit';
-import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
+import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type KeptDrawing, type OutsideLinkView, type ParametersChange, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -265,6 +265,8 @@ export class HostApi {
   async renameWorkspace(name: string, by: { name: string; email: string }) {
     return (await this.call(WORKSPACE.rename, { body: { name, by } })).name;
   }
+  /** How the workspace behaves, changed for everyone (0878, 1154): what is given of it. */
+  async setParameters(set: ParametersChange, by: Asker) { return (await this.call(WORKSPACE.parameters, { body: { set, by } })).parameters; }
   /** `shown`: the page's own workspace's, which its hub opens first the next time it starts. */
   tree(shown = false) { return shown ? this.first(FILES.tree, { query: { shown: '1' } }) : this.call(FILES.tree, { query: {} }); }
   /** A folder's order (0093): its files' and folders' names as arranged ('' the top level; none: by name). */

@@ -5,7 +5,7 @@ area: interface
 # 0514 · The window's row
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0564](0564-the-row-only-with-tabs.md), [0565](0565-the-workspace-at-the-top.md), [0568](0568-one-line-one-menu-one-button.md), [0949](0949-a-recovery-key-not-saved-waits-for-you.md) and [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md).
+> Changed by [0564](0564-the-row-only-with-tabs.md), [0565](0565-the-workspace-at-the-top.md), [0568](0568-one-line-one-menu-one-button.md), [0949](0949-a-recovery-key-not-saved-waits-for-you.md), [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) and [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-08), of the desktop app on a Mac: *"the top bar is currently unattractive. Most apps are
@@ -111,7 +111,7 @@ window's buttons and to drag it by.
 
 ## Left for later
 
-- The other things that wait for you, in the sign's place.
+- The other things that wait for you, in the sign's place. *Settled by [1113](1113-notifications-kept-by-the-core-said-by-a-component.md): the notifications’ list.*
 - The window's buttons drawn by the page on Windows and Linux, if they are wanted there too.
 - The document's ⋯ menu stays the pane's, at its top right; it could be the row's while there is one pane.
   *Done in [0564](0564-the-row-only-with-tabs.md).*

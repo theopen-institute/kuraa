@@ -233,6 +233,31 @@ describe('a workspace\'s parameters (0878)', () => {
     expect(readFileSync(join(dir, NAME_FILE), 'utf8')).toBe('{"name":"Plainer","parameters":{"naming":"file"}}\n');
   });
 
+  it('are changed for everyone as its name is: what is given alone, committed; its files read otherwise once it opens again (1154)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
+    await initWorkspace(dir, 'Plain');
+    writeFileSync(join(dir, NAME_FILE), `${JSON.stringify({ name: 'Plain', parameters: { order: 'newest', reads: { '.log': 'pandoc-markdown' } } })}\n`);
+    let reopen = 0;
+    running = await startHost({ dir, timings: FAST, onReads: () => void reopen++ });
+    const change = async (set: object) => {
+      const r = await api('/api/workspace/parameters', { method: 'PATCH', body: JSON.stringify({ set, by: { name: 'Bo', email: 'bo@example.org' } }) });
+      return { status: r.status, ...((await r.json()) as { parameters?: unknown }) };
+    };
+    const kept = () => JSON.parse(readFileSync(join(dir, NAME_FILE), 'utf8')) as unknown;
+    expect(await change({ naming: 'file', search: 'nowhere', colour: 'red' })).toEqual({ status: 200, parameters: { naming: 'file', search: 'view', order: 'newest', reads: { '.log': 'pandoc-markdown' } } });
+    expect(kept()).toEqual({ name: 'Plain', parameters: { order: 'newest', naming: 'file', reads: { '.log': 'pandoc-markdown' } } });
+    const head = (await running.host.git.commits([(await running.host.git.head())!]))[0]!;
+    expect(head.message).toMatch(/^Change how the workspace works\n[\s\S]*Co-authored-by: Bo <bo@example\.org>/);
+    expect(reopen).toBe(0);
+    // .txt with the rest as it was; then away again. The hub opens it again for each.
+    await change({ reads: { '.txt': 'pandoc-markdown' } });
+    expect(kept()).toMatchObject({ parameters: { reads: { '.log': 'pandoc-markdown', '.txt': 'pandoc-markdown' } } });
+    expect(running.host.parameters().reads).toEqual({ '.log': 'pandoc-markdown' });
+    await change({ reads: { '.txt': null } });
+    expect(kept()).toMatchObject({ parameters: { reads: { '.log': 'pandoc-markdown' } } });
+    expect(reopen).toBe(2);
+  });
+
   it('read files by the type the workspace names for their extension, as it opens, a type not here passed over (0888)', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
     await initWorkspace(dir, 'Plain');

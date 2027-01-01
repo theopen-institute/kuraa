@@ -261,6 +261,11 @@ export interface FileChange {
    * history counts it against that file as it was in this commit, not as all new. @since kuraa.host 6.3
    */
   copiedFrom?: string;
+  /**
+   * Changed by a move alone: the file moved or renamed with its text as it was, or what the app changed in it as it moved
+   * this file or another (its title, the links to what moved). @since kuraa.host 6.15
+   */
+  moved?: true;
 }
 
 /** A file at a commit, for FeatureHistory.read: `before`, in the commit's first parent instead. */

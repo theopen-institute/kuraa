@@ -229,6 +229,18 @@ function toText(view: EditorView, block: DocumentHeaderBlock): void {
   view.dispatch(view.state.tr.setSelection(start).scrollIntoView());
 }
 
+/** What can be typed in or chosen in the line under a title (0375), as it stands: what is folded away or cannot be changed left out. */
+function boxesIn(row: HTMLElement | null | undefined): HTMLElement[] {
+  return [...(row?.querySelectorAll<HTMLElement>('input, select, textarea') ?? [])].filter((el) => !el.matches(':disabled') && el.getClientRects().length > 0);
+}
+
+/** To the line under the title, at its first box; whether there is one. */
+function toLine(row: HTMLElement | null | undefined): boolean {
+  const box = boxesIn(row)[0];
+  box?.focus();
+  return !!box;
+}
+
 /** To the text below the title: the cursor at its end, not scrolled to. */
 function toTextEnd(view: EditorView, block: DocumentHeaderBlock): void {
   const end = atTextEnd(view.state.doc, headerEnd(view.state.doc, block));
@@ -260,6 +272,15 @@ function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: bool
   dom.append(h1);
   // The core's line under the title (0375), moved here from where the title was drawn before.
   if (rows.under) dom.append(rows.under);
+  // ↑ and ↓ in the line go to the title and to the text, as they go to it from them (1154): never to a box's own (a
+  // number's step, a choice's next), which would change the document on the way through. ⌥↓ still opens a choice.
+  dom.addEventListener('keydown', (e) => {
+    if (!rows.under?.contains(e.target as Node) || e.isComposing || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    if (e.key === 'ArrowDown') toText(view, block);
+    else if (editable) focusEnd(h1);
+  });
   // Copied as plain text only: left to the browser, the clipboard holds the <h1> (and its computed styles), and
   // pasted into the text it comes back as a heading.
   const copyPlain = (e: ClipboardEvent) => {
@@ -322,7 +343,7 @@ function titleBlock(view: EditorView, block: DocumentHeaderBlock, editable: bool
     }
     if (e.key === 'Enter' || e.key === 'Tab' || (e.key === 'ArrowDown' && !e.shiftKey)) {
       e.preventDefault();
-      toText(view, block);
+      if (e.key !== 'ArrowDown' || !toLine(rows.under)) toText(view, block);
     }
   });
   // One line of plain text.
@@ -379,7 +400,7 @@ const titleKey = new PluginKey('doc-title');
 
 /**
  * The title for a document with no header yet (an empty heading to type it in), ↑ at the start of the text going up
- * into the title, and ⌘↑ (Ctrl+Home), and a paragraph up (Ctrl+↑, ⌥↑) from the first block, going to the start of the
+ * into the title (the line under it first, where there is one: 1154), and ⌘↑ (Ctrl+Home), and a paragraph up (Ctrl+↑, ⌥↑) from the first block, going to the start of the
  * text, not into the title.
  */
 function titlePlugin(block: DocumentHeaderBlock, path: string | undefined, rows: TitleRows): Plugin {
@@ -425,7 +446,7 @@ function titlePlugin(block: DocumentHeaderBlock, path: string | undefined, rows:
         const h1 = shownTitle(view);
         if (!h1) return false;
         e.preventDefault();
-        focusEnd(h1);
+        if (!toLine(rows.under)) focusEnd(h1);
         return true;
       },
     },

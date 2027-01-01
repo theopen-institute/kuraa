@@ -369,7 +369,8 @@ kuraa.example.org {
 (`--trust-proxy 10.0.0.0/8`, `--trust-proxy fd00::/8`; given again for more), whose word for the browser's
 address it takes, through a chain of such proxies too (it counts tries at signing in by that address, an IPv6
 one by its /64 and by its /48: [0969](../decisions/0969-the-servers-limits-against-strangers.md)); `--name`, what it is called to
-people (or set from the app); `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
+people (or set from the app); `--source`, where your source is if you changed Kuraa's code, which its pages then link
+to, as the AGPL asks ([1154](../decisions/1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md)); `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
 

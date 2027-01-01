@@ -61,6 +61,14 @@ const TYPE_ID = /^[a-z][a-z0-9.:-]{0,63}$/;
 /** The parameters a workspace has: its kind's preset under the defaults, and what its file sets over both. */
 export const parametersOf = (kind: ParametersSet | undefined, file: ParametersSet): WorkspaceParameters => ({ ...DEFAULT_PARAMETERS, ...kind, ...file });
 
+/** A file's parameters with a change made to them (1154): `reads` extension by extension, over those it has now (`reads`). */
+export function parametersChanged(file: ParametersSet, reads: WorkspaceParameters['reads'], change: unknown): ParametersSet {
+  const given = change && typeof change === 'object' && 'reads' in change && change.reads && typeof change.reads === 'object' ? (change.reads as Record<string, unknown>) : null;
+  const out = { ...file, ...parametersIn({ parameters: { ...change as object, reads: undefined } }) };
+  if (given) out.reads = parametersIn({ parameters: { reads: { ...reads, ...given } } }).reads ?? {};
+  return out;
+}
+
 /** Conflict markers git leaves in a line merge: <<<<<<<, |||||||, =======, >>>>>>>. */
 const MARKER = /^(<{7}|\|{7}|={7}|>{7})( |$)/;
 

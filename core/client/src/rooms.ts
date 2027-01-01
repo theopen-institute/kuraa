@@ -16,26 +16,26 @@
 // pane does (paneAccess.ts: the host asked, its rules followed from other devices, the document's link, a draft, a
 // document made here), which also draws the pane's access bar; a room held by none asks the host itself, now and then.
 import { markRaw, onScopeDispose, shallowReactive, watch } from 'vue';
-import type { Node as PMNode } from 'prosemirror-model';
 import { browserStorage, RUNS_WORD, type FeatureState, type Json, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/page-kit';
 import type { ProseMirrorRoom } from '@kuraa-writer/prosemirror-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } from '@kuraa-writer/session/client';
-import { prosemirrorBinding, roomContent, typedHere } from '@kuraa-writer/session-prosemirror/client';
+import { prosemirrorBinding, roomContent, typedHere, type Unsent } from '@kuraa-writer/session-prosemirror/client';
 import { onCameBack } from './cameBack.js';
 import { ApiError, wentOf } from './hostApi.js';
-import { carryOver } from './carry.js';
+import { carryOver, carryOwn } from './carry.js';
 import { lastText } from './lastAnswers.js';
 import { useShellState } from './shellState.js';
 import { S } from './strings.js';
 import type { RoomStatus } from './types.js';
 import { scopeKind, type WorkspaceScope } from './workspaceScope.js';
 
-/** What was typed in a room the host never had (0136): the room as the host last had it, and as it was here, of a type. */
-export interface CarriedEdits {
+/**
+ * What was done in a room that the host never had (0136): the document as the host last had it, and as it was here, of a
+ * type; and what was done to one's own comments and the like (1154).
+ */
+export interface CarriedEdits extends Unsent {
   type: string;
-  base: PMNode;
-  ours: PMNode;
 }
 /**
  * What was typed in rooms the host never had, by the path of the file whose room takes it in as it next opens: a room
@@ -194,7 +194,7 @@ export function useRooms(ctx: RoomsContext) {
       if (closed || moving || !c || !type) return;
       moving = true;
       if (why) await c.settled(2000);
-      const unsent = why ? null : prosemirrorBinding(c, type.schema).unsent();
+      const unsent = why ? null : prosemirrorBinding(c, type.schema).unsent(ctx.me);
       // Closed, its cache kept: the new room lets it go once it has taken in what is carried (settle). Forgotten here,
       // a page loaded again before then (as a reconnect lands just before the reload) lost what was typed offline: the
       // carried edits held only in memory, the cache that held them gone (polish.spec's offline reload, in WebKit).
@@ -310,12 +310,13 @@ export function useRooms(ctx: RoomsContext) {
       // What was carried to it; else what an earlier room held here when the page was closed or loaded again (0136: made
       // offline, the host having let go of that room meanwhile).
       const pm = prosemirrorBinding(c, type.schema);
-      const before = given.length ? given : [await pm.left()].filter((x) => x !== null);
+      const before = given.length ? given : [await pm.left(ctx.me)].filter((x) => x !== null);
       if (closed) return;
       for (const b of before) {
         // Before an editor shows it: the edits the room this one replaced never had, made again here.
         const doc = carryOver(type, b.base, b.ours, pm.snapshot(), [{ by: user().name || S.editor.yourEdits }, { by: S.editor.joinedSide }]);
         if (doc) pm.apply(doc);
+        carryOwn(c, roomContent(type.schema), b, pm.snapshot(), ctx.me);
       }
       c.settle();
     })();
@@ -426,7 +427,7 @@ export function useRooms(ctx: RoomsContext) {
         // closed, not when the room is told, so it holds what was typed up to then (0136).
         const c = conn;
         if (c && wentTo && type) {
-          const unsent = prosemirrorBinding(c, type.schema).unsent();
+          const unsent = prosemirrorBinding(c, type.schema).unsent(ctx.me);
           c.forget();
           if (unsent) carry(scope, wentTo, { type: type.id, ...unsent });
         } else c?.destroy();

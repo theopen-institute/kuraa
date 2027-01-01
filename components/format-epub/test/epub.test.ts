@@ -68,13 +68,13 @@ describe('reading a book', () => {
   });
 
   it('keeps where it was left in its own shape, passing over any other', () => {
-    const asItIs = { cfi: undefined, flow: 'paginated', size: 100, font: 'book', width: 'medium' };
+    const asItIs = { cfi: undefined, flow: 'paginated', size: 100, font: 'book', width: 'medium', colours: 'app' };
     expect(placeOf(undefined)).toEqual(asItIs);
-    const left = { cfi: 'epubcfi(/6/4!/4/2/1:0)', flow: 'scrolled', size: 140, font: 'serif', width: 'wide' };
+    const left = { cfi: 'epubcfi(/6/4!/4/2/1:0)', flow: 'scrolled', size: 140, font: 'serif', width: 'wide', colours: 'sepia' };
     expect(placeOf(left)).toEqual(left);
     // A PDF's page and zoom, a size that is no step, an address that is no CFI.
     expect(placeOf({ page: 3, zoom: 1.5 })).toEqual(asItIs);
-    expect(placeOf({ cfi: 'javascript:1', flow: 'sideways', size: 999, font: 'toString', width: 7 })).toEqual(asItIs);
+    expect(placeOf({ cfi: 'javascript:1', flow: 'sideways', size: 999, font: 'toString', width: 7, colours: 'green' })).toEqual(asItIs);
     expect(placeOf('epubcfi(/6/4)')).toEqual(asItIs);
   });
 

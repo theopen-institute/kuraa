@@ -12,15 +12,49 @@ function takesItself(target: EventTarget | null): boolean {
 }
 
 /**
- * Files pasted in a window where nothing else took them (heard last, after every place in it), handed to `add` while
- * the paste goes on (a folder is one only then); `add` says whether it took them. Returns how to stop.
+ * The folder whose menu with a Paste in it was opened last (1154), which a paste right after is for: the system does
+ * that paste, and says only that one came. Let go of as the person does something else on the page.
  */
-export function takePastedFiles(win: Window, add: (items: DroppedItem[]) => boolean): () => void {
+export function pastingInto(win: Window) {
+  let folder: string | null = null;
+  const forget = () => (folder = null);
+  for (const type of ['keydown', 'pointerdown']) win.addEventListener(type, forget, true);
+  return {
+    opened: (menuOf: string) => void (folder = menuOf),
+    /** The folder, once. */
+    take(): string | null {
+      const f = folder;
+      folder = null;
+      return f;
+    },
+    stop() {
+      for (const type of ['keydown', 'pointerdown']) win.removeEventListener(type, forget, true);
+    },
+  };
+}
+
+/**
+ * Files pasted in a window where nothing else took them (heard last, after every place in it), handed to `add` while
+ * the paste goes on (a folder is one only then); `add` says whether it took them. Those pasted from a folder's menu
+ * (`into`) go in it, before any place hears of them. Returns how to stop.
+ */
+export function takePastedFiles(win: Window, add: (items: DroppedItem[], folder?: string) => boolean, into: () => string | null = () => null): () => void {
+  const fromMenu = (e: ClipboardEvent) => {
+    const folder = into();
+    const items = folder !== null && e.clipboardData ? droppedItems(e.clipboardData.items) : [];
+    if (folder === null || !items.length || !add(items, folder)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
   const paste = (e: ClipboardEvent) => {
     if (e.defaultPrevented || !e.clipboardData || takesItself(e.target)) return;
     const items = droppedItems(e.clipboardData.items);
     if (items.length && add(items)) e.preventDefault();
   };
+  win.addEventListener('paste', fromMenu, true);
   win.addEventListener('paste', paste);
-  return () => win.removeEventListener('paste', paste);
+  return () => {
+    win.removeEventListener('paste', fromMenu, true);
+    win.removeEventListener('paste', paste);
+  };
 }

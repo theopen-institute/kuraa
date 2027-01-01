@@ -86,6 +86,8 @@ export interface FileOpsOptions {
    * in the Finder (File Explorer) (0768). Not on a server's, nor a phone's.
    */
   reveals: () => boolean | undefined;
+  /** A folder's menu has the system's Paste (1154), in the desktop app, which draws it: told which folder's is opened. None: no Paste. */
+  pasting?: () => ((folder: string) => void) | null;
   /** Whether you may make a file in a folder (0508, mayMake.ts): New file and New folder say so where you may not. */
   mayMakeIn?: (folder: string) => Promise<boolean>;
   /** A copy still waiting for its history (0846): why nothing may be made in it, said in place of the rules'. */
@@ -313,7 +315,10 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   /** Where something being done gives its step (FileUndo's during). */
   type Push = (step: FileStep) => void;
   // Another workspace, another stack: this one's steps would act on the wrong host.
-  watch(o.api, () => undoing.clear());
+  watch(o.api, () => {
+    undoing.clear();
+    if (state.notice.value?.holds) state.notice.value = null;
+  });
   // Another workspace chosen: a menu or a dialog of the one left (its New file…, Rename…, Move to…) closed, and a menu
   // still being opened for it not opened, so that none is answered on the next one's files (1000 R6).
   watch(state.scope, () => {
@@ -477,6 +482,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         kind: 'info',
         text: (r.undone ? S.fileUndo.undone : S.fileUndo.redone)(r.said),
         fades: true,
+        holds: true,
         actions: [{ label: again ? S.fileUndo.redo : S.fileUndo.undo, run: () => void undo(again), testid: again ? 'notice-redo' : 'notice-undo' }],
       });
     }, (e: unknown) => {
@@ -939,6 +945,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       text: S.fileUndo.deletedSeveral(done),
       ...(step ? {
         fades: true,
+        holds: true,
         actions: [{ label: S.fileUndo.undo, run: () => void (undoing.isLast(step) && undo()), testid: 'notice-undo' }],
       } : {}),
     });
@@ -977,6 +984,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       kind: 'info',
       text: S.fileUndo.deleted(name),
       fades: true,
+      holds: true,
       // That delete's, while it is still the last thing done: after another, ⌘Z goes through them in turn.
       actions: [{ label: S.fileUndo.undo, run: () => void (undoing.isLast(step) && undo()), testid: 'notice-undo' }],
     });
@@ -1266,6 +1274,8 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         ...(o.shared() && o.youAdmin() ? [{ label: S.tree.newPrivateFolderMenu(where), run: () => void newFolder(folder, { private: true }), testid: 'context:new-private-folder' }] : []),
         // Files of their own (0209, 0297), as a drop on the folder adds them: where no component's item does it (0571).
         ...(addsFiles ? [] : [{ label: S.tree.addFilesMenu(where), run: () => tell.addFiles(folder), testid: 'context:add-files' }]),
+        // Files copied in the Finder (0482, 1154): the system's own Paste, which the page is told of as of any.
+        ...(kind === 'folder' && o.pasting?.() ? [{ label: S.tree.paste, run: () => undefined, edit: 'paste' as const, keys: 'Mod-v', testid: 'context:paste' }] : []),
       ] : []),
       // Arranged by hand (0093): back to by name. Not in ＋, which is for making.
       ...(!plus && o.orders()?.[folder] ? [{ label: S.tree.sortByName, run: () => void sortByName(folder), testid: 'context:sort-by-name' }] : []),
@@ -1301,6 +1311,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     menu.value = { x: at.x, y: at.y, path, may, ...(together ? { together } : {}) };
     // Nothing left to offer (the top level, for one who only reads): no empty menu.
     if (!menuList.value.length) menu.value = null;
+    else if (may && path.endsWith('/')) o.pasting?.()?.(path.replace(/\/+$/, ''));
   }
 
   /**

@@ -683,6 +683,37 @@ test('another workspace opened in Settings, by its key or the chooser, Settings 
   }
 });
 
+test('how a workspace treats its files is set in Settings › Workspace: names from files, .txt files read as Markdown (1154)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-files-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  const made = await hub.hub.create('Thesis');
+  const dir = join(root, made.id);
+  const kept = () => (JSON.parse(readFileSync(join(dir, '.kuraa', 'workspace.json'), 'utf8')) as { parameters?: unknown }).parameters;
+  writeFileSync(join(dir, 'day.txt'), '# Harbour\n\nThe tide rose.\n');
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('file:day.txt')).toBeVisible();
+    await openSettings(page);
+    await expect(page.getByTestId('workspace-naming')).not.toBeChecked();
+    await page.getByTestId('workspace-naming').check();
+    await expect.poll(kept).toEqual({ naming: 'file' });
+    await page.getByTestId('workspace-reads-txt').check();
+    await expect.poll(kept).toEqual({ naming: 'file', reads: { '.txt': 'pandoc-markdown' } });
+    await expect(page.getByTestId('workspace-naming')).toBeChecked();
+    await page.getByTestId('settings-close').click();
+    // Opened again for it: the note is a document in the editor, its heading one.
+    await page.getByTestId('file:day.txt').click();
+    await expect(page.getByTestId('editor').locator('h1, h2').getByText('Harbour')).toBeVisible({ timeout: 30_000 });
+    // Off again, in writing: over what a kind of workspace would have it be.
+    await openSettings(page);
+    await page.getByTestId('workspace-naming').uncheck();
+    await expect.poll(kept).toEqual({ naming: 'title', reads: { '.txt': 'pandoc-markdown' } });
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('a workspace taken off with its folder, and one deleted: each folder kept where there is no Trash, and said (0545)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-delete-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });

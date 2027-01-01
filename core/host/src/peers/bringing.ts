@@ -96,8 +96,6 @@ interface From {
   key: string;
   name: string;
   link: PeerLink | null;
-  /** From its sealed packs, not fetched from it: they may be behind what it itself has. */
-  packs?: true;
   /** Bring its work in again (its sync, or its sealed packs): once work left to its merger has waited long enough (0866). */
   again?: () => void;
 }
@@ -141,12 +139,6 @@ export class Bringing {
   private readonly linkTo = new Map<string, PeerLink>();
   /** Work from a device with a history of its own (0846, apart), already logged: `remote/branch/commit`. */
   private readonly apartSaid = new Set<string>();
-  /**
-   * Devices whose history of a branch has no commit in common with this one's, the workspace's (0846, apart): by
-   * `apartKey`, with the commit of theirs that showed it. For Health (0962, apartFrom), which reads each against the
-   * branch as it is; forgotten as work of theirs comes the same way that is held here, or shares a commit with it (inStep).
-   */
-  private readonly apartNow = new Map<string, { key: string; branch: string; oid: string }>();
   /** The tip of the link this device joined by (joinedTip), once read; and whether it joined by one. */
   private joinedTipRead: string | null | undefined;
   private joinedByLink = false;
@@ -873,7 +865,7 @@ export class Bringing {
     if (mine === 'no' || theirs === 'no') return false;
     const link = [...this.node.links.values()].find((l) => l.key === device && l.accepted && !l.closed && l.hello?.workspace === this.node.ws.id) ?? null;
     const own = device === this.node.myKey;
-    const from: From = { key: device, name: own ? 'this device’s own sealed packs' : `${link?.remote ?? `${device.slice(0, 8)}…`}’s sealed packs`, link, packs: true, again: () => void this.bringSealed(by, space) };
+    const from: From = { key: device, name: own ? 'this device’s own sealed packs' : `${link?.remote ?? `${device.slice(0, 8)}…`}’s sealed packs`, link, again: () => void this.bringSealed(by, space) };
     // Its device out, it merges nothing more: never waited for to merge this one's work (0830).
     // Nor waited for where it is this one: its own work of before a backup of it was put back, read back (0868, item 8).
     const forwardOnly = !out && !own && this.takesMergesOf(device);
@@ -925,16 +917,14 @@ export class Bringing {
    */
   private async bringBranch(branch: string, oid: string, source: From, forwardOnly: boolean): Promise<boolean> {
     const mineNow = async () => (await this.host.git.resolve(`refs/heads/${branch}`)) ?? '';
-    /** Its work on this branch is of this history: no longer said to have none in common with it (0962). */
-    const inStep = () => void this.apartNow.delete(this.apartKey(source, branch));
     // Held already: nothing to do, and nothing waits in the queue for it (0071).
-    if (await this.holds(await mineNow(), oid)) return (inStep(), false);
+    if (await this.holds(await mineNow(), oid)) return false;
     return this.host.serial(async (turn) => {
       if (this.port.closed()) return false;
       const current = await this.host.branchName();
       const mine = await mineNow();
       const from = source.name;
-      if (await this.holds(mine, oid)) return (inStep(), this.notLeft(`${from}/${branch}`), false);
+      if (await this.holds(mine, oid)) return (this.notLeft(`${from}/${branch}`), false);
       // A copy waiting for its history (0846): its first from a device of someone in the workspace, or the sealed packs;
       // never a server's plain copy, unjudged, which a join judges (firstCopyRefused) and a fast-forward would not.
       if (!mine && this.node.isServerDevice(source.key) && !this.node.sealed && (await awaitingHistory(await this.host.git.gitDir(), branch))) return true;
@@ -943,7 +933,6 @@ export class Bringing {
         const apart = await this.apart(turn, branch, current, mine, oid, source);
         if (apart !== null) return apart;
       }
-      inStep();
       // Or held by a device that merges this one's work (mergerHolds): its merge taken, once made; what it said, fetched,
       // or sealed (0757: its packs of the workspace's own history, by the key it signs with).
       const everyone = (await this.node.identity.policy()).everyone;
@@ -1051,17 +1040,13 @@ export class Bringing {
    * as any two histories are. Whether to try again.
    */
   private async apart(turn: Turn, branch: string, current: string | null, mine: string, oid: string, source: From): Promise<boolean | null> {
-    const tip = await this.joinedTip();
-    const holds = async (c: string) => !!tip && (c === tip || (await this.host.git.isAncestor(tip, c)));
-    const ours = tip ? await holds(mine) : !this.joinedByLink && (await this.node.identity.links()).length > 0;
     const said = `${source.name}/${branch}/${oid}`;
-    if (ours) {
+    if (await this.workspaces(mine)) {
       if (!this.apartSaid.has(said)) this.host.log(`peers: ${source.name}'s history of ${branch} has none of this workspace's: not brought in. It began a history of its own before the workspace's came to it, and carries its work onto the workspace's once it has it`);
       this.apartSaid.add(said);
-      this.apartNow.set(this.apartKey(source, branch), { key: source.key, branch, oid });
       return false;
     }
-    if (!this.host.carryOnto || branch !== current || this.node.isServerDevice(source.key) || !(await holds(oid))) return null;
+    if (!this.host.carryOnto || branch !== current || this.node.isServerDevice(source.key) || !(await this.holdsTip(oid))) return null;
     const { carried, beside } = await this.host.carryOnto(turn, oid);
     this.node.historyBrought();
     this.lastBrought = Date.now();
@@ -1070,28 +1055,41 @@ export class Bringing {
     return false;
   }
 
-  /**
-   * What `apartNow` has a device's branch by: as fetched from it and as its sealed packs have it apart, as the packs may
-   * bring a commit of its from before, held here, just after the fetch showed it began a history of its own.
-   */
-  private apartKey(source: From, branch: string): string {
-    return `${source.key}/${source.packs ? 'packs' : 'fetched'}/${branch}`;
+  /** Whether a history holds the commit the link this device joined by was made at (joinedTip), where it joined by one that says it. */
+  private async holdsTip(c: string): Promise<boolean> {
+    const tip = await this.joinedTip();
+    return !!tip && (c === tip || (await this.host.git.isAncestor(tip, c)));
+  }
+
+  /** Whether this device's history, at `mine`, is the workspace's (apart): it holds its link's tip, or it let others in and joined by none. */
+  private async workspaces(mine: string): Promise<boolean> {
+    return (await this.joinedTip()) ? this.holdsTip(mine) : !this.joinedByLink && (await this.node.identity.links()).length > 0;
   }
 
   /**
-   * The devices not in step with this one (0962): their history of a branch has no commit in common with this one's, the
-   * workspace's (apart), as it stands now, by their keys. One whose work has since come into this history another way
-   * (its carrying taken from a third device) is forgotten here.
+   * The devices not in step with this one (0962), by their keys: their history of the branch, as it last came from them,
+   * has no commit in common with this one's, the workspace's. Read from the refs it came to, as fetched and as their
+   * sealed packs have it, so that one not heard of since a restart is said too (1154).
    */
   async apartFrom(): Promise<string[]> {
-    const keys = new Set<string>();
-    for (const [k, a] of this.apartNow) {
-      const mine = await this.host.git.resolve(`refs/heads/${a.branch}`);
-      const common = mine ? await this.host.git.mergeBase(mine, a.oid).catch(() => mine) : null;
-      if (!mine || common) this.apartNow.delete(k);
-      else keys.add(a.key);
+    const branch = await this.host.branchName();
+    const git = this.host.git;
+    const mine = branch ? await git.resolve(`refs/heads/${branch}`) : null;
+    if (!branch || !mine || !(await this.workspaces(mine))) return [];
+    const id = this.node.identity;
+    const everyone = (await id.policy()).everyone;
+    const keys: string[] = [];
+    for (const d of await id.remotes()) {
+      const signs = await id.signingKeyOf(d.key);
+      for (const ref of [`refs/remotes/${d.name}/${branch}`, ...(signs ? [`${SEALED_SPACES}${signs}/${everyone}/heads/${branch}`] : [])]) {
+        const theirs = await git.commitAt(ref);
+        // (Not told, its history not whole here: not said.)
+        if (!theirs || (await git.mergeBase(mine, theirs).catch(() => mine))) continue;
+        keys.push(d.key);
+        break;
+      }
     }
-    return [...keys];
+    return keys;
   }
 
   /** The tip of the link this device joined by (0846), which the link's maker signed; null where it joined by none, or it has none. */

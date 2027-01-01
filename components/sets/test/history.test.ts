@@ -19,7 +19,7 @@ const LOG = [
 ];
 const CHANGES: Record<string, FileChange[]> = {
   c4: [{ from: 'todo/report.md', to: 'todo/report.md' }],
-  c3: [{ from: 'milk.md', to: 'todo/milk.md' }],
+  c3: [{ from: 'milk.md', to: 'todo/milk.md', moved: true }],
   c2: [{ from: 'milk.md', to: 'milk.md' }, { from: 'other.md', to: 'other.md' }],
   c1: [{ from: null, to: 'milk.md' }, { from: null, to: 'todo/report.md' }],
 };
@@ -30,11 +30,13 @@ describe('a set’s documents’ histories', () => {
     const h = historiesFrom(['todo/milk.md', 'todo/report.md', 'todo/new.md'], LOG, changes);
     expect(h.get('todo/milk.md')).toEqual({
       created: { date: '2026-11-27T10:00:00.000Z', by: ['Ana', 'Bo'] },
-      modified: { date: '2026-11-29T10:00:00.000Z', by: ['Ana'] },
+      modified: { date: '2026-11-28T10:00:00.000Z', by: ['Ana'] },
     });
     // A moment kept in UTC, so that moments sort as written.
     expect(h.get('todo/report.md')?.modified).toEqual({ date: '2026-11-30T09:00:00.000Z', by: ['Bo'] });
     expect(h.get('todo/report.md')?.created?.date).toBe('2026-11-27T10:00:00.000Z');
+    // Only moved, as far as the history goes: changed when it was made.
+    expect(historiesFrom(['todo/milk.md'], LOG.slice(1, 2), changes).get('todo/milk.md')?.modified?.date).toBe('2026-11-29T10:00:00.000Z');
     // Not in the history: nothing.
     expect(h.get('todo/new.md')).toEqual({ created: null, modified: null });
   });

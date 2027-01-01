@@ -500,6 +500,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       return null;
     }
   }
+  /** Whether the system draws the page's menus here (1154): its own Paste in one is done by it, files and all. */
+  const systemMenus = () => !!provider('popupMenus');
   /** A moment a person may feel (0369, step 4: haptics), the core's or a feature's: every part in use told of it (`onMoment`). */
   function moment(m: Moment): void {
     for (const fn of [...momentListeners]) {
@@ -704,7 +706,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, commandKey, typedKeys, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, ofKind, fileMarks, help, shownFile, shownMenu, offerActions, openLink, restoreKeeps, ownHeaderFields,
+    documentMenu, documentFooter, drawMenu, systemMenus, featureCommandList, moment, fileMenu, ofKind, fileMarks, help, shownFile, shownMenu, offerActions, openLink, restoreKeeps, ownHeaderFields,
     navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages, documentTabs, documentSurfaceOwners, documentSurfaceOffered,
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,
     // Which file is a folder's own text (0147), as components are told it: for the way back from a document (0574).

@@ -6,7 +6,7 @@ changes: [0376, 0466, 0467]
 # 0534 · Adding a workspace says how it goes
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md).
+> Changed by [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md) and [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-08): *"I have been trying to add this workspace from my Mac to the browser, and it JUST
@@ -48,4 +48,4 @@ changes: [0376, 0466, 0467]
   whose history had come but not its key; said now, and what stays open (the device that held the server back) is
   there.*
 - **A copy's failure after its request was cut** (a proxy's timeout on a long request) is still said only by its
-  disappearing from the menu.
+  disappearing from the menu. *Done in [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md).*

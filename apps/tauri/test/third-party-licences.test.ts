@@ -1,9 +1,12 @@
 // What a copy of Kuraa is given out with (0965): dev/scripts/third-party-licences.mjs, which each distribution's build
 // writes LICENSES.txt with. Which licences go with Kuraa's, and the list as a checkout makes it (the packages from npm:
 // pnpm's own account; the crates are cargo's, at a build).
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 // @ts-expect-error a build script, in plain JavaScript
-import { agplTakes as takes, licencesText as text } from '../../../dev/scripts/third-party-licences.mjs';
+import { agplTakes as takes, licenceByText as byText, licencesText as text } from '../../../dev/scripts/third-party-licences.mjs';
 
 const agplTakes = takes as (expression: string | undefined) => { ok: boolean; unknown: string[] };
 const licencesText = text as (o: { for: string; platform?: string; triple?: string; carried?: { name: string; licence?: string; about?: string; where?: string }[] }) => { text: string; npm: number; crates: number; notKnown: string[] };
@@ -36,6 +39,25 @@ describe('which licences go with the AGPL', () => {
     expect(agplTakes(undefined)).toEqual({ ok: false, unknown: ['not said'] });
     expect(agplTakes('MIT OR')).toEqual({ ok: false, unknown: ['MIT OR'] });
     expect(agplTakes('(MIT')).toEqual({ ok: false, unknown: ['(MIT'] });
+  });
+});
+
+describe('a package whose package.json says no licence', () => {
+  const licenceByText = byText as (files: string[]) => string | undefined;
+  const at = mkdtempSync(join(tmpdir(), 'kuraa-licence-'));
+  afterAll(() => rmSync(at, { recursive: true, force: true }));
+  const MIT = readFileSync(join(import.meta.dirname, '../../../dev/scripts/licences/MIT.txt'), 'utf8');
+  const file = (name: string, text: string) => (writeFileSync(join(at, name), text), join(at, name));
+
+  it('has the one its own file is, whoever’s it is and however its lines are broken', () => {
+    const body = MIT.slice(MIT.indexOf('Permission is hereby'));
+    expect(licenceByText([file('license', `The MIT License (MIT)\n\nCopyright (c) 2019-present Someone, Another\n\n${body.replace(/\n(?=\S)/g, ' ')}`)])).toBe('MIT');
+  });
+
+  it('has none where the file says more, or something else, or there is none', () => {
+    expect(licenceByText([file('more', `${MIT}\nNot for use on Sundays.\n`)])).toBeUndefined();
+    expect(licenceByText([file('other', 'All rights reserved.\n')])).toBeUndefined();
+    expect(licenceByText([])).toBeUndefined();
   });
 });
 

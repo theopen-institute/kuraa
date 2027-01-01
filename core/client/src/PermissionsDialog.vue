@@ -58,14 +58,15 @@ const readModeOf = modeOf;
 onMounted(async () => {
   try {
     const [peers, r, p] = await Promise.all([props.api.peers(), props.api.rules(), props.api.permissions(props.path)]);
-    people.value = peers.enabled ? peers.people ?? null : null;
+    const here = peers.enabled ? peers.people ?? null : null;
+    // All of it before any shows: the choices drawn while this was waited for stood at "everyone", and one made then was
+    // put back as the answer came, with nothing left to save.
+    const readers = here?.sealed && !p.folder ? (await props.api.access(props.path)).readers : undefined;
+    people.value = here;
     groups.value = r.groups;
     info.value = p;
-    if (people.value?.sealed && !p.folder) {
-      const readers = (await props.api.access(props.path)).readers;
-      proposed.value = readers?.proposed ?? [];
-      asked.value = !!readers?.asked;
-    }
+    proposed.value = readers?.proposed ?? [];
+    asked.value = !!readers?.asked;
     read.value = readModeOf(p.folder ? p.own?.read ?? null : p.readers);
     write.value = modeOf(p.own?.write ?? null);
     readWas = key(read.value);

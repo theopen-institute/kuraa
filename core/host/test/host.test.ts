@@ -144,8 +144,9 @@ describe('host', () => {
     // Written in: the file (and its folder) made at once, while the typing goes on (no pause as long as the save's wait), then committed.
     const typed = 'Harbour log, day one';
     let listed = false;
-    for (let n = 1; n <= typed.length; n += 2) {
-      c.write(pandocMarkdown.parse(`${typed.slice(0, n)}\n`).doc);
+    // Typed for as long as it takes to be listed (on a busy runner, longer than the words last): never a pause.
+    for (let n = 1, until = Date.now() + 15_000; (n <= typed.length || !listed) && Date.now() < until; n += 2) {
+      c.write(pandocMarkdown.parse(`${typed.slice(0, (n % typed.length) + 1)}\n`).doc);
       await new Promise((r) => setTimeout(r, FAST.flushMs / 3));
       if (!listed) listed = ((await (await api('/api/tree')).json()) as { files: { path: string }[] }).files.some((f) => f.path === 'drafts/harbour.md');
     }

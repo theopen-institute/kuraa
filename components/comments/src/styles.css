@@ -19,6 +19,7 @@
 .comments-card-quote { color: var(--muted, #666); font-size: 12px; font-style: italic; border-left: 2px solid var(--accent, #c08a00); padding-left: 6px; overflow-wrap: anywhere; }
 .comments-card-entry { display: flex; flex-direction: column; gap: 2px; }
 .comments-card-reply { margin-left: 8px; padding-left: 8px; border-left: 2px solid var(--border, #ddd); }
+.comments-beside { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border, #ddd); padding-top: 8px; }
 .comments-card-tools { display: flex; gap: 10px; }
 .comments-card-link { all: unset; cursor: pointer; color: var(--muted, #666); font-size: 12px; }
 .comments-card-link:hover, .comments-card-link:focus-visible { color: var(--text, inherit); text-decoration: underline; }

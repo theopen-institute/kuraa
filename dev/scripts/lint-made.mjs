@@ -19,6 +19,8 @@
 //                                               two candidates running, 0.32.6's and 0.33.0's)
 //   node dev/scripts/kits.mjs --check               the kits depend on each other in no ring, so that a release can build them
 //                                               (the Release workflow, after the tag: 0.36.1, 0.39.6)
+//   node dev/scripts/third-party-licences.mjs --check-npm  the licence of each package from npm a copy of Kuraa carries,
+//                                               known to go with the AGPL (1150; a warning on a build before)
 import { execFile } from 'node:child_process';
 import console from 'node:console';
 import { resolve } from 'node:path';
@@ -36,6 +38,7 @@ const CHECKS = [
   { what: 'the decision records’ index', run: node('dev/scripts/decisions.mjs', '--check'), fix: 'node dev/scripts/decisions.mjs --write' },
   { what: 'Kuraa’s own English pack', run: tsx('dev/scripts/english-pack.ts', '--check'), fix: 'pnpm english' },
   { what: 'the kits’ dependencies', run: node('dev/scripts/kits.mjs', '--check'), say: 'take one of the ring’s dependencies out (a service of another component can be asked for by its name: servicePoint)' },
+  { what: 'the licences of the packages from npm', run: node('dev/scripts/third-party-licences.mjs', '--check-npm'), say: 'not known to go with the AGPL: replace the package, or, where its licence does go with it, add that to TAKEN in dev/scripts/third-party-licences.mjs' },
   { what: 'the markers of transitions', run: node('dev/scripts/transitions.mjs', '--check'), say: 'each names a record there is, and the version it may go in (node dev/scripts/transitions.mjs --check says which)' },
   { what: 'the browser specs', run: node('dev/scripts/stale-specs.mjs'), say: 'look for names the app no longer has (bring them to its own; node dev/scripts/stale-specs.mjs says them)' },
 ];

@@ -6,7 +6,7 @@ changes: [0108]
 # 0109 · A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0960](0960-links-to-private-files.md) and [1109](1109-ten-more-open-questions-answered.md).
+> Changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0960](0960-links-to-private-files.md), [1109](1109-ten-more-open-questions-answered.md) and [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
 <!-- /made -->
 
 **Status: built** (the folder, its permissions and spaces, references written again on a rename or
@@ -131,7 +131,7 @@ The design was reviewed once more before it was built. What it found, and what w
   embedded file (PDF, data, video) with their own handling in the editor: later, each through
   `references` and the folder.
 - **References in the header** (`bibliography: refs.bib`) and in code (`read.csv("data.csv")`) are not
-  written again.
+  written again. *Done in [1149](1149-ten-more-open-questions-bibliographies-and-back.md) for the header's bibliography; a name in code is left as written.*
 - **Seeing a document's files** in the app: they are hidden, with nowhere yet to list or remove them
   (a document's ⋯ menu could). *Done in [1109](1109-ten-more-open-questions-answered.md).*
 - **Files nothing names any more** stay in the folder (and in history); removing an image from the text

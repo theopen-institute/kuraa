@@ -28,7 +28,8 @@ export const POINTS = Object.freeze({
   // its buttons answered (`notifications`, 1113 §2).
   // 6.12: whether a file has changed, without reading it (`stamp`, 1137).
   // 6.13: a document's text put in another's place, its own files with it (`broughtText`, 1143).
-  'kuraa.host': '6.13', // service point
+  // 6.14: several files renamed or moved in one commit (`renameAll`, 1149).
+  'kuraa.host': '6.14', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
   // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,

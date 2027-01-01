@@ -73,7 +73,7 @@ import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
 import { Integrator } from './integrate.js';
 import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
-import { deleteFile, othersOwn, renameFile } from './file-moves.js';
+import { deleteFile, othersOwn, renameFile, renameFiles } from './file-moves.js';
 import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
@@ -2327,6 +2327,7 @@ export class Host implements HostPorts, HostServed {
       create: (files, o) => this.createFiles(files.map((f) => (f.copiedFrom === undefined ? f : { ...f, space: this.spaceOf(this.relPath(f.copiedFrom)) })), o),
       replaceFolder: (folder, files, o) => this.replaceFolder(folder, files, o),
       setHeader: (turn, path, fields) => this.setHeader(turn, path, fields),
+      renameFiles: (moves, o) => renameFiles(this, moves, { ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) }),
       renameFile: async (from, to, o) => (await renameFile(this, from, to, { ...(o.title !== undefined ? { title: o.title } : {}), ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,
       deleteFile: async (path, o) => (await deleteFile(this, path, { ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,
       edit: (path, change, o) => this.editFile(path, change, o),

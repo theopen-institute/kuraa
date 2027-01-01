@@ -8,7 +8,7 @@
 // otherwise learn who opened the document, and when: anyone editing it could
 // put one there to find out), and anything else (file:, javascript:) does not.
 import type { ImageToAdd } from '@kuraa-writer/format-kit';
-import { UNDO_STEP, type EditorContext } from '@kuraa-writer/prosemirror-kit';
+import { DRAGGED_FILE, FILES_TOLD, UNDO_STEP, type EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/format-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Command } from 'prosemirror-state';
@@ -87,6 +87,17 @@ export function tellImage(presence: EditorContext['presence'], path: string, sha
   toldImages.set(presence, mine);
   // A copy: the awareness keeps what it is given, and sees no change in an object changed in place.
   presence.tell(IMAGES_TOLD, { ...mine });
+}
+
+/** The files this page linked from a room's text (1149), told again whole with each new one. */
+const toldFiles = new WeakMap<object, string[]>();
+
+/** Tell the room of a file added at `path` and linked (1149), for the devices it has not reached yet. */
+export function tellFile(presence: EditorContext['presence'], path: string): void {
+  if (!presence) return;
+  const mine = [...(toldFiles.get(presence) ?? []), path];
+  toldFiles.set(presence, mine);
+  presence.tell(FILES_TOLD, mine);
 }
 
 /** An image file's size in pixels, as the browser reads it: as a bitmap, else as an image element reads it (an SVG, a file a bit off); null where it cannot. */
@@ -642,6 +653,10 @@ class ImageView implements NodeView {
     const { src, alt, title } = this.node.attrs as { src: string; alt: string; title: string | null };
     this.img.alt = alt;
     this.dom.title = [title, src, 'Double-click to describe it', this.workspaceFile() ? '⌘-click to open it' : null].filter(Boolean).join('\n');
+    // Dragged into another app, it goes as its file (1150).
+    const file = this.workspaceFile();
+    if (file) this.dom.setAttribute(DRAGGED_FILE, file);
+    else this.dom.removeAttribute(DRAGGED_FILE);
     if (!this.badge) this.layout();
     if (src === this.shown) return;
     this.shown = src;
@@ -910,6 +925,8 @@ async function linkFiles(view: EditorView, ctx: EditorContext, files: File[], po
       const at = placeOf(view, id);
       if (at === null) return;
       if (src === null) continue;
+      const kept = ctx.path ? workspacePath(ctx.path, src) : null;
+      if (kept) tellFile(ctx.presence, kept);
       const { schema, tr } = view.state;
       const linked = schema.text(file.name, [link.create({ href: src })]);
       view.dispatch(tr.replaceWith(at, at, put++ ? [schema.text(' '), linked] : linked).setMeta(UNDO_STEP, true));

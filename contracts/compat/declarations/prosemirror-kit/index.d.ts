@@ -5,7 +5,7 @@ import { EditorUi, WorkspaceFiles, ServiceToken, Format } from '../format-kit/in
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.11";
+    readonly 'kuraa.prosemirror': "1.13";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -390,6 +390,19 @@ interface ProseMirrorRoom {
     presence?: RoomPresence;
 }
 /**
+ * The presence field by which a page tells the files it put in the document (1149): their paths in the workspace, a
+ * list. The text, and a link to one, reach the others before the file does; told, a link followed says it is on its way.
+ * @since kuraa.prosemirror 1.12
+ */
+declare const FILES_TOLD = "files";
+/**
+ * The attribute by which a node's element says which workspace file it is of (1150: a picture's), by its path in the
+ * workspace: dragged out of the page into another app, where the app around it can, it goes there as that file. Within
+ * the page its drag is the editor's own, as without it.
+ * @since kuraa.prosemirror 1.13
+ */
+declare const DRAGGED_FILE = "data-dragged-file";
+/**
  * The room's presence (y-protocols' awareness, as cursors and typing are told: 0436): ephemeral, each page's word gone
  * with the page. A field's value should be small and plain (JSON).
  * @since kuraa.prosemirror 1.7
@@ -403,5 +416,5 @@ interface RoomPresence {
     onTold(listener: () => void): () => void;
 }
 
-export { DELIBERATE_EDIT, POINTS, SERVED, TRANSLATIONS, UNDO_STEP, UNDO_WITH, defineFormat };
+export { DELIBERATE_EDIT, DRAGGED_FILE, FILES_TOLD, POINTS, SERVED, TRANSLATIONS, UNDO_STEP, UNDO_WITH, defineFormat };
 export type { ContributionToken, EditorContext, EditorFormat, EditorView, FormatBarChoice, FormatBarItem, FormatCommands, FormatContribution, FormatEditor, FormatMenuCommand, HelpItem, IconNode, NodeLook, ProseMirrorRoom, RoomPresence, UndoneWith };

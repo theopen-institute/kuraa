@@ -3,11 +3,12 @@
 // and, where it is built here, libgit2, each with the other.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { duplexPair, type Duplex } from 'node:stream';
+import { deflateSync } from 'node:zlib';
 import { libgit } from '@kuraa-writer/git-native';
 import type { Repository } from '../src/repository.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
@@ -95,7 +96,11 @@ async function exchange(from: Repository, to: Repository, o: { hidden?: string[]
  * `from`), whatever they reach: as only a broken or hostile device would (0804).
  */
 async function servedOdd(to: Repository, from: string, refs: Record<string, string>, objects: string[]) {
-  const pack = execFileSync('git', ['pack-objects', '--stdout'], { cwd: from, input: `${objects.join('\n')}\n` });
+  return served(to, refs, execFileSync('git', ['pack-objects', '--stdout'], { cwd: from, input: `${objects.join('\n')}\n` }));
+}
+
+/** A fetch from a device that answers with these refs and this pack. */
+async function served(to: Repository, refs: Record<string, string>, pack: Buffer) {
   const [asking, serving] = duplexPair();
   asking.once('close', () => serving.destroy());
   const answered = (async () => {
@@ -285,6 +290,38 @@ for (const [kind, make] of kinds) {
       expect(git(to, 'for-each-ref', '--format=%(refname)', 'refs/remotes/')).toBe('refs/remotes/laptop/main');
     });
 
+    // git takes such a pack; libgit2, which went round for good taking it in, its memory growing, refuses it.
+    it.skipIf(kind !== 'libgit2')('refuses a thin pack that has a file it has too, as a change of one that is a change of it, and asks again (1151)', async () => {
+      // As a Kuraa before 1151 sends a change undone.
+      const from = repo();
+      commitFile(from, 'one.md', 'One, as it was.\n');
+      const to = open(make, repo());
+      expect((await exchange(open(make, from), to)).ok).toBe(true);
+      commitFile(from, 'one.md', 'Another.\n');
+      const back = commitFile(from, 'one.md', 'One, as it was.\n', 'Back');
+      const raw = (kind: string, name: string) => execFileSync('git', ['cat-file', kind, name], { cwd: from });
+      const [was, is] = [git(from, 'rev-parse', 'HEAD:one.md'), git(from, 'rev-parse', 'HEAD~1:one.md')];
+      const entry = (type: number, body: Buffer, base?: string) => {
+        // Its type and its size, then the base it is a change of, then its bytes.
+        const head = [(type << 4) | (body.length & 15)];
+        for (let n = body.length >> 4; n; n >>= 7) {
+          head[head.length - 1]! |= 0x80;
+          head.push(n & 0x7f);
+        }
+        return Buffer.concat([Buffer.from(head), Buffer.from(base ?? '', 'hex'), deflateSync(body)]);
+      };
+      // A change that puts in the whole of the new text.
+      const change = (base: string, of: string) => entry(7, Buffer.concat([Buffer.from([raw('blob', base).length, raw('blob', of).length, raw('blob', of).length]), raw('blob', of)]), base);
+      const entries = [entry(1, raw('commit', 'HEAD~1')), entry(2, raw('tree', 'HEAD~1^{tree}')), change(was, is), entry(1, raw('commit', 'HEAD')), change(is, was)];
+      const pack = Buffer.concat([Buffer.from('PACK'), Buffer.from([0, 0, 0, 2, 0, 0, 0, entries.length]), ...entries]);
+      const sum = createHash('sha1').update(pack).digest();
+      expect(await served(to, { 'refs/heads/main': back }, Buffer.concat([pack, sum]))).toMatchObject({ ok: false, thinRefused: true });
+      expect((await to.readMany([is])).get(is)).toBeFalsy();
+      // Asked again for none of what it has to be a base (transfer.ts), it comes.
+      expect(await exchange(open(make, from), to, { thin: false })).toEqual({ ok: true, said: '' });
+      expect((await to.readMany([is])).get(is)?.data.toString()).toBe('Another.\n');
+    });
+
     it('takes away an incoming folder left an hour or more as a quarantine opens, and leaves one still written in', async () => {
       const dir = repo();
       commitFile(dir, 'a.md', '# A\n');
@@ -449,6 +486,27 @@ for (const [serverKind, server] of kinds) {
         git(a, 'rm', '-q', 'plan.md');
         git(a, 'commit', '-q', '-m', 'Take the plan away');
         const back = git(a, 'rev-parse', 'HEAD');
+        expect(await exchange(from, to)).toEqual({ ok: true, said: '' });
+        expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).toBe(back);
+        expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
+      });
+
+      it('sends no version they have again from a folder the first change left alone, so none is a change of itself (1151)', async () => {
+        const a = repo();
+        mkdirSync(join(a, 'book'));
+        const long = (title: string) => `# ${title}\n${Array.from({ length: 30 }, (_, i) => `Line ${i} of it.`).join('\n')}\n`;
+        commitFile(a, 'plan.md', long('Plan'));
+        commitFile(a, 'book/one.md', long('One'));
+        const b = repo();
+        const from = open(server, a);
+        const to = open(client, b);
+        expect((await exchange(from, to)).ok).toBe(true);
+        // The folder's file changed and changed back, another changing before each: the folder is first met unchanged,
+        // and then its old file is one of the versions changed from, and one changed to.
+        commitFile(a, 'plan.md', long('Plan, again'));
+        commitFile(a, 'book/one.md', long('Another'));
+        commitFile(a, 'plan.md', long('Plan, once more'));
+        const back = commitFile(a, 'book/one.md', long('One'));
         expect(await exchange(from, to)).toEqual({ ok: true, said: '' });
         expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).toBe(back);
         expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');

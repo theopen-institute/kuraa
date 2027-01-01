@@ -11,11 +11,12 @@ not listed. See the [index](README.md) for the records themselves.
 223 not decided and 360 left for later, in 319 records.
 220 not decided and 355 left for later, in 319 records.
 216 not decided and 350 left for later, in 317 records.
+195 not decided and 350 left for later, in 304 records.
 
-- [Writing in the editor](#writing-in-the-editor): 18
-- [Formats and files](#formats-and-files): 24
-- [Reading and research](#reading-and-research): 80
-- [The window](#the-window): 82
+- [Writing in the editor](#writing-in-the-editor): 14
+- [Formats and files](#formats-and-files): 22
+- [Reading and research](#reading-and-research): 74
+- [The window](#the-window): 78
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 97
@@ -24,9 +25,12 @@ not listed. See the [index](README.md) for the records themselves.
 - [Components and the core](#components-and-the-core): 50
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 32
+- [Sync, history and backups](#sync-history-and-backups): 96
+- [Identity, keys and permissions](#identity-keys-and-permissions): 95
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 27
 - [Components and the core](#components-and-the-core): 48
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
-- [How Kuraa is made](#how-kuraa-is-made): 33
+- [How Kuraa is made](#how-kuraa-is-made): 32
 
 ## Writing in the editor
 
@@ -89,26 +93,9 @@ not listed. See the [index](README.md) for the records themselves.
 
 ### [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) A picture not here yet, shown on its way
 
-*Not decided* ([Not decided](0882-a-picture-not-here-yet-shown-on-its-way.md#not-decided)):
-
-- Whether other kinds of file a document shows (a linked PDF, a data file a block reads) should be told the same way.
-
 *Later* ([Later](0882-a-picture-not-here-yet-shown-on-its-way.md#later)):
 
 - A document opened on a device after the picture's session ended, before its file comes, says Image not found until it arrives: the host could say which files a commit names that are not yet here, so the frame shows…
-
-### [0904](0904-a-testers-fifth-round-the-editor-group.md) A tester's fifth round: the editor group
-
-*Not decided* ([Not decided](0904-a-testers-fifth-round-the-editor-group.md#not-decided)):
-
-- Whether a rename in a folder kept by name should arrange the folder (above).
-
-### [0987](0987-codes-on-a-phone-as-comments-are.md) Codes on a phone as comments are, and a selection that leaves the margin alone
-
-*Not decided* ([Not decided](0987-codes-on-a-phone-as-comments-are.md#not-decided)):
-
-- The same on a wide touch screen (an iPad): tags have their names there, but a passage is still shown only while pointed at.
-- Codes and comments together in one card at a passage that has both.
 
 ### [1016](1016-the-ways-of-opening-one-list.md) The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed
 
@@ -123,7 +110,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not done](0109-a-documents-own-files.md#not-done)):
 
 - Including other documents (Quarto's `{{< include _methods.qmd >}}`), and the other kinds of embedded file (PDF, data, video) with their own handling in the editor: later, each through `references` and the folder.
-- References in the header (`bibliography: refs.bib`) and in code (`read.csv("data.csv")`) are not written again.
 
 ### [0116](0116-importing.md) Importing Word documents and Scrivener projects
 
@@ -184,7 +170,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0543-an-image-copied.md#not-decided)):
 
-- Dragging an image out: of the text to another app (0469 drags workspace files from the file list).
 - Tried in a browser's tests only (Chromium, WebKit, Firefox, the clipboard stood in for), not yet in the desktop app against other apps.
 - Whether the desktop app's Edit › Copy clicked with the pointer counts as the person's gesture for WebKit's Clipboard API as ⌘C does: if it does not, it puts the HTML and Markdown on the clipboard, not the picture.
 
@@ -353,24 +338,11 @@ not listed. See the [index](README.md) for the records themselves.
 - A sidebar of the method's own (the owner: "may also require a specialized sidebar format"): the six kinds and their next steps beside the page, for a document open as for the project.
 - Observation data's own shape: what an observational engagement records (when, where, who), as the owner's teaching settles it.
 
-### [0597](0597-khaani-type.md) A document's Khaani kind in `khaani-type:`, so Khaani's fields can be `khaani-…`
-
-*Not decided* ([Not decided](0597-khaani-type.md#not-decided)):
-
-- Which of Khaani's other fields take the prefix: `from:`, `argument:`, `source:` and `code:` are bare as 0570 named them.
-
 ### [0598](0598-an-observations-date-and-location.md) An observation's date and location
 
 *Not decided* ([Not decided](0598-an-observations-date-and-location.md#not-decided)):
 
 - The rest of step 5 (who was there, …), as the owner's teaching settles it.
-
-### [0599](0599-khaani-keeps-each-kind-in-its-folder.md) Khaani keeps each kind in its folder
-
-*Not decided* ([Not decided](0599-khaani-keeps-each-kind-in-its-folder.md#not-decided)):
-
-- One commit for many: each document moved is a commit of its own (the host's `rename` moves one), so a project made of a large import is put in order in as many commits.
-- Making the six folders at once: when a project is made: they are made as their first documents arrive.
 
 ### [0600](0600-a-khaani-projects-zotero-group.md) A Khaani project's Zotero group
 
@@ -379,18 +351,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Reading responses already linked to items outside the group: are left as they are, and not marked.
 - The `source:` field typed by hand: under a reading response's title is not checked against the group.
 - Several groups for a project (a class's group and a writer's own library): one for now, as asked.
-
-### [0602](0602-an-observations-date-from-another-field.md) An observation's date from another field
-
-*Not decided* ([Not decided](0602-an-observations-date-from-another-field.md#not-decided)):
-
-- Whether the field the date came from should be taken away once copied (it is left; it is the import's).
-
-### [0606](0606-khaani-dashboard-pared-back.md) Khaani's dashboard pared back, a page of its own for each line
-
-*Not decided* ([Not decided](0606-khaani-dashboard-pared-back.md#not-decided)):
-
-- Whether Words over time comes back somewhere (a figure that opens it, say).
 
 ### [0607](0607-items-and-categories-in-place.md) A shape's items and their categories, managed in place
 
@@ -456,7 +416,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0843-codes-arranged-safely-merges-asked-and-undone.md#not-decided)):
 
 - Code groups (ATLAS.ti's, MAXQDA's code sets): codes bundled without a hierarchy, one code in several.
-- An order of one's own: among codes under the same parent: they are in order of their names, as NVivo keeps them; a drop beside a code puts it under the same parent, not at that place.
 
 ### [0873](0873-a-site-linked-whole.md) A site linked whole: Sites, and Ghost
 
@@ -565,12 +524,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not now](0183-settings-opened-at-a-place.md#not-now)):
 
 - The refusals reach a person as a notice (`notify`), which a component gives as words alone.
-
-### [0186](0186-settings-in-the-strip-and-the-sidebars-width.md) Settings in the strip, and the sidebar's width
-
-*Not decided* ([What is not decided here](0186-settings-in-the-strip-and-the-sidebars-width.md#what-is-not-decided-here)):
-
-- Whether the strip should take other things that are the window's rather than a view's (the panels' buttons in the header, say).
 
 ### [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) Settings: the host's, the workspace's and yours, overridden on a device
 
@@ -690,12 +643,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - The set read again for each change, its Modified read from the whole history each time: slow on a long history, but not what moved the rows.
 
-### [0608](0608-a-folder-of-a-kind-offered-its-way-back.md) A folder of a kind is offered only its way back
-
-*Not decided* ([Not decided](0608-a-folder-of-a-kind-offered-its-way-back.md#not-decided)):
-
-- A folder inside a templates folder is a templates folder too (its documents templates): Templates offers it nothing, but Sets and Khaani still offer theirs there.
-
 ### [0678](0678-a-testers-small-frictions.md) A tester's small frictions
 
 *Later* ([Not done](0678-a-testers-small-frictions.md#not-done)):
@@ -744,12 +691,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Whether a kind should be more than a preset: a component could declare one (a manifest's `kind`), with its types, features and parameters, where the core's table holds only the notes kind now.
 - Whether a parameter set in the file may contradict the kind's preset (it may now: the file wins), or a kind should fix some of its parameters.
 
-### [0879](0879-settings-on-a-phone-a-list-then-a-section.md) Settings on a phone: the list of sections, then a section
-
-*Not decided* ([Not decided](0879-settings-on-a-phone-a-list-then-a-section.md#not-decided)):
-
-- Whether the phone's back gesture (the browser's back, the Android back button) should take the list back before it closes the window, as the browser trail does for a page opened in a section.
-
 ### [0900](0900-a-testers-fifth-round-second-quick-batch.md) A tester's fifth round: the second quick batch
 
 *Not decided* ([Not decided](0900-a-testers-fifth-round-second-quick-batch.md#not-decided)):
@@ -788,13 +729,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Those words are English, not in the person's language.
 - A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the type kept with the tab would let the asking start with the page.
-
-### [1009](1009-components-settings-by-topic.md) Components' settings by topic, in the Settings sidebar
-
-*Not decided* ([Not decided](1009-components-settings-by-topic.md#not-decided)):
-
-- Whether Connections is the right word: it holds your library's sources, your devices, your sites and your backups, and not the servers a workspace syncs with.
-- Whether Read aloud is looked for in Settings enough to be a topic of its own.
 
 ### [1023](1023-a-testers-reports-of-24-december.md) A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place
 
@@ -853,6 +787,12 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md#later)):
 
 - A published link that ends on a date (6).
+
+### [1149](1149-ten-more-open-questions-bibliographies-and-back.md) Ten more open questions: bibliographies that follow a move, words over time, and Back in Settings
+
+*Later* ([Later](1149-ten-more-open-questions-bibliographies-and-back.md#later)):
+
+- A file linked by someone who has since closed the document is said not to be in the workspace until it comes, as a picture is (0882).
 
 ## Rendering, export and publishing
 
@@ -1025,12 +965,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0651-sync-noticed-again-once-back-online.md#not-decided)):
 
 - Whether other kinds (a comment answered, an update installed) should be taken away too: none is "over" as sync trouble is.
-
-### [0666](0666-the-light-says-how-it-syncs.md) The light says how the workspace syncs
-
-*Not decided* ([Not decided](0666-the-light-says-how-it-syncs.md#not-decided)):
-
-- Whether a red light that lasts should also be said in the app, not only by the system's notification.
 
 ### [0724](0724-thin-packs.md) Thin packs: a changed file sent as its change
 
@@ -1439,12 +1373,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Whether members' devices also wait at the meeting points of the people in their workspaces' (by their backup keys), so that even pulling needs no link: one topic more on each device for each person it works with.
 
-### [0830](0830-your-servers-carry-your-settings-sealed.md) Your servers carry your settings, sealed
-
-*Not decided* ([Not decided](0830-your-servers-carry-your-settings-sealed.md#not-decided)):
-
-- Whether a server's list shows a settings' store as whose settings it is, rather than as a workspace of no name.
-
 ### [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) An owner who lost everything, and what comes back
 
 *Not decided* ([Not decided](0862-an-owner-who-lost-everything-and-what-comes-back.md#not-decided)):
@@ -1473,12 +1401,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0903-the-policy-settled-by-checkpoints.md#later)):
 
 - A server as an opt-in settler, for an owner away for weeks: a `checkpoint` from a server the owner named so, read as the owner's.
-
-### [0912](0912-a-browser-on-a-server-made-from-your-devices.md) A browser on a server, made from Your devices alone
-
-*Not decided* ([Not decided](0912-a-browser-on-a-server-made-from-your-devices.md#not-decided)):
-
-- Choosing the server for Another browser… itself: a server device's row says not which of your servers it is, so the choice is made again in Add a device….
 
 ### [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later
 
@@ -1810,12 +1732,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0649-a-seat-keeps-your-workspaces-listed.md#not-decided)):
 
 - Opening the list again on its own once your passkey has been used lately (0174's five minutes), so a kept list follows your devices without Ask again….
-
-### [0697](0697-a-server-keeps-its-accounts-workspaces.md) A server keeps the workspaces of the people whose identities it keeps
-
-*Not decided* ([Not decided](0697-a-server-keeps-its-accounts-workspaces.md#not-decided)):
-
-- A limit for each account: on what the server keeps, and a way for its owner to see which workspaces came from accounts (its workspaces are listed under its Settings…, not by whose they are).
 
 ### [0698](0698-workspaces-a-server-gives.md) Workspaces a server gives the people whose identities it keeps
 
@@ -2268,7 +2184,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0965-each-copy-carries-its-licences.md#not-decided)):
 
-- Whether a licence not known to go with the AGPL should stop a merge (a check in `pnpm lint`, for the packages from npm: half a second) or a release, rather than be said.
 - BareKit is carried as its makers built it, and its release has no notices of what is in it (V8, libuv): the list names them and their licences, without their texts.
 
 *Later* ([Later](0965-each-copy-carries-its-licences.md#later)):

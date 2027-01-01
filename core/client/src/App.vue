@@ -716,6 +716,7 @@ const fileOps = useFileOps({
   sealed: () => sealed.value,
   privateSealed: () => privateSealed.value,
   featureItems: (p, together) => fh.fileMenu(p, together),
+  ofKind: (folder) => fh.ofKind(folder),
   newItems: () => viewItems(),
   orders: () => orders.value,
   folderText: (folder, names) => fh.folderText(folder, names),

@@ -52,6 +52,7 @@ import type { HostApi, HubApi, WorkspaceInfo } from './api.js';
 import type { Settings } from './settings.js';
 import { SETTINGS_GROUPS, topicOf, type ComponentsPlace, type SettingsSection } from './settingsSections.js';
 import type { SettingsTopic } from '@kuraa-writer/feature-kit';
+import { useBackHeld } from './browserTrail.js';
 import { PHONE_QUERY, useNarrow } from './widths.js';
 import type { YouPlace } from './settingsWindow.js';
 import { useHostSettings } from './hostSettings.js';
@@ -235,6 +236,8 @@ function show(id: SettingsSection) {
 // Another section opens at its top (the tester: each kept "memory" of how far down it was): the sections are kept as
 // they are, only hidden, and share one scrolling part, so it was left where the last one was scrolled to.
 const content = useTemplateRef<HTMLElement>('content');
+// The browser's Back, and Android's button (1149): out of the page shown here, then out of Settings.
+useBackHeld(content);
 watch(section, () => content.value?.scrollTo({ top: 0 }), { flush: 'post' });
 
 const you = useTemplateRef<InstanceType<typeof SettingsYou>>('you');

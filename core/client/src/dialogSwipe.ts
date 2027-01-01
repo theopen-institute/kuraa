@@ -20,8 +20,12 @@ const FRAME_MS = 16;
 
 /** The ‹ link a dialog's page shows to go back out of it, the last of them shown; null where there is none. */
 export function backLink(root: ParentNode): HTMLButtonElement | null {
-  const links = [...root.querySelectorAll<HTMLButtonElement>('.subpanel-back, [data-back]')];
-  return links.reverse().find((b) => !b.disabled && b.getClientRects().length > 0) ?? null;
+  return backLinks(root).at(-1) ?? null;
+}
+
+/** Every such link shown, outermost first: a page within a page has one for each. */
+export function backLinks(root: ParentNode): HTMLButtonElement[] {
+  return [...root.querySelectorAll<HTMLButtonElement>('.subpanel-back, [data-back]')].filter((b) => !b.disabled && b.getClientRects().length > 0);
 }
 
 /** Swipes back in `dialog` from now on; the function given stops it. */

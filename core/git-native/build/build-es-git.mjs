@@ -130,13 +130,15 @@ function checkDeltaPrototypes(crate) {
  *   at once, and a checkout refuses to overwrite it. Made libgit2's own, both.
  * - its fsync on Apple's systems F_FULLFSYNC (0832): plain fsync reaches the drive's cache alone, which writes it
  *   later and in any order, and a power cut could leave a ref naming an object that never reached the disk.
+ * - a thin pack that has an object the receiver has too, as a delta of one made from it (0724): refused. libgit2 filled
+ *   the object in from the receiver's own, then tried the pack's over and over for good, in new memory each time.
  * A patch that no longer applies (libgit2 changed there) is refused, not built without it.
  */
 function libgit2Changes(crate) {
   // Applied as files of no repository (the work folder is in Kuraa's): its paths from the crate's folder.
   run('git', ['apply', '--whitespace=nowarn', LIBGIT2_PATCH], { cwd: crate.dir, env: { ...env, GIT_CEILING_DIRECTORIES: dirname(crate.dir) } });
   appendFileSync(join(SRC, '.cargo', 'config.toml'), `\n[patch.crates-io]\nlibgit2-sys = { path = "${join(WORK, crate.name).replace(/\\/g, '/')}" }\n`);
-  say(`libgit2: ${crate.name}, with Kuraa's changes (libgit2.patch: 0290, 0832)`);
+  say(`libgit2: ${crate.name}, with Kuraa's changes (libgit2.patch: 0290, 0832, 0724)`);
 }
 
 // corepack is a .cmd on Windows, which Node starts only through the shell (its arguments here need no quoting).

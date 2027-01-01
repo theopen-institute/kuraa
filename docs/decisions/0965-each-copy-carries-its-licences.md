@@ -4,6 +4,10 @@ area: process
 ---
 # 0965 · Each copy of Kuraa carries its licences
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-20), from [0267](0267-acknowledgments-in-settings.md)'s open item (the full
 list of every package and its licence text) and [0281](0281-libgit2-carried-by-the-app-and-the-server.md)'s (the iOS
 build carries no licences); built 2026-12-20.** Tried on a Mac: the script, the server's six archives and the desktop
@@ -66,6 +70,7 @@ out), not the app's Rust crates', not Node's.
 
 - Whether a licence not known to go with the AGPL should stop a merge (a check in `pnpm lint`, for the packages from
   npm: half a second) or a release, rather than be said. `--check` is there for either. None is unknown today.
+  *Done in [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md): it stops a merge.*
 - BareKit is carried as its makers built it, and its release has no notices of what is in it (V8, libuv): the list
   names them and their licences, without their texts.
 

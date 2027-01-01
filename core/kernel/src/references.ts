@@ -10,7 +10,8 @@ import { displayWidth } from './width.js';
 
 /** A reference in a document's text: where its target is written (`from`–`to`, the characters to replace), and what it says. */
 export interface Reference {
-  kind: 'image' | 'link' | 'definition';
+  /** `header`: a file the document's header names, as its bibliography (1149). @since kuraa.format 4.19 */
+  kind: 'image' | 'link' | 'definition' | 'header';
   /** The target's text in the source, from its first character to after its last (angle brackets included, if written). */
   from: number;
   to: number;

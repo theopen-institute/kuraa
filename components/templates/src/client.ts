@@ -91,6 +91,8 @@ export const templatesClient = definePage('templates', (ctx) => {
       }),
       contribute(SHELL_MENUS_2, {
         group: S.helpGroup,
+        // A folder inside a templates folder is one already (its documents are templates), so it is made no other kind.
+        ofKind: (folder) => inTemplates(folder, folders.value) !== null,
         fileMenu(path): FeatureMenuItem[] {
           // The top level's (＋'s): a new document there from a template, where there are templates.
           if (path === '/') return fromTemplates(ctx, '');

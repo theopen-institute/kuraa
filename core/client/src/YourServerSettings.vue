@@ -513,7 +513,7 @@ async function backAfter(before: number | undefined): Promise<YourServerAbout | 
 type Held = YourServerAbout['workspaces'][number];
 /** This device's workspaces, by which a server's are named: a sealed one's name the server cannot read ("Shared workspace"). */
 const mine = shallowRef<HubWorkspace[]>([]);
-const nameOf = (w: Held) => (w.workspace && mine.value.find((h) => h.workspace === w.workspace)?.name) || w.name;
+const nameOf = (w: Held) => (w.settingsOf !== undefined ? T.settingsOf(w.settingsOf) : w.workspace && mine.value.find((h) => h.workspace === w.workspace)?.name) || w.name;
 /** Those it is in first, the latest work first; then those taken out, opening or waiting. */
 const heldShown = computed(() => [...(about.value?.workspaces ?? [])].sort((a, b) =>
   Number(b.in) - Number(a.in) || (b.lastBrought ?? 0) - (a.lastBrought ?? 0) || nameOf(a).localeCompare(nameOf(b))));

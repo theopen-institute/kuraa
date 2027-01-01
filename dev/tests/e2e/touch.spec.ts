@@ -827,6 +827,25 @@ test('a (?) on a phone (1108): a sheet at the window\'s foot, closed by its hand
   await expect(tip).toBeVisible();
 });
 
+test('the browser\'s Back in Settings on a phone (1149): a section back to the list of them, then Settings closed', async ({ page }) => {
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId('sidebar-settings').tap();
+  const list = page.getByTestId('settings-tab-you');
+  await list.tap();
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await page.goBack();
+  await expect(list).toBeVisible();
+  await expect(page.getByTestId('settings-title')).toBeHidden();
+  // In and out again: as many steps back as pages gone into.
+  await list.tap();
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await page.goBack();
+  await expect(list).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+});
+
 test('back in Settings by a swipe (0992): drawn in from the left edge, a section back to the list and a component\'s page back to its section; a short draw or a scroll does nothing, and the drawer behind is left as it was', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
   const drawerOpen = page.locator('.panes.nav-drawer:not(.nav-hidden)');
@@ -1164,7 +1183,7 @@ test('a document on a phone never scrolls sideways (0343): a wide table scrolls 
   }
 });
 
-test('on a phone, a selection leaves the margin as it is, and codes work as comments do (0987): no ＋ beside it, no line wrapped again; a coded passage tinted, a # at it opening a card that names its code and removes it', async ({ page }) => {
+test('on a phone, a selection leaves the margin as it is, and codes work as comments do (0987): no ＋ beside it, no line wrapped again; a coded passage tinted, a # at it opening a card that names its code and removes it, with the comments there (1150); tinted in a wide window too', async ({ page }) => {
   const by = { name: 'Toucher', email: 't@example.org', color: '#3366aa' };
   const turn = async (on: boolean) => {
     for (const f of ['annotations', 'coding']) expect((await api(`/api/features/${f}`, { method: 'PATCH', body: JSON.stringify({ on, by }) })).status).toBe(200);
@@ -1213,6 +1232,39 @@ test('on a phone, a selection leaves the margin as it is, and codes work as comm
     await expect(card.getByTestId('code-card-code')).toContainText(code);
     await expect(card).toContainText('Coded by you');
     await expect(editor.locator('.coding-coded-hover', { hasText: 'After the flood' })).toHaveCount(1);
+    await expect(card.getByTestId('comments-beside')).toHaveCount(0);
+    await mark.tap();
+    await expect(card).toHaveCount(0);
+
+    // A comment on part of the passage: the codes' card has it, a way to answer it there; its own card has the codes.
+    await editor.locator('p', { hasText: 'The end.' }).tap();
+    await para.evaluate((p) => {
+      const words = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+      const first = words.nextNode()!;
+      document.getSelection()!.setBaseAndExtent(first, 0, first, 'After'.length);
+    });
+    await bar.getByTestId('annotations-comment').tap();
+    await page.getByTestId('comment-box-text').fill('Which flood?');
+    await page.getByTestId('comment-box-text').press('Enter');
+    await expect(page.getByTestId('comment-box')).toHaveCount(0);
+    await mark.tap();
+    await expect(card.getByTestId('comments-beside')).toContainText('Which flood?');
+    await card.getByTestId('comments-beside-open').tap();
+    await expect(card).toHaveCount(0);
+    const thread = page.getByTestId('comment-thread');
+    await expect(thread.getByTestId('thread-comment')).toContainText('Which flood?');
+    await expect(thread.getByTestId('codes-beside')).toContainText(code);
+    await page.keyboard.press('Escape');
+    await expect(thread).toHaveCount(0);
+
+    // As wide as a tablet (1150): the code by its name in the margin, the passage still tinted, as nothing is pointed at.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await expect(page.getByTestId('feature-tag')).toContainText(code);
+    await expect(editor.locator('.coding-coded', { hasText: 'After' }).first()).toBeVisible();
+    await page.setViewportSize(size);
+
+    await mark.tap();
     await card.getByTestId('code-remove').tap();
     await expect(card).toHaveCount(0);
     await expect(mark).toHaveCount(0);

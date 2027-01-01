@@ -1,7 +1,7 @@
 // Whether a server holds this device's latest work, as People and its view say (peopleView.ts, 0112): held only where
 // it is (0459), taking it in for a moment, behind after that, and flagged once it has been for long.
 import { describe, expect, it } from 'vitest';
-import { deviceName, deviceSync, label, mayClaim, onServer, serverHolds, youOwn, type Device, type Info } from '../src/peopleView.js';
+import { deviceName, deviceState, deviceSync, label, mayClaim, onServer, serverHolds, youOwn, type Device, type Info } from '../src/peopleView.js';
 
 const device = (o: Partial<Device>): Device => ({ name: 'srv', key: 'ab'.repeat(32), person: null, online: true, through: [], otherVersion: false, server: true, ...o }) as Device;
 
@@ -18,6 +18,16 @@ describe('a server holding your work (0112)', () => {
   it('says nothing where none of its devices is connected', () => {
     expect(serverHolds([device({ online: false })], now)).toBeNull();
     expect(serverHolds([], now)).toBeNull();
+  });
+});
+
+describe('a device on, and not reached (1157)', () => {
+  const info = { devices: [] } as unknown as Info;
+  it('says when it was on, not when it was last connected; connected, neither', () => {
+    const at = Date.now() - 3600_000;
+    expect(deviceState(info, device({ online: false, lastSeen: at - 1000, notReached: at }))).toMatchObject({ text: expect.stringMatching(/^can’t be reached, was on /), title: expect.any(String) });
+    expect(deviceState(info, device({ online: false, lastSeen: at, notReached: null })).text).toMatch(/^offline, last seen /);
+    expect(deviceState(info, device({ online: true, via: 'internet', notReached: at })).text).toBe('online');
   });
 });
 

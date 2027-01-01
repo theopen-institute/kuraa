@@ -46,7 +46,7 @@ general answer, extending what components can do rather than building one concep
 - **Groups that are not folders** (headings set in the sidebar over folders that stay where they are): the sidebar
   would then show a layout kept apart from the files, and two people would see different things for the same files.
   A section is a folder, so moving a course into it is moving its folder, and every surface agrees. *Decided against: a section is a folder, so every surface agrees.*
-- **Starting folded for everyone**: the file has room for it when it is asked for. A section's colour or icon was decided
+- **Starting folded for everyone**: the file has room for it when it is asked for. *Decided against in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).* A section's colour or icon was decided
   against in [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
 - **Other surfaces drawing headings**: a folder's view (corkboard, outline) draws a section as the folder it is, until
   one of them has a reason to draw headings.

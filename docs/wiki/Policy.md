@@ -319,7 +319,7 @@ effect as it arrives and takes its place once it is placed. Going through it, ev
    saying so ("Let Mateo change things"). It is offered only where it would count, and a change asked for (made again,
    or any admin's) is judged before it is made, and not made where it would have no effect, so nothing refused is put
    on record by trying; where something must be done first, the line says what ("They need to be invited to the
-   workspace first."). **Dismiss** takes a line away on that device; the change stays on record. Not said at all once what it would have done holds (someone
+   workspace first."). **Dismiss** takes a line away for you, on all your devices ([1157](../decisions/1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md)); the change stays on record. Not said at all once what it would have done holds (someone
    taken out who is out now, a join or grant whose person is in the group now, a link unlinked, a key dropped):
    on record still, but nothing to say, nor to make again
    ([0883](../decisions/0883-a-device-in-already-let-in-by-a-link.md)).

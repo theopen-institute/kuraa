@@ -256,7 +256,10 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
   placed = placeBy(box, o.at);
   input.focus();
   if (o.initial) input.select();
-  window.addEventListener('scroll', onScroll, true);
+  // Scrolled from now on: what the page had scrolled before the box opened is told at the next frame, and would close it.
+  requestAnimationFrame(() => {
+    if (!done) window.addEventListener('scroll', onScroll, true);
+  });
   window.addEventListener('resize', onScroll);
   return () => cancel('');
 }

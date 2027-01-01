@@ -80,4 +80,10 @@ export interface BackupView {
    * @since kuraa.backups 1.1
    */
   made?: { site: string };
+  /**
+   * Where what is sent to it goes instead, with no password in it: the repository's git settings, or this computer's,
+   * rewrite its address (`url.<x>.insteadOf`). Absent where it goes where it says.
+   * @since kuraa.backups 1.2
+   */
+  goesTo?: string;
 }

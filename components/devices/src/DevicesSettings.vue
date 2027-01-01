@@ -4,6 +4,7 @@
 // and for each paired one, whether it may be changed from Kuraa (0252). Yours: kept in your
 // settings (`writes`, so on every computer of yours) and on this computer.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import HelpTip from '@kuraa-writer/feature-ui/HelpTip.vue';
 import type { FeatureSettings, Json, PageContext } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 import { settingsChanged } from './device-service.js';
@@ -78,9 +79,8 @@ async function writes(id: string, on: boolean) {
       <template v-if="d.writes !== null">
         <label>
           <input type="checkbox" :checked="d.writes" :disabled="busy" data-testid="devices-writes" @change="writes(d.id, ($event.target as HTMLInputElement).checked)">
-          <span>{{ S.writes }}</span>
+          <span>{{ S.writes }}<HelpTip :text="S.writesAbout(d.label)" :about="S.writes" /></span>
         </label>
-        <p class="devices-settings-note" data-testid="devices-writes-about">{{ S.writesAbout(d.label) }}</p>
       </template>
     </template>
     <p v-if="error?.id === d.id" class="devices-settings-problem" role="alert">{{ error.text }}</p>

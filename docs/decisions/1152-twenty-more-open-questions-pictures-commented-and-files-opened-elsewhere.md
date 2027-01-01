@@ -6,7 +6,7 @@ changes: [0082, 0133, 0209, 0214, 0232, 0251, 0393, 0460, 0527, 0600, 0614, 0669
 # 1152 · Twenty more open questions: pictures commented on, and files opened elsewhere
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
+> Changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) and [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).
 <!-- /made -->
 
 > Twenty more of the questions the records had left to the owner, each answered as it was recommended.
@@ -89,7 +89,7 @@ nine closed as no. Built; untried in the desktop app, on a phone and on an iPad.
 
 ## Not decided
 
-- Coding a place in a picture, as comments have: a code's passages are listed by their words, and a place has none.
+- Coding a place in a picture, as comments have: a code's passages are listed by their words, and a place has none. *Done in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).*
 
 ## Later
 

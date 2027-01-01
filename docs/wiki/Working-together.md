@@ -197,7 +197,7 @@ Two computers whose networks keep them from connecting directly (some office, ca
 networks) connect through another device of the workspace that reaches both, which passes on what
 it cannot read, or through a relay: the workspace's other computers on ordinary networks offer one.
 **Devices** says how each device is connected (on this network, by its address, through another
-device), when an offline one was last seen, and when this computer's network is the problem
+device), when an offline one was last seen, that one was on and no direct connection got through to it (*can’t be reached, was on 14:05*, [1157](../decisions/1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md)), and when this computer's network is the problem
 ([0053](../decisions/0053-reaching-each-other.md)). Beside it, each device says whether it has what was written on
 this computer: *synced*, *syncing…* for a moment after a change, *not synced since* a time where it has not taken it
 in, and, offline, when it *last synced* ([0551](../decisions/0551-a-device-says-when-it-last-synced.md)). A workspace on only two computers needs one run elsewhere: `pnpm host relay`

@@ -4,6 +4,7 @@
 // player lists it: ticking or unticking one is the person's choice for it, which the rules no longer decide. Then
 // each choice a host source offers for this device (0881: Kokoro's model), with the download it needs where not here.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import HelpTip from '@kuraa-writer/feature-ui/HelpTip.vue';
 import type { PageYou } from '@kuraa-writer/page-kit';
 import { choose, keepListing, listedVoices, readListing, yourLanguages, type VoiceListing } from './listing.js';
 import { prefs } from './prefs.js';
@@ -67,8 +68,7 @@ const mb = (bytes: number) => Math.max(1, Math.round(bytes / 1_000_000));
   <div class="read-aloud-list" data-testid="read-aloud-list">
     <label class="pref-check">
       <input type="checkbox" data-testid="read-aloud-list-languages" :checked="listing.yourLanguages" @change="setRule('yourLanguages', ($event.target as HTMLInputElement).checked)" />
-      {{ S.list.yourLanguages }}
-      <span v-if="languageNames" class="pref-hint">{{ S.list.yourLanguagesAbout(languageNames) }}</span>
+      <span>{{ S.list.yourLanguages }}<HelpTip v-if="languageNames" :text="S.list.yourLanguagesAbout(languageNames)" :about="S.list.yourLanguages" /></span>
     </label>
     <label class="pref-check">
       <input type="checkbox" data-testid="read-aloud-list-better" :checked="listing.better" @change="setRule('better', ($event.target as HTMLInputElement).checked)" />

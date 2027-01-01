@@ -42,7 +42,7 @@ export interface HealthLine {
   redoWords?: string;
   /** Where a change that had no effect fell in the workspace's log, and the entry before it that made it so (1013): said under the line. */
   detail?: string;
-  /** A change that had no effect, whose line may be dismissed on this device (0937): its ID. */
+  /** A change that had no effect, whose line may be dismissed (0937): its ID. */
   dismiss?: string;
 }
 

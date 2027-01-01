@@ -16,7 +16,7 @@ import type { EditorView, NodeView } from 'prosemirror-view';
 import type { IconNode } from 'lucide';
 import { CircleAlert, Info, Lightbulb, MessageSquare, OctagonAlert, TriangleAlert } from './icons.js';
 import { formatAttrs, formatDivAttrs, parseAttrs, type PandocAttrs } from '../attributes.js';
-import { CROSSREF_KINDS, crossrefNumber, crossrefsOf, theoremName } from '../crossrefs.js';
+import { crossrefNumber, crossrefWordsOf, crossrefsOf, theoremName } from '../crossrefs.js';
 import { BUILT_IN_CALLOUTS, CALLOUT_KINDS, readCallouts, type BuiltInCallout, type Callouts, type ShownCallout } from '../callouts.js';
 import { DIV_WORDS, divKind, divKindLabel, divWord, newLabel, type DivKind } from '../divs.js';
 import { classesOf } from '../looks.js';
@@ -127,7 +127,7 @@ export class BlockDivView implements NodeView {
       this.dom.dataset.testid = `theorem:${k.id}`;
       const r = crossrefsOf(this.view.state.doc).get(k.id);
       const name = attrName(attrs);
-      const said = `${CROSSREF_KINDS[k.prefix]} ${r ? crossrefNumber(r) : '?'}${name ? ` (${name})` : ''}`;
+      const said = `${crossrefWordsOf(this.view.state.doc).title(k.prefix)} ${r ? crossrefNumber(r) : '?'}${name ? ` (${name})` : ''}`;
       // A name written as a heading inside it (Quarto's other way) is drawn there: no full stop to run into it.
       const headed = !name && !!theoremName(this.node);
       this.head.append(el('span', 'format-pandoc-box-title', headed ? said : `${said}.`));
@@ -347,6 +347,9 @@ const OTHER_CHOICES: readonly { word: string; label: string }[] = [
   { word: 'definition', label: 'Definition' },
   { word: 'example', label: 'Example' },
   { word: 'exercise', label: 'Exercise' },
+  { word: 'solution', label: 'Solution' },
+  { word: 'remark', label: 'Remark' },
+  { word: 'algorithm', label: 'Algorithm' },
   { word: 'proof', label: 'Proof' },
   { word: 'epigraph', label: 'Epigraph' },
 ];

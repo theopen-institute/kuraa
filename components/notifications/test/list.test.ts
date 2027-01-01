@@ -2,7 +2,7 @@
 // the older ones. Drawn, it is the browser spec's (notifications.spec.ts).
 import { describe, expect, it } from 'vitest';
 import type { NotificationListed } from '@kuraa-writer/page-kit';
-import { folded, freshPaths, grouped, nameOf, partsOf, RECENT_MS, swipedAway, whenOf } from '../src/list.js';
+import { folded, freshPaths, grouped, nameOf, partsOf, RECENT_MS, swipedAway, togetherOf, whenOf } from '../src/list.js';
 
 const NOW = Date.UTC(2026, 11, 30, 12);
 const DAY = 24 * 60 * 60 * 1000;
@@ -74,6 +74,15 @@ describe('the list of notifications, in its parts (1114 §2)', () => {
     expect(f.shown.map((n) => n.key)).toEqual(['k5', 'k4']);
     expect(f.rest.map((n) => n.key)).toEqual(['k3', 'k2', 'k1']);
     expect(folded(grouped([event('alone', 1)])[0]!).rest).toEqual([]);
+  });
+
+  it('says a document’s many in one line, each thing done once with everyone who did it; few, or one without the words, not', () => {
+    const did = (key: string, at: number, who: string, said = '{who} commented') => event(key, at, { about: { path: 'a.md' }, together: { who, said } });
+    const many = [did('a', 9, 'Mateo'), did('b', 8, 'Ana'), did('c', 7, 'Mateo'), did('d', 6, 'Ana', '{who} replied to you')];
+    expect(togetherOf(many)).toBe('Mateo and Ana commented · Ana replied to you');
+    expect(togetherOf(many.slice(0, 3))).toBeNull();
+    expect(togetherOf([...many, event('e', 5)])).toBeNull();
+    expect(togetherOf(['Mateo', 'Ana', 'Ben', 'Cy'].map((w, i) => did(w, i, w)))).toBe('Mateo, Ana, and 2 others commented');
   });
 
   it('names a document by its file, and says a time today and a day before', () => {

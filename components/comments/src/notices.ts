@@ -56,6 +56,7 @@ export function notificationFor(doc: string, item: Item, what: 'reply' | 'commen
     at: Number.isFinite(made) && made > 0 ? made : now,
     title: what === 'reply' ? `${who} replied to your comment on ${name}` : `${who} commented on ${name}`,
     ...(words ? { body: words.length > 300 ? `${words.slice(0, 299)}…` : words } : {}),
+    together: { who, said: what === 'reply' ? '{who} replied to you' : '{who} commented' },
     about: { path: doc, ...(place ? { anchor: { ...place } } : {}) },
     ...(owner ? { by: owner } : {}),
   };

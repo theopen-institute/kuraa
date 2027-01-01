@@ -5,6 +5,10 @@ changes: [0182]
 ---
 # 0983 · What Links read of each document kept between starts, and a header's YAML read once
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).
+<!-- /made -->
+
 > Changes [0182](0182-links-between-documents.md), whose host half read every document anew as it started. Goes on
 > from [0917](0917-the-other-workspaces-ready-as-they-open.md)'s *Later*: the shown workspace's first page requests,
 > 5–7.5 s on the phone.
@@ -47,7 +51,7 @@ YAML and the outside links' own.
 ## Later
 
 - The headers' readings kept between starts too (the file list's titles, the details): each header is still read once
-  at every start.
+  at every start. *Done in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).*
 - The workspace's index (0196 §7) parses every document on its first asking, kept in memory alone.
 - Measured on an iPhone, by 0981's lines and the host's `slow:` lines.
   *Done: the owner's iPhone, five starts (2026-12-20/21): the links' ids no longer slow (from 5–7.5 s), the details, shapes and outside links 1–2.4 s, the editor ready 2.4–2.8 s after the app began; once 6.9 s, with the other workspaces opening beside it (0981's Later).*

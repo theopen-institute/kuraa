@@ -201,6 +201,10 @@
       "page": true
     },
     {
+      "name": "@kuraa-writer/feature-ui/HelpTip.vue",
+      "page": true
+    },
+    {
       "name": "@kuraa-writer/feature-ui/FeatureMount.vue",
       "page": true
     },

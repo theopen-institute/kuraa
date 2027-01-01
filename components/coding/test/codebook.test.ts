@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { codeAndBelow, codeTree, mergeCodebooks, parseCodebook, randomColour, readCodebook, resolveCode, writeCodebook, type Code, type Codebook } from '../src/codebook.js';
 import { findCodes } from '../src/client/codebox.js';
+import { takes } from '../src/index.js';
 import { codeOf, describePages, kindOf, writePage, type Item } from '@kuraa-writer/annotations/contract';
 
 const book = (codes: Code[]): Codebook => ({ scheme: 'urn:uuid:scheme', label: 'Codebook', codes });
@@ -103,6 +104,12 @@ describe('a coding', () => {
     expect(kindOf(coding)).toBe('coding');
     expect(codeOf(coding)).toBe('urn:uuid:code');
     expect(describePages(null, writePage([coding], 'a'.repeat(64)))).toBe('1 coding added');
+  });
+
+  it('of a file shown as it is, is taken on a place in a picture as on the whole of it (1157)', () => {
+    const on = (target: Item['target']) => takes({ id: 'urn:uuid:x', type: 'Annotation', motivation: 'classifying', created: 'a', modified: 'a', body: { type: 'SpecificResource', source: 'urn:uuid:code', purpose: 'classifying' }, target });
+    expect(on({ source: 'Map.png', selector: [{ type: 'FragmentSelector', conformsTo: 'http://www.w3.org/TR/media-frags/', value: 'xywh=percent:25,25,10,10' }] })).toBeNull();
+    expect(on('Map.png')).toBeNull();
   });
 });
 

@@ -2,9 +2,9 @@
 // a figure's panel's figures lettered, sections by their place; references said as what they refer to.
 import { describe, expect, it } from 'vitest';
 import { pandocMarkdown as md } from '../src/index.js';
-import { CROSSREF_KINDS, crossrefDescription, crossrefsOf, crossrefText, tableCaption } from '../src/crossrefs.js';
+import { CROSSREF_KINDS, crossrefDescription, crossrefsOf, crossrefText, crossrefWordsOf, tableCaption } from '../src/crossrefs.js';
 import { citationLabel, Bibliography } from '../src/editor/citations.js';
-import { KINDS } from '../../render-pandoc/src/crossrefs.js';
+import { KINDS, numberCrossrefs } from '../../render-pandoc/src/crossrefs.js';
 
 const DOC = [
   '# Arrival {#sec-arrival}',
@@ -85,6 +85,53 @@ describe('what a document numbers', () => {
     expect(citationLabel('[@fig-left; @tbl-counts]', bib, refs)).toEqual({ label: 'Figure 2 (a), Table 1', unknown: [] });
     expect(citationLabel('[-@eq-energy]', bib, refs)).toEqual({ label: '1', unknown: [] });
     expect(citationLabel('@fig-nowhere', bib, refs)).toEqual({ label: '?@fig-nowhere', unknown: ['fig-nowhere'] });
+  });
+
+  const LISTINGS = [
+    '---',
+    'crossref:',
+    '  fig-title: Fig.',
+    '  fig-prefix: fig.',
+    '  lst-prefix: ""',
+    '  title-delim: " –"',
+    '---',
+    '',
+    '![The harbour](harbour.png){#fig-harbour}',
+    '',
+    '```{#lst-query .sql lst-cap="Customers by year"}',
+    'SELECT 1',
+    '```',
+    '',
+    '::: {#rem-odd}',
+    'It is odd.',
+    ':::',
+    '',
+  ].join('\n');
+
+  it('numbers a block of code with its caption, remarks as theorems, and calls each what the header says (1157)', () => {
+    const doc = md.parse(LISTINGS).doc;
+    const r = crossrefsOf(doc);
+    expect(r.get('lst-query')).toMatchObject({ kind: 'lst', number: '1', caption: 'Customers by year' });
+    expect(crossrefText(r.get('fig-harbour')!)).toBe('fig. 1');
+    expect(crossrefText(r.get('lst-query')!)).toBe('1');
+    expect(crossrefText(r.get('rem-odd')!)).toBe('Remark 1');
+    const words = crossrefWordsOf(doc);
+    expect([words.title('fig'), words.title('lst'), words.delim]).toEqual(['Fig.', 'Listing', ' –']);
+    expect(md.serialize(doc)).toBe(LISTINGS);
+  });
+
+  it('numbers them so in a render too', () => {
+    const str = (c: string) => ({ t: 'Str', c });
+    const tree = { blocks: [
+      { t: 'CodeBlock', c: [['lst-query', ['sql'], [['lst-cap', 'Customers']]], 'SELECT 1'] },
+      { t: 'Para', c: [{ t: 'Cite', c: [[{ citationId: 'lst-query', citationPrefix: [], citationSuffix: [], citationMode: { t: 'AuthorInText' } }], [str('@lst-query')]] }] },
+    ] };
+    numberCrossrefs(tree, { format: 'html', words: { 'lst-prefix': 'listing', 'title-delim': '.' } });
+    expect(tree.blocks[0]).toEqual({ t: 'Div', c: [['lst-query', ['kuraa-listing'], []], [
+      { t: 'Para', c: [{ t: 'Strong', c: [str('Listing'), { t: 'Space' }, str('1.')] }, { t: 'Space' }, str('Customers')] },
+      { t: 'CodeBlock', c: [['', ['sql'], []], 'SELECT 1'] },
+    ]] });
+    expect(tree.blocks[1]).toEqual({ t: 'Para', c: [{ t: 'Link', c: [['', [], []], [str('listing'), { t: 'Space' }, str('1')], ['#lst-query', '']] }] });
   });
 
   it('names the kinds as the renders name them', () => {

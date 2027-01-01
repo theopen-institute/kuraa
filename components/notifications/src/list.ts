@@ -20,6 +20,25 @@ export function folded(g: Group): { shown: NotificationListed[]; rest: Notificat
   return { shown: g.entries.slice(0, SHOWN_OF_MANY), rest: g.entries.slice(SHOWN_OF_MANY) };
 }
 
+/** Names as a list says them: all of up to three, else the first two and how many more. */
+const named = (names: readonly string[]): string =>
+  new Intl.ListFormat(undefined, { type: 'conjunction' }).format(names.length > 3 ? [...names.slice(0, 2), S.others(names.length - 2)] : names);
+
+/**
+ * A document's many events in one line (*Mateo and Ana commented*), the words their components' (`together`): each
+ * thing done once, with everyone who did it, the newest first. Null where it has few, each said in full, or where one
+ * has no such words.
+ */
+export function togetherOf(entries: readonly NotificationListed[]): string | null {
+  if (entries.length <= MANY) return null;
+  const who = new Map<string, Set<string>>();
+  for (const { together } of entries) {
+    if (!together) return null;
+    who.set(together.said, (who.get(together.said) ?? new Set()).add(together.who));
+  }
+  return [...who].map(([said, names]) => said.replace('{who}', () => named([...names]))).join(' · ');
+}
+
 /** Events about one document (in one workspace), the newest first; `path` null for one about no document, alone. */
 export interface Group {
   path: string | null;
@@ -204,7 +223,7 @@ export function mountList(el: HTMLElement, frame: NotificationsFrame, service: P
   };
   const groups = (gs: readonly Group[], quiet: boolean): HTMLElement[] => gs.flatMap((g) => {
     const { shown, rest } = folded(g);
-    const out = [...(g.path === null ? [] : [make('div', 'notifications-about muted', nameOf(g.path))]), ...shown.map((n) => row(n, quiet))];
+    const out = [...(g.path === null ? [] : [make('div', 'notifications-about muted', [nameOf(g.path), togetherOf(g.entries)].filter(Boolean).join(': '))]), ...shown.map((n) => row(n, quiet))];
     if (!rest.length) return out;
     // Many about one document (a merge that brought a dozen comments): the newest, the rest under their count.
     const id = `${quiet ? 'seen' : 'new'}\n${g.entries[0]!.about?.workspace ?? ''}\n${g.path}`;

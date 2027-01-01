@@ -27,7 +27,7 @@
 //                   has not allowed changing the device from Kuraa
 //   POST library/trash  { device, ids }: folders and documents moved to its trash, never deleted for good (0390): how
 //                   many; refused as library/folder is
-//   POST library/file   ?device=&parent=&name=, the file's bytes: a PDF or an EPUB of the computer added in a folder
+//   POST library/file   ?device=&parent=&name= (&upload=&start=&size=, a part of a large one: 1157), the file's bytes: a PDF or an EPUB of the computer added in a folder
 //                   of it (0720), told by its bytes: it, as listed; refused as library/folder is
 //   GET  document   ?device=&id=: one document of its library, read now to show, as bytes: a PDF or an EPUB as it is
 //                   there, a notebook's pages as JSON (`application/json`)
@@ -46,7 +46,7 @@ import { routeError, type RouteAnswer, type RouteDef } from '@kuraa-writer/featu
 import { companionFolder, contribute, defineHost, OUTSIDE_LINKS, RENDERED_SERVICE, type RenderedService, type RouteCall } from '@kuraa-writer/host-kit';
 import { DEVICE_CONNECTIONS, type DeviceConnections, type PageEdit } from './contract.js';
 import { CAPTURES, DOCUMENT, EDIT, FOLDER_LINK, FOLDER_LINKS, FOLDER_UNLINK, LIBRARY, LIBRARY_FILE, LIBRARY_FOLDER, LIBRARY_MOVE, LIBRARY_RENAME, LIBRARY_RESTORE, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, SEND, TAKE } from './routes.js';
-import { addedName, fileFormat } from './added-file.js';
+import { addedName, fileFormat, FileParts } from './added-file.js';
 import { served as servedAs } from './served.js';
 import { SentMarks } from './marks.js';
 import { devicesPart } from './person-part.js';
@@ -111,6 +111,8 @@ export const devicesFeature = defineHost({
     }, keeper);
     folders = folderLinks(ctx, devices, books);
     const linkedFolders = folders;
+    /** A large file being sent to be added (1157). */
+    const parts = new FileParts();
     // Each device listened to once it is first seen (the host has its devices only once its components are loaded,
     // after its features open): what it sent let go as it says it changed, its marks read afresh when next asked, and
     // its linked notebooks kept in step a moment after.
@@ -173,6 +175,7 @@ export const devicesFeature = defineHost({
     return {
       contributes: [contribute(OUTSIDE_LINKS, books.outside), contribute(OUTSIDE_LINKS, linkedFolders.outside)],
       close: () => {
+        parts.letGo();
         books.stop();
         linkedFolders.stop();
         for (const stop of listening.values()) stop();
@@ -331,9 +334,11 @@ export const devicesFeature = defineHost({
 
         // A file of the computer dropped on a folder of the device (0720): a PDF or an EPUB, told by its bytes, as the
         // device takes them; as library/folder is allowed.
-        served(LIBRARY_FILE, async ({ query, body }, s) => {
+        served(LIBRARY_FILE, async ({ query, body: part }, s) => {
           const { device, c } = await connected(s, query.device);
           if (!c.library?.add) throw routeError('forbidden', c.library?.makeFolder ? `Files cannot be added to your ${device.label} from Kuraa.` : offWords(device.label));
+          const body = query.upload ? parts.take(query.upload, query.start, query.size ?? 0, part) : part;
+          if (!body) return null;
           const format = fileFormat(body, query.name);
           const takes = c.send?.formats ?? ['pdf', 'epub'];
           if (!format || !takes.includes(format)) throw routeError('unprocessable', `“${query.name}” is not ${takes.length > 1 ? 'a PDF or an EPUB' : `a ${takes[0]?.toUpperCase() ?? 'PDF'}`}, which is what your ${device.label} takes.`);

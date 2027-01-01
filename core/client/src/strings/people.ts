@@ -95,6 +95,9 @@ export const peopleStrings = {
     viaTunnel: 'online, through another device',
     viaTunnelTitle: 'Connected through another device in the workspace.',
     lastSeen: (when: string) => `offline, last seen ${when}`,
+    /** Found on, and no connection got through to it (1157). */
+    notReached: (when: string) => `can’t be reached, was on ${when}`,
+    notReachedTitle: 'Your networks allow no direct connection. A server in the workspace would let you sync.',
     /** Those not seen for three months (1109), folded in a list of devices. */
     longUnused: (n: number) => `Not used for months (${n})`,
     /** Whether it has this computer's latest work (0551): connected, as it says its branch; else when it last had. */
@@ -365,7 +368,7 @@ export const peopleStrings = {
     redoTitle: 'Try this change again.',
     /** The line of a change that had no effect taken away from Health, on this device (0937). */
     dismiss: 'Dismiss',
-    dismissTitle: 'Stop showing this here. Nothing in the workspace changes.',
+    dismissTitle: 'Stop showing this to you. Nothing in the workspace changes.',
     /** Who can change the workspace (0508): everyone, or only those chosen; the rest read, and comment. */
     changers: 'Who can edit documents',
     changersAbout: 'Everyone, or only people you choose. The others can read and comment. Admins can always edit.',

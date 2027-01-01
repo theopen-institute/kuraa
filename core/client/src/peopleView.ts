@@ -97,6 +97,7 @@ export function deviceState(i: Info, d: Device): { text: string; title?: string 
       : { text: S.devices.isOnline };
   }
   if (d.through.length) return { text: S.devices.through(via(i, d)), title: S.devices.throughTitle(via(i, d)) };
+  if (d.notReached) return { text: S.devices.notReached(time(new Date(d.notReached).toISOString())), title: S.devices.notReachedTitle };
   return { text: d.lastSeen ? S.devices.lastSeen(time(new Date(d.lastSeen).toISOString())) : S.devices.isOffline };
 }
 

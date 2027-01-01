@@ -659,7 +659,9 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await openTopic(page, 'connections');
   const sub = page.getByTestId('feature-you-devices');
   await expect(sub.getByTestId('devices-writes')).not.toBeChecked();
-  await expect(sub.getByTestId('devices-writes-about')).toContainText('move things to the trash');
+  await sub.getByTestId('help-tip').first().click();
+  await expect(page.getByTestId('help-tip-text')).toContainText('move things to the trash');
+  await sub.getByTestId('help-tip').first().click();
   await sub.getByTestId('devices-writes').check();
   await expect(sub.getByTestId('devices-writes')).toBeChecked();
   await page.keyboard.press('Escape');
@@ -867,7 +869,9 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     // Switched on in Settings › Connections, in Devices' panel, said there; the view takes it at once.
     await openTopic(page, 'connections');
     const sub = page.getByTestId('feature-you-devices');
-    await expect(sub.getByTestId('devices-writes-about')).toContainText('move things to the trash');
+    await sub.getByTestId('help-tip').first().click();
+    await expect(page.getByTestId('help-tip-text')).toContainText('move things to the trash');
+    await sub.getByTestId('help-tip').first().click();
     await sub.getByTestId('devices-writes').check();
     await expect(sub.getByTestId('devices-writes')).toBeChecked();
     await page.keyboard.press('Escape');

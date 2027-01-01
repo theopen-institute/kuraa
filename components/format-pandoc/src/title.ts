@@ -2,7 +2,7 @@
 // the file's text without parsing the whole document (the host lists titles
 // for every file), and written by changing that one field.
 import { isMap, parseDocument, Document } from 'yaml';
-import { remembered } from './remembered.js';
+import { fieldsRead } from './fields.js';
 import type { DocumentTitle } from '@kuraa-writer/format-kit';
 
 /** The header at the very top: `---`, YAML, then `---` (or `...`) on a line of its own. */
@@ -28,19 +28,11 @@ export const pandocTitle: DocumentTitle = {
   },
 };
 
-/** The title in a header's YAML (without its `---` lines), as shown: null if it has none. Kept by the YAML read (0983). */
-export const titleOfHeader: (yaml: string) => string | null = remembered(readTitle);
-function readTitle(yaml: string): string | null {
-  try {
-    const doc = parseDocument(yaml);
-    if (doc.errors.length || !isMap(doc.contents)) return null;
-    const title = doc.get('title');
-    if (typeof title !== 'string' && typeof title !== 'number') return null;
-    const shown = String(title).replace(/\s+/g, ' ').trim();
-    return shown || null;
-  } catch {
-    return null;
-  }
+/** The title in a header's YAML (without its `---` lines), as shown: null if it has none. */
+export function titleOfHeader(yaml: string): string | null {
+  const title = fieldsRead(yaml)?.title;
+  if (typeof title !== 'string' && typeof title !== 'number') return null;
+  return String(title).replace(/\s+/g, ' ').trim() || null;
 }
 
 /**

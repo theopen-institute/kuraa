@@ -1,9 +1,11 @@
 // The page's cache of what is asked of a host, the core's side of it (0363, 0497, 0524): one QueryClient for the whole
 // page, which the core installs in its app and every component's part reads through `useForHost` (./query.ts), however
 // many Vue apps they mount; which host the page shows, as the core says, so that each answer is kept under the host it
-// is from; and a number for each host's api, for the keys. `@kuraa-writer/feature-ui/queries`: shared on the page (one
+// is from; and a number for each host's api, for the keys. And the page's own (?), which feature-ui's HelpTip draws
+// (1157). `@kuraa-writer/feature-ui/queries`: shared on the page (one
 // copy, as TanStack Query is), but not published: the core's, not a component's (shared-modules.json, `published:
 // false`).
+import type { Component } from 'vue';
 import { QueryClient } from '@tanstack/vue-query';
 
 /**
@@ -62,3 +64,13 @@ export function hostKey(api: object): number {
 
 /** The key under which the core keeps `what` of a host. */
 export const hostQueryKey = (api: object, what: string) => ['host', hostKey(api), what] as const;
+
+let help: Component | null = null;
+
+/** Say how the page draws a (?) (the core: its HelpTip), before anything is drawn. */
+export function drawHelp(component: Component): void {
+  help = component;
+}
+
+/** How the page draws a (?); null where the core has said nothing (a test's page). */
+export const drawnHelp = (): Component | null => help;

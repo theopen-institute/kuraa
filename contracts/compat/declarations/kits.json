@@ -5,7 +5,7 @@
   },
   "host-kit": {
     "points": {
-      "kuraa.host": "6.16",
+      "kuraa.host": "6.17",
       "kuraa.host.person": "1.1",
       "kuraa.server": "1.0",
       "server.web": "1.1",
@@ -71,8 +71,8 @@
       "kuraa.rooms": "2.2",
       "kuraa.formats": "2.1",
       "kuraa.blocks": "1.2",
-      "kuraa.backups": "1.1",
-      "kuraa.page.notifications": "1.1"
+      "kuraa.backups": "1.2",
+      "kuraa.page.notifications": "1.2"
     },
     "served": {
       "kuraa.page": [
@@ -147,7 +147,7 @@
   },
   "format-kit": {
     "points": {
-      "kuraa.format": "4.21",
+      "kuraa.format": "4.22",
       "kuraa.block": "1.2"
     },
     "served": {}

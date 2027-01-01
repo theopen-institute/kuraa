@@ -55,7 +55,7 @@ holds. What is slow is around it:
 
 - A time limit on what the page asks of its host. A host on the device answers late, not never, and a reading given
   up is an error where it would have been an answer; which readings may be long (search, a render) is not listed
-  anywhere.
+  anywhere. *Decided against in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md): a slow answer is better than an error.*
 - Whether libudx's watch of the interfaces says anything on iOS; step 2's word from the app does not wait on it.
 
 ## Later

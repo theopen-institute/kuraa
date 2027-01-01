@@ -75,6 +75,8 @@ struct State {
     /// Calls for the page, made once it has loaded.
     pending: Vec<String>,
     loaded: bool,
+    /// The page before the one being shown has been left: nothing more comes from it.
+    left: bool,
     /// The client's page last shown (the hub's or a joined host's), and whether it has loaded since: the window
     /// going back to the starting page after it had (a mouse's back button, a Backspace the page did not catch) shows it again.
     showing: Option<Url>,
@@ -278,6 +280,7 @@ impl Shell {
         let mut s = self.state.lock().unwrap();
         s.config = config.clone();
         s.loaded = false;
+        s.left = false;
         s.showing = config.as_ref().map(|_| url.clone());
         s.arrived = false;
         if let Some(c) = config {
@@ -454,7 +457,9 @@ impl Shell {
     }
 
     pub fn page_loading(&self) {
-        self.state.lock().unwrap().loaded = false;
+        let mut s = self.state.lock().unwrap();
+        s.loaded = false;
+        s.left = true;
     }
 
     pub fn page_loaded(&self, app: &AppHandle, url: &Url) {
@@ -599,7 +604,9 @@ impl Shell {
             return;
         }
         crate::own_windows::leaving(app);
-        // The page first, while the host still listens: what the client had still to send goes. Not waited for long.
+        // The page first, while the host still listens: what the client had still to send goes as it is left. The
+        // closing page then loads while the host stops (1157): it asks for the steps so far as it starts. Not waited
+        // for long.
         if let Some(w) = Self::window(app) {
             // The Dock's (taskbar's) icon says it is busy too, until the app has gone (0412).
             let _ = w.set_progress_bar(ProgressBarState { status: Some(ProgressBarStatus::Indeterminate), progress: None });
@@ -620,7 +627,7 @@ impl Shell {
             self.show(app, app_url(if restart { "closing.html?restart=1" } else { "closing.html" }), None);
             eprintln!("[tauri] closing: the closing page asked for");
             let until = std::time::Instant::now() + Duration::from_secs(1);
-            while !self.state.lock().unwrap().loaded && std::time::Instant::now() < until {
+            while !self.state.lock().unwrap().left && std::time::Instant::now() < until {
                 std::thread::sleep(Duration::from_millis(20));
             }
             log(app, format!("[tauri] {}: the window says so while every workspace is saved", if restart { "restarting" } else { "closing" }));

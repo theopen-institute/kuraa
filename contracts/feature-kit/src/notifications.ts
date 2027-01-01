@@ -36,6 +36,12 @@ export interface NotificationAbout {
   anchor?: Anchor;
 }
 
+/** An event said together with others (`NotificationGiven.together`). */
+export interface NotificationTogether {
+  who: string;
+  said: string;
+}
+
 /** A notification as a component gives it (`raise`). */
 export interface NotificationGiven {
   /**
@@ -66,6 +72,11 @@ export interface NotificationGiven {
   by?: string;
   /** What happened, in a line of plain words: "Ana replied to your comment". */
   title: string;
+  /**
+   * How it is said together with others about the same document, in one line over them: who did it, and what, `{who}`
+   * standing for everyone who did the same ("{who} commented": "Mateo and Ana commented"). @since kuraa.host 6.17
+   */
+  together?: NotificationTogether;
   /** A line or two more. */
   body?: string;
   actions?: NotificationAction[];
@@ -140,6 +151,9 @@ export function notificationGivenOf(given: unknown): NotificationGiven | null {
   if (o.at !== undefined && at === undefined) return null;
   if (at === undefined && nature !== 'condition' && importance !== 'passing') return null;
   const body = words(o.body, 1000);
+  const t = (o.together ?? {}) as { [k: string]: unknown };
+  const who = words(t.who, 100);
+  const said = words(t.said, 100);
   const by = words(o.by, 200);
   const a = (o.about ?? {}) as { [k: string]: unknown };
   const path = words(a.path, 4096);
@@ -164,6 +178,7 @@ export function notificationGivenOf(given: unknown): NotificationGiven | null {
     ...(path || anchor !== undefined ? { about: { ...(path ? { path } : {}), ...(anchor !== undefined ? { anchor } : {}) } } : {}),
     ...(by ? { by } : {}),
     title,
+    ...(who && said?.includes('{who}') ? { together: { who, said } } : {}),
     ...(body ? { body } : {}),
     ...(actions.length ? { actions } : {}),
   };

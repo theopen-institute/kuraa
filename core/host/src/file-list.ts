@@ -63,6 +63,10 @@ function iconIn(text: string, type: DocumentType): string | null {
 /** What the file list is given of the host's own: what it remembers of files, and its rooms. */
 export interface FileListPort {
   facts(): Map<string, FileFacts>;
+  /** A document's text, read: what its header was read as is kept (header-readings.ts). */
+  headerRead(path: string, text: string, type: DocumentType): void;
+  /** The files listed, all of them: what is kept of headers written, once as the host starts. */
+  headersListed(paths: ReadonlySet<string>): void;
   roomAt(branch: string, path: string): RoomRecord | undefined;
   current(rec: RoomRecord): ReturnType<RoomRecord['type']['parse']>['doc'];
   /** Why a file changed outside the app is not committed (outside-files.ts), if it is not. */
@@ -135,7 +139,9 @@ export class FileList {
       else {
         try {
           const bytes = await readFile(abs);
-          found = isUtf8(bytes) ? facts(bytes.toString('utf8')) : { title: null, icon: null, conflicts: 0, cannotOpen: 'Not UTF-8 text. Editing it here would change its characters.' };
+          const text = isUtf8(bytes) ? bytes.toString('utf8') : null;
+          if (text !== null) this.port.headerRead(path, text, type);
+          found = text !== null ? facts(text) : { title: null, icon: null, conflicts: 0, cannotOpen: 'Not UTF-8 text. Editing it here would change its characters.' };
           // eslint-disable-next-line kuraa/read-not-absent -- only shown, read again next time
         } catch {
           // Not read this time (gone meanwhile, held by another program, or not to be read as text): shown plainly, and read again next time.
@@ -188,6 +194,7 @@ export class FileList {
     // What was remembered of files no longer listed goes (0136: it was kept as long as the host ran).
     const listed = new Set(paths);
     for (const p of this.port.facts().keys()) if (!listed.has(p)) this.port.facts().delete(p);
+    this.port.headersListed(listed);
     return out.filter((e) => e !== null);
   }
 

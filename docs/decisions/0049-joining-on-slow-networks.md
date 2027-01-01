@@ -6,7 +6,7 @@ changes: [0028]
 # 0049 · Joining keeps its connection, devices find each other again by events, and joining says how it is going
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0050](0050-networking-review.md).
+> Changed by [0050](0050-networking-review.md) and [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).
 <!-- /made -->
 
 > Changes [0028](0028-peers.md): a device that joins in the app no longer closes the connection the
@@ -70,6 +70,7 @@ the local network too.*
 
 - **Saying why a device is offline** in **Devices** (the last error, the kind of network), and
   keeping the desktop app's log in a file.
+  *Done in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md): one on and not reached is said so; the desktop app has kept its log in a file since.*
 - **Fewer connections than every device to every other,** for workspaces of many devices: git and
   rooms already pass work on through devices in between.
   *Settled: said in [0050](0050-networking-review.md) too, and kept there.*

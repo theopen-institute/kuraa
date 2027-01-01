@@ -39,7 +39,7 @@ import { DeviceShelves } from './deviceData.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { DeviceWork } from './device-work.js';
 import type { NotKeptLate } from './not-kept.js';
-import { type GateResult, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RoomsAcross, type RoomsHost } from './peers/index.js';
+import { type DismissedLines, type GateResult, kuraaVersion, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RoomsAcross, type RoomsHost } from './peers/index.js';
 import type { WorkRun } from './run-work.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
@@ -72,6 +72,7 @@ import { Syncing } from './syncing.js';
 import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
 import { Integrator } from './integrate.js';
+import { HeaderReadings } from './header-readings.js';
 import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
 import { deleteFile, othersOwn, renameFile, renameFiles } from './file-moves.js';
 import { FileMaking } from './file-making.js';
@@ -266,6 +267,8 @@ export interface HostOptions extends PortOptions {
   manageOnline?: boolean;
   /** The person's settings, where their backups are kept (0422): the hub's; none where it keeps none of theirs. */
   yourBackups?: () => BackupStore | null;
+  /** The person's settings, where the lines of Health they dismissed are kept (1157): the hub's; none where it keeps none of theirs. */
+  yourDismissed?: () => DismissedLines | null;
   /**
    * Watch the folder for edits made outside the app (default yes; watch.ts). Not a
    * server's (0099): nothing edits its folder, and on Linux watching takes one
@@ -431,6 +434,9 @@ export class Host implements HostPorts, HostServed {
   readonly shownTexts = new ShownTexts({ dir: async () => inState(stateDirIn(await this.git.gitDir()), 'text'), log: (m) => this.log(m) });
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
   private readonly factsCache = new Map<string, FileFacts>();
+  /** What each document's header was read as, kept between starts (1157). */
+  private readonly headers = new HeaderReadings({ version: kuraaVersion, typeFor: (p) => this.typeFor(p), log: (m) => this.log(m) });
+  private headersKept = false;
   /** The workspace's files, as the file list shows them (file-list.ts). */
   /** The files the app makes (file-making.ts). */
   private readonly making = new FileMaking(this);
@@ -484,6 +490,13 @@ export class Host implements HostPorts, HostServed {
   });
   private readonly files: FileList = new FileList(this, {
     facts: () => this.factsCache,
+    headerRead: (path, text, type) => this.headers.note(path, text, type),
+    headersListed: (paths) => {
+      // Once: one changed since is written as the workspace closes, or read anew at the next start.
+      if (this.headersKept) return;
+      this.headersKept = true;
+      void this.headers.write(paths);
+    },
     roomAt: (branch, path) => this.desk.records.at(branch, path),
     current: (rec) => this.desk.life.current(rec),
     notSynced: (path) => this.outsideFiles.notSynced.get(path),
@@ -674,6 +687,7 @@ export class Host implements HostPorts, HostServed {
     const stateDir = await stateDirOf(this.git, (m) => this.log(m));
     await makeStateFolders(stateDir);
     this.cacheDir = inState(stateDir, 'rooms');
+    await this.headers.load(inState(stateDir, 'headers.json'));
     // Before anything here writes: a feature starting (the codebook moved into .kuraa, 0082) writes through a
     // temporary file of the same kind, which this would take away half-way.
     steps.begin('taking away what a run before left');
@@ -1035,6 +1049,7 @@ export class Host implements HostPorts, HostServed {
     for (const t of this.outside.watchTimers.values()) clearTimeout(t);
     this.outsideFiles.close();
     await this.deletedElsewhere.written();
+    await this.headers.write();
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
     await this.serial(async (turn) => {

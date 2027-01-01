@@ -28,4 +28,4 @@ what they started from, all of both was kept, and all they shared was there twic
 
 ## Not decided
 
-- A document the two sides gave different names is two documents, each with all of it.
+- A document the two sides gave different names is two documents, each with all of it. *Known limit.*

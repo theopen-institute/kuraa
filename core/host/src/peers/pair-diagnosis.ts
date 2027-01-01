@@ -109,6 +109,17 @@ export function hereLines(dht: HyperDHT): string[] {
   return lines;
 }
 
+/** HyperDHT's reasons that come only once the other computer has answered (through another): it is on, and no direct connection got through. */
+const ANSWERED = new Set(['HOLEPUNCH_PROBE_TIMEOUT', 'HOLEPUNCH_ABORTED', 'HOLEPUNCH_DOUBLE_RANDOMIZED_NATS', 'CANNOT_HOLEPUNCH', 'REMOTE_NOT_HOLEPUNCHABLE', 'REMOTE_NOT_HOLEPUNCHING']);
+
+/** Told where a try to reach a device found it on, and no connection got through to it (1157). */
+export function whenNotReached(made: unknown, told: () => void): void {
+  const socket = made as { on(e: 'error', fn: (e: Error & { code?: unknown }) => void): unknown };
+  socket.on('error', (e) => {
+    if (typeof e.code === 'string' && ANSWERED.has(e.code)) told();
+  });
+}
+
 /** HyperDHT's reasons that mean the other computer was found, but no connection got through to it. */
 const FOUND_NOT_REACHED = new Set(['PEER_CONNECTION_FAILED', 'HOLEPUNCH_PROBE_TIMEOUT', 'HOLEPUNCH_ABORTED', 'HOLEPUNCH_DOUBLE_RANDOMIZED_NATS', 'CANNOT_HOLEPUNCH', 'REMOTE_NOT_HOLEPUNCHABLE', 'REMOTE_NOT_HOLEPUNCHING', 'RELAY_ABORTED']);
 

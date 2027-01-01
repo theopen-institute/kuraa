@@ -456,6 +456,9 @@ importers:
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../../contracts/feature-ui
+      '@kuraa-writer/format-kit':
+        specifier: workspace:*
+        version: link:../../contracts/format-kit
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../../contracts/host-kit
@@ -1625,6 +1628,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../../contracts/feature-kit
+      '@kuraa-writer/feature-ui':
+        specifier: workspace:*
+        version: link:../../contracts/feature-ui
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../../contracts/host-kit

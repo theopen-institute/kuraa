@@ -54,14 +54,15 @@ const codebookType = {
 };
 
 /**
- * On a file shown as it is (0511: a PDF): codings of a passage of it, or of it as a whole, each naming its code. Whether
+ * On a file shown as it is (0511: a PDF): codings of a passage of it, an area of a picture
+ * (1157), or of it as a whole, each naming its code. Whether
  * the code is in the codebook is not asked: a coding of a code not yet seen here (made on another device) is kept, as in
  * a document.
  */
 export function takes(item: Item): string | null | undefined {
   if (kindOf(item) !== 'coding') return undefined;
   const about = aboutOf(item);
-  if (about?.kind !== 'passage' && about?.kind !== 'document') return 'A coding is of a passage, or of the file as a whole';
+  if (about?.kind !== 'passage' && about?.kind !== 'area' && about?.kind !== 'document') return 'A coding is of a passage, a place in a picture, or the file as a whole';
   if (!codeOf(item)) return 'A coding names its code';
   return null;
 }
@@ -432,13 +433,13 @@ export const codingFeature = defineHost({
           const me = ctx.me();
           if (!book.codes.some((c) => c.id === wanted)) throw routeError('not-found', 'No such code');
           const codes = below === '1' ? codeAndBelow(book, wanted) : new Set(book.codes.filter((c) => resolveCode(book, c.id)?.id === wanted || c.id === wanted).map((c) => c.id));
-          const rows: { path: string; person: string; id: string; code: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null; whole: boolean; mine: boolean }[] = [];
+          const rows: { path: string; person: string; id: string; code: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null; area?: true; whole: boolean; mine: boolean }[] = [];
           for (const c of await everyonesCodings(ctx)) {
             const id = codeOf(c.item);
             if (!id || !codes.has(id)) continue;
             const about = aboutOf(c.item);
             const at = about?.kind === 'passage' && c.docText !== null ? findPassage(c.docText, about) : null;
-            rows.push({ path: c.path, person: c.person, id: String(c.item.id), code: resolveCode(book, id)?.id ?? id, by: creatorOf(c.item), created: String(c.item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at, whole: about?.kind === 'document', mine: !!me && c.person === me });
+            rows.push({ path: c.path, person: c.person, id: String(c.item.id), code: resolveCode(book, id)?.id ?? id, by: creatorOf(c.item), created: String(c.item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at, ...(about?.kind === 'area' ? { area: true as const } : {}), whole: about?.kind === 'document', mine: !!me && c.person === me });
           }
           rows.sort((x, y) => x.path.localeCompare(y.path) || Number(y.whole) - Number(x.whole) || (x.at?.from ?? 0) - (y.at?.from ?? 0));
           return rows;

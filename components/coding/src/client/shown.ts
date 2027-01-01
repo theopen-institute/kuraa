@@ -6,9 +6,11 @@
 // to yours through the base's `shown` route, one change at a time. Its view (FilePlaces) says what is selected and draws
 // the marks; this draws the rest: Code in the bar above a selection (the code box), each code at each passage marked in
 // its code's colour, a mark clicked opening what can be done with the codes there, and a row at the PDF's foot with its
-// codes as a whole and Code the PDF.
+// codes as a whole and Code the PDF. In a picture (1157) a place is an area of it, or a spot, chosen as a comment's is
+// (1152): a # beside it codes it.
+import type { AreaMark, FileArea } from '@kuraa-writer/format-kit';
 import type { FeatureMenuItem, FileSelection, Json, PassageMark } from '@kuraa-writer/page-kit';
-import { SHOWN, SUFFIX, aboutOf, codeOf, el, findPassage, kindOf, readPage, selectorsFor, whoMade, type AnnotatedFile, type ClientKind, type Item, type ScreenBox } from '@kuraa-writer/annotations/contract';
+import { SHOWN, SUFFIX, aboutOf, areaSelector, codeOf, el, findPassage, kindOf, readPage, selectorsFor, whoMade, type AnnotatedFile, type ClientKind, type Item, type ScreenBox } from '@kuraa-writer/annotations/contract';
 import { resolveCode, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type MenuItem, type Suggestion } from './codebox.js';
 import type { Codes, ShownCode } from './coding.js';
@@ -41,13 +43,15 @@ export interface ShownHelpers {
 const T = {
   code: 'Code',
   codeTitle: 'Code the passage selected',
-  codeWhole: 'Code the PDF',
-  codeWholeTitle: 'Code the PDF as a whole',
+  codeWhole: (picture: boolean) => (picture ? 'Code the picture' : 'Code the PDF'),
+  codeWholeTitle: (picture: boolean) => (picture ? 'Code the picture as a whole' : 'Code the PDF as a whole'),
+  codeArea: 'Code this place',
   coded: 'Coded',
   codesHere: (n: number) => `${n} codes here`,
   codedBy: (who: string[]) => `Coded by ${who.join(', ')}`,
   codeCodedBy: (label: string, who: string[]) => `${label}: coded by ${who.join(', ')}`,
-  whole: 'The PDF as a whole',
+  whole: (picture: boolean) => (picture ? 'The picture as a whole' : 'The PDF as a whole'),
+  area: 'A place in the picture',
   removeYours: (n: number) => (n > 1 ? 'Remove your codings' : 'Remove your coding'),
   removeYoursOf: (label: string) => `Remove your coding “${label}”`,
   everything: (label: string) => `Everything coded “${label}”`,
@@ -65,23 +69,26 @@ interface Held {
   item: Item;
 }
 
-/** Codings of one code at one passage (or of the file as a whole), everyone's: one mark, or one chip. */
+/** Where in the file is coded: a passage of its text, or an area of a picture; null, the file as a whole. */
+type Place = { from: number; to: number } | { area: FileArea } | null;
+
+/** What a place is told apart by. */
+const placeKey = (at: Place) => (!at ? 'file' : 'area' in at ? [at.area.x, at.area.y, at.area.w, at.area.h].join(',') : `${at.from}-${at.to}`);
+
+/** Codings of one code at one place (or of the file as a whole), everyone's: one mark, or one chip. */
 interface Group {
   key: string;
   /** The code as it is now (merged codes followed); null: one no longer in the codebook, or never in it. */
   code: Code | null;
   /** How it is shown (0798). */
   shown: ShownCode;
-  from: number;
-  to: number;
-  whole: boolean;
+  at: Place;
   list: Held[];
 }
 
 export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNullable<ClientKind['shown']>> {
   const places = ctx.places;
-  // A picture (1152) has no passages to code.
-  if (places.areas) return;
+  const picture = !!places.areas;
   const codes = h.codes;
   const me = () => ctx.status().me;
   let held: Held[] = [];
@@ -106,38 +113,54 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   const who = (g: Group) => [...new Set(g.list.map(whoOf))];
   const label = (g: Group) => g.shown.label;
 
-  /** The file's codings, grouped: each code at each passage found, in the order of the text; each code on the file as a whole. */
-  function groups(): { passages: Group[]; whole: Group[] } {
+  /** Where a coding is: undefined where its place is not found in the file as it is. */
+  const placeOf = (item: Item): Place | undefined => {
+    const about = aboutOf(item);
+    if (about?.kind === 'document') return null;
+    if (about?.kind === 'area') return picture ? { area: about.area } : undefined;
+    return (about?.kind === 'passage' ? findPassage(places.text, about) : null) ?? undefined;
+  };
+  /** In the order of the text, or down the picture. */
+  const along = (at: Place): [number, number] => (!at ? [0, 0] : 'area' in at ? [at.area.y, at.area.x] : [at.from, at.to]);
+
+  /** The file's codings, grouped: each code at each place found, in their order; each code on the file as a whole. */
+  function groups(): { placed: Group[]; whole: Group[] } {
     const byKey = new Map<string, Group>();
     for (const a of held) {
       if (kindOf(a.item) !== 'coding') continue;
-      const about = aboutOf(a.item);
-      const whole = about?.kind === 'document';
-      const at = about?.kind === 'passage' ? findPassage(places.text, about) : null;
-      if (!whole && !at) continue;
-      const key = `${codeKey(a.item)}@${whole ? 'file' : `${at!.from}-${at!.to}`}`;
-      const g = byKey.get(key) ?? { key, code: codeFor(a.item), shown: h.shownCode(codeOf(a.item)), from: at?.from ?? 0, to: at?.to ?? 0, whole, list: [] };
+      const at = placeOf(a.item);
+      if (at === undefined) continue;
+      const key = `${codeKey(a.item)}@${placeKey(at)}`;
+      const g = byKey.get(key) ?? { key, code: codeFor(a.item), shown: h.shownCode(codeOf(a.item)), at, list: [] };
       g.list.push(a);
       byKey.set(key, g);
     }
     const all = [...byKey.values()];
     const byName = (a: Group, b: Group) => (a.code ? a.code.label : `￿${a.shown.label}`).localeCompare(b.code ? b.code.label : `￿${b.shown.label}`);
     return {
-      passages: all.filter((g) => !g.whole).sort((a, b) => a.from - b.from || a.to - b.to || byName(a, b)),
-      whole: all.filter((g) => g.whole).sort(byName),
+      placed: all.filter((g) => g.at).sort((a, b) => along(a.at)[0] - along(b.at)[0] || along(a.at)[1] - along(b.at)[1] || byName(a, b)),
+      whole: all.filter((g) => !g.at).sort(byName),
     };
   }
 
   function draw() {
     if (stopped) return;
-    const { passages, whole } = groups();
-    places.mark(LAYER, passages.map((g): PassageMark => ({ id: g.key, from: g.from, to: g.to, color: g.shown.color, kind: 'coding', title: T.codeCodedBy(label(g), who(g)) })));
+    const { placed, whole } = groups();
+    const marks: PassageMark[] = [];
+    const areas: AreaMark[] = [];
+    for (const g of placed) {
+      const mark = { id: g.key, color: g.shown.color, title: T.codeCodedBy(label(g), who(g)) };
+      if (g.at && 'area' in g.at) areas.push({ ...mark, area: g.at.area });
+      else if (g.at) marks.push({ ...mark, from: g.at.from, to: g.at.to, kind: 'coding' });
+    }
+    places.mark(LAYER, marks);
+    places.areas?.mark(LAYER, areas);
     drawRow(whole);
   }
 
   /** A row at the file's foot: its codes as a whole, each a chip in its code's colour, and Code the PDF. */
   const row = el('div', { cls: 'coding-shown-row', testid: 'pdf-codes' });
-  const begin = el('button', { cls: 'coding-shown-begin', testid: 'pdf-code-whole', title: T.codeWholeTitle }, el('span', { cls: 'coding-codebox-hash', text: '#' }), T.codeWhole);
+  const begin = el('button', { cls: 'coding-shown-begin', testid: 'pdf-code-whole', title: T.codeWholeTitle(picture) }, el('span', { cls: 'coding-codebox-hash', text: '#' }), T.codeWhole(picture));
   begin.type = 'button';
   begin.addEventListener('click', () => beginWhole());
   ctx.layer.append(row);
@@ -151,7 +174,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     if (whole.length) row.append(el('span', { cls: 'coding-top-label', text: T.coded }));
     for (const g of whole) {
       const by = who(g);
-      const chip = el('button', { cls: 'coding-top-code', testid: 'pdf-whole-code', title: `${label(g)}: ${T.whole.toLowerCase()}, ${T.codedBy(by).toLowerCase()}` }, label(g));
+      const chip = el('button', { cls: 'coding-top-code', testid: 'pdf-whole-code', title: `${label(g)}: ${T.whole(picture).toLowerCase()}, ${T.codedBy(by).toLowerCase()}` }, label(g));
       chip.type = 'button';
       chip.dataset.code = g.code?.id ?? '';
       chip.setAttribute('style', `--kuraa-code: ${g.shown.color}`);
@@ -190,8 +213,11 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
 
   /** The file's name, as its own annotations name it (the base names it again from their file). */
   const name = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
-  /** A passage's target, as a W3C annotation names it: its page, its quote with what is around it, and its place. */
-  const targetOf = (from: number, to: number): Json => {
+  /** A place's target, as a W3C annotation names it: a passage's page, its quote with what is around it, and its place; an area as a part of the picture; the file itself. */
+  const targetOf = (at: Place): Json => {
+    if (!at) return name;
+    if ('area' in at) return { source: name, selector: [areaSelector(at.area)] };
+    const { from, to } = at;
     const page = places.fragment(from);
     return { source: name, selector: [...(page ? [{ type: 'FragmentSelector', conformsTo: page.conformsTo, value: page.value }] : []), ...selectorsFor(places.text, from, to)] };
   };
@@ -205,14 +231,14 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   };
 
   /** Whether you have already given what is coded this code: not given it again. */
-  const hadIt = (code: string, at: { from: number; to: number } | null) => {
+  const hadIt = (code: string, at: Place) => {
     const wanted = resolveCode(codes.book, code)?.id ?? code;
-    const key = `${wanted}@${at ? `${at.from}-${at.to}` : 'file'}`;
-    return groups()[at ? 'passages' : 'whole'].some((g) => g.key === key && g.list.some((a) => a.person === me()));
+    const key = `${wanted}@${placeKey(at)}`;
+    return groups()[at ? 'placed' : 'whole'].some((g) => g.key === key && g.list.some((a) => a.person === me()));
   };
 
-  /** The code box, for a passage (`at`) or the file as a whole: the code named there (or made) given it, as a coding of yours. */
-  function openBox(where: ScreenBox, at: { from: number; to: number } | null) {
+  /** The code box, for a passage or an area (`at`) or the file as a whole: the code named there (or made) given it, as a coding of yours. */
+  function openBox(where: ScreenBox, at: Place) {
     const mine = me();
     if (!mine) return void h.notify(T.noIdentity, 'warn');
     close();
@@ -226,8 +252,9 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
         void ('id' in choice ? Promise.resolve(choice.id) : h.newCode(choice.label)).then((id) => {
           if (!id || stopped) return;
           if (at) places.clearSelection();
+          places.areas?.choose(null);
           if (hadIt(id, at)) return;
-          void change({ put: h.newCoding(mine, id, at ? targetOf(at.from, at.to) : name) });
+          void change({ put: h.newCoding(mine, id, targetOf(at)) });
         });
       },
       cancel: () => {
@@ -273,7 +300,8 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     const first = gs[0];
     if (!first) return;
     const one = gs.length === 1;
-    const quote = first.whole ? T.whole : `“${clip(places.text.slice(Math.min(...gs.map((g) => g.from)), Math.max(...gs.map((g) => g.to))))}”`;
+    const spans = gs.flatMap((g) => (g.at && 'from' in g.at ? [g.at] : []));
+    const quote = spans.length ? `“${clip(places.text.slice(Math.min(...spans.map((s) => s.from)), Math.max(...spans.map((s) => s.to))))}”` : first.at ? T.area : T.whole(picture);
     const items: MenuItem[] = [];
     for (const g of gs) {
       const mine = g.list.filter((a) => a.person === me());
@@ -295,14 +323,45 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     });
   }
 
+  /** A # to code the area chosen in a picture, beside it, under the one that comments on it (comments' own). */
+  let hash: HTMLButtonElement | null = null;
+  const hideHash = () => {
+    hash?.remove();
+    hash = null;
+  };
+  const showHash = (area: FileArea, rect: DOMRect) => {
+    hideHash();
+    const at = ctx.layer.getBoundingClientRect();
+    const size = 26;
+    let left = rect.right + 6 - at.left;
+    if (left + size > at.width - 4) left = rect.right - size - 6 - at.left;
+    const b = el('button', { cls: 'coding-shown-new', testid: 'picture-code-new', title: T.codeArea, text: '#' });
+    b.type = 'button';
+    b.setAttribute('aria-label', T.codeArea);
+    b.style.left = `${Math.max(4, left)}px`;
+    b.style.top = `${Math.max(4, rect.top - at.top - 4) + size + 2}px`;
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => {
+      hideHash();
+      openBox({ left: rect.left, top: rect.top, bottom: rect.bottom }, { area });
+    });
+    ctx.layer.append(b);
+    hash = b;
+  };
+  const scroller = ctx.layer.parentElement;
+  scroller?.addEventListener('scroll', hideHash, { capture: true, passive: true });
+
   const stops = [
+    () => scroller?.removeEventListener('scroll', hideHash, { capture: true }),
+    places.areas?.onChoose((area, rect) => (area && rect && me() ? showHash(area, rect) : hideHash())) ?? (() => undefined),
     // A coded passage clicked: every code over it, as several codes on one passage are drawn over each other.
     places.onMarkClick((layer, id, rect) => {
       if (layer !== LAYER) return;
-      const { passages } = groups();
-      const g = passages.find((x) => x.key === id);
-      if (!g) return;
-      menu(passages.filter((x) => x.from < g.to && g.from < x.to), { left: rect.left, top: rect.top, bottom: rect.bottom });
+      const { placed } = groups();
+      const at = placed.find((x) => x.key === id)?.at;
+      if (!at) return;
+      const over = (x: Place) => ('area' in at ? placeKey(x) === placeKey(at) : !!x && 'from' in x && x.from < at.to && at.from < x.to);
+      menu(placed.filter((x) => over(x.at)), { left: rect.left, top: rect.top, bottom: rect.bottom });
     }),
     // Others' codings come by git: read again when the host says files changed, not for one file edited alone here
     // (0834: a title typed).
@@ -321,7 +380,9 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
       codes.listeners.delete(draw);
       close();
       row.remove();
+      hideHash();
       places.mark(LAYER, []);
+      places.areas?.mark(LAYER, []);
     },
   };
 }

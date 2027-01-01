@@ -52,7 +52,8 @@ command line; there the panel says so and offers no address. You can add one:
 
 - **On a computer of yours** (the desktop app, `pnpm dev`, `pnpm host`, wherever the host listens
   only on that computer). An SSH address (`git@github.com:you/notes-backup.git`) works here too,
-  with your own SSH key, as does your own git sign-in for https.
+  with your own SSH key, as does your own git sign-in for https. Where your git settings send the address
+  elsewhere (`url.….insteadOf`), the backup says where it goes ([1157](../decisions/1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md)).
 - **On a phone** ([decision 0383](../decisions/0383-a-phone-keeps-a-personal-backup.md)): an https
   address with a token. A phone has no SSH key.
 - **In a browser signed in to a server** that you made one of your devices

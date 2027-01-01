@@ -26,12 +26,13 @@ describe('comments’ notifications (1113)', () => {
       kind: 'comments',
       at: Date.parse('2026-12-30T10:00:00Z'),
       title: 'Ana replied to your comment on Chapter 1',
+      together: { who: 'Ana', said: '{who} replied to you' },
       body: 'Agreed.',
       about: { path: 'Book/Chapter 1.md' },
       by: ANA,
     });
     // No name written in it, no words, no time of its own: someone, and now.
-    expect(notificationFor('a.md', { id: 'x', motivation: 'commenting' }, 'comment', null, 5)).toEqual({ key: 'c/x', kind: 'comments', at: 5, title: 'Someone commented on a', about: { path: 'a.md' } });
+    expect(notificationFor('a.md', { id: 'x', motivation: 'commenting' }, 'comment', null, 5)).toEqual({ key: 'c/x', kind: 'comments', at: 5, title: 'Someone commented on a', together: { who: 'Someone', said: '{who} commented' }, about: { path: 'a.md' } });
   });
 
   it('raises others’ comments on a document of yours and replies to yours as a merge brings them, the oldest first; one taken back is withdrawn', async () => {

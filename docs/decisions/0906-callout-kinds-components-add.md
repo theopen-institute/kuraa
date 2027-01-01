@@ -6,7 +6,7 @@ changes: [0498, 0146, 0428]
 # 0906 · Callout kinds components add
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
+> Changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) and [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).
 <!-- /made -->
 
 **Status: built.** A tester writing an assistant component asked to add a callout kind of their own: a "Claude" box
@@ -80,7 +80,7 @@ the editor draws and makes, beside one no component adds).
 - A kind's label in other languages: a component gives one label, in its own words, for now. *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*
 - What the editor and the bar show is read when a box is drawn and when the editor is opened. A component turned on
   while a document is open names its boxes there once they are drawn again; the bar's **Box** offers its kinds the
-  next time the document is opened.
+  next time the document is opened. *Done in [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md).*
 - The page reads formats' own points from the manifests it is passed: Kuraa's own formats. A format from elsewhere
   that provides a point of its own has its contributions gathered on the host but not yet on the page.
 - The importers (Obsidian, Notion) still map their callouts to Quarto's five.

@@ -179,6 +179,7 @@ function aTree(state: ReturnType<typeof testShellState>, shown: string[]) {
     shownAt: () => true,
     loadFeatures: async () => undefined,
     loadYou: async () => undefined,
+    heardAgain: () => undefined,
     featureMessage: () => undefined,
     toolsChanged: () => undefined,
     notificationsChanged: () => undefined,

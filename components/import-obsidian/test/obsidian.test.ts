@@ -26,6 +26,8 @@ const DAILY = [
   '[[in code]] ==not marked==',
   '```',
   '[[Nowhere]] ![[Engine]]',
+  '![[Engine]]',
+  'After it.',
 ].join('\n');
 
 function vault(): Map<string, Uint8Array> {
@@ -138,7 +140,7 @@ describe('planning a vault', async () => {
     expect(t).toContain(':::: {.callout-warning title="Mind the Engine"}\nCareful.\n\n::: {.callout-tip}\nNested.\n:::\n::::');
     expect(t).toContain('`[[not a link]]` and $a==b$');
     expect(t).toContain('```\n[[in code]] ==not marked==\n```');
-    expect(t).toContain(`Nowhere [doc:${engine}](doc:${engine})`);
+    expect(t).toContain(`Nowhere [doc:${engine}](doc:${engine})\n\n{{< include ../Projects/engine.md >}}\n\nAfter it.`);
     expect(file('My Vault/Daily/2024-01-05.md.files/diagram.png')?.bytes).toEqual(PNG);
     expect(text('My Vault/People/ada-countess-of-lovelace.md')).toContain(`[back](doc:${daily})`);
     expect(text('My Vault/Projects/engine.md')).toContain(`See [Engine > Design notes](doc:${engine}#design-notes).`);

@@ -297,7 +297,7 @@ export const setsFeature = defineHost({
           const fields = newFields(set.list.filters, set.properties, title, body.field);
           // A picture pasted (0679): kept beside it as one pasted into its text is, and shown in its text (Markdown's).
           const picture = body.picture ? { path: `${filesFolderOf(path)}/pasted-${new Date().toISOString().slice(0, 10)}.${PICTURE_TYPES[body.picture.type]}`, bytes: fromBase64(body.picture.data) } : null;
-          if (picture && !/\.(md|markdown)$/i.test(path)) throw routeError('bad-request', 'Pictures go only in Markdown documents');
+          if (picture && !/\.(md|markdown|qmd)$/i.test(path)) throw routeError('bad-request', 'Pictures go only in Markdown documents');
           const src = picture ? relativeTarget(path, picture.path) : '';
           const start = picture ? `![](${/[\s()<>]/.test(src) ? `<${src}>` : src})\n` : '';
           const made = await ctx.create([{ path, text: type.header.write(start, { title, ...fields }) }, ...(picture ? [picture] : [])], { message: `Add ${title} to ${folder || 'the top level'}`, by: person });

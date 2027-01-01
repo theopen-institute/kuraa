@@ -16,7 +16,7 @@ import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa-wri
 import { EXTENSION, HOST_KINDS, SUFFIX, aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, isPage, kindOf, readPage, textForFinding, writePage, type Item } from '@kuraa-writer/annotations/contract';
 import type { Json } from '@kuraa-writer/feature-kit';
 import { BRING, CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, MISSING, RECODE, RETRIEVE } from './routes.js';
-import { CODEBOOK, TOP_CODEBOOK, bringCodes, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook, type Code, type Codebook } from './codebook.js';
+import { CODEBOOK, TOP_CODEBOOK, bringCodes, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, carriedBy, carriedIn, writeCodebook, type Code, type Codebook } from './codebook.js';
 
 export * from './codebook.js';
 /** A codebook's place a workspace may name: .kuraa/codebook.jsonld, codebook.jsonld at the top, or a name ending .codebook.jsonld. */
@@ -71,9 +71,13 @@ export function takes(item: Item): string | null | undefined {
  * A coding given another code (0609): its classifying body's code, all else it says kept, modified now. Unchanged (the
  * same object) where it is no coding, or names that code already.
  */
-export function recoded(item: Item, into: string, now: string): Item {
-  if (kindOf(item) !== 'coding' || codeOf(item) === into) return item;
-  const swap = (b: Json): Json => (b && typeof b === 'object' && !Array.isArray(b) && typeof b.source === 'string' && (b.purpose === undefined || b.purpose === 'classifying') ? { ...b, source: into } : b);
+export function recoded(item: Item, into: Pick<Code, 'id' | 'label' | 'color'>, now: string): Item {
+  if (kindOf(item) !== 'coding' || codeOf(item) === into.id) return item;
+  const swap = (b: Json): Json => {
+    if (!b || typeof b !== 'object' || Array.isArray(b) || typeof b.source !== 'string' || (b.purpose !== undefined && b.purpose !== 'classifying')) return b;
+    const { prefLabel: _was, color: _colour, ...rest } = b;
+    return { ...rest, source: into.id, ...carriedBy(into) };
+  };
   const body = Array.isArray(item.body) ? (() => {
     let done = false;
     return item.body.map((b) => {
@@ -141,6 +145,26 @@ async function codebooksElsewhere(ctx: WorkspaceContext): Promise<{ keys: string
     }
   }
   return out;
+}
+
+/** Where a code only the codings here hold is said to be from (1158). */
+const ANOTHER = 'another workspace';
+
+/**
+ * Where a code this codebook lacks may be found: the person's other workspaces, then the codings that name it here,
+ * each with its code's name and colour (1158), as one codebook more. `missing`: the codes looked for.
+ */
+async function codesElsewhere(ctx: WorkspaceContext, missing: ReadonlySet<string>): ReturnType<typeof codebooksElsewhere> {
+  const carried = new Map<string, Code>();
+  for (const p of await ctx.list()) {
+    if (!annotationsDocOf(ctx, p)) continue;
+    for (const item of readPage(await ctx.read(p))) {
+      const id = kindOf(item) === 'coding' ? codeOf(item) : null;
+      const code = id && missing.has(id) && !carried.has(id) ? carriedIn(item.body, id) : null;
+      if (code) carried.set(code.id, code);
+    }
+  }
+  return [...(await codebooksElsewhere(ctx)), ...(carried.size ? [{ keys: [], name: ANOTHER, book: { scheme: '', label: '', codes: [...carried.values()] } }] : [])];
 }
 
 /** A sentence for a move's note: codes brought, from where (0798). */
@@ -254,7 +278,7 @@ export const codingFeature = defineHost({
       const names: string[] = [];
       if (left.length) {
         const now = new Date().toISOString();
-        for (const w of await codebooksElsewhere(ctx)) {
+        for (const w of await codesElsewhere(ctx, new Set(left))) {
           if (!left.length) break;
           if (o.from && !w.keys.includes(o.from)) continue;
           const got = bringCodes(book, w.book, left, w.name, now);
@@ -382,7 +406,7 @@ export const codingFeature = defineHost({
           const held = new Set((await codebook()).codes.map((c) => c.id));
           const missing = [...(await codesNamed(ctx))].filter(([id]) => !held.has(id));
           if (!missing.length) return [];
-          const elsewhere = await codebooksElsewhere(ctx);
+          const elsewhere = await codesElsewhere(ctx, new Set(missing.map(([id]) => id)));
           // Those your own codings name (1124): brought by themselves, as in a move of yours.
           const me = ctx.me();
           const yours = me ? await codesNamed(ctx, (await ctx.list()).filter((p) => p.endsWith(`/@${me}.jsonld`))) : new Map<string, number>();
@@ -469,7 +493,7 @@ export const codingFeature = defineHost({
               if (text === null || !isPage(text)) return text;
               const out = readPage(text).map((item) => {
                 if (!ids.has(String(item.id))) return item;
-                const r = recoded(item, target.id, now);
+                const r = recoded(item, target, now);
                 if (r !== item) n++;
                 return r;
               });

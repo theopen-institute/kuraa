@@ -39,6 +39,7 @@ export const S = {
     move: 'Move through files',
     folder: 'Open or close a folder',
     open: 'Open the file',
+    peek: 'Open it over the page',
     rename: 'Rename',
     remove: 'Delete',
     copy: 'Copy, and paste a copy',

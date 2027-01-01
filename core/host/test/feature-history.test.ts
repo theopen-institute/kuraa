@@ -50,6 +50,40 @@ describe('the history’s log, as a feature reads it (1000 K10)', () => {
     await expect(gitHistory(r).log({ max: -1 })).rejects.toThrow(/max: a whole number/);
     await expect(gitHistory(r).log({ max: 1.5 })).rejects.toThrow(/max: a whole number/);
   });
+
+  it('read whole once, then only what was committed on top; whole again after a merge, or a commit taken back (1158)', async () => {
+    const { repo: r, ids } = repo(4);
+    const dir = dirs.at(-1)!;
+    const asked: number[] = [];
+    const log = r.log.bind(r);
+    r.log = (async (o: Parameters<typeof log>[0]) => {
+      const got = await log(o);
+      asked.push(got.length);
+      return got;
+    }) as typeof r.log;
+    const now = async () => (await gitHistory(r).log()).map((c) => c.id);
+    const commit = (file: string) => {
+      writeFileSync(join(dir, file), `${file}\n`);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', file);
+      return git(dir, 'rev-parse', 'HEAD');
+    };
+    expect(await now()).toEqual(ids);
+    const one = commit('one.md');
+    expect(await now()).toEqual([one, ...ids]);
+    expect(await now()).toEqual([one, ...ids]);
+    expect(asked).toEqual([4, 1, 0]);
+
+    git(dir, 'switch', '-q', '-c', 'aside');
+    commit('aside.md');
+    git(dir, 'switch', '-q', 'main');
+    commit('two.md');
+    git(dir, 'merge', '-q', '--no-edit', 'aside');
+    const all = () => git(dir, 'log', '--format=%H').split('\n').sort();
+    expect((await now()).sort()).toEqual(all());
+    git(dir, 'reset', '-q', '--hard', one);
+    expect(await now()).toEqual([one, ...ids]);
+  });
 });
 
 describe('what each commit changed, as a feature reads it', () => {

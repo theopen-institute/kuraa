@@ -1,15 +1,40 @@
 // Blocks drawn by block renderers (0196, step 12), the host's for this render: each fenced block of a language and
 // text given shown as its drawing, an image in a paragraph of its own, where pandoc has the block. Pandoc reads a
-// block written as a chunk (```{mermaid}, Quarto's) as no block at all, so those of a language drawn are first written
-// as a class (```{.mermaid}).
+// block written as a chunk (```{mermaid}, ```{r}: Quarto's) as no block at all, so each is first written as a class
+// (```{.mermaid}).
 import { renderDrawingText, type RenderDrawing } from '@kuraa-writer/run-kit';
 
-/** A document's text with its blocks written as chunks of the languages drawn (```{mermaid …}) written as classes (```{.mermaid}). */
-export function chunksAsClasses(text: string, drawings: RenderDrawing[] | undefined): string {
-  if (!drawings?.length) return text;
-  const languages = new Set(drawings.map((d) => d.language));
-  return text.replace(/^([ \t]*)(`{3,}|~{3,})[ \t]*\{[ \t]*([A-Za-z0-9_+.-]+)(?=[\s,}])[^}\n]*\}[ \t]*$/gm, (line, indent: string, fence: string, language: string) =>
-    (languages.has(language.toLowerCase()) ? `${indent}${fence}{.${language.toLowerCase()}}` : line));
+const FENCE = /^([ \t>]*)(`{3,}|~{3,})(.*)$/;
+/** A chunk's braces: its language, then its label and options. */
+const CHUNK = /^[ \t]*\{[ \t]*([A-Za-z][A-Za-z0-9_+.-]*)(?=[\s,}])[^}]*\}[ \t]*$/;
+/** A chunk's options in lines at its top (Quarto's `#| echo: false`, by its language's comments). */
+const OPTION = /^[ \t>]*(?:#|\/\/|%%|--)\|/;
+
+/**
+ * A document's text with its blocks written as chunks (```{r plot, echo=FALSE}) written as classes (```{.r}), which
+ * Pandoc reads as blocks of code: shown, not run (1158). The options at the top of one go, but in a block drawn, whose
+ * text is matched as it is. A chunk shown within another block of code is left.
+ */
+export function chunksAsClasses(text: string, drawings?: RenderDrawing[]): string {
+  const drawn = new Set(drawings?.map((d) => d.language));
+  let open: string | null = null;
+  let options = false;
+  return text.split('\n').flatMap((line) => {
+    const m = FENCE.exec(line.replace(/\r$/, ''));
+    if (open !== null) {
+      if (m && m[2]!.startsWith(open) && !m[3]!.trim()) open = null;
+      else if (options && OPTION.test(line)) return [];
+      options = false;
+      return [line];
+    }
+    // A fence of backticks has none after it: `` ```x``` `` is code within a line.
+    if (!m || (m[2]!.startsWith('`') && m[3]!.includes('`'))) return [line];
+    open = m[2]!;
+    const language = CHUNK.exec(m[3]!)?.[1]?.toLowerCase();
+    if (!language) return [line];
+    options = !drawn.has(language);
+    return [`${m[1]}${m[2]}{.${language}}`];
+  }).join('\n');
 }
 
 type Block = { t?: string; c?: unknown };

@@ -46,4 +46,4 @@ withdraw the notifications too.
 ## Not decided
 
 - Whether other kinds (a comment answered, an update installed) should be taken away too: none is "over" as sync
-  trouble is.
+  trouble is. *Decided against in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*

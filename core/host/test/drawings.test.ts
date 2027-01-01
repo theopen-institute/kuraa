@@ -52,6 +52,19 @@ describe.skipIf(!pandocWasm())('blocks drawn, in renders', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it('a document included is put in, and a Quarto document is exported with its code shown (1158)', async () => {
+    writeFileSync(join(dir, 'whole.qmd'), '# Whole\n\n{{< include tide.md >}}\n\n```{r}\n#| echo: true\nplot(tide)\n```\n');
+    const r = await render('whole.qmd');
+    expect(r).toMatchObject({ state: 'done' });
+    const html = (await output('whole.qmd', 'html')).toString();
+    expect(html).toContain('Between.');
+    expect(html).not.toContain('include tide.md');
+    expect(html).toMatch(/<pre[^>]*class="[^"]*\br\b/);
+    expect(html).not.toContain('echo: true');
+    writeFileSync(join(dir, 'gone.md'), '{{< include nowhere.md >}}\n');
+    expect(await render('gone.md')).toMatchObject({ state: 'failed', message: 'nowhere.md, which gone.md includes, is not there.' });
+  });
+
   it('are their text until a drawing is kept, and nothing is said of them', async () => {
     const r = await render('tide.md');
     expect(r).toMatchObject({ state: 'done', message: 'Rendered to HTML.' });

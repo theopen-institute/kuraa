@@ -5,7 +5,7 @@ area: process
 # 1000 · What the review of 21 December found
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md) and [1093](1093-a-change-to-your-settings-as-its-steps.md).
+> Changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md), [1093](1093-a-change-to-your-settings-as-its-steps.md) and [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).
 <!-- /made -->
 
 > Follows [0831](0831-what-the-core-audit-of-15-december-found.md), the core audit of 15 December, whose items are all
@@ -616,7 +616,7 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   handle's life under a fetch and a panic crossing into Node.
 - History synced by tips alone (0227's): the tracking refs of every remote said as haves, which mends two devices that
   each synced through a server and never with each other.
-- No check of a page's version against its host's: a browser tab kept open across a server's update.
+- No check of a page's version against its host's: a browser tab kept open across a server's update. *Done in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*
 - A table of which release speaks which protocol, and whether its floor moved, in a file a person and
   `serversLeftBehind` both read; the prose of `peers/link.ts:56-153` in the records.
 - `core/editor`'s contract holds points of two owners (the editor component's and the core's): with that contract's

@@ -39,6 +39,22 @@ describe('room messages between devices', () => {
     b.close();
   });
 
+  it('are counted, on both ends, where the device’s traffic is (1158)', async () => {
+    const [x, y] = duplexPair();
+    const conn = (s: typeof x, key: number) => Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection;
+    const [here, there] = [{ sent: 0, taken: 0 }, { sent: 0, taken: 0 }];
+    const [a, b] = [new PeerLink(conn(x, 1), () => undefined, { traffic: here }), new PeerLink(conn(y, 2), () => undefined, { traffic: there })];
+    for (const l of [a, b]) l.letIn();
+    const got = next(b);
+    a.sendRoom({ type: 'room', op: 'update', key: 'main\0notes.md\0pandoc@1', update: new Uint8Array(5000), by: null });
+    await got;
+    expect(here.sent).toBeGreaterThan(5000);
+    expect(there.taken).toBeGreaterThan(5000);
+    expect(there.sent).toBeLessThan(1000);
+    a.close();
+    b.close();
+  });
+
   it('are not taken from the control channel', async () => {
     const [a, b] = linked();
     const got: ControlMessage[] = [];

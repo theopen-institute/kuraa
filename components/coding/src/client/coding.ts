@@ -17,9 +17,9 @@ import { contribute, definePage, offer, SHELL_MENUS_2, SHELL_SURFACES_2, type Js
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { KINDS, authorIn, button, codeOf, creator, el, namesOf, overlaps, screenAt, topAction, touchScreen, viewLink, whoMade, type AnnotatedDocument, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
 import STYLES from '../styles.css?inline';
-import { CODEBOOK, codeTree, mergedInto, resolveCode, synonymsOf, type Code, type Codebook } from '../codebook.js';
+import { CODEBOOK, classifiedAs, codeTree, mergedInto, resolveCode, synonymsOf, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type MenuItem, type Suggestion } from './codebox.js';
-import { shownFile } from './shown.js';
+import { showPlace, shownFile } from './shown.js';
 import { BRING, CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, MISSING, RECODE, RETRIEVE, type CodebookChange } from '../routes.js';
 import { CODE_LINKS, CODE_SCOPES, CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodebookService, type CodeLink } from '../contract.js';
 import { codeLinksIn, linkRemoval, textWithout, type CodeLinkBlock } from '../links.js';
@@ -1198,7 +1198,7 @@ function pin(style: string) {
 // Coding: the Codes panel and the Retrieve panel
 
 /** A new coding of this person's: a passage (or the document as a whole, its target its name alone) classified with a code. */
-function newCoding(ctx: PeopleContext, me: string, code: string, target: Json): Item {
+function newCoding(ctx: PeopleContext & CodebookContext, me: string, code: string, target: Json): Item {
   const now = new Date().toISOString();
   return {
     id: `urn:uuid:${crypto.randomUUID()}`,
@@ -1207,7 +1207,7 @@ function newCoding(ctx: PeopleContext, me: string, code: string, target: Json): 
     created: now,
     modified: now,
     creator: creator(ctx, me),
-    body: { type: 'SpecificResource', source: code, purpose: 'classifying' },
+    body: classifiedAs(codesOf(ctx).book.codes.find((c) => c.id === code) ?? { id: code, label: '' }),
     target,
   };
 }
@@ -1496,7 +1496,11 @@ function mountRetrieve(root: HTMLElement, ctx: PageContext): () => void {
       if (r.whole) row.append(el('span', { cls: 'annotations-note', text: 'The document as a whole' }));
       else if (r.area) row.append(el('span', { cls: 'annotations-note', text: 'A place in the picture' }));
       else if (r.quote) row.append(el('blockquote', { text: r.quote }));
-      row.onclick = () => ctx.files.open(r.path, r.at ?? undefined);
+      row.onclick = () => {
+        ctx.files.open(r.path, r.at ?? undefined);
+        // A place in a picture is brought into view by what draws it there (1158).
+        if (r.area) showPlace(r.path, r.id);
+      };
       body.append(row);
     }
   }

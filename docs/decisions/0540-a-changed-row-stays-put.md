@@ -6,7 +6,7 @@ changes: [0096]
 # 0540 · A changed row stays where it is; quick changes in one commit
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0650](0650-changed-rows-settle-once-you-are-done.md).
+> Changed by [0650](0650-changed-rows-settle-once-you-are-done.md) and [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).
 <!-- /made -->
 
 > Extends [0388](0388-new-documents-at-a-sets-foot.md) (a document added here kept at the foot until the list is
@@ -42,4 +42,4 @@ going to the next one, so a click landed on the row that took its place, or on n
 - A row changed from elsewhere (its document's line under the title, the inspector, another person) moves as its values
   say: only what is changed in the list is held there. *Known limit.*
 - The set read again for each change, its Modified read from the whole history each time: slow on a long history, but
-  not what moved the rows.
+  not what moved the rows. *Done in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*

@@ -53,7 +53,7 @@ folder or a ＋ menu item: *"yes, add drop onto a tablet folder"*.
 ## Not decided
 
 - **Kuraa's own folder without the switch.** Kuraa adds to its own folder with the switch off when it sends (0181); a
-  drop there could too, through the device's `send`, but a drop anywhere is one rule for now.
+  drop there could too, through the device's `send`, but a drop anywhere is one rule for now. *Decided against in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*
 - **A ＋ menu item to pick files**, for a touch screen with no drag from a file manager (a phone): not asked for yet.
   *Done in [1106](1106-small-open-items-the-easy-ones.md).*
 

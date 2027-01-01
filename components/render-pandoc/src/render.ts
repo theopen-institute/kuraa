@@ -86,10 +86,10 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   // Made by the host in this render's scratch (which may itself be inside the workspace, in .git), or a document of the workspace.
   const fromWorkspace = !inside(resolve(ctx.scratch), input) && inside(workspace, input);
   const own = dirname(input);
-  const text = await readFile(input, 'utf8');
+  const text = req.text ?? (await readFile(input, 'utf8'));
   const key = fromWorkspace ? `ws/${toPosix(relative(workspace, input))}` : `in/${basename(input)}`;
   await mkdir(dirname(join(work, key)), { recursive: true });
-  // Blocks drawn that are written as chunks (```{mermaid}) read as blocks (0196, step 12).
+  // Blocks written as chunks (```{r}, ```{mermaid}) read as blocks (0196, step 12; 1158).
   await writeFile(join(work, key), chunksAsClasses(text, req.drawings));
 
   /** A file it refers to, copied in: where pandoc sees the copy, or null. */

@@ -52,6 +52,6 @@ notes workspace its own behaviour by branching on "notes" in some ten places of 
 ## Not decided
 
 - Whether a kind should be more than a preset: a component could declare one (a manifest's `kind`), with its types,
-  features and parameters, where the core's table holds only the notes kind now.
+  features and parameters, where the core's table holds only the notes kind now. *Decided against in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*
 - Whether a parameter set in the file may contradict the kind's preset (it may now: the file wins), or a kind should
-  fix some of its parameters.
+  fix some of its parameters. *Settled by [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md): the file wins.*

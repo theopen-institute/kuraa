@@ -549,8 +549,9 @@ test('the file list is a tree for the keyboard: arrows, Enter, F2 and Shift+F10'
   await page.keyboard.press('Shift+F10');
   const menu = page.getByTestId('context-menu');
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('menuitem')).toHaveText(['Open in a new tab', 'Open beside', 'Open in a new window', 'Open in a side peek', 'Open in a centre peek', 'New document after…', 'Save as template', 'Rename…', 'Move to…', 'Delete', 'Document settings…']);
-  for (let i = 0; i < 10 && !(await menu.getByTestId('context:document-settings').evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('ArrowDown');
+  // Open in… as well where the browser hands files to other apps (Safari's engine on a Mac).
+  await expect(menu.getByRole('menuitem').filter({ hasNotText: 'Open in…' })).toHaveText(['Open in a new tab', 'Open beside', 'Open in a new window', 'Open in a side peek', 'Open in a centre peek', 'New document after…', 'Save as template', 'Rename…', 'Move to…', 'Delete', 'Document settings…']);
+  for (let i = 0; i < 12 && !(await menu.getByTestId('context:document-settings').evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   // Settings, at the document's section, with its header (decision 0064).
   await expect(page.getByRole('dialog', { name: 'Settings' }).getByTestId('settings-window')).toBeVisible();
@@ -735,4 +736,38 @@ test('a banner in a Mac\'s window is clear of the window\'s buttons, and on thei
   expect(words.top).toBe(0);
   expect(words.left).toBeGreaterThanOrEqual(16 + 60);
   expect(words.height).toBeGreaterThanOrEqual(44);
+});
+
+test('a page left open while its host was updated says so once the host is heard again, and loads again when asked (1158)', async ({ page }) => {
+  // The page's feed from its host, once the host has said its first word on it.
+  let feed: WebSocketRoute | null = null;
+  await page.routeWebSocket(/\/changes$/, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      ws.send(m);
+      if (String(m).includes('"ready"')) feed = ws;
+    });
+  });
+  await openApp(page);
+  const again = async () => {
+    await expect.poll(() => feed !== null).toBe(true);
+    const asked = page.waitForResponse(/\/index\.html$/);
+    const was = feed!;
+    feed = null;
+    await was.close();
+    await asked;
+  };
+  // The same page: nothing is said.
+  await again();
+  await expect(page.getByTestId('newer-page')).toHaveCount(0);
+  await page.route(/\/index\.html$/, async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replace(/main-[^".]+\.js/, 'main-newer.js') });
+  });
+  await again();
+  await expect(page.getByTestId('newer-page')).toBeVisible();
+  const loaded = page.waitForEvent('load');
+  await page.getByTestId('newer-page-reload').click();
+  await loaded;
+  await expect(page.getByTestId('newer-page')).toHaveCount(0);
 });

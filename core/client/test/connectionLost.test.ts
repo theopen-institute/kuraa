@@ -8,12 +8,16 @@ const link = (reachable: boolean): WorkspaceLink => ({ reachable, devices: null,
 
 describe('the connection to the host, lost', () => {
   let page: EventTarget;
+  /** What the host answers when asked whether it is there: refused, unless a test says. */
+  let answer: () => Promise<unknown>;
   beforeEach(() => {
     vi.useFakeTimers({ now: 1_000_000 });
     vi.resetModules();
     page = new EventTarget();
     vi.stubGlobal('window', page);
     vi.stubGlobal('document', new EventTarget());
+    answer = () => Promise.reject(new TypeError('Failed to fetch'));
+    vi.stubGlobal('fetch', () => answer());
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -26,7 +30,7 @@ describe('the connection to the host, lost', () => {
     const { testShellState, withShellState } = await import('../src/shellState.js');
     const at = shallowRef(link(true));
     const scope = effectScope();
-    const { offline } = scope.run(() => withShellState(testShellState(), () => useConnectionLost({ status: () => null, typed: () => false, link: () => at.value, own: () => own })))!;
+    const { offline } = scope.run(() => withShellState(testShellState(), () => useConnectionLost({ status: () => null, typed: () => false, link: () => at.value, own: () => own, baseUrl: () => 'http://127.0.0.1:4000' })))!;
     const reach = async (reachable: boolean) => {
       at.value = link(reachable);
       await nextTick();
@@ -40,7 +44,7 @@ describe('the connection to the host, lost', () => {
       await reach(false);
       vi.advanceTimersByTime(before);
       expect(offline.value).toBe(false);
-      vi.advanceTimersByTime(after);
+      await vi.advanceTimersByTimeAsync(after);
       expect(offline.value).toBe(true);
       await reach(true);
       expect(offline.value).toBe(false);
@@ -52,7 +56,7 @@ describe('the connection to the host, lost', () => {
     const { offline, reach, scope } = await using(true);
     await reach(false);
     // Frozen with the page, the timer runs out the moment it is back.
-    vi.advanceTimersByTime(12_100);
+    await vi.advanceTimersByTimeAsync(12_100);
     expect(offline.value).toBe(true);
     page.dispatchEvent(new CustomEvent('kuraa:back', { detail: { awayMs: 180_000 } }));
     expect(offline.value).toBe(false);
@@ -61,6 +65,21 @@ describe('the connection to the host, lost', () => {
     await reach(true);
     vi.advanceTimersByTime(20_000);
     expect(offline.value).toBe(false);
+    scope.stop();
+  });
+
+  it('is not said while the app’s own host is at work, nor as soon as it answers, but is where it stays lost', async () => {
+    let done: (v: unknown) => void = () => undefined;
+    answer = () => new Promise((r) => (done = r));
+    const { offline, reach, scope } = await using(true);
+    await reach(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(offline.value).toBe(false);
+    done({});
+    await vi.advanceTimersByTimeAsync(11_900);
+    expect(offline.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(offline.value).toBe(true);
     scope.stop();
   });
 });

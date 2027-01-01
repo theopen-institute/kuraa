@@ -38,6 +38,8 @@ export interface WorkspaceTreeContext {
   /** Which features are on asked again; your settings asked again (0205). */
   loadFeatures: () => Promise<void>;
   loadYou: () => Promise<void>;
+  /** The host heard again after being away: it may have been updated meanwhile (1158). */
+  heardAgain: () => void;
   /** What a component's host half told its client halves about no document in particular (0305), for them to hear. */
   featureMessage: (feature: string, message: Json) => void;
   /** A download changed (0475), as the feed says (0622): what shows them asks again. */
@@ -215,6 +217,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         treeSoon(first ? [] : null);
         if (!first) {
           void ctx.loadYou();
+          ctx.heardAgain();
           for (const what of says) told(what);
         }
       },

@@ -9,7 +9,7 @@
 // as the importing person's comments on it (0082: their own file of annotations
 // beside it). The plan's types are the contract's, for other components' sources.
 import { stringify } from 'yaml';
-import { filesFolderOf, folderName, pathForTitle, slugify } from '@kuraa-writer/feature-kit/workspace';
+import { DOCUMENT_ID_FIELD, filesFolderOf, folderName, pathForTitle, relativeTarget, slugify } from '@kuraa-writer/feature-kit/workspace';
 import { emptyCompile, writeCompile } from '@kuraa-writer/compile/contract';
 import type { NewFile } from '@kuraa-writer/host-kit';
 import { EXTENSION, SUFFIX, writePage, type Item } from '@kuraa-writer/annotations/contract';
@@ -101,6 +101,9 @@ const IMAGE = /^\.(png|jpe?g|gif|webp|svg|bmp|tiff?|avif|heic)$/;
 /** A folder's own Kuraa file a plan may give it: not its order or Compile's, which the plan writes. */
 const OWN_FILE = /^\.kuraa-[a-z][a-z0-9-]*\.(yml|yaml|json)$/;
 
+/** A document included by its id, as a source writes it (PlannedDocument.body). */
+const INCLUDED = '{{< include doc:';
+
 /** What a plan writes, and how much of each kind. */
 export interface Written {
   files: NewFile[];
@@ -126,14 +129,19 @@ export interface Written {
 export function writePlan(root: PlannedFolder, into: string, taken: string[], by: Importer | null = null): Written {
   const out: Written = { files: [], root: '', first: null, documents: 0, folders: 0, images: 0, others: 0, comments: 0, commentsLeft: 0 };
   const now = new Date().toISOString();
+  /** Where each document with an id is written, for those that include it. */
+  const places = new Map<string, string>();
   const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
   /** A document written at `file` (`name` within its folder). */
   const document = (item: PlannedDocument, file: string, name: string) => {
     // Its images and other files in its own files folder, named as they were (made unique), its text naming them there.
     let body = item.body;
+    const fields = { ...item.header };
+    const named = (name: string) => Object.keys(fields).filter((k) => typeof fields[k] === 'string' && (fields[k] as string).includes(name));
     const used = new Set<string>();
     for (const m of item.media) {
-      if (!body.includes(m.name)) continue;
+      const inHeader = named(m.name);
+      if (!body.includes(m.name) && !inHeader.length) continue;
       const ext = extOf(m.name);
       let stem = slugify(stemOf(m.name));
       for (let n = 2; used.has(`${stem}${ext}`); n++) stem = `${slugify(stemOf(m.name))}-${n}`;
@@ -142,9 +150,12 @@ export function writePlan(root: PlannedFolder, into: string, taken: string[], by
       out.files.push({ path: at, bytes: m.bytes });
       if (IMAGE.test(ext)) out.images++;
       else out.others++;
-      body = body.split(m.name).join(`${filesFolderOf(name)}/${stem}${ext}`);
+      const now = `${filesFolderOf(name)}/${stem}${ext}`;
+      body = body.split(m.name).join(now);
+      for (const k of inHeader) fields[k] = (fields[k] as string).split(m.name).join(now);
     }
-    out.files.push({ path: file, text: documentText(item.title, item.details, body, item.header) });
+    if (typeof fields[DOCUMENT_ID_FIELD] === 'string') places.set(fields[DOCUMENT_ID_FIELD], file);
+    out.files.push({ path: file, text: documentText(item.title, item.details, body, fields) });
     out.documents++;
     // Its comments: the importer's own file of annotations beside it.
     if (item.comments?.length) {
@@ -197,5 +208,13 @@ export function writePlan(root: PlannedFolder, into: string, taken: string[], by
     return path;
   };
   out.root = folder(root, into, taken);
+  for (const f of out.files) {
+    if (f.text === undefined || !f.text.includes(INCLUDED)) continue;
+    f.text = f.text.replace(/^(\s*\{\{< include )doc:(\w+)( >\}\}[ \t]*)$/gm, (line, before: string, id: string, after: string) => {
+      const to = places.get(id);
+      const name = to && relativeTarget(f.path, to);
+      return name ? `${before}${/\s/.test(name) ? `"${name}"` : name}${after}` : line;
+    });
+  }
   return out;
 }

@@ -41,6 +41,9 @@ export {
 // as the workspace's.
 export { APP_FOLDER, inAppFolder, isAppName, isAppPath, KEEP_FILE } from '@kuraa-writer/kernel';
 
+// Documents included in another (1157), put into its text where it leaves the workspace as one.
+export { notIncludedText, withIncludes, type NotIncluded } from '@kuraa-writer/kernel';
+
 // The forms a document's type gives its text in (0428 §4), by name: `pandoc`, as a book is joined.
 export { interchangeOf } from '@kuraa-writer/kernel';
 

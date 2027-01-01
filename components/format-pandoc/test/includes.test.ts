@@ -1,5 +1,5 @@
 // A document included in another (1157): written as it is, followed as the document moves, and shown as a box naming it.
-import { movedBy, rewriteReferences } from '@kuraa-writer/kernel';
+import { movedBy, notIncludedText, rewriteReferences, withIncludes } from '@kuraa-writer/kernel';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import type { DecorationSet } from 'prosemirror-view';
 import { describe, expect, it } from 'vitest';
@@ -37,5 +37,21 @@ describe('a document included in another', () => {
     const shown = (s: EditorState) => (plugin.props.decorations!.call(plugin, s) as DecorationSet).find().length;
     expect(shown(state)).toBe(4);
     expect(shown(state.apply(state.tr.setSelection(TextSelection.atEnd(doc))))).toBe(1);
+  });
+
+  it('has its text put in where the document leaves as one (1158)', async () => {
+    const files: { [path: string]: string } = {
+      'parts/methods.qmd': '---\ntitle: Methods\n---\n\nWe walked.\n\n![Map](map.png)\n\n{{< include deeper/tides.md >}}\n',
+      'parts/deeper/tides.md': 'High [water](../water.md).\n',
+      'loop.md': '{{< include loop.md >}}\n',
+    };
+    const put = (text: string) => withIncludes('book/a.qmd', text, { typeOf: () => md, read: async (p) => files[p] ?? null });
+    const all = 'We walked.\n\n![Map](../parts/map.png)\n\nHigh [water](../parts/water.md).';
+    expect(await put('One.\n\n{{< include ../parts/methods.qmd >}}\n\nTwo.\n')).toEqual({ text: `One.\n\n${all}\n\nTwo.\n`, missing: [] });
+    // In an item of a list, all of it is; in a block of code, it is code.
+    expect((await put('- a\n\n  {{< include ../parts/methods.qmd >}}\n\n```\n{{< include b.md >}}\n```\n')).text).toBe(`- a\n\n  ${all.replace(/\n(?!\n)/g, '\n  ').replace(/\n {2}(?=\n)/g, '\n')}\n\n\`\`\`\n{{< include b.md >}}\n\`\`\`\n`);
+    const gone = await put('{{< include b.md >}}\n\n{{< include ../loop.md >}}\n');
+    expect(gone.text.trim()).toBe('');
+    expect(notIncludedText(gone.missing)).toBe('b.md, which book/a.qmd includes, is not there. loop.md includes itself.');
   });
 });

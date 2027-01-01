@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { callRoute, MOVED_IN, type MovedIn } from '@kuraa-writer/host-kit';
 import { FAKE_ME, fakeHostContext } from '@kuraa-writer/component-fakes';
 import { SUFFIX, writePage, type Item } from '@kuraa-writer/annotations/contract';
-import { bringCodes, codingFeature, CODEBOOK, parseCodebook, writeCodebook, type Codebook } from '../src/index.js';
+import { bringCodes, classifiedAs, codingFeature, CODEBOOK, parseCodebook, writeCodebook, type Codebook } from '../src/index.js';
 import { BRING, CHANGE_CODEBOOK, MISSING } from '../src/routes.js';
 
 const coding = (id: string, code: string, exact: string): Item => ({
@@ -114,6 +114,14 @@ describe('codes the codebook does not hold', () => {
       [`a.md${SUFFIX}/@${bo}.jsonld`]: writePage([{ ...coding('urn:uuid:2', 'urn:distrust', 'Two.'), creator: { id: bo, type: 'Person', name: 'Bo' } }], bo)!,
     } });
     expect((await callRoute(part.routes, MISSING, {})).map((m) => [m.id, !!m.yours])).toEqual([['urn:distrust', false], ['urn:trust', true]]);
+  });
+
+  it('are made again from the codings that carry their names, where no workspace here holds them (1158)', async () => {
+    const carrying = { ...coding('urn:uuid:5', 'urn:nowhere', 'Five.'), body: classifiedAs({ id: 'urn:nowhere', label: 'Tides', color: '#abcdef' }) };
+    const { part, book } = setUp({ files: { ...files, [mine('a.md')]: writePage([carrying], FAKE_ME)! } });
+    expect(await callRoute(part.routes, MISSING, {})).toEqual([{ id: 'urn:nowhere', count: 1, found: { label: 'Tides', color: '#abcdef', workspace: 'another workspace' }, yours: true }]);
+    await callRoute(part.routes, BRING, { body: {} });
+    expect(book().codes.find((c) => c.id === 'urn:nowhere')).toMatchObject({ label: 'Tides', color: '#abcdef', from: 'another workspace' });
   });
 
   it('are brought where found, each with what it needs, those found nowhere left', async () => {

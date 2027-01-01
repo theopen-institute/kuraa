@@ -136,6 +136,11 @@ export interface WorkspaceHealthInfo {
    * host before, or where all are in step.
    */
   apart?: { name: string; person: string | null; server: boolean; older: boolean; yours?: boolean }[];
+  /**
+   * What went to each device and came from it, in bytes, since the host opened the workspace (`since`; 1158), by the
+   * device's key. None from a host before, or where it does not sync.
+   */
+  traffic?: { since: number; devices: { [key: string]: { sent: number; taken: number } } };
 }
 
 /** Whom a permission, a rule or an audience names: people's IDs, `group:<name>`, `admins`. */

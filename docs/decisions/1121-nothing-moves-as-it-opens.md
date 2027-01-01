@@ -36,7 +36,7 @@ changes: [0343, 0565, 0987, 1009, 1036]
 ## Not decided
 
 - *"Then the editor header appears, which forces everything down"*: not reproduced, with an icon or a cover, its
-  component slow to load, or nothing kept from before. Which document it was is asked of the owner.
+  component slow to load, or nothing kept from before. Which document it was is asked of the owner. *Settled by [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md): not seen since; opened again if it is.*
 
 ## Later
 

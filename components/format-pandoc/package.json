@@ -15,7 +15,7 @@
       "formats": ["pandoc-markdown"]
     },
     "requires": {
-      "kuraa.format": "4.22",
+      "kuraa.format": "4.23",
       "kuraa.prosemirror": "1.13"
     },
     "uses": {

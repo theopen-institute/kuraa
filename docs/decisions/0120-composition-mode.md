@@ -85,6 +85,6 @@ They are in Settings › Components, under its row (**Composition mode ›**).
 
 ### Not yet
 
-- Its own background and page width.
+- Its own background and page width. *Decided against in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*
 - Typewriter scrolling outside composition mode. *Settled by [0558](0558-a-page-for-writing.md).*
 - The page alone for a past version or a source view. *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*

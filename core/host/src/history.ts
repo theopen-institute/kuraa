@@ -56,11 +56,40 @@ export function copiesIn(message: string): Map<string, string> {
 const askable = (f: FileAt) => (COMMIT.test(f.commit) || f.commit === 'HEAD') && !!f.path && !/[\n\r]/.test(f.path) && !f.path.startsWith('/');
 
 /** What each commit changed, by repository: read once, kept while it is open (a commit never changes). */
-const memos = new WeakMap<Repository, { known: Map<string, FileChange[]>; reading: Promise<unknown> }>();
+const memos = new WeakMap<Repository, { known: Map<string, FileChange[]>; reading: Promise<unknown>; log?: Promise<HistoryCommit[]> }>();
 function memoOf(git: Repository) {
   let m = memos.get(git);
   if (!m) memos.set(git, (m = { known: new Map(), reading: Promise.resolve() }));
   return m;
+}
+
+/** A commit as a feature reads it. */
+const historyCommit = (c: Commit): HistoryCommit => ({
+  id: c.oid,
+  date: isoTime(c.author),
+  author: { name: c.author.name || c.author.email, email: c.author.email },
+  coAuthors: coAuthors(c.message),
+  merge: c.parents.length > 1,
+});
+
+/**
+ * The whole history of the branch checked out, newest first, read once and added to (1158): commits made on top of it are
+ * read alone, where all of it was read again for each change of a document. Read whole where it went otherwise (a
+ * merge, a branch switched), and where it is longer than `most`.
+ */
+function wholeLog(git: Repository, most: number): Promise<HistoryCommit[]> {
+  const m = memoOf(git);
+  const before = m.log?.catch(() => []);
+  return (m.log = (async () => {
+    const was = (await before) ?? [];
+    const top = was[0]?.id;
+    if (top && was.length < most) {
+      const added = await git.log({ from: ['HEAD'], not: [top], max: most - was.length }).catch(() => null);
+      if (added && !added.length && (await git.head()) === top) return was;
+      if (added?.length && added.every((c, i) => c.parents.length === 1 && c.parents[0] === (added[i + 1]?.oid ?? top))) return [...added.map(historyCommit), ...was];
+    }
+    return (await git.log({ from: ['HEAD'], max: most })).map(historyCommit);
+  })());
 }
 
 /** The most commits a feature's log is given (1000 K10, `FeatureHistory.log`): the newest, the oldest dropped. */
@@ -73,14 +102,9 @@ export function gitHistory(git: Repository, most = LOG_MOST): FeatureHistory {
       if (o.max !== undefined && (!Number.isInteger(o.max) || o.max < 0)) throw new Error(`max: a whole number of commits (not ${String(o.max)})`);
       const max = Math.min(o.max ?? most, most);
       if (!max) return [];
+      if (o.since === undefined && o.max === undefined) return (await wholeLog(git, max)).filter((c) => o.merges !== false || !c.merge);
       const commits = await git.log({ from: ['HEAD'], max, ...(o.merges === false ? { merges: 'none' as const } : {}), ...(o.since ? { since: new Date(o.since) } : {}) });
-      return commits.map((c): HistoryCommit => ({
-        id: c.oid,
-        date: isoTime(c.author),
-        author: { name: c.author.name || c.author.email, email: c.author.email },
-        coAuthors: coAuthors(c.message),
-        merge: c.parents.length > 1,
-      }));
+      return commits.map(historyCommit);
     },
     async changes(commits) {
       const ids = [...new Set(commits.filter((c) => COMMIT.test(c)))];

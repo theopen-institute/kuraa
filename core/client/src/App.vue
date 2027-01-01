@@ -21,6 +21,7 @@ import { makeYourSettings, YOUR_SETTINGS } from './yourSettings.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
+import { newerPage } from './newerPage.js';
 import { seen, unseenOf } from './notKept.js';
 import { BACKUP_WANTED_KEY, claimKey, COPIES_KEY } from '@kuraa-writer/core-routes';
 import { CLAIMS_SEEN, useDismissed } from './claims.js';
@@ -1059,6 +1060,9 @@ const { refreshTree } = useWorkspaceTree({
     workspaceOpening = true;
   },
   loadFeatures: () => fh.load(),
+  heardAgain: () => {
+    if (!props.shell.managesHost) void newerPage(api.value.baseUrl).then((newer) => newer && (pageOld.value = true));
+  },
   loadYou: () => {
     void refreshOwnThemes();
     return you.load();
@@ -1312,16 +1316,19 @@ provide(CLAIMS_SEEN, {
 const { addWantedBackup } = useBackupWanted({ link, loadLink });
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
-const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value, own: () => props.shell.managesHost });
+const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value, own: () => props.shell.managesHost, baseUrl: () => api.value.baseUrl });
+// The host heard again with a newer page than this one (1158), said until the page is loaded again or it is put away.
+const pageOld = ref(false);
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 // Every pane's (0178): a document not shown in the active pane has edits on their way too.
 watch(() => rooms.unsent(), (n) => props.shell.unsent?.(n));
 // How many workspaces are still opening, or being copied here (listed as opening), told likewise (0531): the tab asks
 // before it is closed while any are. The list is read again every second meanwhile (workspaces.ts), so this follows.
 watch(() => hub.value?.filter((w) => w.opening).length ?? 0, (n) => props.shell.opening?.(n), { immediate: true });
+const reload = () => location.reload();
 function reconnect() {
   if (props.shell.reconnect) props.shell.reconnect();
-  else location.reload();
+  else reload();
 }
 
 // Versions of a pane's file: a past one, or an outside edit's copy, shown in its place and restored; one saved by name
@@ -1844,6 +1851,10 @@ watch([treeListed, folderMarks, orders, folderIcons, marksAsked, features, path,
     <div v-else-if="offline" class="banner warn" role="status" data-testid="offline-banner" :data-tauri-drag-region="buttonsOverTop ? 'deep' : undefined">
       <strong>{{ S.offline.title }}</strong> {{ S.offline.kept }} <span v-if="status?.unsynced" data-testid="offline-unsent">{{ S.offline.unsent(status.unsynced) }}</span>
       <button type="button" data-testid="offline-retry" @click="path && type ? rooms.reconnect(layout.active) : loadLink()">{{ S.offline.retry }}</button>
+    </div>
+    <div v-if="pageOld" class="banner warn" role="status" data-testid="newer-page" :data-tauri-drag-region="buttonsOverTop ? 'deep' : undefined">
+      {{ S.app.newerPage }} <button type="button" data-testid="newer-page-reload" @click="reload">{{ S.later.reload }}</button>
+      <button type="button" data-testid="newer-page-dismiss" @click="pageOld = false">{{ S.common.dismiss }}</button>
     </div>
     <div v-if="saving" class="banner warn" role="status" data-testid="saving-banner" :data-tauri-drag-region="buttonsOverTop ? 'deep' : undefined">
       <strong>{{ saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ saving.message }}

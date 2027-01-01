@@ -36,4 +36,4 @@ Other kinds keep their ×, beside the value.
 ## Not yet
 
 - A set's documents on a corkboard or in an outline: when a set has views of its own beyond the
-  list (a board, a table, 0142's *Not yet*), they are offered here, being the set's.
+  list (a board, a table, 0142's *Not yet*), they are offered here, being the set's. *Done in [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) (a board) and [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) (a calendar).*

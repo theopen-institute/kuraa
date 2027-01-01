@@ -6,7 +6,7 @@ changes: [0389, 0651, 0071, 0524, 0911]
 # 0985 · A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1032](1032-a-device-turned-away-waits-and-says-so.md).
+> Changed by [1032](1032-a-device-turned-away-waits-and-says-so.md) and [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).
 <!-- /made -->
 
 > Changes 0389 (what a network change does), 0651 (when the workspace's devices are looked up at once), 0071 (the
@@ -63,7 +63,7 @@ holds. What is slow is around it:
 - What holds the host's thread on a phone while it syncs (0917: 5–7.5 s for the first page's requests): the phone's
   `slow:` lines read from a real session first. The workspace's queue says already whose step was slow.
   *Answered in [0986](0986-the-starts-other-work-after-the-first-screen.md): every burst of slow requests in the log was a start, the other workspaces opening and looking outside the app beside the first screen; held back there.*
-- "Connection lost" shown where the host is busy, not gone.
+- "Connection lost" shown where the host is busy, not gone. *Done in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*
 - A phone on cellular whose only other device is a computer at home has no relay to go through.
 - A room that forks while its devices are apart and moves over when they meet: the document opened again.
 - The network sim's steps 3 and 4 (0921), where steps 2 and 3 here could be tried end to end.

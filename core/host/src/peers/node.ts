@@ -37,7 +37,7 @@ import { Hellos } from './hellos.js';
 import type { Via } from './connections.js';
 import { takeDeviceKey } from '../storedKeys.js';
 import { wasFor } from './keyBefore.js';
-import { BEFORE_LET_IN, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, linkTag, type ControlMessage } from './link.js';
+import { BEFORE_LET_IN, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, linkTag, type ControlMessage, type Traffic } from './link.js';
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
 import { ServerWord } from './serverWord.js';
@@ -201,6 +201,14 @@ export class PeerNode {
   /** What this device offers changed (0368): said again to every device it is paired with, if it differs (saying.ts, sayOffers). */
   sayOffers(offers: Offer[]): void {
     this.history.sayOffers(offers);
+  }
+
+  /** What went to each device and came from it since this node was made (1158), by its key. */
+  readonly traffic = { since: Date.now(), devices: new Map<string, Traffic>() };
+  private trafficWith(key: string): Traffic {
+    let t = this.traffic.devices.get(key);
+    if (!t) this.traffic.devices.set(key, (t = { sent: 0, taken: 0 }));
+    return t;
   }
 
   /**
@@ -1132,6 +1140,7 @@ export class PeerNode {
       beforeLetIn: () => (this.o.joining ? JOINING_BEFORE_LET_IN : BEFORE_LET_IN),
       log: (m) => this.o.log(m),
       budget: this.budget,
+      traffic: this.trafficWith(key),
       tag: before ? '' : tag,
       release: () => {
         // The device is out of this workspace, and this workspace's pack logs were carried on the connection

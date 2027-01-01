@@ -95,3 +95,30 @@ test('a style chosen, edited and made in the Export panel, the page rendered in 
   await expect.poll(file).toContain('style: none');
   await expect(panel.getByTestId('render-status')).not.toContainText('Styled by', { timeout: 60_000 });
 });
+
+test('a Quarto document opens as one, and is exported with the document it includes, its code shown (1158)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const folder = `quarto-${Date.now().toString(36)}`;
+  const files = {
+    [`${folder}/_methods.md`]: 'We counted crabs at low tide.\n',
+    [`${folder}/paper.qmd`]: '---\ntitle: "Crabs"\n---\n\nBefore it.\n\n{{< include _methods.md >}}\n\n```{r}\n#| label: count\nmean(crabs)\n```\n',
+  };
+  for (const [path, content] of Object.entries(files)) {
+    const res = await fetch(`${E2E.url}/api/files`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ path, content }),
+    });
+    expect(res.status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Styler&email=s%40example.org`);
+  await page.getByTestId(`file:${folder}/paper.qmd`).click();
+  await expect(page.getByTestId('editor')).toContainText('Before it.');
+  await expect(page.getByTestId('editor').locator('.format-pandoc-include')).toBeVisible();
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-export').click();
+  await expect(page.getByTestId('preview-panel').getByTestId('render-status')).toContainText('Rendered to HTML.', { timeout: 60_000 });
+  const body = page.frameLocator('[data-testid="render-frame"]').locator('body');
+  await expect(body).toContainText('We counted crabs at low tide.');
+  await expect(body.locator('pre')).toHaveText('mean(crabs)');
+});

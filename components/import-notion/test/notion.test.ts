@@ -22,7 +22,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** A page as Notion's HTML export writes one. */
 const page = (title: string, body: string, props = '', icon = '') =>
-  `<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"/><title>${title}</title><style>body{color:red}</style></head><body><article id="x" class="page sans"><header>${icon ? `<div class="page-header-icon undefined">${icon}</div>` : ''}<h1 class="page-title">${title}</h1><p class="page-description"></p>${props ? `<table class="properties"><tbody>${props}</tbody></table>` : ''}</header><div class="page-body">${body}</div></article></body></html>`;
+  `<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"/><title>${title}</title><style>body{color:red}</style></head><body><article id="x" class="page sans"><header>${title === 'Chapter One' ? `<img class="page-cover-image" src="../${enc(`Writing ${W}/map.png`)}" style="object-position:center 30%"/>` : ''}${icon ? `<div class="page-header-icon undefined">${icon}</div>` : ''}<h1 class="page-title">${title}</h1><p class="page-description"></p>${props ? `<table class="properties"><tbody>${props}</tbody></table>` : ''}</header><div class="page-body">${body}</div></article></body></html>`;
 const prop = (type: string, name: string, cell: string) => `<tr class="property-row property-row-${type}"><th><span class="icon property-icon"></span>${name}</th><td>${cell}</td></tr>`;
 const row = (status: string, tags: string[], due: string, done: boolean, estimate: number) => [
   prop('status', 'Status', `<span class="status-value select-value-color-green"><div class="status-dot"></div>${status}</span>`.replace('status-value', 'selected-value status-value')),
@@ -46,7 +46,7 @@ function exportFiles(): Map<string, Uint8Array> {
       `<figure class="link-to-page"><a href="${enc(`${w}/Tasks ${DB}.html`)}">Tasks</a></figure>`,
       `<p>Elsewhere: <a href="https://example.org/">a site</a>, and <a href="https://www.notion.so/Chapter-One-${CH}?pvs=21">a link copied in Notion</a>.</p>`,
     ].join('')),
-    [`${w}/Chapter One ${CH}.html`]: page('Chapter One', `<h2 id="h" class="">The quay</h2><p>Boats, back to <a href="../${enc(`${w}.html`)}">the start</a>, or <a href="#h">up</a>.</p>`, '', '<span class="icon">🌊</span>'),
+    [`${w}/Chapter One ${CH}.html`]: page('Chapter One', `<h2 id="h" class="">The quay</h2><p class="block-color-red">Low tide.</p><p>Boats, back to <a href="../${enc(`${w}.html`)}">the start</a>, or <a href="#h">up</a>.</p>`, '', '<span class="icon">🌊</span>'),
     [`${w}/map.png`]: PNG,
     [`${w}/stray.pdf`]: PNG,
     [`${w}/Tasks ${DB}.html`]: page('Tasks', `<table class="collection-content"><thead><tr><th>Name</th></tr></thead><tbody><tr id="r2"><td class="cell-title"><a href="${enc(`Tasks ${DB}/Second ${SECOND}.html`)}">Second</a></td></tr><tr id="r1"><td class="cell-title"><a href="${enc(`Tasks ${DB}/First ${FIRST}.html`)}">First</a></td></tr></tbody></table>`),
@@ -178,6 +178,8 @@ describe('planning an export', async () => {
 
   it('keeps a page’s icon where it is an emoji, not a picture', () => {
     expect(header('imports/Writing/chapter-one.md').icon).toBe('🌊');
+    expect(header('imports/Writing/chapter-one.md')).toMatchObject({ cover: 'chapter-one.md.files/map.png', 'cover-position': 30 });
+    expect(written.files.some((f) => f.path === 'imports/Writing/chapter-one.md.files/map.png')).toBe(true);
     expect('icon' in header('imports/Writing/Tasks/first.md')).toBe(false);
   });
 
@@ -197,7 +199,8 @@ describe('planning an export', async () => {
     expect(img).toMatch(/map\.png$/);
     expect(file(`imports/Writing/${img}`)?.bytes).toEqual(PNG);
     expect(start).toContain('$x^2$');
-    expect(written.images).toBe(1);
+    // The page's, and the other's cover.
+    expect(written.images).toBe(2);
   });
 
   it('makes the database a document set, each row a document whose header holds its properties, in the database’s order', () => {

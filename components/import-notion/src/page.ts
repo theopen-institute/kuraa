@@ -33,6 +33,8 @@ export interface PageInfo {
   title: string;
   /** Its icon, where it is an emoji; an image's is not brought. */
   icon: string | null;
+  /** The picture across its top, and where it is cropped, 0 its top to 100 its foot (1158); null: none. */
+  cover: { at: Target; position: number | null } | null;
   description: string;
   properties: Property[];
   /** Where its links go, in the order they come (its subpages are among them). */
@@ -129,6 +131,9 @@ export function readPage(html: string, at: string): PageInfo {
   const title = text(document.querySelector('title')) || text(document.querySelector('.page-title')) || stripId(at);
   const description = text(document.querySelector('.page-description'));
   const icon = text(document.querySelector('.page-header-icon')) || null;
+  const picture = document.querySelector('img.page-cover-image[src]');
+  const cropped = /object-position:\s*(?:center|[\d.]+%)\s+([\d.]+)%/.exec(picture?.getAttribute('style') ?? '')?.[1];
+  const cover = picture ? { at: target(picture.getAttribute('src')!, at), position: cropped === undefined ? null : Math.round(Number(cropped)) } : null;
   const properties: Property[] = [];
   for (const row of document.querySelectorAll('table.properties tr')) {
     const kind = [...row.classList].find((c) => c.startsWith('property-row-'));
@@ -148,7 +153,7 @@ export function readPage(html: string, at: string): PageInfo {
       if (a) rows.push(target(a.getAttribute('href')!, at));
     }
   }
-  return { title, icon, description, properties, links, rows };
+  return { title, icon, cover, description, properties, links, rows };
 }
 
 /** What the body's links and files become, as the import has decided for every page. */
@@ -169,6 +174,9 @@ const escapeLabel = (s: string) => s.replace(/([\\[\]])/g, '\\$1');
 const destination = (s: string) => (/[\s()<>]/.test(s) ? `<${s.replace(/[<>]/g, encodeURIComponent)}>` : s);
 /** What is kept of an element's attributes: a link's address, a code block's language, a list's start, a cell's span. */
 const KEEP: Record<string, string[]> = { A: ['href'], CODE: ['class'], SPAN: ['class'], OL: ['start'], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan'] };
+
+/** What ends a block's own words. */
+const BLOCK = new Set(['P', 'UL', 'OL', 'DIV', 'FIGURE', 'BLOCKQUOTE', 'PRE', 'TABLE', 'DETAILS', 'HR']);
 
 /** A page's body, cleaned for pandoc (see the top of this file); empty where it has none. */
 export function pageBody(html: string, at: string, r: BodyResolver): Body {
@@ -288,6 +296,20 @@ export function pageBody(html: string, at: string, r: BodyResolver): Body {
     span.setAttribute('class', look);
     span.append(...[...m.childNodes]);
     m.replaceWith(span);
+  }
+  // A block's (1158), `block-color-red`: its words', up to what is in it (a list under an item).
+  for (const el of all('[class*="block-color-"]')) {
+    const look = [...el.classList].map((c) => notionColour(c.replace(/^block-color-/, 'highlight-'))).find(Boolean);
+    const words: Node[] = [];
+    for (const n of el.childNodes) {
+      if (BLOCK.has(n.nodeName)) break;
+      words.push(n);
+    }
+    if (!look || !/^(P|H\d|LI|BLOCKQUOTE)$/.test(el.tagName) || !words.some((n) => n.textContent?.trim())) continue;
+    const span = document.createElement('span');
+    span.setAttribute('class', look);
+    el.prepend(span);
+    span.append(...words);
   }
   for (const s of all('span[class]').reverse()) {
     const only = s.childNodes.length === 1 ? s.firstChild as El : null;

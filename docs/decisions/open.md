@@ -8,20 +8,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-155 not decided and 280 left for later, in 240 records.
+148 not decided and 267 left for later, in 227 records.
 
-- [Writing in the editor](#writing-in-the-editor): 8
+- [Writing in the editor](#writing-in-the-editor): 6
 - [Formats and files](#formats-and-files): 18
-- [Reading and research](#reading-and-research): 61
-- [The window](#the-window): 46
-- [Rendering, export and publishing](#rendering-export-and-publishing): 12
+- [Reading and research](#reading-and-research): 59
+- [The window](#the-window): 37
+- [Rendering, export and publishing](#rendering-export-and-publishing): 11
 - [Running code](#running-code): 3
-- [Sync, history and backups](#sync-history-and-backups): 80
+- [Sync, history and backups](#sync-history-and-backups): 76
 - [Identity, keys and permissions](#identity-keys-and-permissions): 84
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 25
 - [Components and the core](#components-and-the-core): 39
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 32
-- [How Kuraa is made](#how-kuraa-is-made): 27
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 31
+- [How Kuraa is made](#how-kuraa-is-made): 26
 
 ## Writing in the editor
 
@@ -30,12 +30,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0094-word-counts-and-document-details.md#not-yet)):
 
 - The corkboard and the outliner (folders' documents as cards or rows, with their synopses, statuses and words, reordered as the tree is); collections and saved searches by status or keyword; details set for several…
-
-### [0120](0120-composition-mode.md) Composition mode
-
-*Later* ([Not yet](0120-composition-mode.md#not-yet)):
-
-- Its own background and page width.
 
 ### [0147](0147-documents-in-documents.md) Documents in documents
 
@@ -49,12 +43,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not now](0439-text-colour-and-alignment-by-named-classes.md#not-now)):
 
 - Names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu.
-
-### [0490](0490-peeks-over-the-page.md) Peeks over the page: a side peek and a centre peek
-
-*Later* ([Not yet](0490-peeks-over-the-page.md#not-yet)):
-
-- Peeks offered from other views (the corkboard, the outline, search) and by keys.
 
 ### [0499](0499-references-contents-and-glossary-where-written.md) References, contents, lists and a glossary where they are written
 
@@ -296,18 +284,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Android: a foreground service of the media-playback kind (a notification shown while it reads, and the Play Store's declaration), the system's `TextToSpeech` rendering, MediaSession; this contract unchanged.
 - Windows and Linux: the page's player, as before.
 
-### [0720](0720-files-dropped-on-a-tablets-folder.md) PDFs and EPUBs dropped on a tablet's folder in the Devices view
-
-*Not decided* ([Not decided](0720-files-dropped-on-a-tablets-folder.md#not-decided)):
-
-- Kuraa's own folder without the switch: Kuraa adds to its own folder with the switch off when it sends (0181); a drop there could too, through the device's `send`, but a drop anywhere is one rule for now.
-
-### [0798](0798-codes-that-come-with-a-move.md) Codes that come with a move, and codes found elsewhere
-
-*Later* ([Later](0798-codes-that-come-with-a-move.md#later)):
-
-- A coding naming its code's name and colour too, so a coding copied anywhere (by git, by Finder, by an import) can make its code again with no other workspace at hand.
-
 ### [0811](0811-cloud-voices-on-an-iphone.md) Cloud voices on an iPhone
 
 *Not decided* ([Not decided](0811-cloud-voices-on-an-iphone.md#not-decided)):
@@ -395,12 +371,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A language for each paragraph: a document in two languages is stemmed in one.
 
-### [0164](0164-a-set-only-in-its-list.md) A document set is shown only as its list
-
-*Later* ([Not yet](0164-a-set-only-in-its-list.md#not-yet)):
-
-- A set's documents on a corkboard or in an outline: when a set has views of its own beyond the list (a board, a table, 0142's Not yet), they are offered here, being the set's.
-
 ### [0178](0178-panes-and-tabs.md) Panes and tabs
 
 *Later* ([Not yet](0178-panes-and-tabs.md#not-yet)):
@@ -478,18 +448,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A built-in typed by its translated word, once Search's words are translated.
 
-### [0540](0540-a-changed-row-stays-put.md) A changed row stays where it is; quick changes in one commit
-
-*Later* ([Not done](0540-a-changed-row-stays-put.md#not-done)):
-
-- The set read again for each change, its Modified read from the whole history each time: slow on a long history, but not what moved the rows.
-
-### [0678](0678-a-testers-small-frictions.md) A tester's small frictions
-
-*Later* ([Not done](0678-a-testers-small-frictions.md#not-done)):
-
-- Undo and redo over each other: A report of the formatting bar's undo and redo overlapping other buttons was not reproduced: in the browser, at widths from 1200 to 560 px, with the sidebar put away and with tabs, they…
-
 ### [0685](0685-sections.md) Sections: folders grouped under headings
 
 *Later* ([Not done](0685-sections.md#not-done)):
@@ -502,24 +460,11 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Whether a phone's early file list should say it is not whole (`/api/tree`), so that a view can tell.
 
-### [0878](0878-workspace-parameters.md) Workspace parameters
-
-*Not decided* ([Not decided](0878-workspace-parameters.md#not-decided)):
-
-- Whether a kind should be more than a preset: a component could declare one (a manifest's `kind`), with its types, features and parameters, where the core's table holds only the notes kind now.
-- Whether a parameter set in the file may contradict the kind's preset (it may now: the file wins), or a kind should fix some of its parameters.
-
 ### [0900](0900-a-testers-fifth-round-second-quick-batch.md) A tester's fifth round: the second quick batch
 
 *Not decided* ([Not decided](0900-a-testers-fifth-round-second-quick-batch.md#not-decided)):
 
 - What the rest of the tester's 814 MB is (item 7), on their Mac: the kept folder and the people's histories measured there.
-
-### [0902](0902-a-testers-fifth-round-third-quick-batch.md) A tester's fifth round: the third quick batch
-
-*Not decided* ([Not decided](0902-a-testers-fifth-round-third-quick-batch.md#not-decided)):
-
-- What was off-centre in the tester's picture of a caret beside "Surf".
 
 ### [0910](0910-the-first-screen-loads-less.md) The first screen loads less: what it does not draw comes when first used
 
@@ -560,31 +505,18 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Pictures left behind: A split or a merge undone leaves the copies it made, and a split leaves the first document the pictures only the second uses.
 
-### [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) Notifications shown: a mark, its list, and one bar
-
-*Later* ([Later](1114-notifications-shown-a-mark-its-list-and-one-bar.md#later)):
-
-- A part asking whether its kind is wanted before it works anything out (`ctx.notifications`), when one's work is heavy enough to be worth a point of the kit.
-- A component drawing its own row in the list.
-
-### [1121](1121-nothing-moves-as-it-opens.md) Nothing moves as it opens: the margin's room, Settings, and what the window's buttons cover
-
-*Not decided* ([Not decided](1121-nothing-moves-as-it-opens.md#not-decided)):
-
-- "Then the editor header appears, which forces everything down": not reproduced, with an icon or a cover, its component slow to load, or nothing kept from before.
-
 ### [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) Ten more open questions: windows opened again, items moved by keys, and Scrivener's folders with text
 
 *Later* ([Later](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md#later)):
 
 - A published link that ends on a date (6).
 
-### [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md) Twenty more open questions: documents included, pictures coded, and devices not reached
+### [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md) Twenty more open questions: exports whole, peeks by a key, and a newer page
 
-*Later* ([Later](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md#later)):
+*Later* ([Later](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md#later)):
 
-- A render made by Kuraa leaves an include's line as it is: only Quarto puts the document's text there.
-- A place in a picture opened from the list of a code's passages: the picture opens, and the place is not brought into view.
+- Footnotes of two documents joined by an include, where both use the same label: Pandoc takes one of them.
+- A chunk's `echo: false` in a `.qmd`: its code is shown all the same.
 
 ## Rendering, export and publishing
 
@@ -599,7 +531,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0107-rendering-without-podman.md#not-yet)):
 
 - LaTeX without Podman.
-- `.qmd` rendered at all.
 
 ### [0113](0113-typst-sealed-in-webassembly.md) Typst sealed in WebAssembly
 
@@ -724,12 +655,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A visible push for 0391's notices (a comment on yours) while the phone sleeps, its words sealed for the phone (a notification service extension opens them on the phone; the relay and Apple see only sealed bytes).
 
-### [0651](0651-sync-noticed-again-once-back-online.md) Back online, sync is reached at once and its warnings taken away
-
-*Not decided* ([Not decided](0651-sync-noticed-again-once-back-online.md#not-decided)):
-
-- Whether other kinds (a comment answered, an update installed) should be taken away too: none is "over" as sync trouble is.
-
 ### [0724](0724-thin-packs.md) Thin packs: a changed file sent as its change
 
 *Later* ([Later](0724-thin-packs.md#later)):
@@ -744,7 +669,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](0744-a-workspaces-health-in-settings-workspace.md#later)):
 
-- How much each device has sent and taken while syncing: nothing counts it now.
 - The sync light warning of records growing unusually fast, as it warns of a sync failing.
 - The same for each workspace a server holds, in the server's settings, for its owner (0638).
 
@@ -764,12 +688,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0756-past-versions-of-large-files-fetched-when-opened.md#later)):
 
 - Fetching ahead: past versions likely to be opened (a document's history being read back) fetched before they are asked for.
-
-### [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md) What a copy and a backup say of how they stand
-
-*Not decided* ([Not decided](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md#not-decided)):
-
-- A phone back from the background shows its links as they were until they time out (15 seconds without word).
 
 ### [0789](0789-one-of-your-workspaces-from-its-server.md) One of your workspaces from its server
 
@@ -891,7 +809,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](0985-a-lost-device-looked-for-in-a-moment.md#later)):
 
-- "Connection lost" shown where the host is busy, not gone.
 - A phone on cellular whose only other device is a computer at home has no relay to go through.
 - A room that forks while its devices are apart and moves over when they meet: the document opened again.
 - The network sim's steps 3 and 4 (0921), where steps 2 and 3 here could be tried end to end.
@@ -1627,7 +1544,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0986-the-starts-other-work-after-the-first-screen.md#later)):
 
 - Tried on an iPhone: the first screen's requests and the other workspaces' readiness, by 0981's lines and the new step.
-- The look outside the app made cheaper: a whole workspace's status and its spaces' files hashed at every start, where the index's times would say most are as they were.
 
 ### [1017](1017-the-iphones-own-menus.md) The iPhone's own menus: a long press's, and ⋯
 
@@ -1747,7 +1663,6 @@ not listed. See the [index](README.md) for the records themselves.
 - A first copy refused for want of a commit that says whether a removed person's work still counts (A1) stays refused if that commit never comes; it could be taken as its sender holds it.
 - What the readers did not reach: the identity's move (`peers/holder.ts`) and a space's keyring's epochs, `signerPipe.ts`, `sealing.ts`, `boxKey.ts` and most of `core/signer`; the transports (relay, TCP, LAN, tunnels,…
 - History synced by tips alone (0227's): the tracking refs of every remote said as haves, which mends two devices that each synced through a server and never with each other.
-- No check of a page's version against its host's: a browser tab kept open across a server's update.
 - A table of which release speaks which protocol, and whether its floor moved, in a file a person and `serversLeftBehind` both read; the prose of `peers/link.ts:56-153` in the records.
 - `core/editor`'s contract holds points of two owners (the editor component's and the core's): with that contract's next break.
 

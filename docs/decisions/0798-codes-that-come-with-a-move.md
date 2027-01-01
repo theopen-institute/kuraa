@@ -6,7 +6,7 @@ changes: [0082, 0393]
 # 0798 · Codes that come with a move, and codes found elsewhere
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1124](1124-your-codes-found-elsewhere-brought.md).
+> Changed by [1124](1124-your-codes-found-elsewhere-brought.md) and [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).
 <!-- /made -->
 
 > The owner (2026-12-15), seeing a document moved from another workspace show "A code no longer in the codebook" five
@@ -80,4 +80,4 @@ panel's list and **Keep**.
 ## Later
 
 - A coding naming its code's name and colour too, so a coding copied anywhere (by git, by Finder, by an import) can
-  make its code again with no other workspace at hand.
+  make its code again with no other workspace at hand. *Done in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*

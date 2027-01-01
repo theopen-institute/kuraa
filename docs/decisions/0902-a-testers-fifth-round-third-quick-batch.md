@@ -53,4 +53,4 @@ letter), is not settled: the picture alone does not say what was off-centre, and
 
 ## Not decided
 
-- What was off-centre in the tester's picture of a caret beside "Surf".
+- What was off-centre in the tester's picture of a caret beside "Surf". *Settled by [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md): not seen since; opened again if it is.*

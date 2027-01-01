@@ -5,7 +5,7 @@ area: formats
 # 0194 · Importing from Notion
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0200](0200-notion-markdown-and-csv.md), [0439](0439-text-colour-and-alignment-by-named-classes.md), [0957](0957-notion-dates-day-or-month-first.md) and [1106](1106-small-open-items-the-easy-ones.md).
+> Changed by [0200](0200-notion-markdown-and-csv.md), [0439](0439-text-colour-and-alignment-by-named-classes.md), [0957](0957-notion-dates-day-or-month-first.md), [1106](1106-small-open-items-the-easy-ones.md) and [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).
 <!-- /made -->
 
 *Since [0200](0200-notion-markdown-and-csv.md):* a Markdown & CSV export is imported too, no longer
@@ -152,5 +152,6 @@ cannot be converted at all keeps its words without their formatting, and the res
 - Text colours, page icons and covers, comments, and Notion's database views (only a list is made).
   Partly built in [1106](1106-small-open-items-the-easy-ones.md): a page's icon; left: the rest.
   *Partly built in [0439](0439-text-colour-and-alignment-by-named-classes.md); left: all but text colours.*
+  *Partly built in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md); left: comments, and database views.*
 - A relation as links rather than titles, and people as more than names.
 - Dates written day first (`05/01/2024`) are read month first, as JavaScript reads them. *Done in [0957](0957-notion-dates-day-or-month-first.md).*

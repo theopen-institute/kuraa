@@ -71,6 +71,14 @@ interface Reference {
      * escapes are its format's, not the kernel's). Absent: written as Markdown writes it. @since 3.4 (the format contract)
      */
     write?(path: string): string;
+    /**
+     * The target's own text goes here as the document is rendered (Quarto's `{{< include … >}}`): in place of these
+     * characters, a block of its own (`withIncludes`). @since kuraa.format 4.23
+     */
+    included?: {
+        from: number;
+        to: number;
+    };
 }
 /**
  * The workspace's own bibliography (0195): where entries cited from a reference library go, read with every

@@ -91,7 +91,7 @@ export const pandocRenderer: Renderer = {
   // Any document whose type gives Pandoc's Markdown (0428 §4); by its extensions too, as devices offer
   // renders to each other by them.
   reads: ['pandoc'],
-  extensions: ['.md', '.markdown'],
+  extensions: ['.md', '.markdown', '.qmd'],
   formats: ['html', 'docx', 'pdf', 'epub'],
   // A document's comments, as Word's own (0216, 0242: sent-comments.ts).
   takesComments: ['docx'],

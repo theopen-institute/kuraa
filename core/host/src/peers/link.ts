@@ -655,7 +655,15 @@ export function refsSeqNow(): number {
 }
 
 /** What a link is made with besides its connection (node.ts). */
+/** What went over a device's links, in bytes (0744, 1158): its messages and streams, as they are before the connection seals them. */
+export interface Traffic {
+  sent: number;
+  taken: number;
+}
+
 export interface LinkOptions {
+  /** Where what goes over this link is counted: the device's, for as long as the node is (1158). None: not counted. */
+  traffic?: Traffic;
   /**
    * What the other end may send before it is let in or shows it knows the secret, in bytes (BEFORE_LET_IN; a device
    * joining, which takes its welcome from a device it has not let in yet, JOINING_BEFORE_LET_IN): as it is when each
@@ -693,6 +701,7 @@ export class PeerLink extends LinkLife {
   /** The workspace's tag on the connection (LinkOptions.tag), in every channel's name. */
   private readonly tag: string;
   private readonly release: (() => void) | null;
+  private readonly traffic: Traffic;
   /** Every channel of the link open now: closed with it where the connection is shared (close). */
   private readonly channels = new Set<Channel>();
   /** A channel's name on this connection: the protocol's, and the workspace's tag. */
@@ -826,6 +835,7 @@ export class PeerLink extends LinkLife {
     super();
     this.key = conn.remotePublicKey.toString('hex');
     this.tag = o.tag ?? '';
+    this.traffic = o.traffic ?? { sent: 0, taken: 0 };
     this.release = o.release ?? null;
     const most = o.beforeLetIn ?? BEFORE_LET_IN;
     this.beforeLetIn = typeof most === 'function' ? most : () => most;
@@ -905,6 +915,7 @@ export class PeerLink extends LinkLife {
    */
   private taking(bytes: number): void {
     this.coming = bytes;
+    this.traffic.taken += bytes;
     if (this.accepted || this.belongs || this.closed) return;
     this.before += bytes;
     const most = this.beforeLetIn();
@@ -933,6 +944,7 @@ export class PeerLink extends LinkLife {
    * (MAX_BACKLOG); past that the link is closed. Written out (drained), nothing waits.
    */
   private sent(drained: boolean, size: { last: number }): void {
+    this.traffic.sent += size.last;
     if (drained) return this.setBacklog(0);
     this.setBacklog(this.backlog + size.last);
     if (this.backlog > MAX_BACKLOG) return this.close();
@@ -1213,6 +1225,7 @@ export class PeerLink extends LinkLife {
             const piece = chunk.subarray(at, at + GIT_PIECE);
             at += piece.length;
             inflight += piece.length;
+            this.traffic.sent += piece.length;
             backedUp = !msg.data.send(piece);
             if (at < chunk.length && (backedUp || inflight > GIT_WINDOW)) {
               waiting = next;
@@ -1297,6 +1310,7 @@ export class PeerLink extends LinkLife {
       encoding: c.buffer,
       onmessage: (b) => {
         unacked += b.length;
+        this.traffic.taken += b.length;
         // Sent past the window (a writer that does not wait for acks): closed, before it piles up here.
         if (unacked > GIT_OVERRUN) return void channel.close();
         // Taken while the reader keeps up; once it does not, said when it reads again (read).

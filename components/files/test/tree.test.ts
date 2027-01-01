@@ -47,6 +47,8 @@ describe('the file tree for the keyboard', () => {
   it('opens, renames, deletes and shows the menu', () => {
     const all = items();
     expect(treeKey(all, 'a.md', 'Enter')).toEqual({ kind: 'open', path: 'a.md' });
+    expect(treeKey(all, 'a.md', ' ')).toEqual({ kind: 'peek', path: 'a.md' });
+    expect(treeKey(all, 'notes', ' ')).toEqual({ kind: 'collapse', path: 'notes' });
     expect(treeKey(all, 'notes', 'Enter')).toEqual({ kind: 'collapse', path: 'notes' });
     expect(treeKey(all, 'data.bin', 'F2')).toEqual({ kind: 'rename', path: 'data.bin' });
     expect(treeKey(all, 'data.bin', 'Delete')).toEqual({ kind: 'delete', path: 'data.bin' });
@@ -59,6 +61,7 @@ describe('the file tree for the keyboard', () => {
   it('opens a folder’s own text with Enter (0147), its folding left to → and ←', () => {
     const rows = visibleItems(buildTree([...files, file('notes/index.md', 'Notes')], undefined, (folder) => (folder === 'notes' ? 'index.md' : null)), new Set());
     expect(treeKey(rows, 'notes', 'Enter')).toEqual({ kind: 'open', path: 'notes/index.md' });
+    expect(treeKey(rows, 'notes', ' ')).toEqual({ kind: 'peek', path: 'notes/index.md' });
     expect(treeKey(rows, 'notes', 'Delete')).toEqual({ kind: 'delete', path: 'notes' });
   });
 

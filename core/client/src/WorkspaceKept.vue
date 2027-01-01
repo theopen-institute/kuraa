@@ -126,11 +126,14 @@ const sync = computed(() => {
   }
   const said = [...releases].sort((a, b) => b[1] - a[1]).map(([v, n]) => S.kept.releases(n, v));
   if (unknown) said.push(S.kept.releasesUnknown(unknown));
+  // What went to each and came from it, since the host opened the workspace (1158).
+  const traffic = counted.value?.traffic;
   const each = devices.map((d) => {
     const runs = d.release ? S.kept.device(d.release) : S.kept.deviceUnknown;
-    return { key: d.key, name: d.name, said: d.lastSynced ? `${runs}, ${S.kept.lastSynced(at(d.lastSynced))}` : runs };
+    const t = traffic?.devices[d.key];
+    return { key: d.key, name: d.name, said: [runs, d.lastSynced && S.kept.lastSynced(at(d.lastSynced)), t && S.kept.traffic(S.images.bytes(t.sent), S.images.bytes(t.taken))].filter(Boolean).join(', ') };
   });
-  return { line, network, copies, releases: said.join('; '), each };
+  return { line, network, copies, releases: said.join('; '), each, since: traffic && each.length ? S.kept.trafficSince(at(traffic.since)) : '' };
 });
 
 /** A file's path in two: its folder, said muted and cut short first, and its name. */
@@ -208,6 +211,7 @@ const split = (path: string) => {
                 <ul v-if="sync.each.length" class="kept-list">
                   <li v-for="d in sync.each" :key="d.key"><span class="kept-name">{{ d.name }}</span><span class="kept-count">{{ d.said }}</span></li>
                 </ul>
+                <span v-if="sync.since" class="muted">{{ sync.since }}</span>
               </template>
               <span v-else>{{ S.kept.noSync }}</span>
             </dd>

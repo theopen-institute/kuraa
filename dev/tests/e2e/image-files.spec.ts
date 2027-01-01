@@ -454,7 +454,7 @@ test('a place in a picture is coded, and so is the picture as a whole; each foun
     await mark.click();
     await expect(page.getByTestId('code-remove')).toBeVisible();
     await page.getByTestId('code-retrieve').click();
-    await expect(page.getByTestId('retrieve-row')).toContainText(['The picture as a whole', 'A place in the picture']);
+    await expect(page.getByTestId('retrieve-row')).toContainText(['The document as a whole', 'A place in the picture']);
     await mark.click();
     await page.getByTestId('code-remove').click();
     await expect(mark).toHaveCount(0);

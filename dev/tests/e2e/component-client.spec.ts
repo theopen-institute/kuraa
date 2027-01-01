@@ -108,6 +108,13 @@ test('a component’s kind of callout (0906): drawn in its colour and named, mad
     await expect(editor.getByTestId('callout:claude')).toHaveCount(2);
     // The file keeps every div as written, the new one as Quarto writes a callout.
     await expect.poll(() => readFileSync(join(hub.dir, 'notes.md'), 'utf8'), { timeout: 10_000 }).toBe(`${start}\n::: {.callout-claude}\nAsked again.\n:::\n`);
+    // Turned off and on with the document open (1157): its boxes as one no component adds, and as its own again.
+    const turned = async (on: boolean) => expect((await page.request.patch(`${hub.url}/api/features/acme.callouts`, { headers: { authorization: `Bearer ${hub.token}` }, data: { on, by: { name: 'Ada', email: 'ada@example.org' } } })).status()).toBe(200);
+    await turned(false);
+    await expect(editor.locator('[data-testid="callout:claude"][data-unknown]')).toHaveCount(2);
+    await turned(true);
+    await expect(editor.locator('[data-testid="callout:claude"][data-unknown]')).toHaveCount(0);
+    await expect(editor.getByTestId('callout:claude')).toHaveCount(2);
   } finally {
     await hub.close();
   }

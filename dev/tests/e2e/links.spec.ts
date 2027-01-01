@@ -46,6 +46,8 @@ test('a document included in another is a box naming it: opened by a click, its 
   await page.keyboard.press('ArrowDown');
   await expect(box).toHaveClass(/format-pandoc-include-open/);
   await endOf(page, 'Ends.');
+  // The box closes as the editor learns where the cursor went, by the browser's selectionchange, a few milliseconds later.
+  await expect(box).not.toHaveClass(/format-pandoc-include-open/);
   await page.keyboard.press('Enter');
   await page.keyboard.type('{{< include other.md >}}');
   await expect.poll(() => text(`${folder}/paper.md`), { timeout: 10_000 }).toContain('Ends.\n\n{{< include other.md >}}\n');

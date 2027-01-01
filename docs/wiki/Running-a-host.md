@@ -86,6 +86,12 @@ automatically**, in Settings, turns that off ([0964](../decisions/0964-looking-f
 While the device saves data or battery, or is offline, the catalogue and the updates it offers wait until it no longer
 does; **Check for updates** asks at once ([0988](../decisions/0988-the-catalogue-waits-for-the-budget.md)).
 
+On a computer with no page open, `kuraa components` does for your own components what Settings › Components does
+([1147](../decisions/1147-ten-more-open-questions-tiff-components-and-looking.md)): alone, it lists them; `components add`
+takes a git repository's address (`--branch`, `--folder`), a folder or a zip file; `components check` looks for newer
+versions, `components update` takes them, and `components remove <id>` takes one out. What was done is in use when the host
+next starts.
+
 `--allow-invites`, `--manage-online` and `--manage-person` are gone: invites are always on, and the
 personal backup and your identity follow from where the host listens.
 

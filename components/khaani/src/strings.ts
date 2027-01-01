@@ -79,6 +79,8 @@ export const S = {
   argument: 'Argument',
   map: (categories: number, locations: number, args: number, done: number, plans: number) =>
     `${plural(categories, 'category', 'categories')}, ${plural(locations, 'location', 'locations')} · ${plural(args, 'argument', 'arguments')} · ${n(done)}/${n(plans)} next steps done`,
+  categories: 'Categories',
+  locations: (x: number) => plural(x, 'location', 'locations'),
   unkinded: 'Not of a kind yet',
   chooseKind: 'Kind…',
   open: (title: string) => `Open ${title}`,

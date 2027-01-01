@@ -534,6 +534,7 @@ export const identityStrings = {
       devicesFor: 'who can use it from a browser',
       deviceMemory: 'server device memory',
       keepRemovedDays: 'days kept',
+      lookForUpdates: 'looking for updates',
       autoUpdate: 'updates',
       reports: 'reports',
     },
@@ -552,9 +553,13 @@ export const identityStrings = {
     updateAsk: (name: string, version: string, restarts: boolean) => restarts
       ? `Update ${name} to Kuraa ${version}? It restarts, and people using it are cut off for a moment.`
       : `Update ${name} to Kuraa ${version}? It takes effect when you restart it where it runs.`,
+    /** Where it does not look on its own (1147): looked for now. */
+    updateLookAsk: (name: string, restarts: boolean) => restarts
+      ? `Update ${name} to the latest Kuraa? If there is a newer one, it restarts, and people using it are cut off for a moment.`
+      : `Update ${name} to the latest Kuraa? A newer one takes effect when you restart it where it runs.`,
     updateButton: 'Update',
     updatingButton: 'Updating…',
-    updating: (version: string) => `Downloading Kuraa ${version}…`,
+    updating: (version: string | null) => (version ? `Downloading Kuraa ${version}…` : 'Looking for a newer Kuraa…'),
     updated: (name: string, version: string) => `${name} runs Kuraa ${version}.`,
     updateLatest: 'It already runs the latest.',
     /** Put in place and not yet run (0951): by hand, or where nothing restarts it. */
@@ -564,6 +569,8 @@ export const identityStrings = {
     namePlaceholder: 'Its domain or computer name',
     nameAbout: 'Its name in Your servers, and in its pairing words',
     keepRemovedDays: 'Days to keep a workspace it was removed from',
+    lookForUpdates: 'Look for updates',
+    lookForUpdatesAbout: 'A few times a day, it asks GitHub for a newer release. Off, it looks only when you choose Update…',
     autoUpdate: 'Update automatically',
     autoUpdateAbout: 'Install each new release as it comes out',
     reports: 'Collect error logs and crash reports from users',

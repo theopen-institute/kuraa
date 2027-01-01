@@ -25,8 +25,8 @@ export const DAMAGED = 'an image whose details could not be found (it may be dam
 export const NOT_CLEANED = 'an image none of the formats here can remove the details of';
 
 /**
- * The kinds of image a file's bytes can be: those a format here may clean (ImageType's, HEIC and AVIF), those none
- * does (TIFF and the camera files made on it, JPEG XL, JPEG 2000, Photoshop's, Canon's CR3), and BMP, which carries
+ * The kinds of image a file's bytes can be: those a format here may clean (ImageType's, HEIC, AVIF and TIFF), those none
+ * does (the camera files made on TIFF, JPEG XL, JPEG 2000, Photoshop's, Canon's CR3), and BMP, which carries
  * no such details at all.
  */
 export type ImageKind = ImageType | 'heic' | 'avif' | 'tiff' | 'jxl' | 'jp2' | 'psd' | 'raw' | 'bmp';
@@ -45,6 +45,9 @@ function brands(b: Uint8Array): string[] | null {
   return out;
 }
 
+/** A camera's raw file made on TIFF, by its name (1147): cleaned, it could not be developed, so none is (left out). */
+const RAW_NAME = /\.(dng|cr2|nef|nrw|arw|sr2|srf|pef|3fr|erf|kdc|dcr|mos|iiq|rwl)$/i;
+
 /** The kind of image the bytes are, whatever the file is named; SVG where it is named so too. Null: not an image. */
 export function imageKindOf(path: string, b: Uint8Array): ImageKind | null {
   const kind = sniffImage(b);
@@ -57,7 +60,7 @@ export function imageKindOf(path: string, b: Uint8Array): ImageKind | null {
     if (ftyp[0] === 'crx ') return 'raw';
     return null;
   }
-  if (b.length >= 4 && ((b[0] === 0x49 && b[1] === 0x49 && (b[2] === 0x2a || b[2] === 0x2b) && b[3] === 0) || (b[0] === 0x4d && b[1] === 0x4d && b[2] === 0 && (b[3] === 0x2a || b[3] === 0x2b)))) return 'tiff';
+  if (b.length >= 4 && ((b[0] === 0x49 && b[1] === 0x49 && (b[2] === 0x2a || b[2] === 0x2b) && b[3] === 0) || (b[0] === 0x4d && b[1] === 0x4d && b[2] === 0 && (b[3] === 0x2a || b[3] === 0x2b)))) return RAW_NAME.test(path) || ascii(b, 8, 2) === 'CR' ? 'raw' : 'tiff';
   // Olympus' and Panasonic's raw files: TIFF by another mark (IIRO, IIU).
   if (b.length >= 4 && b[0] === 0x49 && b[1] === 0x49 && ((b[2] === 0x52 && b[3] === 0x4f) || (b[2] === 0x55 && b[3] === 0))) return 'raw';
   // JPEG XL's bare codestream: two bytes alone, so its name too.
@@ -72,8 +75,8 @@ export function imageKindOf(path: string, b: Uint8Array): ImageKind | null {
 /** The names of images, by which a file whose bytes are no image known is still not taken as it came (it may be damaged). */
 const IMAGE_NAME = /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|jxl|jp2|psd|dng|cr[23]|nef|arw|orf|rw2|raf)$/i;
 
-/** The name a kind's cleaner is asked by: HEIC is HEIF, as AVIF is, and the format that cleans the one cleans the other. */
-const CLEANED_AS: Partial<Record<ImageKind, string>> = { png: 'png', jpg: 'jpg', gif: 'gif', webp: 'webp', svg: 'svg', avif: 'avif', heic: 'avif' };
+/** The name a kind's cleaner is asked by: HEIC is HEIF, as AVIF is, and the format that cleans the one cleans the other. TIFF, which is not shown, is asked of photos' own. */
+const CLEANED_AS: Partial<Record<ImageKind, string>> = { png: 'png', jpg: 'jpg', gif: 'gif', webp: 'webp', svg: 'svg', avif: 'avif', heic: 'avif', tiff: 'jpg' };
 
 /**
  * A file the app adds, as the workspace keeps it: as given where it is no image, or one that carries no details (BMP);

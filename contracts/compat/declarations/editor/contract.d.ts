@@ -787,6 +787,11 @@ interface ShownFile {
  */
 interface ShownParts {
     selectionActions?(selection: FileSelection): FeatureMenuItem[];
+    /**
+     * Its entries for the file's ⋯ menu, in its group, made as the menu opens: what `shell.menus`'s `documentMenu` gives a
+     * document's. @since shown.places 1.1
+     */
+    menu?(): FeatureMenuEntry[];
     /** The file closed, or the component gone out of use. */
     stop?(): void;
 }

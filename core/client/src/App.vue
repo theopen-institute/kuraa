@@ -665,8 +665,15 @@ async function openAtText(p: string, at?: { from: number; to: number }, how?: Op
   if (at && !typeAt(p) && shownAt(p)) revealMatch(p, at);
   else if (at) revealText(p, { kind: 'range', from: at.from, to: at.to });
 }
-/** Items features add to the open document's ⋯ menu, each given the document as its surface gave it (0094, 0423 §3). */
-const featureMenu = () => (path.value && type.value ? fh.documentMenu(path.value, type.value, showSource.value, activeDoc.value) : { panels: [], groups: [] });
+/**
+ * Items features add to the open document's ⋯ menu, each given the document as its surface gave it (0094, 0423 §3); to a
+ * file's shown as it is, by what each does in it (1147).
+ */
+const featureMenu = () => {
+  if (!path.value) return { panels: [], groups: [] };
+  if (type.value) return fh.documentMenu(path.value, type.value, showSource.value, activeDoc.value);
+  return { panels: [], groups: fh.shownMenu(path.value).map((m) => fh.menuLines(m.feature, m.entries)) };
+};
 /** Lines features add to the ⋯ menu's foot (0094: the word count). */
 const featureFooter = () => (path.value && type.value ? fh.documentFooter(path.value, type.value, showSource.value, activeDoc.value) : []);
 /** The ⋯ button opens its menu, and closes it when open. */

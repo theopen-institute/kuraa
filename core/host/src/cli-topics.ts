@@ -116,6 +116,26 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
       examples: [[`${program} relay`, 'Run a relay and print its key']],
     },
     {
+      command: 'components',
+      group: 'Running',
+      summary: 'The components added to this computer’s host: add one, look for newer versions, update, remove',
+      usage: ['components', 'components add <address | folder | zip file> [--branch <branch>] [--folder <path>]', 'components check', 'components update [<id> [<zip file>]]', 'components remove <id>'],
+      about: [
+        'What Settings › Components does, for a host with no page open on it. With nothing, it lists the components added: each one’s id, version and where it came from.',
+        'A component is added from a git repository’s branch, a folder or a zip file, already built. Add only one you trust: it runs as part of Kuraa. A private repository is asked with the sign-in Kuraa keeps on this computer for its site.',
+        'check looks at each repository for a newer version; update takes one, or every newer one found. What is done is in use when the host next starts; one running goes on as it is.',
+        `A server’s own components are another list: ${program} server components.`,
+      ],
+      options: [{
+        flags: [
+          ['--branch <branch>', 'With add: the repository’s branch to follow (default: its own default).'],
+          ['--folder <path>', 'With add: the component’s folder in the repository, where it is not at its top.'],
+          ['--settings <file>', 'The host’s settings file, where it was started with one: its Components folder is beside it.'],
+        ],
+      }],
+      examples: [[`${program} components add https://example.org/someone/sepia.git`, 'Add a component from its repository'], [`${program} components update`, 'Take every newer version']],
+    },
+    {
       command: 'join',
       group: 'Workspaces and devices',
       summary: 'Copy a workspace to this computer by an invite link, and join it',

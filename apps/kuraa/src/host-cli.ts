@@ -58,7 +58,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { dirname, join, resolve } from 'node:path';
-import { closest, defaultDataDir, deviceStart, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, helpFor, helpWanted, hostTopics, optionFlags, OWNER_OFF, parseOrExplain, personFile, readSecretFile, seenOnCommandLine, SettingsStore, setUpdatesItself, startHub, startTip, defaultWorkspacesFolder, youDir, type Settings } from '@kuraa-writer/host';
+import { closest, componentsCommand, defaultDataDir, deviceStart, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, helpFor, helpWanted, hostTopics, optionFlags, OWNER_OFF, parseOrExplain, personFile, readSecretFile, seenOnCommandLine, SettingsStore, setUpdatesItself, startHub, startTip, defaultWorkspacesFolder, youDir, type Settings } from '@kuraa-writer/host';
 import { PEER_COMMANDS, peerCommand } from '@kuraa-writer/host/peer-commands';
 import { releasedHost } from './host-released.js';
 
@@ -83,9 +83,14 @@ if (argv[0] === '--version' || argv[0] === '-v' || argv[0] === 'version') {
   process.exit(0);
 }
 
-if (PEER_COMMANDS.includes(argv[0] ?? '')) {
+if (argv[0] === 'components' || PEER_COMMANDS.includes(argv[0] ?? '')) {
   try {
-    await peerCommand(argv);
+    if (argv[0] === 'components') {
+      await componentsCommand(argv.slice(1), {
+        program: PROGRAM, topics, settingsFile: join(defaultDataDir(), 'settings.json'), person: personFile(), say: (m) => console.log(m),
+        hosts: { types: standardTypes, formatServices: standardFormatServices, features: [...standardFeatures, ...nodeFeatures], manifests: [...standardManifests, ...nodeManifests, ...standardFormatManifests], languages: standardLanguages },
+      });
+    } else await peerCommand(argv);
     process.exit(0);
   } catch (e) {
     const m = (e as Error).message;
@@ -104,7 +109,7 @@ if (argv[0] !== undefined && !argv[0].startsWith('-')) {
   if (word === 'server') lines.push('Run from the repository, a server is pnpm server (pnpm server help); a release runs one as kuraa server.');
   else if (word === 'install' || word === 'update') lines.push(`${word} is a release's: run from the repository, update with git pull, pnpm install and pnpm web:build.`);
   else {
-    const near = closest(word, [...PEER_COMMANDS, 'server', 'help']);
+    const near = closest(word, [...PEER_COMMANDS, 'components', 'server', 'help']);
     if (near) lines.push(`Did you mean "${near}"? (${PROGRAM} help ${near})`);
   }
   lines.push(`${PROGRAM} help lists the commands; with no command, ${PROGRAM} serves your workspaces.`);

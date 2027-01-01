@@ -79,7 +79,7 @@ export interface YourServerStatus {
 }
 
 /** What a server's owner may set from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'mailFrom' | 'smtp' | 'devicesFor' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate' | 'reports';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'mailFrom' | 'smtp' | 'devicesFor' | 'deviceMemory' | 'keepRemovedDays' | 'lookForUpdates' | 'autoUpdate' | 'reports';
 
 /** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
 export interface YourServerSettings {
@@ -103,6 +103,8 @@ export interface YourServerSettings {
   /** The memory each server device's process may take for its JavaScript, in MiB (0795). */
   deviceMemory: number;
   keepRemovedDays: number;
+  /** It looks for newer releases on its own (1147). None from a server before, which always does. */
+  lookForUpdates?: boolean;
   autoUpdate: boolean;
   /** It takes reports of what went wrong from people's devices (0936), at its web side: in effect at once. */
   reports: boolean;
@@ -132,6 +134,7 @@ export type YourServerSettingsChange = {
   devicesFor?: 'anyone' | 'members' | 'admins' | 'none';
   deviceMemory?: number | null;
   keepRemovedDays?: number;
+  lookForUpdates?: boolean;
   autoUpdate?: boolean;
   reports?: boolean;
 };

@@ -172,6 +172,11 @@ export const ACCESS = {
   unpublish: coreRoute({ method: 'DELETE', path: '/api/publications', query: wire<{ path: string; id: string }>(), reply: wire<Publications>() }),
   /** What the workspace is made of, counted (0744): its owner's and admins'. */
   health: coreRoute({ method: 'GET', path: '/api/health', reply: wire<WorkspaceHealthInfo>() }),
+  /**
+   * The files whose versions take the most room in its history (1147), the most first: its owner's and admins'. Apart
+   * from `health`, as it walks the whole history.
+   */
+  historyFiles: coreRoute({ method: 'GET', path: '/api/health/history-files', reply: wire<{ files: { path: string; versions: number; bytes: number; deleted: boolean }[] }>() }),
   /** The workspace's rules and groups (0066). */
   rules: coreRoute({ method: 'GET', path: '/api/rules', reply: wire<RulesInfo>() }),
   /** A clash's losing change made again, on purpose, after both (0078). */

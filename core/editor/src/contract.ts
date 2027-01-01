@@ -11,7 +11,7 @@
 //                          several offers, and those that change nothing, 0530)
 //   editor.underTitle 1.0  a part of the line under a document's title
 //   editor.footer 1.0      a line at the foot of the open document's ⋯ menu
-//   shown.places 1.0       what is drawn on places in a file shown as it is (a PDF's passages)
+//   shown.places 1.1       what is drawn on places in a file shown as it is (a PDF's passages)
 //
 // And two services, which a page part asks for by its token (`ctx.service(EDITOR_EMBED)`, 0468, its manifest naming it):
 //
@@ -389,6 +389,11 @@ export interface ShownFile {
  */
 export interface ShownParts {
   selectionActions?(selection: FileSelection): FeatureMenuItem[];
+  /**
+   * Its entries for the file's ⋯ menu, in its group, made as the menu opens: what `shell.menus`'s `documentMenu` gives a
+   * document's. @since shown.places 1.1
+   */
+  menu?(): FeatureMenuEntry[];
   /** The file closed, or the component gone out of use. */
   stop?(): void;
 }

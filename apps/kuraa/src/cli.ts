@@ -501,6 +501,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     // off there (and on again). Where it was not installed so, it is not offered: a launcher not told counts no failed
     // starts, and would not go back to the release before.
     ...(!flagUpdates || !o.released ? ['autoUpdate' as const] : []),
+    ...(values['look-for-updates'] === false ? ['lookForUpdates' as const] : []),
   ];
   const called = values.name ?? kept.name;
   const accounts = values.accounts
@@ -513,17 +514,21 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const deviceMemory = values['device-memory'] !== undefined ? whole('device-memory', values['device-memory'], DEVICE_MEMORY_LEAST) : kept.deviceMemory;
   if (deviceMemory !== undefined && deviceMemory > DEVICE_MEMORY_MOST) fail(`--device-memory takes at most ${DEVICE_MEMORY_MOST} (MiB), not ${deviceMemory}`, 2);
   const keepRemovedDays = values['keep-removed-days'] !== undefined ? whole('keep-removed-days', values['keep-removed-days'], 0) ?? DEFAULT_KEEP_REMOVED_DAYS : kept.keepRemovedDays;
-  const updates = flagUpdates && !!o.released && kept.autoUpdate !== false;
+  // Not looking on its own (1147), it does not update itself either.
+  const looks = values['look-for-updates'] !== false && kept.lookForUpdates !== false;
+  const updates = flagUpdates && !!o.released && kept.autoUpdate !== false && looks;
   if (flagUpdates && o.released && kept.autoUpdate === false) say('--auto-update: turned off from the app (its settings), so it does not update itself');
+  else if (flagUpdates && o.released && !looks) say('--auto-update: it does not look for updates, so it does not update itself');
   const applied: ServerSettings = {
     ...(called ? { name: called } : {}),
     ...(accounts ? { accounts: true, mailFrom: accounts.mailFrom, smtp: accounts.smtp, ...(accounts.domains.length ? { accountDomains: accounts.domains } : {}), ...(accounts.byInvitation ? { accountsByInvitation: true } : {}), ...(accounts.keepWorkspaces ? { accountsKeepWorkspaces: true } : {}) } : {}),
     ...(kept.devicesFor ? { devicesFor: kept.devicesFor } : {}),
     ...(deviceMemory !== undefined ? { deviceMemory } : {}),
     ...(keepRemovedDays !== undefined ? { keepRemovedDays } : {}),
+    ...(looks ? {} : { lookForUpdates: false }),
     autoUpdate: updates,
   };
-  const releases = o.released ? watchReleases({ ...o.released, log: say }) : null;
+  const releases = o.released ? watchReleases({ ...o.released, log: say, looks }) : null;
   // eslint-disable-next-line kuraa/read-not-absent -- refused: nothing started
   if (values['web-domain'] && !existsSync(join(staticDir, 'auth.html'))) fail(`No web client with a sign-in page in ${staticDir}: build it (pnpm web:build), or name one with --static`, 2);
   // Its access code: an empty one (KURAA_TOKEN= left empty in the service's file) is refused, as it would let anyone in.
@@ -659,6 +664,7 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       // server pair --owner (0451).
       owner: { type: 'boolean' },
       'keep-removed-days': { type: 'string' },
+      'look-for-updates': { type: 'boolean' },
       'web-domain': { type: 'string' },
       'tls-cert': { type: 'string' },
       'tls-key': { type: 'string' },

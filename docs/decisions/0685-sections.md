@@ -5,7 +5,7 @@ area: interface
 # 0685 · Sections: folders grouped under headings
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0920](0920-a-testers-sixth-round.md).
+> Changed by [0920](0920-a-testers-sixth-round.md) and [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
 <!-- /made -->
 
 > Adds to [0417](0417-feature-5-shell-and-surfaces.md) §6 (file marks: facts about files, drawn by whatever shows them) a fact a folder
@@ -46,6 +46,7 @@ general answer, extending what components can do rather than building one concep
 - **Groups that are not folders** (headings set in the sidebar over folders that stay where they are): the sidebar
   would then show a layout kept apart from the files, and two people would see different things for the same files.
   A section is a folder, so moving a course into it is moving its folder, and every surface agrees. *Decided against: a section is a folder, so every surface agrees.*
-- **A section's colour or icon, starting folded for everyone**: the file has room for them when they are asked for.
+- **Starting folded for everyone**: the file has room for it when it is asked for. A section's colour or icon was decided
+  against in [1147](1147-ten-more-open-questions-tiff-components-and-looking.md).
 - **Other surfaces drawing headings**: a folder's view (corkboard, outline) draws a section as the folder it is, until
   one of them has a reason to draw headings.

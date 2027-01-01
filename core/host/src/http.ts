@@ -7,7 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { constants } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { STATE_KEY, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts } from './host-ports.js';
 import type { RequestGate } from './origins.js';
@@ -38,7 +38,7 @@ import { exists } from './base/files.js';
 import { copyInto } from './file-copies.js';
 import { checkPortable, commitRestored, deleteFile, lexists, othersOwn, renameFile } from './file-moves.js';
 import { nothingWritten } from './nothing-written.js';
-import { renderRoutes } from './render-routes.js';
+import { renderRoutes, sendMadeFrom } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
 import { accountRoutes } from './account-routes.js';
@@ -274,6 +274,16 @@ const runRoutes: Route[] = [
     const path = host.relPath(query(PathIn).path);
     // With the runs this host asked other devices for (0368): the page's to stop, though it was loaded since.
     return { runs: await host.runsOf(path), pending: await host.pendingOf(path), session: host.runner.session(path), asked: host.askedOf(path) };
+  }),
+
+  // The files a run's output was made from, put together as they were (0081, 1155), as a zip.
+  served(RUNS.madeFrom, async (c) => {
+    const { path: asked, id } = c.query(PathIn.extend({ id: given('id') }));
+    const path = c.host.relPath(asked);
+    const run = (await c.host.runsOf(path)).find((r) => r.id === id);
+    if (!run) throw new HttpError(404, 'This output is no longer here.');
+    if (!run.madeFrom) throw new HttpError(404, 'This output does not say what it was made from: run it again.');
+    return sendMadeFrom(c, run.madeFrom, `${basename(path).replace(/\.[^.]*$/, '')}-run-made-from`);
   }),
 
   served(RUNS.run, { body: { max: PART_BODY } }, async ({ host, body: read }) => {

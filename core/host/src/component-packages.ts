@@ -81,6 +81,7 @@ export interface ComponentInfo {
   source?: ComponentSource;
   update?: ComponentUpdate | null;
   checked?: number;
+  versions?: string[];
   updated?: string;
 }
 

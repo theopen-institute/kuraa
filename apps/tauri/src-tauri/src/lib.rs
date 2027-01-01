@@ -68,6 +68,9 @@ mod tray;
 mod updates;
 #[cfg(desktop)]
 mod window_buttons;
+// The words of the app's own first and closing pages, in the person's language (1155).
+#[cfg(any(desktop, target_os = "ios"))]
+mod words;
 
 #[cfg(desktop)]
 pub use desktop::run;

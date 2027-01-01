@@ -5,7 +5,7 @@ area: interface
 # 0178 · Panes and tabs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0184](0184-tabs-only-when-there-are-several.md), [0192](0192-one-page-tabs-and-beside.md), [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md), [0993](0993-keys-for-the-tabs-and-the-panes.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) and [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).
+> Changed by [0184](0184-tabs-only-when-there-are-several.md), [0192](0192-one-page-tabs-and-beside.md), [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md), [0993](0993-keys-for-the-tabs-and-the-panes.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
 <!-- /made -->
 
 **Status: built** (its tabs drawn only while there are several: [0184](0184-tabs-only-when-there-are-several.md); revised by [0192](0192-one-page-tabs-and-beside.md): no preview tabs, a click in place of what a tab shows with Back to go back, ⌘-click a tab, ⌥-click beside, two panes side by side in the UI, the tree kept). The main area is **panes**, split as people like, side by side and one over the other, each with
@@ -111,7 +111,7 @@ shown, all of the main area, its tabs still there. The page alone (0120) is the 
   *Done in [0192](0192-one-page-tabs-and-beside.md) and [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).*
 - Floating windows; a pane locked so the file tree's clicks never go to it. *Decided against: peeks and a document in a
   window of its own do most of it ([1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md)).*
-  *Partly built in [1016](1016-the-ways-of-opening-one-list.md); left: a pane locked.*
+  *Done in [1016](1016-the-ways-of-opening-one-list.md): a window of its own. Decided against in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md): a pane locked.*
 - Research files of the workspace's own (PDFs, web pages, images) as tabs: a component's page (0179) can be one now.
-  *Partly built in [0198](0198-pdfs-a-format-shown-as-it-is.md); left: a saved web page drawn as a page.*
+  *Done in [0198](0198-pdfs-a-format-shown-as-it-is.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*
 - The Source view's place, and where a document was in a past version shown in its tab.

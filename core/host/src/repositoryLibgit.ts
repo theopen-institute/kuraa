@@ -2014,7 +2014,10 @@ export class LibgitRepository implements Repository {
     // A fetch that failed may have set some of its refs before it did: checked all the same.
     const tips = [...new Set(after.filter((x) => was.get(x.name) !== x.oid).map((x) => x.oid))];
     if (!tips.length) return { checked: r, putBack: true };
-    const problem = await checkReached(this, tips, before.map((x) => x.oid), { blobs: unaccountedFor(await this.gitDir()) })
+    // A version's tag with a message of its own is not a commit but names one (1155): that is what is checked, and begun from.
+    const commits = async (ids: string[]) => [...new Set(await Promise.all(ids.map(async (id) => (await this.commitAt(id)) ?? id)))];
+    const problem = await Promise.all([commits(tips), commits(before.map((x) => x.oid))])
+      .then(async ([brought, known]) => checkReached(this, brought, known, { blobs: unaccountedFor(await this.gitDir()) }))
       .catch((e: Error) => e.message);
     if (!problem) return { checked: r, putBack: true };
     const now = new Map(after.map((x) => [x.name, x.oid]));

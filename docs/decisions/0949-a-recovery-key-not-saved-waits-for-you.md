@@ -41,4 +41,4 @@ only when you go there. Someone who never opens Settings is never told again.
 - A phone, where the window draws no such sign at its width (nor an update's): what waits for you there, in a place of
   its own, for both. *Settled by [1113](1113-notifications-kept-by-the-core-said-by-a-component.md): the notifications’ list.*
 - A system notification after some days for someone who does not open Kuraa's window often (0577's other suggestion),
-  should the sign prove not to be enough.
+  should the sign prove not to be enough. *Decided against in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md): the notifications’ list has it.*

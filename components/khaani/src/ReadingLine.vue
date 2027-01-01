@@ -17,6 +17,13 @@ const p = props.p;
 const line = LINES.find((l) => l.id === 'reading')!;
 const steps = computed(() => stepsOf(p.everyStep.value, p.kindOf, line.kinds));
 const responses = computed(() => favoritesFirst(latestFirst(p.ofKind('reading-response').filter(props.matchesWith))));
+/** What one reads, and that it is not in the project's library, where it is an item of another (1155). */
+function reads(d: KhaaniDocument): string {
+  if (!d.source) return S.noSource;
+  const label = p.sourceLabel(d.source);
+  const outside = p.outsideOf(d.source);
+  return outside ? `${label} · ${S.sourceOutside(outside)}` : label;
+}
 const loose = computed(() => favoritesFirst(pairsOf(p.documents.value, line).loose.filter(props.matches)));
 </script>
 
@@ -30,7 +37,7 @@ const loose = computed(() => favoritesFirst(pairsOf(p.documents.value, line).loo
   <section class="khaani-line" data-line="reading">
     <p v-if="!responses.length" class="khaani-muted">{{ filtered ? S.noMatch : S.none(KIND['reading-response'].many) }}</p>
     <ul v-else class="khaani-items">
-      <WrittenEntry v-for="d in responses" :key="d.path" :p="p" :d="d" kind="literature-memo" :meta="d.source ? p.sourceLabel(d.source) : S.noSource" :warn="!d.source" write />
+      <WrittenEntry v-for="d in responses" :key="d.path" :p="p" :d="d" kind="literature-memo" :meta="reads(d)" :warn="!d.source || !!p.outsideOf(d.source)" write />
     </ul>
   </section>
   <section v-if="loose.length" class="khaani-kind" data-kind="literature-memo">

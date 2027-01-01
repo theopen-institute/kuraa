@@ -701,6 +701,8 @@ pub fn run() {
             bridge::closing_saved,
             bridge::closing_steps,
             bridge::quit_now,
+            bridge::keep_words,
+            bridge::kept_words,
             bridge::drag_out,
             bridge::drag_out_end,
             bridge::page_console,

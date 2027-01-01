@@ -88,8 +88,8 @@ does; **Check for updates** asks at once ([0988](../decisions/0988-the-catalogue
 
 On a computer with no page open, `kuraa components` does for your own components what Settings › Components does
 ([1147](../decisions/1147-ten-more-open-questions-tiff-components-and-looking.md)): alone, it lists them; `components add`
-takes a git repository's address (`--branch`, `--folder`), a folder or a zip file; `components check` looks for newer
-versions, `components update` takes them, and `components remove <id>` takes one out. What was done is in use when the host
+takes a git repository's address (`--branch`, a branch or a version to keep; `--folder`), a folder or a zip file; `components check` looks for newer
+versions, `components update` takes them (`components update <id> --branch v1.2.0` keeps that version, [1155](../decisions/1155-twenty-more-open-questions-web-pages-versions-and-first-words.md)), and `components remove <id>` takes one out. What was done is in use when the host
 next starts.
 
 `--allow-invites`, `--manage-online` and `--manage-person` are gone: invites are always on, and the

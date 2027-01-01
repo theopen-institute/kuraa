@@ -93,7 +93,7 @@ they then sign in (a passkey, approved from the app, joining from a link, recove
 
 ## Room for switching between people later
 
-Not built: one browser with several people signed in at once, switching between them. What this leaves
+Not built: one browser with several people signed in at once, switching between them. *Decided against in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md): a browser's own profiles do it.* What this leaves
 for it: each seat's storage is already apart, so several can sit side by side in one browser and none need
 be forgotten to switch; switching is a scope set again and the page loaded again. What it would add: more
 than one session in the browser (one cookie holding several, or one named for each seat, `__Host-` cookies

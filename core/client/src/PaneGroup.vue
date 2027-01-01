@@ -298,6 +298,18 @@ onBeforeUnmount(() => gripDown?.());
       </div>
       <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->
       <div v-if="v.tab?.kind === 'folder' && app.ready && v.folderMount" class="folder-view-pane" @scroll.capture="(e) => app.folderScrolled(v.id, e)">
+        <!-- In a folder's text, the ⋯ menu of the document the cursor is in (1155). -->
+        <button
+          v-if="docMenuHere && !person && v.active && app.openSync"
+          type="button"
+          class="document-menu-button"
+          :title="S.docMenu.title"
+          :aria-label="S.docMenu.label"
+          aria-haspopup="menu"
+          :aria-expanded="!!app.docMenu"
+          data-testid="document-menu-button"
+          @click="app.openDocMenu"
+        >⋯</button>
         <FeatureMount :key="v.tab.id + '|' + v.tab.view + '|' + v.tab.folder + '|' + (v.tab.paths?.join('\n') ?? '')" class="folder-view" testid="folder-view" :mount="v.folderMount" />
       </div>
       <!-- A page of a component's own (0179: an item of a reference library, whole). -->

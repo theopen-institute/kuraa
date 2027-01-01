@@ -1,7 +1,7 @@
 // Documents in documents' page part (0147): a folder's own text for every view
 // (the core asks `folderText`); New document inside a document, and a document
 // dropped onto another (the tree's `files.rows`, 0146), putting documents in it;
-// Add text to a folder; Split at cursor (its keys), Merge with next document, and
+// Add text to a folder; Split at cursor (its keys), Merge with next, and
 // several chosen together merged (1112).
 // Where they are offered (0192): what changes documents as things in the tree, on
 // a document's or folder's menu in the tree; a split, at the cursor, by its keys;
@@ -206,7 +206,10 @@ async function mergeInto(ctx: PageContext, path: string, type: DocumentType, vie
   view.focus();
 }
 
-/** Merge with next document: the document after this one in its folder added at its end (`mergeInto`). Asked first. */
+/**
+ * Merge with next: the document after this one in its folder added at its end (`mergeInto`), or, where a folder is after
+ * it, every document in that (1155). Asked first.
+ */
 async function mergeNext(ctx: PageContext, path: string, type: DocumentType, view: EditorView, expected?: string): Promise<void> {
   try {
     const { next } = await ctx.route(NEIGHBOURS, { query: { path } });
@@ -219,9 +222,11 @@ async function mergeNext(ctx: PageContext, path: string, type: DocumentType, vie
       ctx.notify(S.joinNotNext, 'warn');
       return;
     }
-    if (!(await ctx.window.confirm(S.mergeAsk(next.title), S.mergeOk))) return;
-    await mergeInto(ctx, path, type, view, [next]);
-    ctx.notify(S.mergeDone(next.title));
+    const { title, documents } = next;
+    const folder = documents[0]?.path !== next.path;
+    if (!(await ctx.window.confirm(folder ? S.mergeFolderAsk(documents.length, title) : S.mergeAsk(title), S.mergeOk))) return;
+    await mergeInto(ctx, path, type, view, documents);
+    ctx.notify(folder ? S.mergeFolderDone(documents.length, title) : S.mergeDone(title));
   } catch (e) {
     warn(ctx, e);
   }
@@ -267,7 +272,7 @@ async function joinAt(ctx: PageContext, before: string, after: string): Promise<
   await mergeNext(ctx, before, type, view, after);
 }
 
-/** Merge with next document, asked for on a document's menu in the tree (0192): in its live editor, opened if it is not. */
+/** Merge with next, asked for on a document's menu in the tree (0192): in its live editor, opened if it is not. */
 async function mergeFrom(ctx: PageContext, path: string): Promise<void> {
   const type = ctx.files.typeOf(path);
   if (!type?.header?.title) return;

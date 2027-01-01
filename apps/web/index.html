@@ -25,19 +25,20 @@
       the apps' own first pages (apps/tauri/ios/pages/starting.html), so an app goes from one to the other with nothing
       changing, where it went blank between. In an app (its bridge marks the page `in-app`) at once; in a browser only
       after a moment, so a quick opening shows nothing of it (as 0911's loading lines). In the light or dark the person
-      chose, and their theme's colours (1134: first-screen.js), where they are kept in this browser.
+      chose, their theme's colours (1134: first-screen.js) and their language (1155), where they are kept in this browser.
     -->
     <script src="/first-screen.js"></script>
     <style>
       .starting { position: fixed; inset: 0; margin: 0; display: grid; place-items: center; background: var(--starting-bg, #fbfaf8); color: var(--starting-text, #6b6a66); font: 15px -apple-system, system-ui, sans-serif; }
       .starting span { opacity: 0; animation: starting-in 0.2s 0.5s forwards; }
+      .starting span::before { content: var(--starting-words, 'Starting Kuraa…'); }
       .in-app .starting span { opacity: 1; animation: none; }
       @keyframes starting-in { to { opacity: 1; } }
       @media (prefers-color-scheme: dark) { .starting { background: var(--starting-bg, #171716); color: var(--starting-text, #a3a29e); } }
     </style>
   </head>
   <body>
-    <div id="root"><p class="starting"><span>Starting Kuraa…</span></p></div>
+    <div id="root"><p class="starting"><span></span></p></div>
     <!-- Before the page's module: a browser too old for it says so, rather than drawing nothing (0845). -->
     <script src="/unsupported.js"></script>
     <script type="module" src="./src/main.ts"></script>

@@ -125,6 +125,18 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
         return null;
       }
     },
+    fileTimes: async (path) => {
+      try {
+        const s = await lstat(port.resolvePath(path));
+        if (!s.isFile()) return null;
+        // A disk that keeps no time of making says 0, or one after the last change (a file copied with its times).
+        const made = s.birthtimeMs > 0 ? Math.min(s.birthtimeMs, s.mtimeMs) : s.mtimeMs;
+        return { created: new Date(made).toISOString(), modified: new Date(s.mtimeMs).toISOString() };
+        // eslint-disable-next-line kuraa/read-not-absent -- nothing known of when: shown as nothing
+      } catch {
+        return null;
+      }
+    },
     exportStyles: async () => port.exportStyles?.() ?? [],
     otherWorkspaces: {
       styles: async () => {

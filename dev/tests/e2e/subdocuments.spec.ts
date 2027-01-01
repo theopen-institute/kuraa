@@ -178,6 +178,29 @@ test('Split at cursor (its keys) makes what follows a new document after this on
   await expect(editor).not.toContainText('More of it.');
 });
 
+test('a folder after a document is merged into it whole, its own text first; one Undo puts it back (1155)', async ({ page }) => {
+  const folder = `subfolder-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/a.md`, 'Before', 'At first.')).status).toBe(201);
+  expect((await doc(`${folder}/b/index.md`, 'Part', 'The part begins.')).status).toBe(201);
+  expect((await doc(`${folder}/b/one.md`, 'One', 'Its first.')).status).toBe(201);
+  writeFileSync(join(E2E.dir, folder, '.kuraa-order'), 'a.md\nb\n');
+  await open(page);
+  await page.getByTestId(`file:${folder}/a.md`).click();
+  const editor = page.getByTestId('editor');
+  await expect(editor).toContainText('At first.');
+  await page.getByTestId(`file:${folder}/a.md`).click({ button: 'right' });
+  await page.getByTestId('context:merge').click();
+  await expect(page.getByTestId('ask')).toContainText('2');
+  await page.getByTestId('ask').getByRole('button', { name: 'Merge' }).click();
+  await expect(editor).toContainText('Its first.');
+  await expect.poll(() => readIn(`${folder}/a.md`), { timeout: 15_000 }).toMatch(/At first\.\n\n# Part\n\nThe part begins\.\n\n# One\n\nIts first\./);
+  await expect.poll(() => on(`${folder}/b/index.md`) || on(`${folder}/b/one.md`)).toBe(false);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => readIn(`${folder}/b/one.md`)).toContain('Its first.');
+  await expect.poll(() => readIn(`${folder}/b/index.md`)).toContain('The part begins.');
+  await expect(editor).not.toContainText('Its first.');
+});
+
 test('several documents chosen in the tree are merged into the first, in the list’s order; one Undo puts them back (1112)', async ({ page }) => {
   const folder = `submerge-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/a.md`, 'Alpha', 'First.[^1]\n\n[^1]: The first’s.')).status).toBe(201);

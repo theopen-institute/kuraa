@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // Notes, as the Library lists them (0177, step 3; 0239): an item's, or a library's
 // own (notes on their own). Each a row, like a file's: its title, and what can be
-// done with it. Edit (in place, in the Library's window), then, where it is linked
+// done with it. Edit (in place, in the Library's window; one on its own by its title, in a tab: 1155), then, where it is linked
 // to a document of the workspace, how the two stand (Open, Sync, Unlink); else
 // Link (a document made from it, kept in step) and Copy. Its text is read in the
 // window Edit opens; whether it can be linked is said when Link is asked.
 import { ref } from 'vue';
-import type { PageContext } from '@kuraa-writer/page-kit';
+import { openIn, type PageContext } from '@kuraa-writer/page-kit';
 import { editing, NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceLinkView, ReferenceNoteView, ReferenceService } from './contract.js';
@@ -18,6 +18,8 @@ const props = defineProps<{
   refs: ReferenceService;
   notes: ReferenceNoteView[];
   links: ReferenceLinkView[];
+  /** Notes that are no item's (1155): each opened in a tab, by its title. */
+  own?: boolean;
 }>();
 const emit = defineEmits<{ links: [links: ReferenceLinkView[]] }>();
 
@@ -67,6 +69,11 @@ function editInPlace(id: string) {
   props.ctx.window.open(NOTE_WINDOW);
 }
 
+/** A note on its own, in a tab (1155): in this one's place, or where ⌘ or ⌥ say. */
+function open(n: ReferenceNoteView, e: MouseEvent) {
+  props.ctx.window.showPage('note', { id: n.id, title: n.title || S.untitledNote }, { in: openIn(e) });
+}
+
 async function syncNow() {
   syncing.value = true;
   try {
@@ -101,10 +108,11 @@ async function unlink(path: string) {
 <template>
   <ul class="library-notes" data-testid="library-notes">
     <li v-for="n in notes" :key="n.id" class="library-note-row" :data-testid="`library-note:${n.id}`">
-      <span class="library-note-name" :title="n.title || S.untitledNote">{{ n.title || S.untitledNote }}</span>
+      <button v-if="own" type="button" class="library-note-name library-note-open" :title="n.title || S.untitledNote" data-testid="library-note-open" @click="open(n, $event)">{{ n.title || S.untitledNote }}</button>
+      <span v-else class="library-note-name" :title="n.title || S.untitledNote">{{ n.title || S.untitledNote }}</span>
       <span class="library-note-do">
         <!-- The note itself edited, in Zotero: in a window over the page. -->
-        <button type="button" class="library-link" :title="S.editTitle(nav.workspaceName())" data-testid="library-note-edit" @click="editInPlace(n.id)">{{ S.editInPlace }}</button>
+        <button v-if="!own" type="button" class="library-link" :title="S.editTitle(nav.workspaceName())" data-testid="library-note-edit" @click="editInPlace(n.id)">{{ S.editInPlace }}</button>
         <template v-if="linkOf(n.id)">
           <button type="button" class="library-link" :title="S.openLinkedTitle(linkOf(n.id)!.path)" data-testid="library-linked-open" @click="ctx.files.open(linkOf(n.id)!.path)">{{ S.openLinked }}</button>
           <button type="button" class="library-link" :disabled="syncing" data-testid="library-sync" @click="syncNow">{{ syncing ? S.syncing : S.syncNow }}</button>

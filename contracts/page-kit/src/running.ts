@@ -43,6 +43,8 @@ export interface RunningService {
   onInfo(fn: () => void): () => void;
   /** A document's runs as the host keeps them, those waiting, its session, and the runs this device asked others for. */
   runs(path: string): Promise<DocumentRuns>;
+  /** The files a run's output was made from, as they were, in a zip (0081); refused where it does not say. @since kuraa.running 1.1 */
+  madeFrom(path: string, run: string): Promise<Blob>;
   /** Run a chunk (or part of it): here, or on a device that runs code for this one (0368). The run as it is queued. */
   run(request: Omit<RunRequest, 'by'>): Promise<RunRecord>;
   /** Stop what runs for a document, here and on the devices asked to run it; drop what waits. */

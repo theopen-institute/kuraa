@@ -18,8 +18,8 @@
 //   Enter at the end of a section's or category's heading begins its first item; a category not yet named says so.
 import { NodeSelection, Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { AddMarkStep, RemoveMarkStep, ReplaceStep, type Mapping } from 'prosemirror-transform';
-import type { Mark, Node } from 'prosemirror-model';
+import { AddMarkStep, dropPoint, RemoveMarkStep, ReplaceStep, type Mapping } from 'prosemirror-transform';
+import { Slice, type Mark, type Node } from 'prosemirror-model';
 import { watch } from 'vue';
 import type { PageContext, WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { EditorDocument, EditorParts } from '@kuraa-writer/editor/contract';
@@ -36,6 +36,8 @@ import { S } from './strings.js';
 const RECHECK = 'shapes:recheck';
 /** What a category's drag is told by (1143): what is dragged and where it would go; and its type in the drag's data. */
 const DRAG = 'shapes:drag';
+/** The item being dragged by its handle, and the document it is in: dropped in another, it goes there from here (1155). */
+let dragged: { view: EditorView; node: Node; slice: Slice } | null = null;
 const GROUP_DRAG = 'application/x-kuraa-category';
 /** How long after an edit the document is checked again for what is drawn (the guard checks at once). */
 /** How far below a section's last line a category may be dropped and still be its last, in pixels. */
@@ -439,8 +441,9 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
       const dom = view.nodeDOM(from);
       if (dom instanceof HTMLElement) e.dataTransfer.setDragImage(dom, 0, 0);
       (view as unknown as { dragging: { slice: typeof slice; move: boolean; node?: NodeSelection } | null }).dragging = { slice, move: true, node: selection };
+      dragged = { view, node, slice };
     });
-    if (what === 'group') el.addEventListener('dragend', () => setDrag(view, null));
+    el.addEventListener('dragend', () => (what === 'group' ? setDrag(view, null) : (dragged = null)));
     return el;
   }
 
@@ -458,6 +461,33 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
     const found = parent.groups.findIndex((g, i) => y < (top(g.from) + (parent.groups[i + 1] ? top(parent.groups[i + 1]!.from) : bottom)) / 2);
     const slot = found < 0 ? parent.groups.length : found;
     return { parent, group, slot, at: parent.groups[slot]?.from ?? parent.groups[parent.groups.length - 1]!.to };
+  }
+
+  /**
+   * An item dragged here from another document (another map, in another pane), put where it is dropped, then taken out
+   * there, each an edit of its own document: false where it is not one, or cannot be here, and the editor takes what is
+   * dropped as it would.
+   */
+  function dropFromElsewhere(view: EditorView, event: DragEvent): boolean {
+    const from = dragged;
+    if (!editable || !from || from.view === view) return false;
+    const under = view.posAtCoords({ left: event.clientX, top: event.clientY });
+    if (!under) return false;
+    const before = view.state.doc;
+    try {
+      const slice = Slice.fromJSON(view.state.schema, from.slice.toJSON());
+      const at = dropPoint(before, under.pos, slice) ?? under.pos;
+      run(view, view.state.tr.replaceRange(at, at, slice));
+    } catch {
+      // A document of another type, which has no such item.
+      return false;
+    }
+    // Taken there, and not refused by the shape: gone from where it was, if it is still as it was picked up.
+    const { selection } = from.view.state;
+    if (view.state.doc !== before && selection instanceof NodeSelection && selection.node.eq(from.node)) {
+      from.view.dispatch(deleteItem(from.view.state, { from: selection.from, to: selection.to }));
+    }
+    return true;
   }
 
   /** A category's drag begun, over a place it would go, or over (null). */
@@ -692,7 +722,11 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
           return true;
         },
         drop(view, event) {
-          if (!key.getState(view.state)?.drag) return false;
+          if (!key.getState(view.state)?.drag) {
+            if (!dropFromElsewhere(view, event)) return false;
+            event.preventDefault();
+            return true;
+          }
           event.preventDefault();
           const to = groupDrop(view, event.clientY);
           setDrag(view, null);

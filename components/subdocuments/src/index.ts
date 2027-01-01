@@ -9,7 +9,7 @@
 //
 //   its routes   (./routes.ts)
 //                GET texts                  the folders with text of their own
-//                GET neighbours?path=       the document after one in its folder, and the folder's names in order
+//                GET neighbours?path=       what is after a document in its folder, with its documents, and the folder's names in order
 //                POST bring {path,into}     a document's text as it is now, to be put in another, its own files with it
 //                POST split {path,title,text}  the new document a split makes, after the one split
 //                POST text {folder}         a folder given a text of its own, titled by its name
@@ -17,7 +17,7 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { broughtText, contribute, defineHost, FOLDER_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { arranged, byShownName, draftNames } from '@kuraa-writer/feature-kit/workspace';
 import { inAppFolder, isAppPath, KEEP_FILE, pathForTitle } from '@kuraa-writer/feature-kit/workspace';
-import { folderTextName, placeAfter } from './contract.js';
+import { folderTextName, isFolderText, placeAfter } from './contract.js';
 import { BRING, GIVE_TEXT, NEIGHBOURS, SPLIT, TEXTS } from './routes.js';
 import { S } from './strings.js';
 
@@ -74,6 +74,21 @@ export async function shownNames(ctx: WorkspaceContext, folder: string, paths: r
   return arranged(named([...folders].sort((a, b) => a.localeCompare(b))), named(files.map((f) => nameOf(f.path)).filter((n) => n !== own)), draftNames(files), order === null ? null : parseOrder(order)).map((c) => c.name);
 }
 
+/** What a document is called: its title, else its file's name. */
+const titleOf = async (ctx: WorkspaceContext, path: string): Promise<string> => ctx.typeOf(path)?.header?.title?.read((await textNow(ctx, path)) ?? '') ?? nameOf(path);
+
+/** The documents of a type in a folder, all through it, as the file tree shows them: a folder's own text before what is in it. */
+async function documentsIn(ctx: WorkspaceContext, folder: string, type: string, paths: readonly string[]): Promise<string[]> {
+  const inside = paths.filter((p) => p.startsWith(`${folder}/`));
+  const own = folderTextName(inside.filter((p) => folderOf(p) === folder).map(nameOf));
+  const out = own ? [`${folder}/${own}`] : [];
+  for (const name of await shownNames(ctx, folder, paths)) {
+    const path = `${folder}/${name}`;
+    out.push(...(inside.includes(path) ? [path] : await documentsIn(ctx, path, type, paths)));
+  }
+  return out.filter((p) => isDocument(ctx, p) && ctx.typeOf(p)?.id === type);
+}
+
 export const subdocumentsFeature = defineHost({
   id: 'subdocuments',
   // Off by default (0371): turned on, a folder's index.md is shown as the folder.
@@ -93,10 +108,13 @@ export const subdocumentsFeature = defineHost({
           const names = await shownNames(ctx, folderOf(path), paths);
           const nextName = names[names.indexOf(nameOf(path)) + 1];
           const nextPath = nextName === undefined || names.indexOf(nameOf(path)) < 0 ? null : (folderOf(path) ? `${folderOf(path)}/` : '') + nextName;
-          const next = nextPath && paths.includes(nextPath) && isDocument(ctx, nextPath)
-            ? { path: nextPath, title: ctx.typeOf(nextPath)!.header!.title!.read((await textNow(ctx, nextPath)) ?? '') ?? nameOf(nextPath) }
-            : null;
-          return { next, names };
+          if (nextPath === null) return { next: null, names };
+          const inNext = paths.includes(nextPath) ? (isDocument(ctx, nextPath) ? [nextPath] : []) : await documentsIn(ctx, nextPath, ctx.typeOf(path)?.id ?? '', paths);
+          const documents = await Promise.all(inNext.map(async (p) => ({ path: p, title: await titleOf(ctx, p) })));
+          // A folder is called by its own text's title, where it has one, as the tree calls it.
+          const first = documents[0];
+          const title = first && (first.path === nextPath || (isFolderText(first.path) && folderOf(first.path) === nextPath)) ? first.title : nameOf(nextPath);
+          return { next: first ? { path: nextPath, title, documents } : null, names };
         }),
         route(BRING, async ({ body: { path, into }, person }) => {
           if (bad(path) || !isDocument(ctx, path)) throw routeError('bad-request', 'path: a document of the workspace');

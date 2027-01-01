@@ -11,10 +11,10 @@
 // output it draws in the editor's code blocks among it. Its host half imports the kit and run-kit, which the host
 // shares. dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { KURAA_CODE_2, CODE_RUN_KEYS, contribute, definePage, offer, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_CODE_2, KURAA_RUNNING, CODE_RUN_KEYS, contribute, definePage, offer, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
 import PackagesPanel from './PackagesPanel.vue';
 import { drawChunk } from './chunks.js';
-import { CODE_RUNNER } from './contract.js';
+import { CODE_RUNNER, type CodeRun } from './contract.js';
 import { codeRunners } from './runners.js';
 import { addChunkDrawer } from './session.js';
 import { S } from './strings.js';
@@ -80,7 +80,19 @@ function mountSettings(el: HTMLElement, ctx: PageContext): () => void {
 
 export const codeClient = definePage('code', (ctx) => {
   // Each chunk's run controls and output, and whether they miss the code above as it reads (0320, 0322): its own, first.
-  const stopChunks = addChunkDrawer((chunk) => drawChunk(chunk, (keys) => ctx.keyLabel(keys)));
+  const stopChunks = addChunkDrawer((chunk) => drawChunk(chunk, (keys) => ctx.keyLabel(keys), (run) => void saveFiles(run)));
+  /** The files a run's output was made from, saved where the person says (1155), as a render's are. */
+  async function saveFiles(run: CodeRun) {
+    const path = run.path;
+    const running = ctx.service(KURAA_RUNNING);
+    if (!path || !running) return;
+    try {
+      const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]*$/, '');
+      await ctx.platform('save')?.save({ name: `${name}-run-made-from.zip`, data: await running.madeFrom(path, run.id) });
+    } catch (e) {
+      ctx.notify(ctx.explain(e).text, 'warn');
+    }
+  }
   // Documents' runners (1000 M2), for the editor.
   const runners = codeRunners(ctx);
   return {

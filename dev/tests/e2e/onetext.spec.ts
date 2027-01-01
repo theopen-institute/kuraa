@@ -54,6 +54,18 @@ test('a folder as one text: its documents as one text, each written in where it 
   await expect.poll(() => readIn(`${folder}/b.md`), { timeout: 15_000 }).toContain('Little ones in the harbour. Blue and red.');
   expect(readIn(`${folder}/a.md`)).not.toContain('Blue and red.');
 
+  // The window's ⋯ menu, its word count with it, is about the document written in (1155), then the next one.
+  const menuWords = async () => {
+    await page.getByTestId('document-menu-button').click();
+    const text = await page.getByTestId('words-footer').innerText();
+    await page.keyboard.press('Escape');
+    return text;
+  };
+  await expect.poll(menuWords).toMatch(/^Word count: 8 /);
+  await expect(a.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
+  await a.getByText('We came by sea.').click();
+  await expect.poll(menuWords).toMatch(/^Word count: 4 /);
+
   // ↓ at the end of one: into the next one's title. ↑ from a title: to the end of the one before.
   await expect(a.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
   await a.getByText('We came by sea.').click();

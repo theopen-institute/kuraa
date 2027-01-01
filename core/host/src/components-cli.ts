@@ -8,13 +8,14 @@ import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseOrExplain, type HelpTopic } from './cli-help.js';
 import { withComponents, type ComponentInfo, type ComponentOptions } from './component-packages.js';
+import { readSource } from './component-sources.js';
 import { HubComponents } from './hub-components.js';
 import { absent } from './base/files.js';
 import { serialQueue } from './base/serial.js';
 import { backupSignIn } from './shared-credentials.js';
 import type { SettingsView } from './settings.js';
 
-const USAGE = 'components [add <address, folder or zip file> | check | update [<id> [<zip file>]] | remove <id>]';
+const USAGE = 'components [add <address, folder or zip file> | check | update [<id> [<zip file>]] [--branch <branch or version>] | remove <id>]';
 
 /** Run `kuraa components …` (`argv` after the word): what it says goes to `say`. An error says why it was not done. */
 export async function componentsCommand(argv: string[], o: {
@@ -57,7 +58,7 @@ export async function componentsCommand(argv: string[], o: {
   const next = 'In use when the host next starts.';
   const line = (c: ComponentInfo) => {
     const s = c.source;
-    const from = s?.kind === 'git' ? `${s.url} (${s.branch})` : s?.kind === 'zip' ? s.name : s?.path;
+    const from = s?.kind === 'git' ? `${s.url} (${s.tag ?? s.branch})` : s?.kind === 'zip' ? s.name : s?.path;
     return [
       `${c.id ?? basename(c.path)}  ${c.version ?? '?'}  ${c.label}${from ? `, from ${from}` : ''}`,
       ...(c.problem ? [`  not in use: ${c.problem}`] : []),
@@ -97,8 +98,18 @@ export async function componentsCommand(argv: string[], o: {
       return;
     case 'update': {
       if (first && second) {
+        if (values.branch !== undefined) throw new Error('--branch is for a git repository');
         await components.addComponent({ ...(await zip(resolve(second))), replace: first });
         o.say(`Updated ${first}`);
+        o.say(next);
+        return;
+      }
+      // A branch or a version named: that one's from now on (1155).
+      if (values.branch !== undefined) {
+        if (!first) throw usage();
+        const s = await readSource(dir, first);
+        await components.updateComponent(first, s?.kind === 'git' && values.branch === s.branch ? null : values.branch);
+        o.say(`${first} is taken from ${values.branch} from now on`);
         o.say(next);
         return;
       }

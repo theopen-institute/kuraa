@@ -24,11 +24,15 @@
 <body>
   <main>
     <h1>Kuraa</h1>
-    <p>Opening your workspaces…</p>
+    <p data-word="opening">Opening your workspaces…</p>
     <div class="spinner" aria-hidden="true"></div>
-    <p class="slow" id="slow">Still starting. Your files are safe. Help › Show Log File says what Kuraa is waiting for.</p>
+    <p class="slow" id="slow" data-word="slow">Still starting. Your files are safe. Help › Show Log File says what Kuraa is waiting for.</p>
   </main>
   <script>
+    // In the language last chosen in Kuraa (1155), where it is another: the bridge has the words.
+    window.kuraaWords?.then((words) => {
+      for (const el of document.querySelectorAll('[data-word]')) el.textContent = words?.[el.dataset.word] ?? el.textContent;
+    });
     setTimeout(() => { document.getElementById('slow').style.visibility = 'visible'; }, 5000);
   </script>
 </body>

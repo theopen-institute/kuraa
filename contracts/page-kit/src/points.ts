@@ -105,8 +105,9 @@ export const POINTS = Object.freeze({
   // copied within the workspace (`TabNavigation.copyInto`, 1111), as shell.views 1.4. 2.4: an editor's commands done in a
   // folder view's own editors (`FolderTabFrame.editorCommands`, 1116). 2.5: a file's menu for those chosen in the view
   // itself (`TabNavigation.fileMenu`'s `together`, 1117), as shell.views 1.5. 2.6: several files moved and placed at once
-  // (`TabNavigation.move`'s and `place`'s `together`, 1118), as shell.views 1.6.
-  'shell.tabs': '2.6', // contribution point, passed on by the folder tab's frame (FolderTabFrame.folderViews()) and kuraa.page.window (showFolder)
+  // (`TabNavigation.move`'s and `place`'s `together`, 1118), as shell.views 1.6. 2.7: the document worked in, in a
+  // folder view's own editors (`FolderTabFrame.worksIn`, 1155).
+  'shell.tabs': '2.7', // contribution point, passed on by the folder tab's frame (FolderTabFrame.folderViews()) and kuraa.page.window (showFolder)
   // What draws a document in its tab (0434 §5, split out of `shell.tabs`): the surface (`SHELL_DOCUMENT_SURFACE`), the
   // frame the shell gives it, the open document it gives back (`OpenDocument`) and a past version drawn in its place.
   // Its members are marked `@since shell.document-surface 1.n`, its .0 ones too; the page reads a surface only from a
@@ -146,8 +147,8 @@ export const POINTS = Object.freeze({
   // (src/translate/kuraa-code-1.ts).
   'kuraa.code': '2.0', // service point
   // What the open workspace's host runs, and its routes for running a document's chunks, its session and packages (1000
-  // M2, running.ts): what the Code component's runner asks.
-  'kuraa.running': '1.0', // service point
+  // M2, running.ts): what the Code component's runner asks. 1.1: the files a run's output was made from (1155).
+  'kuraa.running': '1.1', // service point
   'kuraa.publications': '1.0', // service point
   // How the open workspace's other devices and online copies stand (0417 §6, sync.ts): a page part's, by name. 1.1: work
   // waiting for its key (`keyAwaitedSince`); 1.2 (0899): work held back for the policy (`policyWaits`); 1.3 (1041): this device waiting for its person's own key

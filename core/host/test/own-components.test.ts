@@ -80,7 +80,7 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
     const paged = standardFeatures.filter((f) => packageJson(`@kuraa-writer/${f.id}`).kuraa?.page);
     expect(paged.length).toBeGreaterThan(standardFeatures.length / 2);
     for (const f of paged) expect(clients.has(f.id), f.id).toBe(true);
-    for (const id of ['format-pandoc', 'format-rmarkdown', 'format-text', 'format-pdf', 'format-image', 'format-epub', 'format-office', 'blocks-mermaid']) expect(clients.has(id), id).toBe(true);
+    for (const id of ['format-pandoc', 'format-rmarkdown', 'format-text', 'format-pdf', 'format-image', 'format-epub', 'format-webpage', 'format-office', 'blocks-mermaid']) expect(clients.has(id), id).toBe(true);
     expect(loaded.components.filter((c) => c.brings.includes('client')).length).toBe(loaded.clients.length);
   });
 

@@ -1,5 +1,5 @@
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { OpenDocumentFields, FeatureState, FeatureMenuEntry, FeatureMenuItem } from '../page-kit/index.js';
+import { OpenDocument, OpenDocumentFields, FeatureState, FeatureMenuEntry, FeatureMenuItem } from '../page-kit/index.js';
 import { Node, Mark, Schema } from 'prosemirror-model';
 import { WorkspaceFiles, FilePlaces, FileSelection, PageLayer } from '../format-kit/index.js';
 import { FormatCommands } from '../prosemirror-kit/index.js';
@@ -476,7 +476,7 @@ declare const POINTS: Readonly<{
     readonly 'editor.plugins': "1.6";
     readonly 'editor.overTitle': "1.1";
     readonly 'editor.underTitle': "1.0";
-    readonly 'editor.embed': "1.2";
+    readonly 'editor.embed': "1.3";
 }>;
 /** What a feature shows beside the cursor (`EditorParts.atCursor`): a few words, then what can be done. @since editor.plugins 1.0 */
 interface FeatureAtCursor {
@@ -869,6 +869,11 @@ interface EmbeddedEditor {
     readonly opened: Promise<boolean>;
     /** An editor's command (a feature's, by its ids) done in it, as its keys do: whether it could be. @since editor.embed 1.2 */
     run(feature: string, id: string): boolean;
+    /**
+     * The document as a tab's surface gives it, once it is open: what a folder's view says is worked in
+     * (`FolderTabFrame.worksIn`). Null until then, and after it is taken down. @since editor.embed 1.3
+     */
+    document?(): OpenDocument | null;
     /** Taken down: its room left, its element emptied. */
     destroy(): void;
 }

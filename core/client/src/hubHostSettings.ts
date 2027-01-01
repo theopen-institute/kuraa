@@ -28,7 +28,7 @@ export class HubHostSettings {
   checkComponents(force = false) { return this.hub.call(HUB_SETTINGS.checkComponents, { body: { force } }); }
 
   /** A component from a repository updated to the newer version found (0925): in use when the app starts again. */
-  updateComponent(id: string) { return this.hub.call(HUB_SETTINGS.updateComponent, { params: { id } }); }
+  updateComponent(id: string, version?: string | null) { return this.hub.call(HUB_SETTINGS.updateComponent, { params: { id }, body: { version } }); }
 
   /** Take a component out of the Components folder: in use until the app starts again. */
   removeComponent(id: string) { return this.hub.call(HUB_SETTINGS.removeComponent, { params: { id } }); }

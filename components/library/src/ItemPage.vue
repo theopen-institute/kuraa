@@ -17,7 +17,7 @@ import { useForHost } from '@kuraa-writer/feature-ui';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE, type PdfLinkService, type PdfLinkView } from '@kuraa-writer/devices/contract';
 import { SHOWN_VIEW } from '@kuraa-writer/editor/contract';
 import NoteList from './NoteList.vue';
-import { EPUB, fileShown, isEpub, isImage, isPdf, sizeOf, webLinkOf } from './files.js';
+import { EPUB, fileShown, isEpub, isImage, isPdf, isWebPage, sizeOf, WEB_PAGE, webLinkOf } from './files.js';
 import { editing, lastDocument, NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceItemView, ReferenceLinkView, ReferenceNoteView, ReferenceService } from './contract.js';
@@ -156,8 +156,8 @@ const firstPdf = computed(() => item.value?.files.find((f) => f.kind === 'stored
  * shown (0185).
  */
 const viewer = props.ctx.service(SHOWN_VIEW);
-/** Whether a file is one shown here: a PDF, an image, or an EPUB while its format is on (0460). */
-const opens = (f: File) => isPdf(f) || isImage(f) || (isEpub(f) && !!viewer?.shows(f.name ?? f.title, EPUB));
+/** Whether a file is one shown here: a PDF, an image, or, while its format is on, an EPUB (0460) or a web page (1155). */
+const opens = (f: File) => isPdf(f) || isImage(f) || (isEpub(f) && !!viewer?.shows(f.name ?? f.title, EPUB)) || (isWebPage(f) && !!viewer?.shows(f.name ?? f.title, WEB_PAGE));
 function open(f: File, e?: MouseEvent) {
   props.ctx.window.showPage('file', fileShown({ id, title: item.value?.title || S.untitled, from: item.value?.source.label ?? '' }, f), { in: e ? openIn(e) : 'here' });
 }

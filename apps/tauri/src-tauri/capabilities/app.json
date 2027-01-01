@@ -17,6 +17,7 @@
     "allow-closing-saved",
     "allow-closing-steps",
     "allow-quit-now",
+    "allow-kept-words",
     "allow-page-console"
   ]
 }

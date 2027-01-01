@@ -19,6 +19,7 @@ import { threadView, type Message, type Thread, type ThreadView } from './inline
 import { lineIcon } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
 import { written } from './written.js';
+import { browserStorage } from '@kuraa-writer/page-kit';
 
 /** What it shares with the rest of the client half (client.ts), given it, so neither imports the other. */
 export interface ShownHelpers {
@@ -63,6 +64,8 @@ const T = {
   showIt: 'Show where it is',
   resolvedHeading: (n: number) => `Resolved (${n})`,
   notFound: 'No longer found in the file',
+  newest: 'Newest first',
+  places: 'In the file’s order',
   none: 'No comments or highlights yet. Select text to add one.',
   nonePicture: 'No comments yet. Click the picture, or drag over part of it, to add one.',
 };
@@ -523,8 +526,12 @@ function inOrder(a: ListedAnnotation, b: ListedAnnotation): number {
   return x[1] - y[1] || String(a.item.created ?? '').localeCompare(String(b.item.created ?? ''));
 }
 
+/** Whether the list has the newest first, as Recent comments has (1155), not the file's order: this browser's, for every file. */
+const NEWEST_KEY = 'kuraa:comments-newest';
+const latest = (a: ListedAnnotation, b: ListedAnnotation) => String(b.item.created ?? '').localeCompare(String(a.item.created ?? ''));
+
 /**
- * The panel's list for a file shown as it is: its comments in the order of their places, each with its replies and a box
+ * The panel's list for a file shown as it is: its comments in the order of their places, or the newest first, each with its replies and a box
  * to reply in (1152), then its highlights, then the comments resolved, folded; in each, those no longer found last.
  */
 export function mountShownComments(root: HTMLElement, e: ShownComments): () => void {
@@ -610,13 +617,15 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
   let drawn: string | null = null;
   /** Whether those resolved are unfolded: kept as it is drawn again. */
   let unfolded = false;
+  let newest = browserStorage().local.get(NEWEST_KEY) === '1';
   const draw = () => {
     const all = e.list();
+    const order = newest ? latest : inOrder;
     const replies = (id: string) => all.filter((a) => a.kind === 'reply' && (aboutOf(a.item) as { id?: string } | null)?.id === id).sort(inOrder);
-    const comments = all.filter((a) => a.kind === 'comment' && !a.resolved).sort(inOrder);
-    const done = all.filter((a) => a.kind === 'comment' && a.resolved).sort(inOrder);
-    const highlights = all.filter((a) => a.kind === 'highlight').sort(inOrder);
-    const now = JSON.stringify([replyingTo, e.canReply(), all.map((a) => [a.item, a.resolved, a.at, a.who, a.when, a.color])]);
+    const comments = all.filter((a) => a.kind === 'comment' && !a.resolved).sort(order);
+    const done = all.filter((a) => a.kind === 'comment' && a.resolved).sort(order);
+    const highlights = all.filter((a) => a.kind === 'highlight').sort(order);
+    const now = JSON.stringify([newest, replyingTo, e.canReply(), all.map((a) => [a.item, a.resolved, a.at, a.who, a.when, a.color])]);
     if (now === drawn) return;
     drawn = now;
     // The focus kept in the box a reply is being written in, where it was.
@@ -644,6 +653,20 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
       h.textContent = title;
       body.append(h, ...items.map(listed));
     };
+    if (all.length > 1) {
+      const turn = document.createElement('button');
+      turn.type = 'button';
+      turn.className = 'comments-card-link comments-shown-order';
+      turn.dataset.testid = 'pdf-comments-order';
+      turn.textContent = newest ? T.places : T.newest;
+      turn.addEventListener('click', () => {
+        newest = !newest;
+        if (newest) browserStorage().local.set(NEWEST_KEY, '1');
+        else browserStorage().local.remove(NEWEST_KEY);
+        draw();
+      });
+      body.append(turn);
+    }
     section(T.commentsHeading(comments.length), comments);
     section(T.highlightsHeading(highlights.length), highlights);
     if (!done.length) return;

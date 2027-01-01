@@ -578,6 +578,10 @@ export class HostApi {
   sync() { return this.call(WORKSPACE.sync); }
   runs(path: string) { return this.call(RUNS.list, { query: { path } }); }
   run(req: RunRequest) { return this.call(RUNS.run, { body: req }); }
+  /** The files a run's output was made from, as they were, in a zip (0081, 1155). */
+  async runMadeFrom(path: string, id: string): Promise<Blob> {
+    return (await this.call(RUNS.madeFrom, { query: { path, id } })).blob();
+  }
   interruptRuns(path: string) { return this.call(RUNS.interrupt, { body: { path } }); }
   restartRuns(path: string) { return this.call(RUNS.restart, { body: { path } }); }
   packages(engine: string) { return this.call(RUNS.packages, { query: { engine } }).then((r) => r.packages); }

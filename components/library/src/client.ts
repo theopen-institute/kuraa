@@ -12,7 +12,7 @@
 import { createApp, defineAsyncComponent } from 'vue';
 import { contribute, definePage, offer, SHELL_CITING, SHELL_SURFACES_2, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import { SHOWN_PLACES } from '@kuraa-writer/editor/contract';
-import { NOTE_WINDOW } from './store.js';
+import { editing, lastDocument, NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import { quoteIn } from './quote.js';
 import { ITEM_PAGES } from '@kuraa-writer/devices/contract';
@@ -56,10 +56,18 @@ export const libraryClient = definePage('library', (ctx) => {
         id: NOTE_WINDOW,
         label: S.noteWindow,
         place: { layer: 'dialog' },
-        mount: (element, surface) => drawn(NoteEditor, { ctx, surface })(element),
+        mount: (element, surface) => {
+          const down = drawn(NoteEditor, { ctx, id: editing.value, beside: () => surface.document?.path() ?? null, close: () => surface.close() })(element);
+          return () => {
+            down();
+            editing.value = null;
+          };
+        },
       }),
       // An item, whole, in the main area (0179): its row clicked in the Library.
       contribute(SHELL_TABS_2, { shows: 'page', id: 'item', label: S.itemPage, mount: (element, tab) => drawn(ItemPage, { ctx, tab })(element) }),
+      // A note that is no item's (1155), in a tab: its title clicked in the Library.
+      contribute(SHELL_TABS_2, { shows: 'page', id: 'note', label: S.noteWindow, mount: (element, tab) => drawn(NoteEditor, { ctx, id: (tab.arg() as { id?: string } | null)?.id ?? null, beside: () => lastDocument.value })(element) }),
       // And from a PDF on a device that is one of its files (1152).
       contribute(ITEM_PAGES, { show: (item, how) => void ctx.window.showPage('item', { ...item }, { in: how }) }),
       // One of its files, a PDF or an image, in a tab of its own (0185): opened from the item's page, fetched only then.

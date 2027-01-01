@@ -67,6 +67,10 @@ test('an icon is chosen above the title, kept in the header and drawn in the sid
     await expect(emojiSearch).toHaveValue('rocket');
     await page.getByTestId('icon-tab-icons').click();
     await page.getByTestId('icon-search').click();
+    // By its meaning too (1155): "healthy" is no icon's name.
+    await page.keyboard.type('healthy');
+    await expect(page.getByTestId('icon:apple')).toBeVisible();
+    await page.getByTestId('icon-search').fill('');
     await page.keyboard.type('book open');
     await page.getByTestId('icon:book-open').click();
     await expect(page.getByTestId('icon-picker')).toBeHidden();

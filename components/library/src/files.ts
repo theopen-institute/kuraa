@@ -5,6 +5,9 @@ interface FileLike { type: string; name?: string | null }
 export const isPdf = (f: FileLike) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name ?? '');
 export const EPUB = 'application/epub+zip';
 export const isEpub = (f: FileLike) => f.type === EPUB || /\.epub$/i.test(f.name ?? '');
+export const WEB_PAGE = 'text/html';
+/** A page kept as HTML: a snapshot (1155). */
+export const isWebPage = (f: FileLike) => f.type === WEB_PAGE;
 export const isImage = (f: FileLike) => /^image\/(png|jpeg|gif|webp|avif)$/.test(f.type);
 
 /**

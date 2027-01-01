@@ -16,6 +16,7 @@
     "allow-open-window",
     "allow-windows-before",
     "allow-window-shows",
+    "allow-keep-words",
     "allow-update-ready",
     "allow-update-held",
     "allow-update-anyway",

@@ -59,6 +59,8 @@ export interface ComponentInfo {
   update?: ComponentUpdate | null;
   /** When its repository was last looked at for a newer version (ms since 1970). */
   checked?: number;
+  /** The versions its repository has (its tags, newest first), to choose one to keep (1155). */
+  versions?: string[];
   /** An update installed, in use when the app starts again (0925): its version. */
   updated?: string;
 }
@@ -86,7 +88,8 @@ export interface CatalogueStanding {
 
 /** Where a component of the Components folder came from (0925), kept by the host, never said by the component. */
 export type ComponentSource =
-  | { kind: 'git'; url: string; branch: string; folder?: string; commit: string }
+  // `tag`: the version it is held to (1155), in place of its branch's newest.
+  | { kind: 'git'; url: string; branch: string; tag?: string; folder?: string; commit: string }
   | { kind: 'zip'; name: string }
   | { kind: 'folder'; path: string };
 
@@ -94,7 +97,7 @@ export type ComponentSource =
 export type ComponentUpdate = { commit: string; version: string } | { commit: string; problem: string };
 
 /**
- * How a component is added (0925): from a folder of the host's computer; from a git repository (its address, a branch,
+ * How a component is added (0925): from a folder of the host's computer; from a git repository (its address, a branch or a tag,
  * the folder in it); or from a zip file (its name, and its bytes as base64), `replace` naming the component it updates.
  */
 export type ComponentFrom =
@@ -144,7 +147,7 @@ export const HUB_SETTINGS = {
   /** The components from repositories looked at for a newer version (0925): `force`, now, else where not looked at for ten minutes. */
   checkComponents: coreRoute({ method: 'POST', path: '/hub/api/components/check', body: wire<{ force?: boolean }>(), reply: VIEW }),
   /** A component from a repository updated to the newer version found (0925): in use when the app starts again. Its id, encoded. */
-  updateComponent: coreRoute({ method: 'POST', path: '/hub/api/components/:id/update', params: { id: '.*' }, reply: VIEW }),
+  updateComponent: coreRoute({ method: 'POST', path: '/hub/api/components/:id/update', params: { id: '.*' }, body: wire<{ version?: string | null }>(), reply: VIEW }),
   /** A component taken out of the Components folder: in use until the app starts again. Its id, encoded (400 where it is not UTF-8). */
   removeComponent: coreRoute({ method: 'DELETE', path: '/hub/api/components/:id', params: { id: '.*' }, reply: VIEW }),
 } as const;

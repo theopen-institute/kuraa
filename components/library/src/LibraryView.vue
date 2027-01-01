@@ -414,7 +414,7 @@ function who(names: string[]): string {
 
         <!-- Notes on their own, in the items' place: as an item's are. -->
         <div v-if="collection === ON_THEIR_OWN" class="library-items">
-          <NoteList v-if="refs" :ctx="ctx" :nav="nav" :refs="refs" :notes="ownNotes" :links="links" @links="(l) => linksAsked.set(l)" />
+          <NoteList v-if="refs" :ctx="ctx" :nav="nav" :refs="refs" :notes="ownNotes" :links="links" own @links="(l) => linksAsked.set(l)" />
         </div>
         <ol v-else ref="list" class="library-items" data-testid="library-items" @scroll.passive="onScroll">
           <li v-for="it in items" :key="it.id" class="library-item" :class="{ 'library-item-open': selected === it.id }" :data-testid="`library-item:${it.id}`">

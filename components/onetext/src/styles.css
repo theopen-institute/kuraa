@@ -8,7 +8,8 @@
 @media (prefers-reduced-motion: reduce) { .onetext-alone > .onetext-head { transition: none; } }
 /* What goes over the text (find's bar, 1115): no room of its own, at the top of what is shown as the text is scrolled. */
 .onetext-over { position: sticky; top: 0; z-index: 20; height: 0; }
-.onetext-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin: 0 20px 18px; }
+/* Room at its right for the window's ⋯ (1155), there or not, so that nothing moves as it comes. */
+.onetext-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin: 0 52px 18px 20px; }
 .onetext-head h2 { margin: 0; font-size: var(--fs-18); }
 .onetext-crumbs { display: flex; align-items: baseline; gap: var(--sp-6); flex-wrap: wrap; min-width: 0; }
 .onetext-crumb { border: 0; background: none; padding: 0; color: var(--muted); cursor: pointer; font: inherit; }
@@ -49,6 +50,6 @@
 .onetext-waiting-note { color: var(--muted); font-size: var(--fs-13); }
 /* A narrow pane (0343): the page's margins as a document's are there (the editor's), the head's in line with them. */
 @container (max-width: 480px) {
-  .onetext-head, .onetext-empty { margin-left: var(--sp-18); margin-right: var(--sp-18); }
+  .onetext-head, .onetext-empty { margin-left: var(--sp-18); margin-right: 48px; }
   .onetext-folder, .onetext-waiting { padding: 0 var(--sp-18); }
 }

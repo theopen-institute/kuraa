@@ -1148,6 +1148,8 @@ interface RunningService {
     onInfo(fn: () => void): () => void;
     /** A document's runs as the host keeps them, those waiting, its session, and the runs this device asked others for. */
     runs(path: string): Promise<DocumentRuns>;
+    /** The files a run's output was made from, as they were, in a zip (0081); refused where it does not say. @since kuraa.running 1.1 */
+    madeFrom(path: string, run: string): Promise<Blob>;
     /** Run a chunk (or part of it): here, or on a device that runs code for this one (0368). The run as it is queued. */
     run(request: Omit<RunRequest, 'by'>): Promise<RunRecord>;
     /** Stop what runs for a document, here and on the devices asked to run it; drop what waits. */
@@ -1313,7 +1315,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.4";
     readonly 'shell.settings': "1.3";
-    readonly 'shell.tabs': "2.6";
+    readonly 'shell.tabs': "2.7";
     readonly 'shell.document-surface': "1.1";
     readonly 'shell.views': "1.6";
     readonly 'shell.popup-menus': "1.0";
@@ -1328,7 +1330,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.renders': "1.2";
     readonly 'kuraa.tools': "1.0";
     readonly 'kuraa.code': "2.0";
-    readonly 'kuraa.running': "1.0";
+    readonly 'kuraa.running': "1.1";
     readonly 'kuraa.publications': "1.0";
     readonly 'kuraa.sync-state': "1.4";
     readonly 'kuraa.rooms': "2.2";
@@ -3167,6 +3169,12 @@ interface FolderTabFrame {
      * worked in last, or its first, for when the focus is in none; whether it could be. @since shell.tabs 2.4
      */
     editorCommands(run: (feature: string, id: string) => boolean): void;
+    /**
+     * Said by a view that has editors in it: the document worked in, as its editor gives it (`editor.embed`'s
+     * `EmbeddedEditor.document`); null for none. What is about the open document (its ⋯ menu, the word count, the panels)
+     * is about that one while the view is shown. Absent in a core from before it. @since shell.tabs 2.7
+     */
+    worksIn?(document: OpenDocument | null): void;
     readonly navigation: TabNavigation;
 }
 /** What a page's tab is given (0179): what it shows, as `showPage` was given it. @since shell.tabs 2.0 */

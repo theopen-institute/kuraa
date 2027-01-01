@@ -55,6 +55,8 @@ export const S = {
     codeChanged: 'code changed since',
     codeChangedTitle: 'Edited since this output was made',
     clear: 'Clear this output',
+    files: 'Files…',
+    filesTitle: 'Files it was made from: a zip of the workspace’s files as it ran',
     noOutput: 'No output.',
     plot: 'Plot',
     ranPart: 'Ran part · ',

@@ -4,7 +4,8 @@
 // not be made (welcomes.ts).
 import { afterEach, describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { another, clean, found, grant, letIn, meet, someone, type Dev } from './policySim.js';
+import { another, clean, found, give, grant, letIn, meet, removeP, role, someone, type Dev } from './policySim.js';
+import { outByLeavingBefore } from '../src/peers/reacting.js';
 import { Welcomes, type WelcomesContext } from '../src/peers/welcomes.js';
 import { NOT_SAID_YET } from '../src/peers/policyMaking.js';
 import type { ControlMessage, PeerLink } from '../src/peers/link.js';
@@ -129,5 +130,63 @@ describe('a device welcomed as it joins', () => {
       expect(welcomes.joinedIn).toBe(true);
       expect(said.out).toEqual([]);
     }
+  });
+});
+
+describe('someone back by a link whose leaving is heard only after (1144)', () => {
+  /** Who would be let in again on a device, as its records say. */
+  const again = async (d: Dev) => {
+    const at = new Map((await d.id.records()).filter((r) => r.kind === 'policy').map((r) => [r.subject, r.at]));
+    return outByLeavingBefore(await d.id.policy(), await d.id.policyEntries(), at);
+  };
+  /** Ada's workspace, with Bo and Cy; Cy leaves with only Bo there to hear it. */
+  async function left() {
+    const [ada, bo, cy] = [someone('Ada'), someone('Bo'), someone('Cy')];
+    const adas = await found(ada);
+    const bos = (await letIn(adas, bo))!;
+    const cys = (await letIn(adas, cy))!;
+    await all([adas, bos, cys]);
+    await removeP(cys, cy);
+    await give(cys, bos);
+    expect([await role(bos, cy), await role(adas, cy)]).toEqual([null, 'member']);
+    await new Promise((r) => setTimeout(r, 5));
+    return { adas, bos, cys, cy };
+  }
+
+  it('is out as it comes, and the one who let them in gives them their place again, for everyone', async () => {
+    const { adas, bos, cys, cy } = await left();
+    const anew = (await letIn(adas, cy))!;
+    expect(await role(adas, cy)).toBe('member');
+    expect(await again(adas)).toEqual([]);
+    await give(bos, adas);
+    expect(await role(adas, cy)).toBe(null);
+    const [one, ...more] = await again(adas);
+    expect(more).toEqual([]);
+    expect(one).toMatchObject({ who: cy.id, by: adas.key.publicKey.toString('hex'), group: 'workspace', role: 'member' });
+    await grant(adas, cy, 'member');
+    await all([adas, bos, anew, cys]);
+    for (const d of [adas, bos, anew]) expect(await role(d, cy)).toBe('member');
+    expect(await again(adas)).toEqual([]);
+    // Leaving again, knowing of it all: out, and left so.
+    await removeP(anew, cy);
+    await all([adas, bos, anew]);
+    expect(await role(adas, cy)).toBe(null);
+    expect(await again(adas)).toEqual([]);
+  });
+
+  it('stays out where they left after they were let in, or were taken out by someone else', async () => {
+    const { adas, bos, cy } = await left();
+    const anew = (await letIn(adas, cy))!;
+    await removeP(anew, cy);
+    await give(anew, adas);
+    await give(bos, adas);
+    expect(await role(adas, cy)).toBe(null);
+    expect(await again(adas)).toEqual([]);
+    const two = await left();
+    const back = (await letIn(two.adas, two.cy))!;
+    await removeP(two.adas, two.cy);
+    await all([two.adas, two.bos, back]);
+    expect(await role(two.adas, two.cy)).toBe(null);
+    expect(await again(two.adas)).toEqual([]);
   });
 });

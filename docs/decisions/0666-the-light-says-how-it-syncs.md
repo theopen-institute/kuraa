@@ -75,3 +75,4 @@ made them; the lines no longer include offline.
 ## Not decided
 
 - Whether a red light that lasts should also be said in the app, not only by the system's notification.
+  *Done in [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md): trouble that lasts an hour is in the device's notifications.*

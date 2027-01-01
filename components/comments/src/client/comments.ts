@@ -30,7 +30,7 @@ import type { Node } from 'prosemirror-model';
 import { KURAA_RENDERS, browserStorage, contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type SentComment, type FeatureState, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { DEVICE_SERVICE, type DeviceMark, type DeviceService, type DeviceView } from '@kuraa-writer/devices/contract';
-import { INLINE_CLASS, KINDS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, resolvingOf, screenAt, select, shownText, textOf, topAction, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa-writer/annotations/contract';
+import { INLINE_CLASS, KINDS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, overlaps, resolvingOf, screenAt, select, shownText, textOf, topAction, touchScreen, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type Passage, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
 import STYLES from '../styles.css?inline';
 import { RECENT } from '../routes.js';
@@ -362,6 +362,36 @@ function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to
   return true;
 }
 
+/** A comment as a card shows it, or a reply to it: who wrote it and when, and what they wrote. */
+function entryIn(ctx: PeopleContext, a: Shown, reply: boolean, ...said: HTMLElement[]): HTMLElement {
+  const who = whoMade(ctx, a);
+  return el('div', { cls: reply ? 'comments-card-entry comments-card-reply' : 'comments-card-entry', testid: reply ? 'thread-reply' : 'thread-comment' },
+    el('div', { cls: 'annotations-meta', text: `${a.mine ? 'You' : who.name} · ${when(String(a.item.created ?? ''))}${a.item.modified && a.item.modified !== a.item.created ? ' · edited' : ''}`, title: a.mine ? undefined : who.title }),
+    ...said);
+}
+
+/** What one wrote: its text, and its drawing where it has one. */
+const saidIn = (a: Shown): HTMLElement[] => [el('div', { cls: 'annotations-text', text: shownText(a.item) }), ...[drawingEl(a.item)].filter((x): x is HTMLElement => !!x)];
+
+/** The replies to a comment, in the order written. */
+const repliesTo = (all: readonly Shown[], id: string): Shown[] =>
+  all.filter((a) => a.kind === 'reply' && a.about?.kind === 'annotation' && a.about.id === id).sort((x, y) => String(x.item.created).localeCompare(String(y.item.created)));
+
+/**
+ * The comments on a passage, for a card another type opened there (1150): each open one and its replies, to be read, and
+ * a way to its own card, where it is answered. Not one shown in the text (0133).
+ */
+function commentsBeside(store: Doc, view: EditorView, passage: Passage): HTMLElement | null {
+  const all = store.base.collect(view.state.doc);
+  const here = all.filter((s) => open(s) && !isInline(s.item) && s.from !== null && s.to !== null && overlaps({ from: s.from, to: s.to }, passage));
+  if (!here.length) return null;
+  return el('div', { cls: 'comments-beside', testid: 'comments-beside' }, ...here.flatMap((c) => [
+    entryIn(store.base.ctx, c, false, ...saidIn(c)),
+    ...repliesTo(all, c.id).map((r) => entryIn(store.base.ctx, r, true, ...saidIn(r))),
+    el('div', { cls: 'comments-card-tools' }, button(store.base.ctx.state ? 'Reply…' : 'Open', () => openThread(store, view, c.id), 'comments-beside-open', 'comments-card-link')),
+  ]));
+}
+
 /** A comment's thread, in a card just below its passage (its bubble in the margin): read it, reply, edit or delete your own. */
 function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElement) {
   const { ctx } = store.base;
@@ -377,10 +407,11 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
     const all = store.base.collect(view.state.doc);
     const c = all.find((a) => a.id === id && threaded(a.kind));
     if (!c) return null;
-    const replies = all.filter((a) => a.kind === 'reply' && a.about?.kind === 'annotation' && a.about.id === id);
-    return { c, replies: replies.sort((x, y) => String(x.item.created).localeCompare(String(y.item.created))) };
+    return { c, replies: repliesTo(all, id) };
   };
-  const sign = (t: ReturnType<typeof thread>) => JSON.stringify([editing, namesOf(ctx).version, t ? [t.c.resolved, ...[t.c, ...t.replies].map((a) => [a.id, a.item.modified ?? '', textOf(a.item)])] : null]);
+  /** What else is on its passage (1150): its codes. */
+  const beside = (t: ReturnType<typeof thread>) => (t && t.c.from !== null && t.c.to !== null ? store.base.beside({ from: t.c.from, to: t.c.to }) : []);
+  const sign = (t: ReturnType<typeof thread>) => JSON.stringify([editing, beside(t).map((e) => e.outerHTML), namesOf(ctx).version, t ? [t.c.resolved, ...[t.c, ...t.replies].map((a) => [a.id, a.item.modified ?? '', textOf(a.item)])] : null]);
   let shownAs = '';
   const holding = () => [...store.base.drafts].some(([k, v]) => k.startsWith(draft('')) && v.trim() !== '');
   const follow = () => {
@@ -390,6 +421,8 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
     else if (sign(t) !== shownAs) card.redraw();
     else card.move();
   };
+  // Its own card from here on, as it is first drawn too: what is beside it is the other types'.
+  store.cardFor = id;
   const card: Card = openCard(ctx.window, {
     testid: 'comment-thread',
     label: 'A comment and its replies',
@@ -406,10 +439,9 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
       const state = ctx.state;
       const quote = t.c.about?.kind === 'passage' ? t.c.about.exact : '';
       if (quote) box.append(el('div', { cls: 'comments-card-quote', text: `“${quote.length > 140 ? `${quote.slice(0, 140)}…` : quote}”` }));
+      box.append(...beside(t));
       for (const a of [t.c, ...t.replies]) {
-        const row = el('div', { cls: a === t.c ? 'comments-card-entry' : 'comments-card-entry comments-card-reply', testid: a === t.c ? 'thread-comment' : 'thread-reply' });
-        const who = whoMade(ctx, a);
-        row.append(el('div', { cls: 'annotations-meta', text: `${a.mine ? 'You' : who.name} · ${when(String(a.item.created ?? ''))}${a.item.modified && a.item.modified !== a.item.created ? ' · edited' : ''}`, title: a.mine ? undefined : who.title }));
+        const row = entryIn(ctx, a, a !== t.c);
         if (editing === a.id && a.mine && state) {
           const k = draft(`edit:${a.id}`);
           const stop = () => {
@@ -433,7 +465,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
             cancel: stop,
           }));
         } else {
-          row.append(el('div', { cls: 'annotations-text', text: shownText(a.item) }), ...[drawingEl(a.item)].filter((x): x is HTMLElement => !!x));
+          row.append(...saidIn(a));
           if (a.mine && state) {
             row.append(el('div', { cls: 'comments-card-tools' }, button('Edit', () => {
               editing = a.id;
@@ -482,7 +514,6 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
     },
   });
   store.card = card;
-  store.cardFor = id;
   store.focus = id;
   // Its thread changing (a reply, an edit, anyone's) drawn again; the text moving, followed.
   store.base.listeners.add(follow);
@@ -528,7 +559,7 @@ function inlineThread(store: Doc, id: string): Thread | null {
   const all = store.base.collect(doc);
   const c = all.find((a) => a.id === id && a.kind === 'comment' && isInline(a.item));
   if (!c || c.from === null || c.to === null) return null;
-  const replies = all.filter((a) => a.kind === 'reply' && a.about?.kind === 'annotation' && a.about.id === id).sort((x, y) => String(x.item.created).localeCompare(String(y.item.created)));
+  const replies = repliesTo(all, id);
   const quote = c.about?.kind === 'passage' && c.about.exact && !wholeBlock(doc, c.from, c.to) ? c.about.exact : null;
   return { quote, canWrite: !!store.base.ctx.state, messages: messagesOf(store, [c, ...replies]) };
 }
@@ -860,6 +891,8 @@ function editor(base: Store): KindEditor {
       for (const id of [...store.threads.keys()]) if (!store.kept.has(id)) store.threads.delete(id);
       store.kept.clear();
     },
+    // In the card of a passage's codes (1150): the comments on it.
+    beside: (view, passage) => (hidden || store.cardFor !== null ? null : commentsBeside(store, view, passage)),
     // A speech bubble at each comment, in its maker's colour (yours as it is now, for your own), opening its thread below its passage.
     // Not an inline comment's: its thread is in the text (0133). And one to comment on the text selected (0791).
     margin: (view) => [...(hidden ? [] : base.collect(view.state.doc)).filter((s) => s.from !== null && open(s) && !isInline(s.item)).map((s) => ({
@@ -941,7 +974,7 @@ function editor(base: Store): KindEditor {
  */
 function newCommentMark(store: Doc, view: EditorView): MarginItem[] {
   const sel = view.state.selection;
-  if (!store.base.ctx.state || store.cardFor === 'new' || sel.empty || !view.hasFocus() || touch()) return [];
+  if (!store.base.ctx.state || store.cardFor === 'new' || sel.empty || !view.hasFocus() || touchScreen()) return [];
   if (!view.state.doc.textBetween(sel.from, sel.to, ' ').trim()) return [];
   const keys = ownCtx?.keyLabel(COMMENT_KEYS);
   return [{
@@ -955,9 +988,6 @@ function newCommentMark(store: Doc, view: EditorView): MarginItem[] {
     testid: 'comment-new',
   }];
 }
-
-/** A touch screen: its pointer coarse, as the editor tells one (0318). */
-const touch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 /** A comment in the margin (0129): a speech bubble, as line art in a 16×16 box. */
 const BUBBLE = { paths: ['M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7.5l-3.25 2.75v-2.75H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5z'] };

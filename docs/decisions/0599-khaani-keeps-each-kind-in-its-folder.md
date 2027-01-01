@@ -6,7 +6,7 @@ changes: [0570]
 # 0599 · Khaani keeps each kind in its folder
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) and [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
+> Changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md) and [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).
 <!-- /made -->
 
 Revises [0570](0570-kuraa-khaani.md) step 1, where a project's file said only where *new* documents of each kind are
@@ -67,6 +67,7 @@ be managed: the file tree, a Mac's Finder and every other tool that sees the fol
   of a large import is put in order in as many commits. A move of several in one commit would want host-kit's
   `rename` to take several. *Done in [1149](1149-ten-more-open-questions-bibliographies-and-back.md).*
 - **Making the six folders at once** when a project is made: they are made as their first documents arrive.
+  *Decided against in [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md): none is empty so.*
 
 ## Tested
 

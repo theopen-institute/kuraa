@@ -80,7 +80,7 @@ node kuraa-server-*/kuraa-host.mjs install --service -- server --public-address 
 systemctl --user daemon-reload && systemctl --user enable --now kuraa   # as it says (launchd on macOS)
 loginctl enable-linger "$USER"                                         # to run while no one is logged in
 kuraa server join 'kuraa-invite:…'                                      # the owner's link for a server
-kuraa server list                                                       # what it holds, and whether each took it in
+kuraa server list                                                       # what it holds (a person's settings by their name), and whether each took it in
 kuraa server status                                                     # how it stands: release, updates, members, latest work
 kuraa server remove <id>                                                # let a workspace go (its copy here taken away)
 kuraa help server                                                       # every option of a server, and its commands
@@ -293,7 +293,8 @@ there as the server first starts). There is no password, and no sign-up but for 
   account** makes it there, where the server's accounts are open to them (below,
   [0913](../decisions/0913-an-account-made-from-the-sign-in-page.md));
 - after that, their passkey; another browser, a passkey the platform syncs, or a new link from the app, **Another
-  browser…** in the server device's own view under Your devices (or, with an
+  browser…** in the server device's own view under Your devices, the server already chosen where you are its owner or
+  an admin (or, with an
   account, a passkey made by a passcode to its address).
 
 The server keeps a key that signs as each person signed in to it, a device of theirs, so whoever runs it could make

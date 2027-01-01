@@ -25,7 +25,8 @@ export const POINTS = Object.freeze({
   // 1.10 (1109): what is undone with an edit, outside the text (`UNDO_WITH`).
   // 1.11 (1134): what a block of code can be here, for the kinds offered as a fence is typed (`EditorContext.codeKinds`).
   // 1.12 (1149): the files a page put in the document, told in the room's presence (`FILES_TOLD`).
-  'kuraa.prosemirror': '1.12', // contribution and service point
+  // 1.13 (1150): the workspace file an element of the text is of, dragged out of the page as that file (`DRAGGED_FILE`).
+  'kuraa.prosemirror': '1.13', // contribution and service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

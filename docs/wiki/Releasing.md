@@ -54,8 +54,9 @@ notes, `pnpm release` refuses where GitHub has none, and says when it was set ov
 
 Each copy a release gives out carries `LICENSES.txt`, Kuraa's licence and those of everything it is built with, written
 as it is built ([0965](../decisions/0965-each-copy-carries-its-licences.md)). A dependency whose licence is not known to
-go with the AGPL is listed all the same and said as a warning on the build's run (*A licence not known to go with the
-AGPL*): look at it before the release goes out, and add the licence to the script's list or replace the package.
+go with the AGPL stops `pnpm lint` where it is from npm, so it does not reach a merge; one of a Rust crate is listed
+all the same and said as a warning on the build's run (*A licence not known to go with the AGPL*): look at it before
+the release goes out, and add the licence to the script's list or replace the package.
 
 The kits' packages (`@kuraa-writer/feature-kit`, `format-kit`, `run-kit`) are versioned by their tables of points
 ([0403](../decisions/0403-one-manifest-versioned-points.md), step 7): a kit whose points changed since the last

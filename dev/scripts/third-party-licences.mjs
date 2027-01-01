@@ -24,6 +24,8 @@
 //       the list as this checkout makes it, without what only a build carries (Node, libgit2's build…): how many
 //       packages and crates, their licences, and those not known to go with the AGPL; with --out, the text written
 //   … --check    fails if any is not known to go with the AGPL
+//   --check-npm  the same of the packages from npm alone, for every copy at once, which takes no cargo and under a
+//       second: `pnpm lint` runs it (lint-made.mjs), so that one is looked at before it is merged (1150)
 //
 // Needs the packages installed (pnpm install) and cargo (it fetches the crates of a platform it has not built for).
 import { execFileSync } from 'node:child_process';
@@ -222,7 +224,12 @@ export function writeLicences(file, o, say = () => undefined) {
   return made;
 }
 
-if (argv[1] && import.meta.url === pathToFileURL(resolve(argv[1])).href) {
+const asked = !!argv[1] && import.meta.url === pathToFileURL(resolve(argv[1])).href;
+if (asked && argv.includes('--check-npm')) {
+  const unknown = notKnown(npmPackages({ bare: true }), 'npm');
+  for (const line of unknown) stdout.write(`${line}\n`);
+  if (unknown.length) exit(1);
+} else if (asked) {
   const flag = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
   const distribution = flag('--for') ?? 'desktop';
   if (!(distribution in COPIES)) throw new Error(`--for ${distribution}: not one of ${Object.keys(COPIES).join(', ')}`);

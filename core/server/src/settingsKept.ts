@@ -52,9 +52,9 @@ export class SettingsKept {
     return [...this.kept].map(([id, k]) => ({ id, name: k.name }));
   }
 
-  /** Whether a workspace (its own id) is someone's settings' store carried here. */
-  holds(workspace: string): boolean {
-    return [...this.kept.values()].some((k) => k.workspace === workspace);
+  /** Whose settings' store a workspace (its own id) is, by their name, where it is one carried here; else null. */
+  whose(workspace: string): string | null {
+    return [...this.kept.values()].find((k) => k.workspace === workspace)?.name ?? null;
   }
 
   /** A person's settings' store carried from now on (the one handed over last: a store founded again takes its place). */

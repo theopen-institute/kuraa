@@ -58,6 +58,19 @@ export type AnnotatedDocument = PageContext & EditorDocument;
  */
 export type AnnotatedFile = PageContext & ShownFile;
 
+/** A passage of the document as it is now; a point, where its ends are one. */
+export interface Passage {
+  from: number;
+  to: number;
+}
+
+/**
+ * Whether two passages have any text in common, or one is a point in (or at an end of) the other.
+ * @since annotations.kinds 1.3
+ */
+export const overlaps = (a: Passage, b: Passage): boolean =>
+  a.from === a.to || b.from === b.to ? a.from <= b.to && b.from <= a.to : a.from < b.to && b.from < a.to;
+
 /** What the base gives a type for one open document. */
 export interface Store {
   /** The base's context for the document: its room (`state`) is where annotations are written. */
@@ -76,6 +89,12 @@ export interface Store {
   /** Whose are shown, and change it (everyone's here is told). */
   whose(): Whose;
   setWhose(w: Whose): void;
+  /**
+   * What the other types have at a passage (KindEditor.beside), in the order components are listed: for a card one type
+   * opens there to show under its own, so that one tap shows all that is on the passage.
+   * @since annotations.kinds 1.3
+   */
+  beside(passage: Passage): HTMLElement[];
   /** Close what is open at the text, whichever type opened it: a box, a card, a menu. */
   closeOpen(): void;
   /** Draw the editor's decorations again, now. */
@@ -112,6 +131,12 @@ export interface KindEditor {
   handleTextInput?(view: EditorView, from: number, to: number, text: string): boolean;
   mousemove?(view: EditorView, e: MouseEvent): void;
   mouseleave?(): void;
+  /**
+   * What it has at a passage, drawn to be read in a card another type opened there (1150); null where nothing, and while
+   * its own card is the one open.
+   * @since annotations.kinds 1.3
+   */
+  beside?(view: EditorView, passage: Passage): HTMLElement | null;
   /** Close what it has open at the text. */
   close?(): void;
   /** What it draws apart from the editor's decorations, drawn again where what it shows changed (each time the base redraws). */

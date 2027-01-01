@@ -422,7 +422,7 @@ test('a project’s codes arranged: dragged under another and undone, moved by t
   for (const p of [map, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
 });
 
-test('an item of a concept map moved by keys, past its category’s end into the next, and back (1137)', async ({ page }) => {
+test('an item of a concept map moved by keys, past its category’s end into the next, and back (1137); a category dragged (1142)', async ({ page }) => {
   const run = Date.now().toString(36);
   const folder = `khaani-keys-${run}`;
   const map = `${folder}/Concept maps/care-${run}.md`;
@@ -456,5 +456,18 @@ test('an item of a concept map moved by keys, past its category’s end into the
   await expect.poll(text).toContain('- Care is work too\n- Care is paid');
   await page.keyboard.press(down.replace('Down', 'Up'));
   await expect.poll(text).toContain('- Care is shared\n- Care is work too\n\n### Away\n\n- Care is paid');
+  // A category dragged before the other, its items with it.
+  const heading = (name: string) => editor.locator('h3').filter({ hasText: name });
+  // Both in view first: a page scrolled between the press and the move begins no drag.
+  await heading('Home').evaluate((h) => h.scrollIntoView({ block: 'center' }));
+  await heading('Away').hover();
+  await heading('Away').getByTestId('shape-group-handle').hover();
+  await page.mouse.down();
+  await heading('Home').hover({ position: { x: 40, y: 6 } });
+  await heading('Home').hover({ position: { x: 40, y: 2 } });
+  await expect(editor.locator('.shapes-drop')).toBeAttached();
+  await page.mouse.up();
+  await expect(editor.locator('.shapes-drop')).toHaveCount(0);
+  await expect.poll(text).toContain('## Arguments\n\n### Away\n\n- Care is paid\n\n### Home\n\n- Care is shared\n- Care is work too\n\n## Next steps');
   for (const p of [map, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
 });

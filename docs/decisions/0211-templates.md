@@ -5,7 +5,7 @@ area: components
 # 0211 · Templates
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1109](1109-ten-more-open-questions-answered.md) and [1111](1111-ten-more-open-questions-answered-again.md).
+> Changed by [1109](1109-ten-more-open-questions-answered.md), [1111](1111-ten-more-open-questions-answered-again.md) and [1142](1142-ten-more-open-questions-templates-arrows-and-updates.md).
 <!-- /made -->
 
 **Status: going ahead; steps 1 and 2 built** (a templates folder, New from template…, Save as
@@ -120,7 +120,9 @@ folder's template for new documents), `POST new`, `POST save`, `POST folder`, `D
 - New from template from the document's ⋯ menu or a command with keys (0192: what makes documents is
   in the tree's menus).
 - A template's companions (comments, its images folder) copied with it.
+  *Done in [1142](1142-ten-more-open-questions-templates-arrows-and-updates.md), for its pictures; its comments are about the template.*
 - A folder's template for new documents taken by the folders inside it. *Done in [1111](1111-ten-more-open-questions-answered-again.md).*
 - New document making a document of the template's kind (an R Markdown template for an R Markdown document).
+  *Done in [1142](1142-ten-more-open-questions-templates-arrows-and-updates.md).*
 - *Template for new documents…* in ＋'s menu, which is for making: the top level's menu and ＋'s are
   one list for features today. *Known limit.*

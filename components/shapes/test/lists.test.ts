@@ -7,7 +7,7 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { partTakes, readShape, type Shape } from '@kuraa-writer/shapes/contract';
 import { checkDocument } from '../src/check.js';
 import { shapesEditor } from '../src/editor.js';
-import { addGroup, addItem, deleteGroup, holdersOf, itemUnderHeading, moveGroupBy, moveItem, moveItemAtCursor, moveItemBy, ungroup, type Holder } from '../src/lists.js';
+import { addGroup, addItem, deleteGroup, holdersOf, itemUnderHeading, moveGroupBy, moveGroupTo, moveItem, moveItemAtCursor, moveItemBy, ungroup, type Holder } from '../src/lists.js';
 import { forget, known } from '../src/store.js';
 
 const MAP_SHAPE: Shape = readShape({
@@ -165,6 +165,17 @@ describe('items and categories managed in place', () => {
     // In no item: nothing to move.
     d.view.dispatch(d.view.state.tr.setSelection(TextSelection.create(d.view.state.doc, d.section('Arguments').from + 1)));
     expect(moveItemAtCursor(d.view.state, sem, holders(), 1)).toBeNull();
+  });
+
+  it('puts a category dragged before another or last, with all it holds, and leaves one dropped where it is', () => {
+    const d = opened(MAP);
+    const args = () => d.section('Arguments');
+    expect(moveGroupTo(d.view.state, args(), d.group('At home'), 1)).toBeNull();
+    expect(moveGroupTo(d.view.state, args(), d.group('At home'), 2)).toBeNull();
+    d.apply(moveGroupTo(d.view.state, args(), d.group('At home'), 0));
+    expect(d.text()).toContain('- Trust is slow\n\n### At home\n\n- Credit is given to kin\n\n### At the market');
+    d.apply(moveGroupTo(d.view.state, args(), d.group('At home'), 2));
+    expect(d.text()).toBe(MAP);
   });
 
   it('moves a category, takes one away keeping what it holds, and deletes one', () => {

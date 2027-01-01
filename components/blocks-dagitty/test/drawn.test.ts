@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { dagittyFile } from '../src/host.js';
 import { analyse, freeName, link, linkKey, nameProblem, relink, roleOf, setRole, type DagittyLibrary } from '../src/model.js';
-import { boundary, fit, linkShape, nodeSize, roughMeasure, toModel, toScreen } from '../src/scene.js';
+import { bendThrough, boundary, fit, linkShape, nodeSize, roughMeasure, toModel, toScreen } from '../src/scene.js';
 
 describe('the drawing’s numbers', () => {
   it('finds where a line leaves a variable’s outline, on its flat sides and its round ends', () => {
@@ -46,6 +46,15 @@ describe('the drawing’s numbers', () => {
     expect(s.start).toMatchObject({ x: 40, y: 0 });
     expect(s.end).toMatchObject({ x: 160, y: 0, ax: 1, ay: 0 });
     expect(s.d).toBe('M40,0 L152,0');
+  });
+
+  it('bends a link so that its middle is where it is dragged, and all but straight, not at all', () => {
+    const [a, b] = [{ id: 'a', x: 0, y: 0, w: 80, h: 80, role: null }, { id: 'b', x: 300, y: 0, w: 40, h: 40, role: null }];
+    const bend = bendThrough(a, b, { x: 170, y: -60 })!;
+    const { mid } = linkShape(a, b, bend, false, true);
+    expect(mid.x).toBeCloseTo(170, 0);
+    expect(mid.y).toBeCloseTo(-60, 0);
+    expect(bendThrough(a, b, { x: 150, y: 4 })).toBeNull();
   });
 
   it('makes a variable a circle with room for its name and its role’s mark, a long name set on lines', () => {

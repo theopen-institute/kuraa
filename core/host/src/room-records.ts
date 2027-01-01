@@ -1,6 +1,7 @@
 // A room as the host keeps it (host.ts): one session of a file (0077), its file as last written or seen, its edits
 // and waits; and the table of the rooms open here, by file and branch and by their names in the relay.
 import { randomBytes } from './base/crypto.js';
+import type { DraftBegun } from '@kuraa-writer/host-kit';
 import type { DocumentType, ParsedDocument } from '@kuraa-writer/kernel';
 import { covers, type PresenceUser } from '@kuraa-writer/session/server';
 import type { Mine } from './features.js';
@@ -27,6 +28,7 @@ export type RecordInit = Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | '
   keptCompanions?: Record<string, string | null> | null;
   draft?: boolean;
   begun?: string | null;
+  begunFiles?: RoomRecord['begunFiles'];
 };
 
 /**
@@ -200,6 +202,8 @@ export class RoomRecord {
   #draft: boolean | undefined;
   /** What a draft's text began with, as a feature gave it (0211: its folder's template, filled in): null where not known (edits kept from before a restart). */
   readonly begun: string | null;
+  /** The files that text names, each beside the document and the one it is a copy of (1142): copied as its file is made. */
+  readonly begunFiles: DraftBegun['files'];
   #madeInSpace: string | null | undefined;
   #openedIn: string | null;
   #gone: boolean | undefined;
@@ -260,6 +264,7 @@ export class RoomRecord {
     this.#keptCompanions = init.keptCompanions ?? null;
     this.#draft = init.draft;
     this.begun = init.begun ?? null;
+    this.begunFiles = init.begunFiles ?? [];
     this.#bases = init.baseCommit ? [init.baseCommit] : [];
     this.#openedIn = openedIn;
     this.#room = roomName(workspace, this);
@@ -590,6 +595,7 @@ export class RoomRecord {
 export interface PreparedRecord extends Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'previous' | 'state' | 'baseCommit' | 'lastHash' | 'dirty' | 'needsOutsideCheck' | 'keptCompanions'> {
   draft?: boolean;
   begun?: string | null;
+  begunFiles?: RoomRecord['begunFiles'];
   /** The file's text as read. */
   text: string;
 }
@@ -710,6 +716,12 @@ export class RoomTable {
   ofPath(path: string): RoomRecord[] {
     const folded = this.fold(path);
     return [...this.byKey.values()].filter((rec) => rec.path === path || this.fold(rec.path) === folded);
+  }
+
+  /** The file one beside a draft is to be a copy of, while it is not copied yet (1142: its template's picture); undefined for any other. */
+  begunFrom(path: string): string | undefined {
+    for (const rec of this.byKey.values()) for (const f of rec.begunFiles) if (f.path === path) return f.from;
+    return undefined;
   }
 
   /** The rooms of the files in a folder (at any depth), on every branch: the folder by any spelling the disk takes for it. */

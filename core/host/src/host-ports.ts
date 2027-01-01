@@ -284,6 +284,7 @@ export interface HostRooms {
   dropRoomsUnder(turn: Turn, folder: string, to?: string | null): Promise<void>;
   liveTextOf(path: string): Promise<string | undefined>;
   writeOpen(path: string): Promise<void>;
+  begunFrom(path: string): string | undefined;
 }
 
 /** The workspace's files listed, made, changed and moved. */

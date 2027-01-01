@@ -8,7 +8,7 @@
 // Your components (0925): added from a git repository (its branch followed, an update offered as it gets a newer commit),
 // a zip file (updated from another) or a folder, each saying where it came from; an update in use when the app starts
 // again, as a removal is.
-import { computed, onMounted, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { ComponentInfo, HubApi } from './api.js';
 import type { ComponentFrom, ComponentSource } from './hubHostSettings.js';
 import { ago } from './labels.js';
@@ -18,7 +18,13 @@ import { S } from './strings.js';
 import FolderPicker from './FolderPicker.vue';
 import HelpTip from './HelpTip.vue';
 
-const props = defineProps<{ hub: HubApi; shell: Shell; form: HostSettingsForm }>();
+const props = defineProps<{
+  hub: HubApi;
+  shell: Shell;
+  form: HostSettingsForm;
+  /** The component whose row is brought into view (1142: from the notification of its update). */
+  at?: string;
+}>();
 
 const view = props.form.view;
 const components = computed<ComponentInfo[]>(() => view.value?.components ?? []);
@@ -156,6 +162,12 @@ onMounted(() => {
   if (components.value.some((c) => c.source?.kind === 'git')) void check(false);
 });
 
+// The row asked for in view, once it is listed; again where another is asked for.
+const list = useTemplateRef<HTMLElement>('list');
+watch(() => props.at && components.value.some((c) => c.id === props.at) && props.at, (id) => {
+  if (id) [...(list.value?.children ?? [])].find((li) => (li as HTMLElement).dataset.id === id)?.scrollIntoView({ block: 'center' });
+}, { immediate: true, flush: 'post' });
+
 async function remove(id: string) {
   error.value = '';
   try {
@@ -178,8 +190,8 @@ const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
   <section class="settings-part components-elsewhere" data-testid="components-elsewhere">
     <h4>{{ S.elsewhere.title }}<HelpTip :text="S.elsewhere.about" :about="S.elsewhere.title" /></h4>
     <p class="menu-facts" data-testid="components-folder">{{ without ? S.elsewhere.without : folder ? S.elsewhere.folder(folder) : S.elsewhere.named }}</p>
-    <ul v-if="components.length" class="elsewhere-list">
-      <li v-for="c in components" :key="c.path" class="elsewhere-item" :data-testid="`component-elsewhere:${c.id ?? c.path}`">
+    <ul v-if="components.length" ref="list" class="elsewhere-list">
+      <li v-for="c in components" :key="c.path" class="elsewhere-item" :data-id="c.id" :data-testid="`component-elsewhere:${c.id ?? c.path}`">
         <div class="elsewhere-head">
           <strong>{{ c.label }}</strong>
           <span class="menu-facts">

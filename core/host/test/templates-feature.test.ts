@@ -184,6 +184,38 @@ describe('Templates', () => {
     expect(pandocMarkdown.serialize((await draft('untitled-top02.md')).read())).toContain('Opening line.');
   });
 
+  it('gives a document the pictures its template keeps: made from it, saved as one, and a draft once it is written (1142)', async () => {
+    const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');
+    mkdirSync(join(dir, 'Templates/visit.md.files'));
+    for (const n of ['map.png', 'key.png']) writeFileSync(join(dir, 'Templates/visit.md.files', n), PNG);
+    writeFileSync(join(dir, 'Templates/visit.md'), '---\ntitle: Visit\n---\n\n![The map](visit.md.files/map.png)\n\n![The key](visit.md.files/key.png)\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A visit');
+    await until(() => get('templates'), (r) => JSON.stringify(r.body.templates).includes('visit.md'), 'the template listed');
+    // New from template…, and Save as template of what it made.
+    expect((await send('POST', 'new', { template: 'Templates/visit.md', folder: 'novel', title: 'Bay' })).body).toEqual({ path: 'novel/bay.md' });
+    expect(read('novel/bay.md')).toContain('![The map](bay.md.files/map.png)');
+    expect(readFileSync(join(dir, 'novel/bay.md.files/map.png'))).toEqual(PNG);
+    expect((await send('POST', 'save', { path: 'novel/bay.md' })).body.path).toBe('Templates/bay.md');
+    expect(read('Templates/bay.md')).toContain('![The key](bay.md.files/key.png)');
+    expect(existsSync(join(dir, 'Templates/bay.md.files/key.png'))).toBe(true);
+    // A draft shows them at once, with nothing on disk; written, it has those its text still names.
+    await send('POST', 'default', { folder: 'novel', template: 'Templates/visit.md' });
+    const at = 'novel/untitled-ij90k.md';
+    const c = await draft(at);
+    const begun = pandocMarkdown.serialize(c.read());
+    expect(begun).toContain('![The map](untitled-ij90k.md.files/map.png)');
+    const shown = await api(`/api/raw?path=${encodeURIComponent(`${at}.files/map.png`)}`);
+    expect([shown.status, Buffer.from(await shown.arrayBuffer()).equals(PNG)]).toEqual([200, true]);
+    expect((await api(`/api/raw?path=${encodeURIComponent(`${at}.files/other.png`)}`)).status).toBe(404);
+    expect(existsSync(join(dir, `${at}.files`))).toBe(false);
+    c.write(pandocMarkdown.parse(begun.replace(/!\[The key\]\(.*\)/, 'No key.')).doc);
+    await until(async () => existsSync(join(dir, `${at}.files/map.png`)), (there) => there, 'its picture copied');
+    expect(read(at)).toContain('![The map](untitled-ij90k.md.files/map.png)');
+    await until(async () => git(dir, 'status', '--porcelain'), (s) => s === '', 'all of it committed');
+    expect(existsSync(join(dir, `${at}.files/key.png`))).toBe(false);
+  });
+
   it('fills in the date, the name and the folder as a document is made from a template, which keeps the words', async () => {
     const LOG = '---\ntitle: Log {{date}}\nauthor: "{{name}}"\n---\n\n{{name}}, in {{folder}}, {{weather}}.\n';
     writeFileSync(join(dir, 'Templates/log.md'), LOG);

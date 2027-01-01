@@ -11,7 +11,7 @@ import {
   type Analysis, type DagittyLibrary, type Edge, type Graph, type LinkKind, type Role, type Vertex,
 } from './model.js';
 import {
-  bendOf, crowdedLinks, drawLink, drawNode, fit, FONT_PX, linkColour, NODE_H, nodeShapes, nodeSize, palette,
+  bendOf, bendThrough, crowdedLinks, drawLink, drawNode, fit, FONT_PX, linkColour, linkShape, NODE_H, nodeShapes, nodeSize, palette,
   ROLE_FILL, svgEl, toModel, toScreen, type Measure, type NodeShape, type Palette, type View,
 } from './scene.js';
 import { W } from './words.js';
@@ -46,6 +46,8 @@ type Gesture =
   | { kind: 'move'; id: string | null; placed: { of: Vertex | Edge; x: number; y: number }[]; x0: number; y0: number; moved: boolean }
   /** A box drawn with Shift: the variables in it selected, beside those that were (`had`). */
   | { kind: 'box'; had: string[]; x: number; y: number; x0: number; y0: number }
+  /** A link bent by the dot at its middle (1142), `dx`, `dy` from where it was pressed to the middle itself. */
+  | { kind: 'bend'; key: string; dx: number; dy: number; x0: number; y0: number; moved: boolean }
   | { kind: 'join'; from: string; x: number; y: number; x0: number; y0: number; over: string | null }
   | { kind: 'pan'; x0: number; y0: number; ox: number; oy: number; moved: boolean };
 
@@ -142,6 +144,7 @@ class DiagramEditor implements BlockEditing {
       `${e} .kd-svg [data-node] { cursor: grab; }`,
       `${e} .kd-svg [data-handle] { cursor: crosshair; }`,
       `${e} .kd-svg [data-link] { cursor: pointer; }`,
+      `${e} .kd-svg [data-bend] { cursor: move; }`,
       `${e} .kd-toolbar { position: absolute; display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; background: var(--kd-surface); border: 1px solid var(--kd-border); border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.16); max-width: calc(100% - 8px); box-sizing: border-box; }`,
       `${e} .kd-toolbar button { border-color: transparent; padding: 0 7px; gap: 5px; font-size: 12.5px; }`,
       `${e} .kd-toolbar button[aria-pressed="true"] { border-color: var(--kd-accent); }`,
@@ -341,6 +344,27 @@ class DiagramEditor implements BlockEditing {
     return moving.map((of) => ({ of, x: of.layout_pos_x ?? 0, y: of.layout_pos_y ?? 0 }));
   }
 
+  /** Where a link's middle is drawn. */
+  private middle(e: Edge, a: NodeShape, b: NodeShape): { x: number; y: number } {
+    return linkShape(a, b, bendOf(this.view, e, a, b, !!this.g && crowdedLinks(this.g).has(e)), false, false).mid;
+  }
+
+  /** A link bent so that its middle is at `at`; all but straight, as it is drawn with no bend of its own. */
+  private bend(key: string, at: { x: number; y: number }): void {
+    const e = this.edge(key);
+    const a = e && this.shapes.get(e.v1.id);
+    const b = e && this.shapes.get(e.v2.id);
+    if (!e || !a || !b) return;
+    const to = bendThrough(a, b, at);
+    if (to) {
+      const m = toModel(this.view, to.x, to.y);
+      Object.assign(e, { layout_pos_x: m.x, layout_pos_y: m.y });
+    } else {
+      delete e.layout_pos_x;
+      delete e.layout_pos_y;
+    }
+  }
+
   private edge(key: string): Edge | undefined {
     return this.g?.getEdges().find((e) => linkKey(e) === key);
   }
@@ -420,6 +444,11 @@ class DiagramEditor implements BlockEditing {
         const { el, shape } = drawLink(e, a, b, bend, chosen ? p.accent : linkColour(e, this.analysis, p), chosen ? 2.5 : 1.5);
         const hit = svgEl('path', { d: shape.d, fill: 'none', stroke: 'transparent', 'stroke-width': 14, 'data-link': key, 'pointer-events': 'stroke' });
         links.append(el, hit);
+        // The dot it is bent by, on the one selected.
+        if (chosen && !this.naming) {
+          over.append(svgEl('circle', { cx: shape.mid.x, cy: shape.mid.y, r: 13, fill: 'transparent', 'data-bend': key }));
+          over.append(svgEl('circle', { cx: shape.mid.x, cy: shape.mid.y, r: 5, fill: p.surface, stroke: p.accent, 'stroke-width': 2, 'data-bend': key }));
+        }
       }
       for (const n of this.shapes.values()) {
         const naming = this.naming?.kind === 'rename' && this.naming.id === n.id;
@@ -509,7 +538,7 @@ class DiagramEditor implements BlockEditing {
     const tb = this.toolbar;
     const sel = this.sel;
     const g = this.g;
-    if (!g || !sel || this.gesture?.kind === 'move' || this.gesture?.kind === 'join' || this.gesture?.kind === 'box' || this.naming) {
+    if (!g || !sel || this.gesture?.kind === 'move' || this.gesture?.kind === 'join' || this.gesture?.kind === 'box' || this.gesture?.kind === 'bend' || this.naming) {
       tb.hidden = true;
       return;
     }
@@ -546,9 +575,9 @@ class DiagramEditor implements BlockEditing {
       }
       if (kind === 'directed') tb.append(this.button(W.flip, W.flipTitle, () => this.relink(e, 'directed', true)));
       tb.append(this.sep(), this.button(W.remove, 'Delete', () => this.removeSelected(), 'kd-danger'));
-      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const top = Math.min(a.y - a.h / 2, b.y - b.h / 2);
-      const bottom = Math.max(a.y + a.h / 2, b.y + b.h / 2);
+      const mid = this.middle(e, a, b);
+      const top = Math.min(a.y - a.h / 2, b.y - b.h / 2, mid.y);
+      const bottom = Math.max(a.y + a.h / 2, b.y + b.h / 2, mid.y);
       spots = [{ x: mid.x, bottom: mid.y - 14 }, { x: mid.x, top: mid.y + 14 }, { x: mid.x, bottom: top - 10 }, { x: mid.x, top: bottom + 10 }];
     }
     tb.hidden = false;
@@ -872,8 +901,11 @@ class DiagramEditor implements BlockEditing {
     };
     switch (ev.key) {
       case 'Escape':
-        // A selection let go first; with none, the editor closes (the block's own Esc).
-        if (sel) {
+        // What is being dragged put back; then a selection let go; with neither, the editor closes (the block's own Esc).
+        if (this.gesture) {
+          done();
+          this.cancelGesture();
+        } else if (sel) {
           done();
           this.sel = null;
           this.render();
@@ -958,7 +990,12 @@ class DiagramEditor implements BlockEditing {
     const handle = t.closest('[data-handle]')?.getAttribute('data-handle');
     const node = t.closest('[data-node]')?.getAttribute('data-node');
     const linkKeyHit = t.closest('[data-link]')?.getAttribute('data-link');
-    if (handle) {
+    const bent = this.edge(t.closest('[data-bend]')?.getAttribute('data-bend') ?? '');
+    const [a, b] = [bent && this.shapes.get(bent.v1.id), bent && this.shapes.get(bent.v2.id)];
+    if (bent && a && b) {
+      const mid = this.middle(bent, a, b);
+      this.gesture = { kind: 'bend', key: linkKey(bent), dx: mid.x - p.x, dy: mid.y - p.y, x0: p.x, y0: p.y, moved: false };
+    } else if (handle) {
       this.gesture = { kind: 'join', from: handle, x: p.x, y: p.y, x0: p.x, y0: p.y, over: null };
     } else if (node) {
       const had = this.chosen();
@@ -1012,6 +1049,10 @@ class DiagramEditor implements BlockEditing {
         of.layout_pos_x = x + b.x - a.x;
         of.layout_pos_y = y + b.y - a.y;
       }
+    } else if (gs.kind === 'bend') {
+      if (!gs.moved && !far) return;
+      gs.moved = true;
+      this.bend(gs.key, { x: p.x + gs.dx, y: p.y + gs.dy });
     } else if (gs.kind === 'box') {
       gs.x = p.x;
       gs.y = p.y;
@@ -1046,6 +1087,7 @@ class DiagramEditor implements BlockEditing {
       this.sel = { kind: 'node', id: gs.id };
       return this.tapped(p, gs.id);
     }
+    if (gs.kind === 'bend') return gs.moved ? this.commit() : this.render();
     if (gs.kind === 'box') return this.render();
     if (gs.kind === 'join') {
       if (gs.over) {
@@ -1079,7 +1121,7 @@ class DiagramEditor implements BlockEditing {
     const gs = this.gesture;
     this.gesture = null;
     // A move given up mid-way: back where the text has it.
-    if (gs?.kind === 'move' && gs.moved) this.load(this.last, false);
+    if ((gs?.kind === 'move' || gs?.kind === 'bend') && gs.moved) this.load(this.last, false);
     else this.render();
   }
 

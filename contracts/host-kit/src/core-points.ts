@@ -114,7 +114,17 @@ export const MOVED_IN = contributionPoint<MovedIn>('kuraa.moved-in', 1);
  * throws or rejects is logged and taken as giving none). `by`: who makes it, where the host was told.
  */
 export interface DraftText {
-  text(path: string, by?: DraftBy | null): Promise<string | null> | string | null;
+  text(path: string, by?: DraftBy | null): Promise<string | DraftBegun | null> | string | DraftBegun | null;
+}
+/**
+ * What a draft begins with where its text names files of its own (1142: its template's pictures): each by its place
+ * beside the draft (in `filesFolderOf` its path), and the workspace file it is a copy of. The first is shown as the
+ * second until the draft is written; then those its text still names are copied.
+ * @since kuraa.draft-text 1.2
+ */
+export interface DraftBegun {
+  text: string;
+  files: readonly { path: string; from: string }[];
 }
 /**
  * Who makes a draft, as their page says: their name, and the day it is where they are (YYYY-MM-DD).

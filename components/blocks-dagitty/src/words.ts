@@ -33,7 +33,7 @@ export const W = {
   linkToolbar: (a: string, b: string) => `Link between ${a} and ${b}`,
   nameField: 'Name of the variable',
   newName: 'variable',
-  hint: 'Double-click adds · drag from a dot joins · Shift chooses several · Enter renames · Esc is done',
+  hint: 'Double-click adds · drag from a dot joins · drag an arrow’s dot bends it · Shift chooses several · Enter renames · Esc is done',
   legendCausal: 'Causal path',
   legendBiasing: 'Biasing path',
   empty: 'An empty causal diagram',

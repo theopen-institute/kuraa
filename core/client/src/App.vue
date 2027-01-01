@@ -102,7 +102,7 @@ import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, withException, withoutExceptions } from './features.js';
 import { contributedTo, providersFor } from './pointsInUse.js';
-import { CORE_RECOVERY, CORE_SERVER_NEWER, coreOwn, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
+import { CORE_COMPONENT_NEWER, CORE_RECOVERY, CORE_SERVER_NEWER, coreOwn, notKeptEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
@@ -712,6 +712,7 @@ const fileOps = useFileOps({
   newItems: () => viewItems(),
   orders: () => orders.value,
   folderText: (folder, names) => fh.folderText(folder, names),
+  newExtension: (folder) => fh.newExtension(folder),
   ways: () => waysToOpen(room()),
   reveals: () => !!workspace.value?.opensFiles,
   isWhole: (folder) => fh.fileMarks(`${folder}/`).some((m) => m.whole),
@@ -799,7 +800,7 @@ const { openIn: openInWorkspace, copyLink } = useExternalOpen({
 });
 
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
-const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, openYourServer, hostSettingsSaved } = useSettingsWindow({ docMenu });
+const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, openYourServer, openAddedComponent, hostSettingsSaved } = useSettingsWindow({ docMenu });
 
 
 /**
@@ -1512,6 +1513,8 @@ function windowAnswers(n: NotificationListed | undefined): Record<string, () => 
   if (coreOwn(n, CORE_RECOVERY)) return { save: () => void openSettingsAt({ section: 'you', open: 'save-recovery' }) };
   // A server you run that could be updated (0951): its own view, where Update… is.
   if (coreOwn(n, CORE_SERVER_NEWER)) return { see: () => openYourServer(n.id.slice(CORE_SERVER_NEWER.length)) };
+  // A component you added that could be updated (1142): its row in Settings, where Update is.
+  if (coreOwn(n, CORE_COMPONENT_NEWER)) return { see: () => openAddedComponent(n.id.slice(CORE_COMPONENT_NEWER.length)) };
   // What a workspace's host says of its copies (1074) and of the backup it is still to be given (1077): People, and
   // the address asked for, in that workspace, gone to first where it is another.
   const ws = n.about?.workspace;

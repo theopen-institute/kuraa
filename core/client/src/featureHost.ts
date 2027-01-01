@@ -281,6 +281,17 @@ export function useFeatureHost(o: FeatureHostOptions) {
         return null;
       }
     },
+    // The kind of a folder's new documents (1142): by its extension, as the slot's provider says.
+    newExtension: (folder) => {
+      const p = provider('draftText');
+      try {
+        const extension = p?.given.extension(folder);
+        return typeof extension === 'string' ? extension : null;
+      } catch (e) {
+        slotFailed(p!.active.feature.id, 'draftText', e);
+        return null;
+      }
+    },
     youSettings: (feature) => o.you?.get(feature) ?? {},
     setYouSettings: (feature, settings) => o.you?.set(feature, settings),
     onYouSettings: (fn) => o.you?.on(fn) ?? (() => undefined),
@@ -698,6 +709,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,
     // Which file is a folder's own text (0147), as components are told it: for the way back from a document (0574).
     folderText: app.folderText,
+    newExtension: app.newExtension,
   };
 }
 

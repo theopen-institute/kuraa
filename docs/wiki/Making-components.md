@@ -74,6 +74,7 @@ The core's contribution points:
 | `shell.citing` | page-kit | What an editor's @ searches and cites (the Library gives it), a slot |
 | `shell.open-link` | page-kit | A link followed in a document, asked before Kuraa opens it, a slot |
 | `shell.folder-text` | page-kit | Which file in a folder is its text, a slot (one choice with the host's `kuraa.folder-text`) |
+| `shell.new-document` | page-kit | The kind of file New document makes in a folder, by its extension, a slot (one choice with the host's `kuraa.draft-text`, which begins its text, and since 1.2 names the pictures copied with it: [1142](../decisions/1142-ten-more-open-questions-templates-arrows-and-updates.md)) |
 | `shell.popup-menus` | page-kit | The page's menus drawn another way (the system's), a slot of the device's |
 | `shell.theme-editor` | page-kit | A theme editor, offered in Settings › You › Theme and opened in a window of its own (each in use, not a slot) |
 | `shell.notifications` | page-kit | The list of the device's notifications, drawn in the frame the shell opens from its mark: a popover, a sheet at a phone's width (the first in use) |
@@ -267,7 +268,7 @@ functions over data, so a test runs them as they are, with no fake:
 
 | What | Members |
 |---|---|
-| Names and paths | `slugify`, `pathForTitle`, `folderName`, `untitledName`; a document's own files (`filesFolderOf`, `isOwnFileName`); a path written in a document (`relativeTarget`, `workspacePath`) |
+| Names and paths | `slugify`, `pathForTitle`, `folderName`, `untitledName`; a document's own files (`filesFolderOf`, `isOwnFileName`); a path written in a document (`relativeTarget`, `workspacePath`); its text put in another's place, its own files with it (`broughtText`, host-kit's) |
 | The bibliography | `isFormerLibraryChoice` (what `.kuraa/references.json` held before it was the workspace's bibliography, read as none yet); its path is `WORKSPACE_BIBLIOGRAPHY`, from host-kit and page-kit |
 | The header's fields | `KURAA_FIELD_PREFIX`, `kuraaField`, `formerFieldName`, `fieldNames`, `fieldIn`, `writingFields` |
 | A document's id and links to it | `DOC_SCHEME`, `DOCUMENT_ID`, `documentIdOf`, `documentLinkOf` |
@@ -589,7 +590,7 @@ whoever asked; on an older host, with `writeWorkspaceFile` (written whole, confi
 
 Some points take one contribution at a time: the navigation region (`shell.surfaces`' `region: 'navigation'`), the
 page's providers but the theme editor (`shell.popup-menus`, `shell.citing`, `shell.search`, `shell.open-link`,
-`shell.folder-text`; a choice kept as `popupMenus`, `citing`, `search`, `openLink`, `folderText`), and the host's
+`shell.folder-text`, `shell.new-document`; a choice kept as `popupMenus`, `citing`, `search`, `openLink`, `folderText`, `draftText`), and the host's
 one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`, `kuraa.render-links`,
 `kuraa.folder-text`). Where more than one feature in use fills one, which one does is chosen in Settings: for the
 workspace at the head of Settings › Components' Workspace tab (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own

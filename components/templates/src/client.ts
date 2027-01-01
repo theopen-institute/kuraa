@@ -1,6 +1,6 @@
 // Templates' page part (0211; 0417 §3): New from template… on a folder's menu and the top level's (＋'s), opening its
 // dialog for that folder (`shell.surfaces`, the dialog layer), and Template for new documents… there, the same dialog
-// choosing what a draft there begins with; a folder made a templates folder, or an ordinary one again, from its menu,
+// choosing what a draft there begins with, and so its kind (`shell.new-document`, 1142); a folder made a templates folder, or an ordinary one again, from its menu,
 // and marked in the file tree (`kuraa.file-marks`); Save as template on a document's menu in the tree (`shell.menus`).
 //
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
@@ -8,10 +8,10 @@
 // written as its type writes it (`header.title`), never by its nodes. dev/tools/component-test/test/sealed.test.ts builds
 // and checks it as a component from elsewhere.
 import { createApp, defineAsyncComponent } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_SURFACES_2, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_NEW_DOCUMENT, SHELL_SURFACES_2, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
 import { inTemplates } from './contract.js';
 import { MAKE_FOLDER, SAVE, UNMAKE_FOLDER } from './routes.js';
-import { count, folders, forget, into, load, mode } from './store.js';
+import { count, folders, forget, into, load, mode, newExtension } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 
@@ -109,6 +109,7 @@ export const templatesClient = definePage('templates', (ctx) => {
           return [{ label: S.saveAsTemplate, testid: 'context:save-as-template', run: () => void saveAsTemplate(ctx, path) }];
         },
       }),
+      contribute(SHELL_NEW_DOCUMENT, { extension: newExtension }),
       contribute(KURAA_FILE_MARKS, {
         mark(path): FileMark | null {
           if (!path.endsWith('/')) return null;

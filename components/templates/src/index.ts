@@ -10,6 +10,9 @@
 // nearest folder's above it (1111).
 // A new document's text has the template's words filled in, `{{date}}`, `{{name}}` and `{{folder}}` (./fill.ts).
 //
+// The pictures a template keeps with it (0109) are copied beside a document made from it (1142): at once from the dialog
+// or as a template is saved, and for a draft once it is written.
+//
 // With shapes (0591): where a folder names no template, a draft there begins with what Shapes says a shape begins it
 // with (a shape the folder names, `shape:`, or one applying to the draft by where it is); the workspace's shapes that
 // apply by a field's value are offered beside the templates; and its templates folders are set aside from the documents
@@ -26,7 +29,7 @@
 //                counts, Export)
 //   it writes    files named .kuraa-templates.yml (`names`), in their folders; new documents (`create`)
 import { offer, routeError } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, DRAFT_TEXT, orderFileOf, parseOrder, route, type DraftBy, type WorkspaceContext, type Person } from '@kuraa-writer/host-kit';
+import { broughtText, contribute, defineHost, DRAFT_TEXT, orderFileOf, parseOrder, route, type DraftBegun, type DraftBy, type NewFile, type WorkspaceContext, type Person } from '@kuraa-writer/host-kit';
 import { inOrder } from '@kuraa-writer/feature-kit/workspace';
 import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
 import { SET_ASIDE, SHAPES_SERVICE } from '@kuraa-writer/shapes/contract';
@@ -61,6 +64,15 @@ function folderParam(v: string, top: boolean): string {
 
 /** A document as it is now: its open room's text, else its file's. */
 const textNow = async (ctx: WorkspaceContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
+
+/**
+ * A document's text as another has it, with the first one's own pictures and files to make beside it (1142): read by
+ * whoever reads the new document, so not said to be copies, which are read by those the first one's are.
+ */
+async function withItsFiles(ctx: WorkspaceContext, text: string, from: string, to: string): Promise<{ text: string; files: NewFile[] }> {
+  const { text: there, files } = await broughtText(ctx, text, from, to);
+  return { text: there, files: files.map(({ path, bytes }) => ({ path, bytes })) };
+}
 
 /** What each folder's file says, by folder ('' the top level). */
 export async function templatesFiles(ctx: WorkspaceContext, paths?: readonly string[]): Promise<Map<string, TemplatesFile>> {
@@ -141,9 +153,9 @@ export const templatesFeature = defineHost({
      * What a draft begins with (0097; step 2): the template its folder names, or the nearest above it that names one
      * (1111), as it is now, its words filled in for who
      * makes it (`by`), its title taken away; only a template of the draft's own kind (a Markdown template for a Markdown
-     * document). None where no folder names one, or what it names is not a template here now.
+     * document), with the pictures it keeps. None where no folder names one, or what it names is not a template here now.
      */
-    async function draftText(path: string, by: DraftBy | null = null): Promise<string | null> {
+    async function draftText(path: string, by: DraftBy | null = null): Promise<string | DraftBegun | null> {
       const file = (await choiceFor(folderOf(path), async (f) => readTemplatesFile((await ctx.read(templatesFileOf(f))) ?? '')))?.file;
       const named = file?.new;
       // No template named: a shape's beginning, the one named or one applying to the draft where it is (0591 §1).
@@ -152,7 +164,9 @@ export const templatesFeature = defineHost({
       const paths = await ctx.list();
       if (!type || ctx.typeOf(named)?.id !== type.id || !(await isTemplate(named, paths))) return null;
       const text = await textNow(ctx, named);
-      return text === null ? null : draftFrom(type, text, await fillsFor(folderOf(path), by, paths));
+      if (text === null) return null;
+      const begun = await broughtText(ctx, draftFrom(type, text, await fillsFor(folderOf(path), by, paths)), named, path);
+      return { text: begun.text, files: begun.files.map((f) => ({ path: f.path, from: f.copiedFrom! })) };
     }
 
     /** What Shapes says a new document at `path` begins with (of `shape`, or one applying there), where it is in use. */
@@ -225,7 +239,8 @@ export const templatesFeature = defineHost({
       const text = await textNow(ctx, template);
       if (text === null) throw routeError('not-found', S.notTemplate(template));
       const path = pathForTitle(title, extensionOf(template), folder ? `${folder}/` : '', paths);
-      const { created } = await ctx.create([{ path, text: fromTemplate(type, text, title, await fillsFor(folder, { name: by?.name, date: body.date }, paths)) }], { message: `New ${path} from template ${template}`, by });
+      const begun = await withItsFiles(ctx, fromTemplate(type, text, title, await fillsFor(folder, { name: by?.name, date: body.date }, paths)), template, path);
+      const { created } = await ctx.create([{ path, text: begun.text }, ...begun.files], { message: `New ${path} from template ${template}`, by });
       if (!created.includes(path)) throw routeError('conflict', `${path} was not made`);
       return { path };
     }
@@ -247,7 +262,8 @@ export const templatesFeature = defineHost({
       // already, naming a template for its new documents, that file written to say so too).
       const marking: TemplatesFile | null = folders.length ? null : { new: null, ...files.get(folder), templates: true };
       const marker = marking && !files.has(folder) ? [{ path: templatesFileOf(folder), text: writeTemplatesFile(marking)! }] : [];
-      const { created } = await ctx.create([...marker, { path, text }], { message: `Save ${from} as a template, ${path}`, by });
+      const kept = await withItsFiles(ctx, text, from, path);
+      const { created } = await ctx.create([...marker, { path, text: kept.text }, ...kept.files], { message: `Save ${from} as a template, ${path}`, by });
       if (!created.includes(path)) throw routeError('conflict', `${path} was not made`);
       if (marking && !marker.length) await saveFile(folder, marking, `Use ${folder} as a templates folder`, by);
       return { path, folder, title };

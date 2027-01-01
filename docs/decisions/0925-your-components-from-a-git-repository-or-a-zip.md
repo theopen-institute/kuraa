@@ -6,7 +6,7 @@ changes: [0196, 0905]
 # 0925 · Your components, from a git repository or a zip file
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0944](0944-components-released-on-their-own.md) and [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md).
+> Changed by [0944](0944-components-released-on-their-own.md), [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) and [1142](1142-ten-more-open-questions-templates-arrows-and-updates.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-19); built.** The owner: *"Installing and updating from a git repo should be a
@@ -66,5 +66,5 @@ and adding the new one.
   component of the folder, what it brought. Not worth it until restarts are felt. *Known limit.*
 - **A tag followed instead of a branch**, and a version chosen from the repository's tags.
 - **Told without opening Settings**: an update offered said where the person will see it, and checked for in the
-  background.
+  background. *Done in [1142](1142-ten-more-open-questions-templates-arrows-and-updates.md).*
 - **The `kuraa` command** adding, checking and updating components, for a server with no page open on it.

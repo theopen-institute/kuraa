@@ -27,6 +27,8 @@ import type { DeviceBudget } from './budget.js';
 
 /** How long a repository looked at is not looked at again unless asked (0925 §5). */
 const CHECKED_FOR_MS = 10 * 60_000;
+/** How long one is not looked at again on its own, with nobody asking (1142). */
+const LOOKED_FOR_MS = 24 * 60 * 60_000;
 /** The most a zip file sent from the page may be (0925 §3), as base64 within the body's 64 MB. */
 const ZIP_MOST_SENT = 48 * 1024 * 1024;
 
@@ -48,6 +50,8 @@ export interface HubComponentsPort {
   readonly catalogue?: CatalogueOptions;
   /** Every workspace opened again with the options as they now are. */
   reconfigure(): Promise<void>;
+  /** Told what an added component could be updated to, each time it is looked at; null once it could not (1142). */
+  newerSaid?(c: ComponentInfo & { id: string }, newer: string | null): void;
   /** What the Preferences dialog shows, as it is once a component is added or taken out. */
   settingsView(): Promise<SettingsView>;
   log(m: string): void;
@@ -105,6 +109,7 @@ export class HubComponents {
    * it cannot be read.
    */
   async loadComponents(): Promise<RunProviders | null> {
+    this.lookForNewer();
     // The catalogue read meanwhile (0944), at most once a day, so that Settings has it without waiting for it.
     this.readCatalogue().catch((e: unknown) => this.p.log(`components: the catalogue: ${(e as Error).message}`));
     try {
@@ -241,6 +246,11 @@ export class HubComponents {
     this.p.log(`added the component ${info.label} (${id}) from ${shown}`);
     await this.p.reconfigure();
     return this.p.settingsView();
+  }
+
+  /** What a component's repository had as it was looked at, or null once it is updated or gone: kept, and said (1142). */
+  private looked(c: ComponentInfo & { id: string }, update: ComponentUpdate | null): void {
+    this.p.newerSaid?.(c, update && 'version' in update ? update.version : null);
   }
 
   /** Each repository looked at (0925 §5): when, and what it had. */
@@ -416,20 +426,39 @@ export class HubComponents {
   async checkUpdates(force = false): Promise<SettingsView> {
     this.p.mayOwn();
     await this.readCatalogue(force);
-    const dir = this.p.o.componentsDir;
-    if (dir) {
-      for (const c of this.p.o.hosts?.components ?? []) {
-        if (!c.id || c.from !== 'folder' || c.removed) continue;
-        const s = await readSource(dir, c.id);
-        if (s?.kind !== 'git') continue;
-        const last = this.checks.get(c.id);
-        // Not on its own where the device does not look for updates (0964): its row's Check for updates asks.
-        if (!force && ((last && Date.now() - last.at < CHECKED_FOR_MS) || this.p.looks?.() === false)) continue;
-        this.checks.set(c.id, { at: Date.now(), update: await this.newer(dir, c, s) });
-      }
-    }
+    await this.checkRepositories(force ? 0 : CHECKED_FOR_MS);
     return this.p.settingsView();
   }
+
+  /** The components from repositories looked at, those not looked at for `kept` (0: each, as was asked for). */
+  private async checkRepositories(kept: number): Promise<void> {
+    const dir = this.p.o.componentsDir;
+    // Not on its own where the device does not look for updates (0964): its row's Check for updates asks.
+    if (!dir || (kept && this.p.looks?.() === false)) return;
+    for (const c of this.p.o.hosts?.components ?? []) {
+      if (!c.id || c.from !== 'folder' || c.removed) continue;
+      const s = await readSource(dir, c.id);
+      if (s?.kind !== 'git') continue;
+      const last = this.checks.get(c.id);
+      if (kept && last && Date.now() - last.at < kept) continue;
+      const update = await this.newer(dir, c, s);
+      this.checks.set(c.id, { at: Date.now(), update });
+      // One updated already waits for the app to start again: nothing more to do about it.
+      this.looked({ ...c, id: c.id }, (await waitingUpdate(dir, c.id)) === null ? update : null);
+    }
+  }
+
+  /**
+   * The same on its own, for those an update can be told of (1142): as the hub starts and as its workspaces are opened
+   * again, each at most once a day, and not while the device saves or is offline (0389).
+   */
+  private lookForNewer(): void {
+    if (!this.p.newerSaid || this.p.o.withoutComponents || this.looking || this.saving()) return;
+    this.looking = this.checkRepositories(LOOKED_FOR_MS)
+      .catch((e: unknown) => this.p.log(`components: looking for newer versions: ${(e as Error).message}`))
+      .finally(() => (this.looking = null));
+  }
+  private looking: Promise<void> | null = null;
 
   /** What a component's branch has now, beyond the commit installed: offered, or why not; null where it has nothing newer. */
   private async newer(dir: string, c: ComponentInfo, s: Extract<ComponentSource, { kind: 'git' }>): Promise<ComponentUpdate | null> {
@@ -476,6 +505,7 @@ export class HubComponents {
       }
       const view = await this.p.serial(() => this.install(dir, at, { ...s, commit }, s.url, id));
       this.checks.delete(id);
+      this.looked({ ...c, id }, null);
       return view;
     } finally {
       await rm(staging, { recursive: true, force: true }).catch(() => undefined);
@@ -517,6 +547,7 @@ export class HubComponents {
       await rm(join(this.p.o.componentsDir, UPDATES, encodeURIComponent(id)), { recursive: true, force: true });
       await rm(join(this.p.o.componentsDir, UPDATES, `${encodeURIComponent(id)}.json`), { force: true });
       this.checks.delete(id);
+      this.looked({ ...c, id }, null);
       // One that could not be loaded brought nothing (1000 K2): gone at once, with nothing to wait for.
       if (c.problem) {
         if (this.p.o.hosts) this.p.o.hosts = { ...this.p.o.hosts, components: (this.p.o.hosts.components ?? []).filter((x) => x !== c) };

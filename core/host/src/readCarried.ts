@@ -12,6 +12,8 @@
 // workspace's own id, the same on every device. What is of a workspace not shared with other devices is not carried.
 // A device's file only grows, but for what is thirty days old: what it wrote before stays there though the device
 // cannot name its workspace now (its folder away, the workspace not open yet).
+// One not written for thirty days says nothing any more, and a device you removed is not asked: another of your devices
+// takes their files away as it writes its own (1142).
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { absent } from './base/files.js';
@@ -68,6 +70,13 @@ export function readFileText(read: ReadEntries, signing: SigningKey, at: number,
  * and opened by one of the settings keys here. Null otherwise.
  */
 export function readFileSaid(text: string, device: string, judge: Judge, keys: readonly Buffer[]): ReadEntries | null {
+  const file = signedFile(text, device, judge);
+  const opened = file && unsealAny(keys, file.value, settingOf(device));
+  return opened ? entriesOf(opened.value) : null;
+}
+
+/** A device's file as it is kept, where it is that device's and signed by its key, a key of the person's by `judge`; null otherwise. */
+function signedFile(text: string, device: string, judge: Judge): { value: string; at: number } | null {
   if (text.length > MOST_TEXT) return null;
   let file: Partial<Kept> | null;
   try {
@@ -78,10 +87,7 @@ export function readFileSaid(text: string, device: string, judge: Judge, keys: r
   const at = when(file?.at);
   if (!file || typeof file !== 'object' || file.by !== device || typeof file.sig !== 'string' || typeof file.value !== 'string' || at === undefined) return null;
   // Signed for this device's file alone (its name is in what is signed): no setting of yours passes for it, nor another device's file.
-  const name = settingOf(device);
-  if (verdictOf(name, { value: file.value, at, by: device, sig: file.sig }, judge) !== 'yours') return null;
-  const opened = unsealAny(keys, file.value, name);
-  return opened ? entriesOf(opened.value) : null;
+  return verdictOf(settingOf(device), { value: file.value, at, by: device, sig: file.sig }, judge) === 'yours' ? { value: file.value, at } : null;
 }
 
 /** What the store is kept in, for a device's file to be written (0792 R1: its port). */
@@ -89,15 +95,34 @@ type ReadHost = Pick<HostPorts, 'dir' | 'replaceFolder'>;
 
 /** Every device's entries in the store, those to be taken (`readFileSaid`), this device's among them. */
 export async function readStatesSaid(dir: string, judge: Judge, keys: readonly Buffer[]): Promise<ReadEntries[]> {
+  return (await deviceFiles(dir)).map(({ device, text }) => readFileSaid(text, device, judge, keys)).filter((e) => e !== null);
+}
+
+/** Each device's file in the store, as it is. */
+async function deviceFiles(dir: string): Promise<{ device: string; text: string }[]> {
   // None only where there is no folder of them (0832): one that cannot be read now is thrown.
   const devices = (await readdir(join(dir, READ_DIR), { withFileTypes: true }).catch((e) => absent(e, []))).filter((e) => e.isDirectory() && DEVICE.test(e.name)).map((e) => e.name);
-  const out: ReadEntries[] = [];
+  const out: { device: string; text: string }[] = [];
   for (const device of devices) {
     const text = await readFile(join(dir, READ_DIR, device, READ_FILE), 'utf8').catch((e) => absent(e, null));
-    const read = text === null ? null : readFileSaid(text, device, judge, keys);
-    if (read) out.push(read);
+    if (text !== null) out.push({ device, text });
   }
   return out;
+}
+
+/**
+ * The files of other devices that say nothing any more taken away (1142): one last written longer ago than anything is
+ * kept (by its own signed date), and that of a device surely not yours now, which is not read. A device that comes back
+ * writes its own again.
+ */
+export async function clearReadStates(host: ReadHost, judge: Judge, at: number): Promise<void> {
+  for (const { device, text } of await deviceFiles(host.dir)) {
+    if (device === judge.me) continue;
+    // Its date as the device itself signed it, whoever's it is.
+    const written = signedFile(text, device, { me: device, mine: null, gone: null })?.at;
+    if (!judge.gone?.has(device) && (written === undefined || written >= at - EVENTS_KEPT_MS)) continue;
+    await host.replaceFolder(`${READ_DIR}/${device}`, [], { message: 'What a device not used for a month had seen of your notifications, taken away', by: null });
+  }
 }
 
 /**

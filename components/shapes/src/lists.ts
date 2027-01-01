@@ -257,6 +257,16 @@ export function moveGroupBy(state: EditorState, parent: Holder, group: Holder, b
   return state.tr.delete(second.from, second.to).insert(first.from, moved).scrollIntoView();
 }
 
+/** A group moved, with all it holds, to before its holder's group at `slot`, or to after its last (1142). Null where that is where it is. */
+export function moveGroupTo(state: EditorState, parent: Holder, group: Holder, slot: number): Transaction | null {
+  const i = parent.groups.findIndex((g) => g.from === group.from);
+  const last = parent.groups[parent.groups.length - 1];
+  if (i < 0 || !last || slot === i || slot === i + 1) return null;
+  const at = parent.groups[slot]?.from ?? last.to;
+  const tr = state.tr.insert(at, state.doc.slice(group.from, group.to).content);
+  return tr.delete(tr.mapping.map(group.from, 1), tr.mapping.map(group.to, -1)).scrollIntoView();
+}
+
 /**
  * A group taken away, what it holds kept: its heading gone, all under it put at the foot of its holder's own items (a
  * list joined to the list it then follows), so nothing is lost and nothing falls into the group before it.

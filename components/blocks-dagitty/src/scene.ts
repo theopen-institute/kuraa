@@ -178,6 +178,26 @@ export function headPath(p: { x: number; y: number; ax: number; ay: number }): s
   return `M${f(p.x)},${f(p.y)} L${f(bx + px)},${f(by + py)} L${f(bx - px)},${f(by - py)} Z`;
 }
 
+/**
+ * The point a link is bent toward so that its middle is at `at` (1142), or null where that is all but straight: a curve's
+ * middle is half way from the middle of its ends to the point it is bent toward.
+ */
+export function bendThrough(a: NodeShape, b: NodeShape, at: { x: number; y: number }): { x: number; y: number } | null {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const off = Math.abs((at.x - a.x) * dy - (at.y - a.y) * dx) / (Math.hypot(dx, dy) || 1);
+  if (off < STRAIGHT) return null;
+  // Its ends are on the variables' outlines, which move as it bends: found again until it settles.
+  let bend = { x: 2 * at.x - (a.x + b.x) / 2, y: 2 * at.y - (a.y + b.y) / 2 };
+  for (let i = 0; i < 6; i++) {
+    const { mid } = linkShape(a, b, bend, false, false);
+    bend = { x: bend.x + 2 * (at.x - mid.x), y: bend.y + 2 * (at.y - mid.y) };
+  }
+  return bend;
+}
+
+/** How near the straight line a link's middle is let go to be straight again, in pixels. */
+const STRAIGHT = 6;
+
 /** The bend a link is drawn with: its own point where the text gives one; else a both-ways link's arc, else none. */
 export function bendOf(view: View, e: Edge, a: NodeShape, b: NodeShape, crowded: boolean): { x: number; y: number } | null {
   if (typeof e.layout_pos_x === 'number' && typeof e.layout_pos_y === 'number') return toScreen(view, e.layout_pos_x, e.layout_pos_y);

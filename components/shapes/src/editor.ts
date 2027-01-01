@@ -13,8 +13,8 @@
 // - A new item in a part whose items start with a link (a concept map's location) offers the documents it may name.
 // - Items and their categories managed in place (0607), for any section whose part takes a list of items and named
 //   groups of them (./lists.ts): the section the caret is in (and any holding nothing yet) shows at its foot what may
-//   be added (*＋ Claim*, *＋ Category*); each item and category has a handle at its side, dragged to move an item,
-//   pressed for a menu (moved to another category, up, down; a category taken away with its items kept, or deleted);
+//   be added (*＋ Claim*, *＋ Category*); each item and category has a handle at its side, dragged to move it (a
+//   category with its items, 1142), pressed for a menu (moved to another category, up, down; a category taken away with its items kept, or deleted);
 //   Enter at the end of a section's or category's heading begins its first item; a category not yet named says so.
 import { NodeSelection, Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
@@ -27,14 +27,19 @@ import type { DocumentSemantics, NodeAttributes } from '@kuraa-writer/format-kit
 import { guardRefuses, shapePartName, type Shape, type ShapeField, type ShapeFinding, type ShapeMatch, type ShapePart } from './contract.js';
 import { checkDocument, type Checked } from './check.js';
 import { chooseDocument } from './choose.js';
-import { addGroup, addItem, deleteGroup, deleteItem, everyHolder, groupParent, holderAt, holderName, holdersOf, itemAtCursor, itemHolder, itemName, itemUnderHeading, moveGroupBy, moveItem, moveItemAtCursor, moveItemBy, ungroup, type Holder } from './lists.js';
+import { addGroup, addItem, deleteGroup, deleteItem, everyHolder, groupParent, holderAt, holderName, holdersOf, itemAtCursor, itemHolder, itemName, itemUnderHeading, moveGroupBy, moveGroupTo, moveItem, moveItemAtCursor, moveItemBy, ungroup, type Holder } from './lists.js';
 import { repairEdit } from './repairs.js';
 import { known } from './store.js';
 import { S } from './strings.js';
 
 /** A transaction that only asks for the document to be checked again. */
 const RECHECK = 'shapes:recheck';
+/** What a category's drag is told by (1142): what is dragged and where it would go; and its type in the drag's data. */
+const DRAG = 'shapes:drag';
+const GROUP_DRAG = 'application/x-kuraa-category';
 /** How long after an edit the document is checked again for what is drawn (the guard checks at once). */
+/** How far below a section's last line a category may be dropped and still be its last, in pixels. */
+const FOOT = 60;
 const RECHECK_MS = 250;
 
 interface Range {
@@ -51,8 +56,17 @@ interface ShapesState {
   answers: Map<string, string>;
   /** The sections that take items and categories of them (0607), outermost first, mapped through edits until checked again. */
   holders: Holder[];
+  /** A category being dragged by its handle (1142): where its heading starts, and where it would go, if anywhere. */
+  drag: { from: number; at: number | null } | null;
   /** Edited since last checked. */
   stale: boolean;
+}
+
+/** The line where a category being dragged would go. */
+function dropLine(view: EditorView): HTMLElement {
+  const el = view.dom.ownerDocument.createElement('div');
+  el.className = 'shapes-drop';
+  return el;
 }
 
 /** A holder's places mapped through an edit. */
@@ -307,7 +321,7 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
         }
       }
     }
-    return { checked, decorations: DecorationSet.create(state.doc, decorations), kept, answers, holders, stale: false };
+    return { checked, decorations: DecorationSet.create(state.doc, decorations), kept, answers, holders, drag: null, stale: false };
   }
 
   /** The holders as the document is now, checked afresh (what a control does is done to the document as it is). */
@@ -387,15 +401,12 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
     const el = page.createElement('span');
     el.className = `shapes-handle shapes-handle-${what}`;
     el.contentEditable = 'false';
-    el.draggable = what === 'item';
+    el.draggable = true;
     el.dataset.testid = what === 'item' ? 'shape-item-handle' : 'shape-group-handle';
     el.setAttribute('role', 'button');
     const says = what === 'item' ? S.itemHandle : S.groupHandle;
     el.setAttribute('aria-label', says);
     el.title = says;
-    el.addEventListener('mousedown', (e) => {
-      if (what === 'group') e.preventDefault();
-    });
     el.addEventListener('click', (e) => {
       e.preventDefault();
       const pos = getPos();
@@ -407,6 +418,17 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
       if (pos === undefined || !e.dataTransfer) return;
       const from = pos - 1;
       const node = view.state.doc.nodeAt(from);
+      if (what === 'group') {
+        if (!node) return;
+        // Put among its section's others as it is dropped (`drag`), with all it holds: no text the editor would take.
+        setDrag(view, { from, at: null });
+        e.dataTransfer.clearData();
+        e.dataTransfer.setData(GROUP_DRAG, 'category');
+        e.dataTransfer.effectAllowed = 'move';
+        const heading = view.nodeDOM(from);
+        if (heading instanceof HTMLElement) e.dataTransfer.setDragImage(heading, 0, 0);
+        return;
+      }
       if (!node || !sem!.item?.(node)) return;
       view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, from)));
       const selection = view.state.selection as NodeSelection;
@@ -418,7 +440,30 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
       if (dom instanceof HTMLElement) e.dataTransfer.setDragImage(dom, 0, 0);
       (view as unknown as { dragging: { slice: typeof slice; move: boolean; node?: NodeSelection } | null }).dragging = { slice, move: true, node: selection };
     });
+    if (what === 'group') el.addEventListener('dragend', () => setDrag(view, null));
     return el;
+  }
+
+  /** Where a category being dragged would go, by its section's categories (moveGroupTo's `slot`), and where in the document that is; null away from its section. */
+  function groupDrop(view: EditorView, y: number): { parent: Holder; group: Holder; slot: number; at: number } | null {
+    const holders = holdersNow(view.state);
+    const drag = key.getState(view.state)?.drag;
+    const group = drag ? holderAt(holders, drag.from) : null;
+    const parent = group && groupParent(holders, group.from);
+    if (!group || !parent) return null;
+    const top = (pos: number) => view.coordsAtPos(pos + 1).top;
+    const bottom = view.coordsAtPos(parent.to, -1).bottom;
+    if (y < top(parent.from) || y > bottom + FOOT) return null;
+    // Before the first category whose middle is below the pointer.
+    const found = parent.groups.findIndex((g, i) => y < (top(g.from) + (parent.groups[i + 1] ? top(parent.groups[i + 1]!.from) : bottom)) / 2);
+    const slot = found < 0 ? parent.groups.length : found;
+    return { parent, group, slot, at: parent.groups[slot]?.from ?? parent.groups[parent.groups.length - 1]!.to };
+  }
+
+  /** A category's drag begun, over a place it would go, or over (null). */
+  function setDrag(view: EditorView, drag: ShapesState['drag']) {
+    const was = key.getState(view.state)?.drag ?? null;
+    if (was?.from !== drag?.from || was?.at !== drag?.at) view.dispatch(view.state.tr.setMeta(DRAG, { drag }).setMeta('addToHistory', false));
   }
 
   /** An item's menu: moved to another category of its section (or out of its own), up or down, or deleted. */
@@ -594,10 +639,13 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
     state: {
       init: (_, state) => build(state),
       apply(tr, value, _old, state) {
-        if (tr.getMeta(RECHECK)) return build(state);
+        const told = tr.getMeta(DRAG) as Pick<ShapesState, 'drag'> | undefined;
+        if (told) return { ...value, ...told };
+        const drag = value.drag && { from: tr.mapping.map(value.drag.from), at: null };
+        if (tr.getMeta(RECHECK)) return { ...build(state), drag };
         if (!tr.docChanged) return value;
         const map = (r: Range) => ({ from: tr.mapping.map(r.from, -1), to: tr.mapping.map(r.to, 1) });
-        return { ...value, decorations: value.decorations.map(tr.mapping, tr.doc), kept: value.kept.map(map), holders: value.holders.map((h) => mapHolder(h, tr.mapping)), stale: true };
+        return { ...value, decorations: value.decorations.map(tr.mapping, tr.doc), kept: value.kept.map(map), holders: value.holders.map((h) => mapHolder(h, tr.mapping)), drag, stale: true };
       },
     },
     filterTransaction(tr, state) {
@@ -628,10 +676,29 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
         const value = key.getState(state);
         if (!value) return DecorationSet.empty;
         if (!editable || !value.holders.length) return value.decorations;
-        return value.decorations.add(state.doc, rowDecorations(state, value.holders));
+        const at = value.drag?.at ?? null;
+        const line = at === null ? [] : [Decoration.widget(at, dropLine, { key: 'drop', side: -3, ignoreSelection: true })];
+        return value.decorations.add(state.doc, [...rowDecorations(state, value.holders), ...line]);
       },
       // Before any keymap (the format's takes Enter to split the item): what the item is, asked as it is now.
       handleDOMEvents: {
+        // A category dragged (1142): over its section, a line where it would go; dropped, put there.
+        dragover(view, event) {
+          const drag = key.getState(view.state)?.drag;
+          if (!drag) return false;
+          const to = groupDrop(view, event.clientY);
+          setDrag(view, { from: drag.from, at: to?.at ?? null });
+          if (to) event.preventDefault();
+          return true;
+        },
+        drop(view, event) {
+          if (!key.getState(view.state)?.drag) return false;
+          event.preventDefault();
+          const to = groupDrop(view, event.clientY);
+          setDrag(view, null);
+          if (to) run(view, moveGroupTo(view.state, to.parent, to.group, to.slot));
+          return true;
+        },
         keydown(view, event) {
           if (editable && event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && !event.isComposing) {
             if (enterInHeading(view)) {

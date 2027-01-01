@@ -29,6 +29,19 @@ export function serverNewerCondition(server: { key: string; name: string }, newe
     actions: [{ id: 'see', label: 'See it…' }],
   };
 }
+/** A component added from a repository could be updated (1142): by its id in your list; See it… is the window's. */
+export const COMPONENT_NEWER = 'component-newer/';
+export function componentNewerCondition(c: { id: string; label: string; version?: string | null }, newer: string): NotificationGiven {
+  return {
+    key: `${COMPONENT_NEWER}${c.id}`,
+    kind: 'update',
+    nature: 'condition',
+    title: `${c.label} can be updated`,
+    // Its author may have changed it and left its version as it was.
+    body: newer && newer !== c.version ? `Version ${newer} is out.` : 'A newer version is out.',
+    actions: [{ id: 'see', label: 'See it…' }],
+  };
+}
 /** Something said of the workspace's copies (1074): See People is the window's. */
 export function copiesCondition(n: CopiesSaid): NotificationGiven {
   return { key: n.key, kind: NEEDS_KIND, nature: 'condition', title: n.claim ? 'Ownership claimed' : 'Separate copies', body: n.text, actions: [{ id: 'see', label: 'See People' }] };

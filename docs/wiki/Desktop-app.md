@@ -230,7 +230,7 @@ Each look asks GitHub, which sees the computer's address. **Look for updates aut
 computer, turns looking off ([0964](../decisions/0964-looking-for-updates-turned-off-and-the-source-linked.md)): the
 app then looks only from **Check for Updates…**, which also has Kuraa's catalogue of components read, or when it
 cannot start. The same switch stops the daily read of the catalogue, and the look at a component's repository as
-Settings › Components opens (its **Check for updates** still asks). Where several people are signed in, the app looks
+the app starts and as Settings › Components opens (its **Check for updates** still asks). Where several people are signed in, the app looks
 only if none of them turned it off.
 
 Where it looks is set when it is built, with `KURAA_UPDATES`: `github:<owner>/<repo>` for GitHub

@@ -3,11 +3,11 @@
 // those written in it (`.kuraa/shapes/<id>.yml`), each with what it applies to, how many documents it applies to, how
 // firmly it is kept, and what will not do in it. A file of the workspace's is opened to be edited as text; a component's
 // is changed for this workspace by a new file extending it; and a new one is begun from nothing.
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import type { Shape, ShapeApplies } from './contract.js';
 import { basesOf, type ShapeGiven, type ShapeProblem } from './contract.js';
-import { MAKE_SHAPE } from './routes.js';
+import { MAKE_SHAPE, TEMPLATES_BEHIND, UPDATE_TEMPLATE } from './routes.js';
 import { known } from './store.js';
 import { S } from './strings.js';
 
@@ -63,6 +63,28 @@ function applies(a: readonly ShapeApplies[]): string {
 }
 const fromWords = (from: string) => from.slice(0, 1).toUpperCase() + from.slice(1);
 
+/** The templates that lack something their shapes ask for (1156), asked again as shapes and documents change. */
+const behind = ref<{ path: string; shapes: string[] }[]>([]);
+async function askTemplates() {
+  behind.value = (await props.ctx.route(TEMPLATES_BEHIND, {}).catch(() => ({ templates: [] }))).templates;
+}
+watch(known, () => void askTemplates(), { immediate: true });
+const behindOf = (r: Row) => behind.value.filter((t) => ownShape(t.shapes, r.id));
+const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+
+async function bringUp(path: string) {
+  if (making.value) return;
+  making.value = true;
+  try {
+    await props.ctx.route(UPDATE_TEMPLATE, { body: { path } });
+  } catch (e) {
+    props.ctx.notify((e as Error).message);
+  } finally {
+    making.value = false;
+    await askTemplates();
+  }
+}
+
 function edit(file: string) {
   props.ctx.files.open(file);
 }
@@ -105,6 +127,10 @@ async function make(base: string | null) {
           </div>
           <p v-if="r.shape" class="shapes-says">
             {{ applies(r.shape.applies) }} · {{ S.documents(r.count) }} · {{ S.guard[r.shape.guard] }}<template v-if="r.shape.extends"> · {{ S.extendsShape(known.shapes.get(r.shape.extends)?.name ?? r.shape.extends) }}</template><template v-if="r.shape.recordVersion"> · {{ S.recordsVersion(r.shape.version) }}</template>
+          </p>
+          <p v-for="t in behindOf(r)" :key="t.path" class="shapes-says shapes-behind" data-testid="shapes-behind">
+            {{ S.behind(nameOf(t.path)) }}
+            <button type="button" class="shapes-make" data-testid="shapes-bring-up" :disabled="making" @click="bringUp(t.path)">{{ S.bringUp }}</button>
           </p>
           <ul v-if="r.problems.length" class="shapes-problems" data-testid="shapes-problems">
             <li v-for="(p, i) in r.problems" :key="i">{{ p.says }}</li>

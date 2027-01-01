@@ -96,7 +96,12 @@ const { frame } = props;
 const readOnly = ref(true);
 /** The file's source (editable) shown instead of the rich view: its pane's, as its frame says. */
 const showSource = ref(frame.source());
-const stopFrame = frame.onChange(() => (showSource.value = frame.source()));
+/** Goes up as its frame says something changed: where its bar over the text goes, too (1156). */
+const frameTick = ref(0);
+const stopFrame = frame.onChange(() => {
+  showSource.value = frame.source();
+  frameTick.value++;
+});
 onBeforeUnmount(stopFrame);
 /** The formatting bar over the text on a computer (0396), and it faded while you type (0525): as you keep them in the editor's settings. */
 const formatBarOn = ref(formatBarShown(props.ctx.you));
@@ -1353,12 +1358,13 @@ const previewFootBar = computed(() => {
 // The formatting bar over the text, on a computer (0396): while the person has it shown, where the document may be
 // changed, in the rich view, for a format that gives buttons (a source file gives none). In the pane's top band, over
 // the editor (its `.format-bar-place`), so what features float over the text's top (Find, the Outline) is under it. On a
-// touch screen the bar is at the foot (above). A part of a page of several has none yet.
+// touch screen the bar is at the foot (above). Of several in a component's view, the one worked in has it, where the view says (1156).
 const barPlace = computed(() => {
   void mounted.value;
   void view.value;
   void previewBar.value;
-  return props.embedded ? null : frame.top();
+  void frameTick.value;
+  return frame.top();
 });
 /**
  * The bar over the text: the live editor's; while the room connects, the preview's (0653), so it is there as the
@@ -1589,7 +1595,7 @@ const openDocument: OpenDocument = markRaw({
   text: () => documentActions.text(),
   replaceText: (text: string) => documentActions.replaceText(text),
   replaceRange: (from: number, to: number, text: string) => documentActions.replaceRange(from, to, text),
-  focus: () => liveView()?.focus(),
+  focus: () => (showSource.value ? source : liveView())?.focus(),
   place: () => placeNow() as unknown as Json | null,
 });
 

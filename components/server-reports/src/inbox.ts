@@ -26,6 +26,11 @@ export const REPORTS_BYTES_MOST = 1024 ** 3;
 export const REPORT_MOST = 16 * 1024 * 1024;
 /** The least a sealed report is: what sealing it adds to anything (X-Wing's key and nonce, and the tag). */
 export const REPORT_LEAST = 1200;
+/**
+ * How slowly a report may come (1156): this long for its first bytes, and from then on no slower, on the whole, than this
+ * many bytes a second, a poor phone connection's. One sent slower holds one of the few places for reports for nothing.
+ */
+const SLOWEST = { firstMs: 20_000, bytesPerSecond: 8 * 1024 };
 /** A report still coming is written as this, then named as kept: one left by a server stopped meanwhile is let go of after an hour. */
 const COMING = /^\.coming-[0-9a-f]{16}$/;
 const COMING_LEFT_MS = 60 * 60_000;
@@ -54,6 +59,24 @@ const PUBLIC = /^[0-9a-f]{2432}$/;
 export class ReportRefused extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
+  }
+}
+
+/** A report's bytes as they come, refused (ReportRefused) once they come slower than `slowest`. */
+async function* fastEnough(body: AsyncIterable<Uint8Array>, slowest: typeof SLOWEST): AsyncGenerator<Uint8Array> {
+  const began = Date.now();
+  const parts = body[Symbol.asyncIterator]();
+  let size = 0;
+  for (;;) {
+    const left = began + slowest.firstMs + (size / slowest.bytesPerSecond) * 1000 - Date.now();
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, refuse) => {
+      timer = setTimeout(() => refuse(new ReportRefused(408, 'Too slow')), Math.max(0, left));
+    });
+    const next = await Promise.race([parts.next(), late]).finally(() => clearTimeout(timer));
+    if (next.done) return;
+    size += next.value.length;
+    yield next.value;
   }
 }
 
@@ -162,15 +185,15 @@ export class ReportInbox {
   /**
    * A sealed report kept as it comes (a request's body), of at most `most` bytes: written to a file of its own as it
    * arrives, never held whole in memory (0969, S-2), and named as kept once whole. Its id. Refused (ReportRefused) where it
-   * is more, or too little to be one, nothing of it kept; a body that ends before it is whole, thrown as its stream throws.
+   * is more, too little to be one, or too slow (`slowest`), nothing of it kept; a body that ends before it is whole, thrown as its stream throws.
    */
-  async keepFrom(body: AsyncIterable<Uint8Array>, most: number): Promise<string> {
+  async keepFrom(body: AsyncIterable<Uint8Array>, most: number, slowest = SLOWEST): Promise<string> {
     await mkdir(this.dir, { recursive: true, mode: 0o700 });
     const coming = join(this.dir, `.coming-${randomBytes(8).toString('hex')}`);
     const h = await openFile(coming, 'wx', 0o600);
     let size = 0;
     try {
-      for await (const chunk of body) {
+      for await (const chunk of fastEnough(body, slowest)) {
         size += chunk.length;
         if (size > most) throw new ReportRefused(413, 'Too large');
         await h.write(chunk);

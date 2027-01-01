@@ -267,3 +267,27 @@ test('Settings › Components saves a file for Pandoc and Quarto, for rendering 
   expect(lua).toContain('function Link(el)');
   expect(lua).toContain("document%-id");
 });
+
+test('a PDF is linked to by an id of its own, kept beside it, and found by it once it is moved (1156)', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const folder = `runs/links-pdf-${stamp}`;
+  await make(`${folder}/notes.md`, `---\ntitle: Notes ${stamp}\n---\n\nSee\n`);
+  writeFileSync(join(E2E.dir, folder, `smith-${stamp}.pdf`), '%PDF-1.4\n%%EOF\n');
+  await open(page, `${folder}/notes.md`);
+  await expect(page.getByTestId(`file:${folder}/smith-${stamp}.pdf`)).toBeVisible();
+  await endOf(page, 'See');
+  await page.keyboard.type(` [[smith-${stamp}`);
+  await expect(page.getByTestId('link-picker').getByTestId(`link-option:${folder}/smith-${stamp}.pdf`)).toBeVisible();
+  await page.keyboard.press('Enter');
+  const link = page.getByTestId('editor').getByTestId('doc-link');
+  await expect(link).toHaveText(`smith-${stamp}.pdf`, { timeout: 10_000 });
+  const id = /^kuraa-document-id: ([a-z0-9]{8})$/m.exec(readFileSync(join(E2E.dir, folder, `smith-${stamp}.pdf.files/fields.yml`), 'utf8'))?.[1];
+  expect(id).toBeTruthy();
+  await expect.poll(() => text(`${folder}/notes.md`), { timeout: 10_000 }).toContain(`See [doc:${id}](doc:${id})`);
+  // Moved: the link names it still, shows where it is now, and opens it.
+  expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: `${folder}/smith-${stamp}.pdf`, to: `${folder}/read/paper-${stamp}.pdf` }) })).status).toBe(200);
+  await expect(link).toHaveText(`paper-${stamp}.pdf`, { timeout: 10_000 });
+  await link.click({ modifiers: [MOD] });
+  await expect(page.getByTestId('shown-file')).toBeVisible();
+  expect(await text(`${folder}/notes.md`)).toContain(`See [doc:${id}](doc:${id})`);
+});

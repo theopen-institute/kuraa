@@ -10,6 +10,7 @@ import type { HostApi } from './api.js';
 import { codeOne, type CodeRunnerLike } from './codeOne.js';
 import { pageBackups } from './backupService.js';
 import { makeQueryClient } from './forApi.js';
+import { continuedNames } from './peopleView.js';
 import { S } from './strings.js';
 
 /** Kuraa's own render formats' names, for a host of an earlier release that does not say them (0196, step 9). */
@@ -113,10 +114,17 @@ export function useCoreHost(o: CoreHostShell, parts: { codeRunner?(): CodeRunner
       setHeader: async (p, fields) => {
         await api.value.setHeader(p, fields, o.person());
       },
-      history: async (p) => (await api.value.history(p)).map((c) => ({
-        id: c.hash, date: c.date, author: { name: c.author, email: c.email }, coAuthors: c.coAuthors, path: c.path, kind: c.kind, subject: c.subject,
-        ...(c.parts ? { parts: c.parts } : {}),
-      })),
+      history: async (p) => {
+        const commits = await api.value.history(p);
+        // Someone who lost the identity a version names, as who they are now (1156).
+        const peers = commits.some((c) => c.coAuthors.some((a) => a.id)) ? await api.value.peers().catch(() => null) : null;
+        const lost = peers?.enabled ? continuedNames(peers.people?.people ?? []) : {};
+        return commits.map((c) => ({
+          id: c.hash, date: c.date, author: { name: c.author, email: c.email }, coAuthors: c.coAuthors.map(({ id, name, email }) => ({ name: (id && lost[id]) || name, email })),
+          path: c.path, kind: c.kind, subject: c.subject,
+          ...(c.parts ? { parts: c.parts } : {}),
+        }));
+      },
       saveVersion: async (p, name) => {
         // No commit made (git busy, the device leading the document not answering): said, never "Saved" (0922).
         const { commit } = await api.value.version(p, name);

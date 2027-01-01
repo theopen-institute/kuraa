@@ -41,7 +41,7 @@
       "editor.plugins": "1.6",
       "editor.overTitle": "1.1",
       "editor.underTitle": "1.0",
-      "editor.embed": "1.3"
+      "editor.embed": "1.4"
     },
     "may": [
       "workspace.edit",

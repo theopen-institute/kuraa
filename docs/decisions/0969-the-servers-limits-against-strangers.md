@@ -5,6 +5,10 @@ changes: [0400, 0702, 0709, 0805, 0936]
 ---
 # 0969 · The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
+<!-- /made -->
+
 > Changes [0702](0702-one-holder-and-devices.md) (*a full table refuses*: now sized, or kept by network, so that filling it
 > costs whoever fills it), [0805](0805-a-passkey-added-by-mail-waits.md) (its wait kept at a server device's sign-in too),
 > [0709](0709-a-servers-keys-open-only-while-you-are-there.md) (a new server device's own vault key only for the way it
@@ -94,6 +98,6 @@ changes: [0400, 0702, 0709, 0805, 0936]
 ## Later
 
 - The global passcode limit counted by the domain of the address mailed as well (the audit's suggestion), so that mail to
-  one domain does not use up another's.
+  one domain does not use up another's. *Decided against in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md): many people share one (Gmail).*
 - A report's upload given a time of its own, shorter than Node's five minutes for a request, so that slow senders hold
-  the eight places less long.
+  the eight places less long. *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*

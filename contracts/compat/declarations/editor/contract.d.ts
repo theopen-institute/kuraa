@@ -476,7 +476,7 @@ declare const POINTS: Readonly<{
     readonly 'editor.plugins': "1.6";
     readonly 'editor.overTitle': "1.1";
     readonly 'editor.underTitle': "1.0";
-    readonly 'editor.embed': "1.3";
+    readonly 'editor.embed': "1.4";
 }>;
 /** What a feature shows beside the cursor (`EditorParts.atCursor`): a few words, then what can be done. @since editor.plugins 1.0 */
 interface FeatureAtCursor {
@@ -874,6 +874,12 @@ interface EmbeddedEditor {
      * (`FolderTabFrame.worksIn`). Null until then, and after it is taken down. @since editor.embed 1.3
      */
     document?(): OpenDocument | null;
+    /**
+     * Its formatting bar over the text, on a computer, drawn in the view's element, or in none (null, as at first): of
+     * several editors, the one worked in has it. Nothing is drawn where the person has the bar hidden, or may not change
+     * the document. @since editor.embed 1.4
+     */
+    bar?(place: HTMLElement | null): void;
     /** Taken down: its room left, its element emptied. */
     destroy(): void;
 }

@@ -29,4 +29,4 @@ Wherever a touch screen is, not only at a phone's width: a tablet's Settings goe
 
 ## Later
 
-- Untried on an iPhone, beside iOS's own swipe back from the edge, which the app's web view does not take.
+- Untried on an iPhone, beside iOS's own swipe back from the edge, which the app's web view does not take. *Done: the owner's iPhone has had it since, and none of their reports since is about it ([1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).*

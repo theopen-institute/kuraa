@@ -681,6 +681,11 @@ export class Peers {
   /** The devices' names, as historyWait last read them. */
   private namesForWait = new Map<string, string>();
 
+  /** Whether other devices' work is still coming in (1156: Bringing.arriving), or this copy's history is. */
+  get arriving(): boolean {
+    return this.sync.arriving || !!this.host.awaitingHistory;
+  }
+
   /** When work from another device was last brought in here (0112: a server's status says it); null, not since starting. */
   get lastBrought(): number | null {
     return this.sync.lastBrought;

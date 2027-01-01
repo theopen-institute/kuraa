@@ -1,11 +1,11 @@
-// The editor inside a component's view (`editor.embed` 1.3, its types in @kuraa-writer/editor/contract), a service of
+// The editor inside a component's view (`editor.embed` 1.4, its types in @kuraa-writer/editor/contract), a service of
 // the editor's page part (0423 §5, step 4): `document`, a document's live editor drawn in the component's element (0148),
 // and `text`, an editor of text that is no file (0177).
 //
 // `document` draws the same editor as a document's tab, embedded: its room the core's, held by no pane (no `tab` given
 // `kuraa.rooms`), so its standing is not a pane's and who may change it the host's to say; its notes about the document
 // unsaid; and the frame a document surface is given (`DocumentTabFrame`) made for it here: no place kept, never the pane
-// worked in, no Source view, no formatting bar over it, the foot of the pane it is drawn in (0342).
+// worked in, no Source view, its formatting bar over the text where the view says (1156), the foot of the pane it is drawn in (0342).
 import { createApp } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
@@ -28,6 +28,8 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
       let opened: OpenDocument | null = null;
       let said: (open: boolean) => void = () => undefined;
       const open = new Promise<boolean>((resolve) => (said = resolve));
+      let bar: HTMLElement | null = null;
+      const changed = new Set<() => void>();
       const frame: DocumentTabFrame = {
         path,
         type,
@@ -38,11 +40,14 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
         active: () => false,
         source: () => false,
         formatBar: () => false,
-        onChange: () => () => undefined,
+        onChange: (fn) => {
+          changed.add(fn);
+          return () => void changed.delete(fn);
+        },
         known: Promise.resolve(),
         opened: (doc) => void (opened = doc),
         said: () => undefined,
-        top: () => null,
+        top: () => bar,
         // Its formatting bar on a touch screen at the foot of the pane it is in (0342): the window's, above the keyboard.
         foot: () => element.closest<HTMLElement>('.pane-body'),
       };
@@ -79,6 +84,11 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
             v.focus();
           };
           go(0);
+        },
+        bar(place) {
+          if (bar === place) return;
+          bar = place;
+          for (const fn of changed) fn();
         },
         run: (feature, id) => (!gone && opened?.run(feature, id)) || false,
         destroy() {

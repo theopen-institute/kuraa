@@ -6,7 +6,7 @@ changes: [0008, 0315]
 # 0396 · A formatting bar over the text
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0525](0525-a-quiet-formatting-bar.md), [0549](0549-no-indent-buttons.md), [0653](0653-typed-in-as-it-opens.md), [0791](0791-the-texts-right-click-menu.md) and [0891](0891-a-testers-fifth-round-typing.md).
+> Changed by [0525](0525-a-quiet-formatting-bar.md), [0549](0549-no-indent-buttons.md), [0653](0653-typed-in-as-it-opens.md), [0791](0791-the-texts-right-click-menu.md), [0891](0891-a-testers-fifth-round-typing.md) and [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
 <!-- /made -->
 
 Changes [0008](0008-markdown-cues.md) on a computer, extends [0315](0315-a-formatting-bar-on-touch-screens.md). 0008 has
@@ -54,6 +54,7 @@ without them has buttons without keys in their tooltips, and no list.
 ## Not done
 
 - A part of a page of several (a composition's) has no bar, here as on a touch screen.
+  *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) on a computer. On a touch screen each has had one since [0342](0342-a-long-press-is-one-things.md).*
 - Images, tasks, math and citations have no buttons: pasted, dropped or typed, as before.
 - No key to show or hide the bar.
   *Done in [0526](0526-your-shortcuts.md): the bar's show and hide is a slot you may give keys to.*

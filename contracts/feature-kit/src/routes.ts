@@ -116,11 +116,6 @@ const codeOr = (code: unknown, status: number): RouteErrorCode => (typeof code =
 export function failureOf(status: number, body: unknown, fallback: string): RouteError {
   const b = body as { error?: unknown; code?: unknown; message?: unknown } | null;
   const e = b?.error;
-  // TRANSITION(1000, until 0.39): a component's route's failure as hosts before 1000 K7 sent it, `{ error: { code,
-  // message } }`.
-  if (e && typeof e === 'object' && typeof (e as { message?: unknown }).message === 'string') {
-    return new RouteError(codeOr((e as { code?: unknown }).code, status), (e as { message: string }).message, status);
-  }
   const said = typeof e === 'string' ? e : typeof b?.message === 'string' ? b.message : fallback;
   return new RouteError(typeof e === 'string' ? codeOr(b?.code, status) : codeOfStatus(status), said, status);
 }

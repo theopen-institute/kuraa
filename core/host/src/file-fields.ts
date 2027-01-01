@@ -4,10 +4,10 @@
 // fields.yml`, `fieldsFileOf`), YAML, which moves, is copied, deleted and shared with it as its other own files are
 // (0109). For Document settings, which shows and changes them for any file, as YAML: what a header's form edits.
 import { lstat, readFile } from 'node:fs/promises';
-import { fieldsFileOf, shownTypeFor, type ShownProperties } from '@kuraa-writer/kernel';
+import { documentIdFields, fieldsFileOf, shownTypeFor, type ShownProperties } from '@kuraa-writer/kernel';
 import type { Json } from '@kuraa-writer/host-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
-import { isMap, parseDocument, stringify } from 'yaml';
+import { isMap, parseDocument, stringify, type Document } from 'yaml';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { deleteFile, type MovesHost } from './file-moves.js';
@@ -121,6 +121,34 @@ export async function writeFileFields(host: FieldsHost, path: string, text: stri
   }
   const yaml = `${text!.replace(/\s+$/, '')}\n`;
   return host.editFile(at.file, () => yaml, { message, by });
+}
+
+/**
+ * Some of a file's fields set where it keeps them beside it, as a header's are (1156: the id a link names it by): its
+ * others, and its comments, as they were; null takes one away. Whether anything changed. Throws where it keeps them
+ * elsewhere (an Office file's own properties: read whole for each, so nothing finds it by one), or as writeFileFields.
+ */
+export async function setBesideFields(host: FieldsHost, path: string, fields: { readonly [field: string]: unknown }, by: PresenceUser | null): Promise<boolean> {
+  const now = await readFileFields(host, path);
+  if (now.place !== 'beside') throw new HttpError(400, `${path} keeps its fields ${now.where ?? 'in its header'}`);
+  if (!now.fields) throw new HttpError(400, `The fields of ${path} cannot be read`);
+  const doc: Document = parseDocument(now.text ?? '');
+  // None yet: an empty text holds no map to put them in.
+  doc.contents ??= doc.createNode({});
+  for (const [name, value] of Object.entries(fields)) {
+    if (value === null) doc.delete(name);
+    else doc.set(name, value);
+  }
+  return writeFileFields(host, path, String(doc), by);
+}
+
+/** A file's fields as a copy of it has them (1156): without the id it is linked to by, which stays the original's. */
+export function copiedFields(text: string): string {
+  const doc = parseDocument(text);
+  if (doc.errors.length || !isMap(doc.contents)) return text;
+  const ids = Object.keys(documentIdFields('-')).filter((k) => doc.has(k));
+  for (const k of ids) doc.delete(k);
+  return ids.length ? (doc.contents.items.length ? String(doc) : '') : text;
 }
 
 /** Fields read of files that are not documents, by path: as read (`stamp`: of what holds them), for `fieldsOf`. */

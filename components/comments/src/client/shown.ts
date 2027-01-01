@@ -436,7 +436,16 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   const scroller = ctx.layer.parentElement;
   scroller?.addEventListener('scroll', scrolled, { capture: true, passive: true });
 
+  // The ＋ of an area chosen in a picture by keys, pressed by one too (1156).
+  const entered = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.defaultPrevented || !plus || (e.target as HTMLElement).closest('button, input, textarea, [contenteditable]')) return;
+    e.preventDefault();
+    plus.click();
+  };
+  if (places.areas) scroller?.addEventListener('keydown', entered);
+
   const stops = [
+    () => scroller?.removeEventListener('keydown', entered),
     places.onSelection((sel) => (sel ? showPlus(passage(sel), sel.rect, sel.page ?? sel.rect) : hidePlus())),
     places.areas?.onChoose((area, rect) => (area && rect ? showPlus({ area }, rect, rect) : hidePlus())) ?? (() => undefined),
     () => scroller?.removeEventListener('scroll', scrolled, { capture: true }),

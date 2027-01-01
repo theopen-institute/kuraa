@@ -173,6 +173,7 @@ export class HubPerson {
     knownKeys: (id) => this.knownKeys(id),
     keysSeen: (id) => this.keysSeen(id),
     removedHere: () => this.removedHere(),
+    keptKeys: () => this.keptKeys(),
     keptRelays: () => this.keptRelays(),
     nameKey: (...a) => this.nameKey(...a),
     recovered: () => this.recoveredHere(),
@@ -412,6 +413,23 @@ export class HubPerson {
     // 21 December: removed, and Settings › You never said so).
     const unread = (e: Error) => (this.p.log(`your keys, as a workspace knows them, not read: ${e.message}`), null);
     return keysTogether(await Promise.all(this.allHosts().map(async (h) => (await h.peers?.keysOf(id).catch(unread)) ?? { keys: [], cut: [] })));
+  }
+
+  /**
+   * Your devices a recovery took back knowingly (1156), as your settings say; those of a recovery on this device said
+   * there first, where they are kept here and do not say them yet (its settings may come only after it).
+   */
+  private async keptKeys(): Promise<string[]> {
+    const you = this.p.you();
+    try {
+      const said = (await you?.read())?.keptKeys ?? {};
+      const unsaid = (await this.p.keys.undoneKeys()).filter((k: string) => !said[k]);
+      if (unsaid.length && you?.host) await you.change(unsaid.map((k: string) => ({ path: ['keptKeys', k], now: true })));
+      return Object.keys(said).filter((k) => said[k]);
+    } catch (e) {
+      this.p.log(`the devices a recovery kept, in your settings: ${(e as Error).message}`);
+      return [];
+    }
   }
 
   /** Whether a workspace here says this device was removed by its own person and may come back (PersonScope.removedHere). */

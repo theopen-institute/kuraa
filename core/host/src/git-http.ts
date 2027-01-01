@@ -63,7 +63,7 @@ export async function gitBackend(host: GitServed, req: IncomingMessage, res: Ser
     await host.serial((turn) => host.commitAll(turn));
   }
   // Pushes run kuraa's hooks, not the repository's: a push may not add a link (0037).
-  const child = host.git.serveHttp({
+  const child = await host.git.serveHttp({
     GIT_PROJECT_ROOT: host.dir,
     GIT_HTTP_EXPORT_ALL: '1',
     PATH_INFO: pathInfo,

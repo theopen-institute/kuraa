@@ -283,3 +283,36 @@ async function seamJoined(page: Page) {
   await expect(b).toHaveCount(0);
   await expect(a).toContainText('Little ones in the harbour.');
 }
+
+test('the formatting bar over the documents is the one’s written in; those far down the folder let go of their editors, and have them again where they were (1156)', async ({ page }) => {
+  const folder = `barred-${Date.now().toString(36)}`;
+  const filler = Array.from({ length: 40 }, (_, i) => `Paragraph ${i} of many words, and many more words after them.`).join('\n\n');
+  for (let i = 10; i < 20; i++) expect((await doc(`${folder}/b${i}.md`, `Boats ${i}`, filler)).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId('cork-view:onetext:text').click();
+  const at = (n: number) => page.getByTestId(`one-text:${folder}/b${n}.md`);
+  const bar = page.getByTestId('one-text').getByTestId('format-bar-top');
+  await expect(at(10).locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
+  await expect(bar).toBeVisible();
+  // The second written in, its words made bold by the bar: the bar is its own now, and one alone.
+  await at(11).getByText('Paragraph 0 of').dblclick();
+  await expect(bar).toHaveCount(1);
+  await bar.getByTestId('format-bar:bold').click();
+  await expect.poll(() => readIn(`${folder}/b11.md`), { timeout: 15_000 }).toContain('**');
+  expect(readIn(`${folder}/b10.md`)).not.toContain('**');
+  // To the end a part at a time: the first, only read, is let go of, its room kept; the one written in is not.
+  const last = at(19);
+  for (let n = 12; n < 20; n++) {
+    await at(n).scrollIntoViewIfNeeded();
+    await expect(at(n).locator('.ProseMirror')).toBeVisible();
+  }
+  await last.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await expect(at(10).locator('.ProseMirror')).toHaveCount(0);
+  await expect(at(11).locator('.ProseMirror')).toHaveCount(1);
+  expect((await at(10).boundingBox())!.height).toBeGreaterThan(800);
+  await expect(bar).toBeInViewport();
+  // Back: it has its editor again, and nothing has moved.
+  await at(10).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await expect(at(10).locator('.ProseMirror[contenteditable="true"]')).toContainText('Paragraph 39 of');
+});

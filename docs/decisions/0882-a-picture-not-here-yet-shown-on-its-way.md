@@ -6,7 +6,7 @@ changes: [0108, 0109]
 # 0882 · A picture not here yet, shown on its way
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md).
+> Changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md) and [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
 <!-- /made -->
 
 An image a document names whose file is not in the workspace yet is shown as a frame of its shape, *On its way*, and
@@ -56,3 +56,4 @@ quickly, even just a loading indicator with dimensions would be fine, while the 
 
 - A document opened on a device after the picture's session ended, before its file comes, says *Image not found* until
   it arrives: the host could say which files a commit names that are not yet here, so the frame shows then too.
+  *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*

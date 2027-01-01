@@ -20,6 +20,7 @@ import type { EditorView } from 'prosemirror-view';
 import { POINTS as PROSEMIRROR_POINTS } from '@kuraa-writer/prosemirror-kit';
 import { POINTS as EDITOR_POINTS, SHOWN_VIEW, type ShownView } from '@kuraa-writer/editor/contract';
 import { markRaw, shallowRef, watch } from 'vue';
+import { continuedNames } from './peopleView.js';
 import { S } from './strings.js';
 
 /**
@@ -627,8 +628,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       const out: { [id: string]: string } = {};
       if (p.enabled) for (const x of p.people?.people ?? []) if (x.name?.trim()) out[x.id] = x.tag ? `${x.name.trim()} (${x.tag})` : x.name.trim();
       // Someone who lost their identity, given a new one's place (0686): what the old one made says who they are now (0689).
-      if (p.enabled) for (const x of p.people?.people ?? []) if (x.continues && out[x.id] && !out[x.continues.id]) out[x.continues.id] = S.people.continuedAs(x.continues.name?.trim() || out[x.id]!, out[x.id]!);
-      return out;
+      return { ...(p.enabled ? continuedNames(p.people?.people ?? [], out) : {}), ...out };
     },
     status,
     you: {

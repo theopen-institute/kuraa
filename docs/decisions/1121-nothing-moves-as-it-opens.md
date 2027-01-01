@@ -6,7 +6,7 @@ changes: [0343, 0565, 0987, 1009, 1036]
 # 1121 · Nothing moves as it opens: the margin's room, Settings, and what the window's buttons cover
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
+> Changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md), [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md) and [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
 <!-- /made -->
 
 **Status: built (2026-12-31); untried in the desktop app and on an iPhone.** Four of the owner's reports in App Testing.
@@ -41,7 +41,7 @@ changes: [0343, 0565, 0987, 1009, 1036]
 ## Later
 
 - What a component draws in its own card in Settings (a site's links, tablets) says nothing of waiting: it may still grow as it is
-  answered.
+  answered. *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*
 - On a computer, the formatting bar comes with the live editor and moves the text 44px down from where the preview had it.
   *Done in [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md): its room is kept.*
 - Edit › Select All chosen from the menu with the mouse, in a title, is still the browser's. *Done in [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*

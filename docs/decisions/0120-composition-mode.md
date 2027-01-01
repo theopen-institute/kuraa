@@ -4,6 +4,10 @@ area: editor
 ---
 # 0120 · Composition mode
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
+<!-- /made -->
+
 **Status: built.** **Composition mode** (⌥⌘P, or the document's ⋯ menu) shows the page alone, full
 screen where the platform allows: nothing but what is being written. As each person chooses:
 
@@ -83,4 +87,4 @@ They are in Settings › Components, under its row (**Composition mode ›**).
 
 - Its own background and page width.
 - Typewriter scrolling outside composition mode. *Settled by [0558](0558-a-page-for-writing.md).*
-- The page alone for a past version or a source view.
+- The page alone for a past version or a source view. *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*

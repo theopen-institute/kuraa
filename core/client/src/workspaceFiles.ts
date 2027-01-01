@@ -45,6 +45,7 @@ export function workspaceFiles(api: () => HostApi, doc: string, by: () => { name
       }
       return url;
     },
+    arriving: () => api().arriving(),
     imageFile: (path) => api().rawFile(path).then((blob) => (SHOWN.has(blob.type) ? blob : null)).catch(missing),
     async uploadImage(file, name) {
       const r = await api().uploadImage(doc, name, file, by());

@@ -67,4 +67,4 @@ the iPhone app starts:
 
 ## Later
 
-- Tried on an iPhone: the gap gone, the caret where it is left, the folders closed from the start.
+- Tried on an iPhone: the gap gone, the caret where it is left, the folders closed from the start. *Done: the owner's iPhone has had it since, and none of their reports since is about it ([1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).*

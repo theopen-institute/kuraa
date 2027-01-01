@@ -53,6 +53,22 @@ describe('a server’s reports inbox, as kept', () => {
     for (const other of ['', '[kuraa-server] carried', `${id}`, `${id} two words`]) expect(lineReport(other)).toBeNull();
   });
 
+  it('takes no report that comes too slowly, and keeps nothing of it (1156)', async () => {
+    const inbox = new ReportInbox(join(temp(), 'reports'));
+    // A kilobyte, then silence: what a stranger holding the few places open sends.
+    async function* slow() {
+      yield Buffer.alloc(1000);
+      await new Promise(() => undefined);
+    }
+    await expect(inbox.keepFrom(slow(), 10_000, { firstMs: 20, bytesPerSecond: 100_000 })).rejects.toThrow('Too slow');
+    expect(readdirSync(inbox.dir)).toEqual([]);
+    async function* steady() {
+      for (let n = 0; n < 5; n++) yield Buffer.alloc(1000);
+    }
+    await inbox.keepFrom(steady(), 10_000, { firstMs: 2000, bytesPerSecond: 100_000 });
+    expect(await inbox.list()).toHaveLength(1);
+  });
+
   it('lets go of those kept past 30 days', async () => {
     const dir = join(temp(), 'reports');
     const inbox = new ReportInbox(dir);

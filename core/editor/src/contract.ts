@@ -52,8 +52,9 @@ export const POINTS = Object.freeze({
   'editor.underTitle': '1.0', // contribution point
   // editor.embed 1.1 (1115): the documents a view shows as one text (`EmbedOptions.together`), and when an editor is open
   // (`EmbeddedEditor.opened`). 1.2 (1116): an editor's command done in it (`EmbeddedEditor.run`). 1.3 (1155):
-  // the document as a tab's surface gives it (`EmbeddedEditor.document`).
-  'editor.embed': '1.3', // service point
+  // the document as a tab's surface gives it (`EmbeddedEditor.document`). 1.4 (1156): its formatting bar over the text,
+  // where the view says (`EmbeddedEditor.bar`).
+  'editor.embed': '1.4', // service point
 } as const);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -486,6 +487,12 @@ export interface EmbeddedEditor {
    * (`FolderTabFrame.worksIn`). Null until then, and after it is taken down. @since editor.embed 1.3
    */
   document?(): OpenDocument | null;
+  /**
+   * Its formatting bar over the text, on a computer, drawn in the view's element, or in none (null, as at first): of
+   * several editors, the one worked in has it. Nothing is drawn where the person has the bar hidden, or may not change
+   * the document. @since editor.embed 1.4
+   */
+  bar?(place: HTMLElement | null): void;
   /** Taken down: its room left, its element emptied. */
   destroy(): void;
 }

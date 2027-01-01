@@ -45,7 +45,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 72 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 71 records
-- [The window](#the-window): 234 records, 4 replaced
+- [The window](#the-window): 235 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 177 records, 3 replaced
@@ -79,7 +79,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0102](0102-grid-tables.md) | Several lines in a table's cell: grid tables | done |
 | [0117](0117-motion.md) | Motion, where you caused a change | done |
 | [0118](0118-placeholders-are-not-text.md) | Placeholders are not text | done |
-| [0120](0120-composition-mode.md) | Composition mode | done |
+| [0120](0120-composition-mode.md) | Composition mode | done; changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0125](0125-word-counts-read-the-history-themselves.md) | Word counts read the history themselves | done |
 | [0130](0130-images-sized-and-placed-and-columns.md) | Images sized and placed, and columns | done |
 | [0132](0132-deleting-several-rows-at-once.md) | Deleting several rows of a table at once | done |
@@ -128,7 +128,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) | A causal diagram drawn as other drawing apps draw | done; changed by [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md), [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) |
 | [0791](0791-the-texts-right-click-menu.md) | The text's right-click menu, and no bar beside a selection | done; changed by [0794](0794-a-shown-files-right-click-menu.md), [0987](0987-codes-on-a-phone-as-comments-are.md), [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) |
 | [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md) | A causal diagram's variables as circles, and its editor kept open in WebKit | done |
-| [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) | A picture not here yet, shown on its way | done; changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
+| [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) | A picture not here yet, shown on its way | done; changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md), [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0891](0891-a-testers-fifth-round-typing.md) | A tester's fifth round: what is typed | done; changed by [0920](0920-a-testers-sixth-round.md) |
 | [0904](0904-a-testers-fifth-round-the-editor-group.md) | A tester's fifth round: the editor group | done; changed by [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
 | [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) | The cursor at the end on opening; folders a drag opened, shut again | done; changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [1006](1006-the-iphones-reports-of-21-december.md), [1111](1111-ten-more-open-questions-answered-again.md) |
@@ -185,7 +185,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0664](0664-the-pdf-viewer-loaded-when-a-pdf-is-shown.md) | The PDF viewer loaded when a PDF is shown | done |
 | [0683](0683-word-files-in-fixed-colours-and-drawn-as-typed.md) | Word files in fixed colours, drawn as typed, their layout tables read | done; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) | Office documents drawn as printed, in their own fonts | done; changed by [1109](1109-ten-more-open-questions-answered.md) |
-| [0766](0766-fields-and-settings-for-every-file.md) | Fields and settings for every file | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) |
+| [0766](0766-fields-and-settings-for-every-file.md) | Fields and settings for every file | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) | A notes workspace's .txt notes read as Markdown | done; changed by [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md) |
 | [0946](0946-file-names-in-the-titles-own-script.md) | File names in the title's own script | done; changed by [1072](1072-one-place-for-each-answer.md), [1104](1104-small-open-items-the-host.md) |
 | [0957](0957-notion-dates-day-or-month-first.md) | Notion's dates, day or month first | done |
@@ -296,7 +296,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0141](0141-the-app-icon.md) | The app icon | done |
 | [0142](0142-document-sets.md) | Document sets | done; changed by [0144](0144-a-sets-title-among-its-columns.md), [0149](0149-a-set-is-one-row.md), [0156](0156-the-sidebars-header.md), [0164](0164-a-set-only-in-its-list.md), [0278](0278-a-sets-new-document-under-its-filters.md), [0388](0388-new-documents-at-a-sets-foot.md), [0437](0437-a-sets-columns-as-a-short-list.md), [0493](0493-a-sets-title-opens-its-document.md), [0535](0535-a-sets-toolbar-drops-down.md), [0546](0546-a-set-that-does-not-fit-is-a-list.md), [0681](0681-a-sets-new-document-box-at-the-top.md), [1087](1087-a-sets-file-merged-by-its-settings.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md), [1118](1118-ten-more-open-questions-colours-columns-and-marks.md), [1122](1122-a-sets-second-sort-and-its-one-row-from-the-first.md) |
 | [0144](0144-a-sets-title-among-its-columns.md) | A set's title among its columns, in one grid | done; changed by [0437](0437-a-sets-columns-as-a-short-list.md), [0546](0546-a-set-that-does-not-fit-is-a-list.md), [1106](1106-small-open-items-the-easy-ones.md) |
-| [0148](0148-a-folder-as-one-text.md) | A folder as one text | done; changed by [1097](1097-a-service-asked-for-as-components-change.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), [1131](1131-ten-more-open-questions-built-or-closed.md), [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md) |
+| [0148](0148-a-folder-as-one-text.md) | A folder as one text | done; changed by [1097](1097-a-service-asked-for-as-components-change.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), [1131](1131-ten-more-open-questions-built-or-closed.md), [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md), [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0149](0149-a-set-is-one-row.md) | A document set is one row in the file tree | done; changed by [1118](1118-ten-more-open-questions-colours-columns-and-marks.md), [1122](1122-a-sets-second-sort-and-its-one-row-from-the-first.md) |
 | [0150](0150-files-chosen-together.md) | Files chosen together, as one text | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0989](0989-several-deleted-together.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md), [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) |
 | [0152](0152-settings-say-less.md) | Settings say less, with more behind a (?) | done; changed by [0160](0160-dialogs-menus-and-find-from-libraries.md), [0169](0169-settings-say-whose-and-where.md), [0772](0772-your-identity-says-where-it-is-kept.md), [0930](0930-fewer-words-everywhere.md), [1014](1014-a-line-earns-its-place.md) |
@@ -365,7 +365,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0393](0393-move-to-another-workspace.md) | Move to another workspace | done; changed by [0798](0798-codes-that-come-with-a-move.md), [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) |
 | [0394](0394-workspace-keys.md) | Workspace keys: a number given in Settings, none by default | done; changed by [0532](0532-workspace-keys-by-their-place.md), [0909](0909-the-workspaces-in-the-go-menu.md) |
 | [0395](0395-the-browsers-back-through-places-seen.md) | The browser's Back goes through the places seen | done; changed by [1149](1149-ten-more-open-questions-bibliographies-and-back.md) |
-| [0396](0396-a-formatting-bar-over-the-text.md) | A formatting bar over the text | done; changed by [0525](0525-a-quiet-formatting-bar.md), [0549](0549-no-indent-buttons.md), [0653](0653-typed-in-as-it-opens.md), [0791](0791-the-texts-right-click-menu.md), [0891](0891-a-testers-fifth-round-typing.md) |
+| [0396](0396-a-formatting-bar-over-the-text.md) | A formatting bar over the text | done; changed by [0525](0525-a-quiet-formatting-bar.md), [0549](0549-no-indent-buttons.md), [0653](0653-typed-in-as-it-opens.md), [0791](0791-the-texts-right-click-menu.md), [0891](0891-a-testers-fifth-round-typing.md), [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0397](0397-undo-for-files.md) | Undo for files | done; changed by [0814](0814-narrower-losses-closed.md), [0989](0989-several-deleted-together.md), [1022](1022-a-testers-reports-of-23-december.md) |
 | [0405](0405-a-theme-saved-as-it-changes.md) | A theme saved as it changes | done |
 | [0406](0406-no-tabs-for-one-on-a-phone.md) | No tabs for one on a phone, as on a computer | done; changed by [0443](0443-one-pane-where-one-is-seen.md) |
@@ -465,7 +465,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0953](0953-a-testers-reports-of-20-december.md) | A tester's reports of 20 December: Workspace settings' commands, Error logging, a blocked network, held updates | done; changed by [1026](1026-the-reports-of-25-december.md) |
 | [0954](0954-end-to-end-encrypted-said-not-sealed.md) | End-to-end encrypted, said in place of sealed | done |
 | [0955](0955-recent-files-first-in-go-to-file.md) | Recent files first in Go to file | done |
-| [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) | The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed | done; changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md), [1006](1006-the-iphones-reports-of-21-december.md), [1106](1106-small-open-items-the-easy-ones.md) |
+| [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) | The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed | done; changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md), [1006](1006-the-iphones-reports-of-21-december.md), [1106](1106-small-open-items-the-easy-ones.md), [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) | A document's room asked for at once, and a first screen before the page's code has run | in progress; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md), [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md) |
 | [0989](0989-several-deleted-together.md) | Several deleted together | done |
 | [0993](0993-keys-for-the-tabs-and-the-panes.md) | Keys for the tabs and the panes | done |
@@ -498,18 +498,19 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) | Ten more open questions, on finding, pictures, sets and books' chapters | done; changed by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) |
 | [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) | Ten more open questions, on choosing, searching and moving by the keyboard | done |
 | [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) | Ten more open questions, on colours, columns and marks | done |
-| [1121](1121-nothing-moves-as-it-opens.md) | Nothing moves as it opens: the margin's room, Settings, and what the window's buttons cover | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md), [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md) |
+| [1121](1121-nothing-moves-as-it-opens.md) | Nothing moves as it opens: the margin's room, Settings, and what the window's buttons cover | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md), [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md), [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [1122](1122-a-sets-second-sort-and-its-one-row-from-the-first.md) | A set's second sort, and its one row from the first | done |
 | [1131](1131-ten-more-open-questions-built-or-closed.md) | Ten more open questions, eight built and two closed | done |
 | [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) | Ten more open questions: settings' lists, books by status, notes in the line, and openings that stay still | done |
 | [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) | Ten more open questions: windows opened again, items moved by keys, and Scrivener's folders with text | done |
 | [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md) | Ten more open questions: templates with their pictures, arrows bent, and updates told of | done |
 | [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) | Ten more open questions: TIFF pictures taken in, components from the command line, and a server that does not look | done |
-| [1149](1149-ten-more-open-questions-bibliographies-and-back.md) | Ten more open questions: bibliographies that follow a move, words over time, and Back in Settings | done |
+| [1149](1149-ten-more-open-questions-bibliographies-and-back.md) | Ten more open questions: bibliographies that follow a move, words over time, and Back in Settings | done; changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) | Ten more open questions: pictures dragged out, codes beside comments, and licences checked | done |
-| [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) | Twenty more open questions: pictures commented on, and files opened elsewhere | done |
+| [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) | Twenty more open questions: pictures commented on, and files opened elsewhere | done; changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md) | Twenty more open questions: search by picture, licences, and what was not kept | done |
 | [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md) | Twenty more open questions: saved web pages, a component's version, and the first words | done |
+| [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) | Twenty more open questions: what has not come yet, and one bar over many documents | done |
 
 ## Rendering, export and publishing
 
@@ -722,7 +723,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0961](0961-a-copy-that-cannot-fill-says-why.md) | A copy that cannot fill says why, and sealed refs wait to be let in | done |
 | [0962](0962-health-says-a-device-not-in-step.md) | Health says a device not in step: no history in common | done; changed by [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md) |
 | [0966](0966-names-from-other-devices-taken-one-way.md) | Names from other devices taken one way everywhere | done |
-| [0968](0968-the-git-program-runs-nothing-a-repository-names.md) | The git program runs nothing a repository names, and a site's token goes to that site alone | done; changed by [0973](0973-the-rest-of-the-audit-closed.md), [1104](1104-small-open-items-the-host.md), [1109](1109-ten-more-open-questions-answered.md) |
+| [0968](0968-the-git-program-runs-nothing-a-repository-names.md) | The git program runs nothing a repository names, and a site's token goes to that site alone | done; changed by [0973](0973-the-rest-of-the-audit-closed.md), [1104](1104-small-open-items-the-host.md), [1109](1109-ten-more-open-questions-answered.md), [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0970](0970-what-a-device-serves-and-what-it-takes-first.md) | What a device serves, and what it takes first | done; changed by [0977](0977-this-computer-not-dialled-at-another-devices-word.md), [1060](1060-a-members-first-copy-behind-the-link-taken.md) |
 | [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) | The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers | done |
 | [0977](0977-this-computer-not-dialled-at-another-devices-word.md) | This computer not dialled at another device's word | done |
@@ -843,10 +844,10 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0675](0675-someone-new-closed-is-gone.md) | Someone new, their window closed, is gone | done |
 | [0676](0676-every-open-link-closed-on-a-removal.md) | Every open link closed on a removal, where asked | done |
 | [0677](0677-a-device-key-of-the-week.md) | A device key of the week | done; changed by [0970](0970-what-a-device-serves-and-what-it-takes-first.md), [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) |
-| [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [1010](1010-an-identity-retired-without-a-new-rule.md) |
+| [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [1010](1010-an-identity-retired-without-a-new-rule.md), [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done; changed by [0776](0776-only-you-to-read-and-no-default-row.md), [1111](1111-ten-more-open-questions-answered-again.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) |
 | [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0753](0753-recovery-made-simple.md), [0919](0919-the-reactions-in-one-place.md), [1069](1069-a-fork-is-a-workspace-of-its-own.md), [1075](1075-a-claim-joined-beside-the-copy-here.md) |
-| [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md), [0869](0869-a-claim-leaves-once-it-is-held.md) |
+| [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md), [0869](0869-a-claim-leaves-once-it-is-held.md), [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done; changed by [0775](0775-who-can-change-it-of-those-who-read-it.md) |
 | [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
@@ -916,7 +917,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0912](0912-a-browser-on-a-server-made-from-your-devices.md) | A browser on a server, made from Your devices alone | done; changed by [0950](0950-who-uses-a-server-from-a-browser.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
 | [0913](0913-an-account-made-from-the-sign-in-page.md) | An account made from the sign-in page | done; changed by [0948](0948-sign-in-by-situation.md) |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [1014](1014-a-line-earns-its-place.md), [1071](1071-a-copy-made-with-its-whole-history.md), [1074](1074-a-workspaces-separate-copies-shown.md), [1077](1077-a-backup-of-its-own-for-each-copy.md) |
-| [0915](0915-the-genesis-carries-its-state.md) | The genesis carries its state | done; changed by [1020](1020-the-log-begun-again-in-place.md) |
+| [0915](0915-the-genesis-carries-its-state.md) | The genesis carries its state | done; changed by [1020](1020-the-log-begun-again-in-place.md), [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0916](0916-the-removal-carries-the-secret.md) | The removal carries the secret | done; changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md), [1025](1025-settings-met-again-and-where-each-workspace-is.md), [1029](1029-a-workspaces-new-secret-from-your-list.md), [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md), [1041](1041-a-persons-key-and-three-acts.md), [1056](1056-a-workspaces-secret-that-stays.md) |
 | [0918](0918-an-operation-names-its-person.md) | An operation names its person | done; changed by [0929](0929-the-policy-read-checked.md), [0939](0939-a-keys-first-claim-stands.md), [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md), [1013](1013-one-log-read-from-the-top.md), [1067](1067-a-change-names-its-person-alone.md) |
 | [0919](0919-the-reactions-in-one-place.md) | The reactions in one place | done |
@@ -938,7 +939,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md) | Cutoffs for spaces the remover cannot read | done |
 | [0960](0960-links-to-private-files.md) | Links to private files: kept, shown as not available, and the base's commits naming none | done; changed by [1109](1109-ten-more-open-questions-answered.md) |
 | [0963](0963-a-server-removed-stops-keeping-your-settings.md) | A server removed stops keeping your settings | done |
-| [0969](0969-the-servers-limits-against-strangers.md) | The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk | done |
+| [0969](0969-the-servers-limits-against-strangers.md) | The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk | done; changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0971](0971-the-keys-boundary-closed.md) | The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew | done; changed by [1079](1079-a-phone-open-for-seconds-still-syncs.md) |
 | [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) | A handover final whoever reads, and junk kept from the policy's records | done; changed by [0979](0979-a-handover-the-identitys-own-act.md), [1012](1012-the-policy-reviewed-settled-work-judged-once.md), [1013](1013-one-log-read-from-the-top.md), [1029](1029-a-workspaces-new-secret-from-your-list.md) |
 | [0979](0979-a-handover-the-identitys-own-act.md) | A handover the identity's own act | done; changed by [1012](1012-the-policy-reviewed-settled-work-judged-once.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md) |
@@ -972,7 +973,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1058](1058-what-only-fraud-asked-for-taken-out.md) | What only fraud asked for, taken out | done |
 | [1059](1059-nothing-lost-at-a-beginning.md) | Nothing lost at a beginning | done; changed by [1065](1065-let-in-before-leaving.md) |
 | [1060](1060-a-members-first-copy-behind-the-link-taken.md) | A member's first copy, behind the link, taken | done |
-| [1061](1061-out-without-a-word-said.md) | Out, or back in, without a word: said | done |
+| [1061](1061-out-without-a-word-said.md) | Out, or back in, without a word: said | done; changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [1062](1062-authority-one-way.md) | Authority one way: an owner for each beginning, a writer its owner's identity names, a person's devices in their own log | done |
 | [1063](1063-the-writers-rules-on-random-histories.md) | The writer's rules on random histories, and "Authority one way" tried on a model | done |
 | [1064](1064-one-answer-each.md) | One answer each: a key of yours that is out, a link's state, a join under way | done; changed by [1065](1065-let-in-before-leaving.md) |
@@ -1136,7 +1137,7 @@ and [0586](0586-shapes.md).
 | [0524](0524-components-read-the-host-through-the-pages-cache.md) | Components read the host through the page's cache | done; changed by [0985](0985-a-lost-device-looked-for-in-a-moment.md) |
 | [0585](0585-components-listed-by-what-they-are.md) | Components listed by what they are, not by who decides | done; changed by [0592](0592-components-say-where-they-are-relevant.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md), [1007](1007-a-components-settings-on-its-page.md), [1009](1009-components-settings-by-topic.md) |
 | [0586](0586-shapes.md) | Shapes: what a kind of document must hold, said over what its parts mean | done; changed by [0594](0594-a-documents-kind-under-its-title.md) |
-| [0591](0591-templates-and-shapes-joined.md) | Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside | done |
+| [0591](0591-templates-and-shapes-joined.md) | Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside | done; changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0592](0592-components-say-where-they-are-relevant.md) | Components say where they are relevant, and to whom | done; changed by [0614](0614-components-in-tabs-by-level.md), [0657](0657-a-persons-feature-set-otherwise-on-its-page.md), [1097](1097-a-service-asked-for-as-components-change.md) |
 | [0594](0594-a-documents-kind-under-its-title.md) | A document's kind under its title, changed there; no count of what to put right | done; changed by [1147](1147-ten-more-open-questions-tiff-components-and-looking.md) |
 | [0610](0610-components-list-in-cards-and-groups.md) | Settings › Components in cards, every part grouped | done; changed by [0614](0614-components-in-tabs-by-level.md), [1007](1007-a-components-settings-on-its-page.md) |
@@ -1157,7 +1158,7 @@ and [0586](0586-shapes.md).
 | [0839](0839-the-example-component-among-the-fixtures.md) | The example component among the fixtures | done; changed by [0844](0844-packages-by-what-they-are.md), [0884](0884-the-fixtures-among-the-tests.md) |
 | [0841](0841-kuraas-own-components-made-from-their-manifests.md) | Kuraa's own components made from their manifests | done; changed by [0885](0885-spikes-compat-and-own-components-in-their-folders.md) |
 | [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) | Components with no workspace open, and Podman off until wanted | done |
-| [0906](0906-callout-kinds-components-add.md) | Callout kinds components add | done |
+| [0906](0906-callout-kinds-components-add.md) | Callout kinds components add | done; changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) |
 | [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) | Part of a document replaced, and replies streamed | done |
 | [0925](0925-your-components-from-a-git-repository-or-a-zip.md) | Your components, from a git repository or a zip file | done; changed by [0944](0944-components-released-on-their-own.md), [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md), [1143](1143-ten-more-open-questions-templates-arrows-and-updates.md), [1147](1147-ten-more-open-questions-tiff-components-and-looking.md), [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md) |
 | [0926](0926-the-kits-from-kuraas-source.md) | The kits from Kuraa's source, until they are on npm | done; changed by [0928](0928-the-kits-in-each-release.md) |

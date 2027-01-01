@@ -5,7 +5,7 @@ area: people
 # 0686 · A new identity takes the place of a lost one
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md) and [1010](1010-an-identity-retired-without-a-new-rule.md).
+> Changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [1010](1010-an-identity-retired-without-a-new-rule.md) and [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
 <!-- /made -->
 
 > Builds on [0066](0066-permissions-without-a-centre.md) (identities, the policy), [0070](0070-an-owner.md) (the owner
@@ -55,5 +55,5 @@ were in. A server keeping the identity (0611) is one answer; another is for thos
   there, each deciding for themselves. *Done in [0688](0688-a-workspace-founded-again.md).*
 - **The mark elsewhere.** History, comments and authorship still show the old identity's name alone. Comments and
   annotations since [0689](0689-continuity-carried-further.md); history not.
-  *Partly built in [0689](0689-continuity-carried-further.md); left: History.*
+  *Done in [0689](0689-continuity-carried-further.md) and, for History, [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*
 - **A request from the new identity**, rather than an admin choosing from the list: 0689. *Done in [0689](0689-continuity-carried-further.md).*

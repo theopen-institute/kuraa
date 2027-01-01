@@ -101,20 +101,14 @@ export const compositionPage = definePage('composition', (ctx) => {
     contributes: [
       contribute(SHELL_MENUS_2, {
         group: S.label,
-        commands: [{ id: 'compose', label: S.label, keys: KEYS, about: 'editor', help: S.help }],
+        // Anywhere on the page: a document in its Source, and a version of before, are shown alone too (1156). With nothing
+        // shown, the window takes it back at once.
+        commands: [{ id: 'compose', label: S.label, keys: KEYS, help: S.help, run: () => toggle(ctx) }],
         documentMenu: () => [{ label: S.menu, keys: KEYS, testid: 'menu-composition', run: () => toggle(ctx) }],
       }),
       contribute(EDITOR_PLUGINS, {
         open: (document) => ({
           plugins: () => [typewriter(() => composing && prefs().typewriter, !document.together), fade(() => composing && prefs().fade)],
-          commands: {
-            compose: (view) => {
-              toggle(ctx);
-              // Writing is what it is for: the text has the focus, wherever it was asked from.
-              if (ctx.window.pageAlone() && !view.hasFocus()) view.focus();
-              return true;
-            },
-          },
         }),
       }),
       contribute(SHELL_SURFACES_2, {

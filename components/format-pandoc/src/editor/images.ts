@@ -219,7 +219,7 @@ class ImageView implements NodeView {
   private readonly img: HTMLImageElement;
   private shown = '';
   /** A workspace image whose file is not here yet (0882): its path, and what stops looking again for it. */
-  private waiting: { path: string; stop: (() => void)[] } | null = null;
+  private waiting: { path: string; stop: (() => void)[]; asked: boolean } | null = null;
   /** *On its way*, in the frame, while the file is not here and the session tells its shape (0882). */
   private coming: HTMLElement | null = null;
   /** Asks to load an image at a web address, until it is. */
@@ -689,7 +689,7 @@ class ImageView implements NodeView {
   private notHere(path: string) {
     if (!this.waiting) {
       const stop: (() => void)[] = [];
-      this.waiting = { path, stop };
+      this.waiting = { path, stop, asked: false };
       const files = this.ctx.files?.changed?.(() => void this.lookAgain());
       if (files) stop.push(files);
       // The session told something (a cursor moved, mostly): its shape read again, the file asked for only as files change.
@@ -697,11 +697,27 @@ class ImageView implements NodeView {
       if (told) stop.push(told);
     }
     const shape = shapeTold(this.ctx.presence?.told(IMAGES_TOLD) ?? [], path);
-    if (shape) this.onItsWay(path, shape);
-    else {
-      this.leaveComing();
-      this.missing();
+    if (shape) {
+      this.waiting.asked = false;
+      return this.onItsWay(path, shape);
     }
+    if (this.waiting.asked) return;
+    this.waiting.asked = true;
+    if (!this.coming) this.missing();
+    void this.askArriving(path);
+  }
+
+  /**
+   * No one in the session tells of it (1156): the page that added it closed before its file came, perhaps. While other
+   * devices' work is still coming in, it may be in it, and is said to be on its way; asked again as files change.
+   */
+  private async askArriving(path: string) {
+    const w = this.waiting;
+    const arriving = (await this.ctx.files?.arriving?.().catch(() => false)) ?? false;
+    if (!w?.asked || this.waiting !== w) return;
+    if (arriving) return this.onItsWay(path, null);
+    this.leaveComing();
+    this.missing();
   }
 
   /** Looked for again: shown once its file is here, else drawn again (its shape may have been told since). */
@@ -710,6 +726,7 @@ class ImageView implements NodeView {
     if (!w || !this.ctx.files) return;
     const url = await this.ctx.files.imageUrl(w.path).catch(() => null);
     if (this.waiting !== w) return;
+    w.asked = false;
     if (!url) return this.notHere(w.path);
     this.stopWaiting();
     this.leaveComing();
@@ -718,8 +735,8 @@ class ImageView implements NodeView {
     this.img.src = url;
   }
 
-  /** The frame in the told shape, its own width at most the line's, *On its way* and the file's name in it. */
-  private onItsWay(path: string, shape: ImageShape) {
+  /** The frame in the told shape, its own width at most the line's (`shape` null: as its words are), *On its way* and the file's name in it. */
+  private onItsWay(path: string, shape: ImageShape | null) {
     this.dom.classList.remove('format-pandoc-image-missing');
     delete this.dom.dataset.missing;
     if (!this.coming) {
@@ -730,8 +747,8 @@ class ImageView implements NodeView {
       this.frame.append(this.coming);
     }
     this.coming.textContent = `On its way: ${path.slice(path.lastIndexOf('/') + 1)}`;
-    this.frame.style.width = `${shape.width}px`;
-    this.frame.style.aspectRatio = `${shape.width} / ${shape.height}`;
+    this.frame.style.width = shape ? `${shape.width}px` : '';
+    this.frame.style.aspectRatio = shape ? `${shape.width} / ${shape.height}` : '';
   }
 
   private leaveComing() {

@@ -5,7 +5,7 @@
 // it may all be in (`Export-<uuid>/`, a newer export's `Private & Shared/`).
 // Its HTML and its Markdown & CSV (0200) alike.
 import { unzipSync } from 'fflate';
-import type { ImportSource, Offered, Recognized, SourceEntry } from '@kuraa-writer/import/contract';
+import { tooMuchIn, type ImportSource, type Offered, type Recognized, type SourceEntry } from '@kuraa-writer/import/contract';
 import { dirName, exportKind, extName, isExportName, isLeftover, isPage, notionId, stripId, withoutExportRoot } from './export.js';
 import { S } from './strings.js';
 
@@ -13,12 +13,15 @@ import { S } from './strings.js';
 const isAnyPage = (p: string) => isPage(p) || (extName(p) === '.md' && notionId(p) !== null);
 
 /** The .zips an export of a large workspace comes as, at its top (`Export-<uuid>-Part-1.zip`), unpacked into their files. */
-async function unpackParts(entries: SourceEntry[]): Promise<SourceEntry[]> {
+async function unpackParts(entries: SourceEntry[]): Promise<SourceEntry[] | { problem: string }> {
   const parts = entries.filter((e) => extName(e.path) === '.zip' && !dirName(e.path));
   if (!parts.length) return entries;
   const out = entries.filter((e) => !parts.includes(e));
-  for (const part of parts) {
-    const all = unzipSync(await part.bytes(), { filter: (f) => !f.name.endsWith('/') });
+  const zips = await Promise.all(parts.map((p) => p.bytes()));
+  const problem = tooMuchIn((filter) => zips.forEach((zip) => unzipSync(zip, { filter })));
+  if (problem) return { problem };
+  for (const zip of zips) {
+    const all = unzipSync(zip, { filter: (f) => !f.name.endsWith('/') });
     for (const [path, bytes] of Object.entries(all)) out.push({ path, size: bytes.length, bytes: async () => bytes });
   }
   return out;
@@ -28,6 +31,7 @@ export async function recognizeNotion(offered: Offered): Promise<Recognized | nu
   // A single file: one page's .html or .md.
   if (offered.from === 'file' && !isAnyPage(offered.entries[0]?.path ?? '')) return null;
   const entries = await unpackParts(offered.entries);
+  if ('problem' in entries) return entries;
   const unrooted = withoutExportRoot(entries.map((e) => e.path));
   const files = entries
     .map((e) => ({ ...e, path: unrooted(e.path) }))

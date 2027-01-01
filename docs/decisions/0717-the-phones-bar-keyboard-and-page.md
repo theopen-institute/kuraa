@@ -49,4 +49,4 @@ formatting bar sometimes*; *when you leave the app and come back, it sometimes s
 
 ## Later
 
-- Tried on a phone: the bar under the keyboard, and the blank page on coming back, as the tester saw them.
+- Tried on a phone: the bar under the keyboard, and the blank page on coming back, as the tester saw them. *Done: the owner's iPhone has had it since, and none of their reports since is about it ([1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).*

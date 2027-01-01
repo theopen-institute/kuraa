@@ -66,6 +66,9 @@ export const S = {
   newShape: 'New shape',
   editShape: 'Edit',
   changeHere: 'Change for this workspace',
+  // A template that lacks something its shape asks for now (1156).
+  behind: (name: string) => `The template ${name} lacks something this shape asks for`,
+  bringUp: 'Update it',
   appliesNothing: 'Applies to no document yet',
   appliesField: (field: string, is: string) => `Documents whose ${field} is ${is}`,
   appliesFolder: (folder: string) => (folder ? `Documents in ${folder}` : 'Every document'),

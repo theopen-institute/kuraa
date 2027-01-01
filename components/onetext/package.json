@@ -23,7 +23,7 @@
       "shell.tabs": "2.7"
     },
     "uses": {
-      "editor.embed": "1.3"
+      "editor.embed": "1.4"
     },
     "provides": {
       "onetext.seams": "1.0"

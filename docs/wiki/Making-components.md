@@ -309,7 +309,7 @@ view's look it has from format-pandoc's page service, which format-pandoc's page
 `ctx.service(PANDOC_PAGE)` (`format-pandoc.page`, named in `uses`) in its `source`, whose context
 gives the services formats offer each other.
 
-A component adds a **kind of callout** at format-pandoc's contribution point `format-pandoc.callouts` 1.0
+A component adds a **kind of callout** at format-pandoc's contribution point `format-pandoc.callouts` 1.1
 ([decision 0906](../decisions/0906-callout-kinds-components-add.md)), from its page part (for the editor) and its host
 part (for Kuraa's renders), naming the point in `uses`:
 
@@ -323,7 +323,8 @@ contribute(CALLOUT_KINDS, KINDS);
 A kind is data, checked and never run: its `name` is its class (`::: {.callout-claude}`) and the word that makes one
 (`::: claude` and Enter): lowercase letters, digits and hyphens, not one of Quarto's five (note, tip, warning, caution,
 important), which cannot be changed, nor a word `:::` makes already (theorem, proof…). Its `label` is its head where the
-box has no title, and its name among the formatting bar's **Box** choices, after Quarto's; its `colour` one of the
+box has no title, and its name among the formatting bar's **Box** choices, after Quarto's (`labels`, optional, the same in other languages, `{ fr: 'À retenir' }`, for a document in
+one of them, since `format-pandoc.callouts` 1.1); its `colour` one of the
 theme's (`gray`, `brown`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`, `red`: it follows a light or dark theme)
 or a hex colour; its `icon`, optional, Lucide's form (`IconNode`: shapes and their geometry alone; else a speech bubble).
 One that will not do is left out, said in the console (the editor) or the render's log, with why; a name two components

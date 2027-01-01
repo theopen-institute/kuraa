@@ -5,6 +5,10 @@ changes: [0082, 0133, 0209, 0214, 0232, 0251, 0393, 0460, 0527, 0600, 0614, 0669
 ---
 # 1152 · Twenty more open questions: pictures commented on, and files opened elsewhere
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
+<!-- /made -->
+
 > Twenty more of the questions the records had left to the owner, each answered as it was recommended.
 
 **Status: decided by the owner (2027-01-01): *"yes, do all twenty as you recommend"*: the first eleven built, the last
@@ -89,4 +93,4 @@ nine closed as no. Built; untried in the desktop app, on a phone and on an iPad.
 
 ## Later
 
-- A spot in a picture chosen by the keyboard alone.
+- A spot in a picture chosen by the keyboard alone. *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).*

@@ -27,6 +27,8 @@ export interface PersonScope {
    * removed from another device of yours), and may come back by signing in again: as the workspace's People says it.
    */
   removedHere(): Promise<boolean>;
+  /** Your devices a recovery took back knowingly, on this device or another of yours (1156: your settings' `keptKeys`), by key. */
+  keptKeys?(): Promise<string[]>;
   /** Every event of this identity's log the workspaces have, changes beside each other too (0702, principle 4). */
   identityLog(id: string): Promise<KeyEvent[]>;
   /** The keys this identity's keys vouched for in the workspaces, with the key that vouched and when (0702, H3). */

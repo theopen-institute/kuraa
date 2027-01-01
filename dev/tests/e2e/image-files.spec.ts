@@ -388,6 +388,22 @@ test('a picture is commented on, at a spot and on an area of it, and its comment
     await expect(marks).toHaveCount(2);
     await expect.poll(() => kept().map((a) => a.target.selector?.[0]?.value).sort()).toEqual(['xywh=percent:25,25,0,0', 'xywh=percent:50,50,25,25']);
 
+    // By keys alone (1156): Enter for a spot in the middle, the arrows to move it, Enter to comment there.
+    await view.getByTestId('image-file-pane').focus();
+    await page.keyboard.press('Enter');
+    for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowUp']) await page.keyboard.press(key);
+    await expect(page.getByTestId('pdf-comment-new')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('pdf-comment-box')).toBeFocused();
+    await page.keyboard.type('And this?');
+    await page.keyboard.press('Enter');
+    await expect(marks).toHaveCount(3);
+    await expect.poll(() => kept().map((a) => a.target.selector?.[0]?.value)).toContain('xywh=percent:48,49,0,0');
+    await view.locator('[data-testid="image-file-mark"][style*="left: 48%"]').click();
+    await expect(page.getByTestId('pdf-thread-card')).toContainText('And this?');
+    await page.getByTestId('pdf-thread-card').getByTestId('inline-delete').click();
+    await expect(marks).toHaveCount(2);
+
     // In the panel, down the picture; one opened there shows its thread at its mark, replied to there.
     await page.getByTestId('pdf-comments-open').click();
     const panel = page.getByTestId('pdf-comments-panel');
@@ -409,4 +425,23 @@ test('a picture is commented on, at a spot and on an area of it, and its comment
   } finally {
     await annotations(false);
   }
+});
+
+test('a picture and a linked file not here yet are said to be on their way while other devices’ work comes in, and shown as they come (1156)', async ({ page }) => {
+  const folder = `arriving-${Date.now().toString(36)}`;
+  write(`${folder}/notes.md`, '# Arrivals\n\nSee ![the bay](bay.png) and [the report](report.pdf).\n');
+  let arriving = true;
+  await page.route('**/api/arriving', (r) => r.fulfill({ json: { arriving } }));
+  await page.goto(`/?token=${E2E.token}&name=Viewer&email=v%40example.org`);
+  await page.getByTestId(`file:${folder}/notes.md`).click();
+  const image = page.getByTestId('editor').getByTestId('image');
+  await expect(image.getByTestId('image-coming')).toHaveText('On its way: bay.png');
+  await page.getByTestId('editor').getByText('the report').click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.getByTestId('notice').getByText('On its way: report.pdf')).toBeVisible();
+  // Here: shown. And with nothing coming in, a file that is not here is said not to be.
+  arriving = false;
+  write(`${folder}/bay.png`, png(40, 30));
+  await expect(image.locator('img')).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
+  await page.getByTestId('editor').getByText('the report').click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.getByTestId('notice').getByText('On its way: report.pdf')).toBeHidden();
 });

@@ -3,18 +3,20 @@
 // each applies to, from the workspace's index (no document is parsed here for it). Its page half checks the open
 // document against its shapes and shows what it finds under the title (./client.ts), and lists them in Settings.
 //
-//   its routes   GET shapes; POST id; POST make: ./routes.ts
+//   its routes   GET shapes; POST id; POST make; GET templates; POST template: ./routes.ts
 //   it offers    shapes.workspace 1.1: the shapes in effect, the folders set aside (`shapes.set-aside`: templates folders,
 //                0591), the shapes a document may be begun from by name, and what a new document begins with
 //   it writes    a document's id (`kuraa-document-id`, 0182), where a link to it is chosen and it has none; a new shape
-//                file of the workspace's, where one is asked for
+//                file of the workspace's, where one is asked for; a template brought up to its shape, asked on the page
+//                of shapes (./refresh.ts)
 import { offer, routeError } from '@kuraa-writer/feature-kit';
 import { defineHost, route, WORKSPACE_INDEX_SERVICE, type IndexedDocument, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentIdFields, documentIdIn, newDocumentId } from '@kuraa-writer/feature-kit/workspace';
 import { basesOf, inFolders, readShapes, SET_ASIDE, SHAPE_DEFINITIONS, SHAPE_ID, SHAPES_SERVICE, shapesOf, WORKSPACE_SHAPES, type Shape, type ShapeGiven, type ShapeProblem } from './contract.js';
 import { parse } from 'yaml';
 import { fieldOf, starterFor } from './start.js';
-import { DOCUMENT_ID, MAKE_SHAPE, SHAPES } from './routes.js';
+import { DOCUMENT_ID, MAKE_SHAPE, SHAPES, TEMPLATES_BEHIND, UPDATE_TEMPLATE } from './routes.js';
+import { upToShape } from './refresh.js';
 
 export { basesOf, extendShape, inFolders, readShapes, SET_ASIDE, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf, shapesOf, WORKSPACE_SHAPES, type ShapesService, type ShapesSetAside, type ShapeDefinitions, type ShapeGiven, type ShapeProblem } from './contract.js';
 export { fieldOf, starterFor, starterText } from './start.js';
@@ -132,6 +134,11 @@ export const shapesFeature = defineHost({
       return [...new Set(out)];
     };
     const inEffect = async () => readShapes((await given()).given).shapes;
+    /** The documents in the folders set aside: the workspace's templates. */
+    const templates = async () => {
+      const folders = await aside();
+      return folders.length ? (await ctx.list()).filter((p) => inFolders(p, folders) && ctx.typeOf(p)) : [];
+    };
     return {
       services: [
         offer(SHAPES_SERVICE, {
@@ -172,6 +179,23 @@ export const shapesFeature = defineHost({
           await ctx.write(path, newShapeText(id, base), { by: person });
           changed();
           return { path };
+        }),
+        route(TEMPLATES_BEHIND, async () => {
+          const shapes = await inEffect();
+          const behind: { path: string; shapes: string[] }[] = [];
+          for (const path of shapes.size ? await templates() : []) {
+            const type = ctx.typeOf(path)!;
+            const text = (await ctx.live(path)) ?? (await ctx.read(path));
+            if (text === null || upToShape(type, shapes, path, text) === null) continue;
+            behind.push({ path, shapes: shapesOf(shapes, { path, fields: type.header!.read(text) ?? {}, type: type.id }).map((s) => s.id) });
+          }
+          return { templates: behind };
+        }),
+        route(UPDATE_TEMPLATE, async ({ body: { path }, person }) => {
+          const type = ctx.typeOf(path);
+          if (!type || !(await templates()).includes(path)) throw routeError('not-found', `${path} is not a template of the workspace`);
+          const shapes = await inEffect();
+          return { changed: await ctx.edit(path, (text) => (text === null ? null : upToShape(type, shapes, path, text) ?? text), { message: `Bring ${nameOf(path)} up to its shape`, by: person }) };
         }),
         route(DOCUMENT_ID, async ({ body, person }) => {
           const path = body.path;

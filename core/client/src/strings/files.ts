@@ -13,6 +13,7 @@ export const filesStrings = {
   editor: messages('core', {
     /** A component asked for a document's editor that is none (0148). */
     cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
+    onItsWay: (name: string) => `On its way: ${name}`,
     noLinkTarget: (href: string) => `${href} is not a file in this workspace.`,
     /** A link's file shared with fewer people, not this person (0960). */
     notYours: 'Not available to you.',

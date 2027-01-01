@@ -227,7 +227,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   if (crossrefs.unknown.length) notes.push(`Nothing in the document is labelled ${crossrefs.unknown.slice(0, 5).map((id) => `#${id}`).join(', ')}${crossrefs.unknown.length > 5 ? ', …' : ''}. ${crossrefs.unknown.length === 1 ? 'Its reference shows' : 'Their references show'} as ?@… .`);
   // Callouts, proofs and epigraphs (0498), before the looks, which colour a callout's title; the callout kinds the
   // workspace's components add among them (0906), as the host gives them, each checked as the editor checks it.
-  const callouts = readCallouts(ctx.contributions?.(CALLOUT_KINDS) ?? []);
+  const callouts = readCallouts(ctx.contributions?.(CALLOUT_KINDS) ?? [], typeof header.lang === 'string' ? header.lang : null);
   for (const p of callouts.problems) ctx.log(`${p.from}: its callout kind${p.name ? ` "${p.name}"` : ''} is not used: ${p.says}`);
   shapeBlocks(tree as { blocks?: [] }, ext, callouts);
   // Images placed and columns side by side, as the format can have them (0130).

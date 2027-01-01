@@ -542,6 +542,7 @@ const { pageAlone } = usePageAlone({
   pageAlone: fh.pageAlone,
   setPageAlone: (on) => fh.setPageAlone(on),
   view: () => activeDoc.value?.view(),
+  focus: () => activeDoc.value?.focus(),
   shown: () => (!!path.value && !!type.value) || !!folderEditor(),
 });
 
@@ -1144,8 +1145,12 @@ function openLink(href: string, from: string | null = path.value) {
   if (href.startsWith('#')) return;
   const target = from ? workspacePath(from, href) : null;
   if (target && fileByPath.value.has(target) && !notYours.known(target)) select(target);
-  // Shared with fewer people, not you (0960): said so, rather than not a file here.
-  else if (target) void notYours.check(target).then((not) => (notice.value = { kind: 'warn', text: not ? S.editor.notYours : S.editor.noLinkTarget(href), document: true }));
+  // Shared with fewer people, not you (0960): said so, rather than not a file here; or on its way, while other devices'
+  // work is still coming in (1156).
+  else if (target) void Promise.all([notYours.check(target), api.value.arriving()]).then(([not, arriving]) => {
+    if (arriving && !not) notice.value = { kind: 'info', text: S.editor.onItsWay(target.slice(target.lastIndexOf('/') + 1)), document: true };
+    else notice.value = { kind: 'warn', text: not ? S.editor.notYours : S.editor.noLinkTarget(href), document: true };
+  });
   else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href), document: true };
 }
 

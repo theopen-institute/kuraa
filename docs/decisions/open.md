@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-168 not decided and 321 left for later, in 272 records.
+164 not decided and 293 left for later, in 253 records.
 
-- [Writing in the editor](#writing-in-the-editor): 11
-- [Formats and files](#formats-and-files): 19
+- [Writing in the editor](#writing-in-the-editor): 9
+- [Formats and files](#formats-and-files): 18
 - [Reading and research](#reading-and-research): 65
-- [The window](#the-window): 61
+- [The window](#the-window): 52
 - [Rendering, export and publishing](#rendering-export-and-publishing): 12
-- [Running code](#running-code): 4
-- [Sync, history and backups](#sync-history-and-backups): 90
-- [Identity, keys and permissions](#identity-keys-and-permissions): 91
+- [Running code](#running-code): 3
+- [Sync, history and backups](#sync-history-and-backups): 87
+- [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 25
-- [Components and the core](#components-and-the-core): 43
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 41
+- [Components and the core](#components-and-the-core): 41
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 33
 - [How Kuraa is made](#how-kuraa-is-made): 27
 
 ## Writing in the editor
@@ -36,7 +36,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0120-composition-mode.md#not-yet)):
 
 - Its own background and page width.
-- The page alone for a past version or a source view.
 
 ### [0147](0147-documents-in-documents.md) Documents in documents
 
@@ -68,12 +67,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not done](0501-numbered-figures-tables-and-equations.md#not-done)):
 
 - Quarto's prefixes for other kinds (`lst-` listings, `sol-`, `rem-`), and its options (`crossref:` titles, `fig-prefix`).
-
-### [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) A picture not here yet, shown on its way
-
-*Later* ([Later](0882-a-picture-not-here-yet-shown-on-its-way.md#later)):
-
-- A document opened on a device after the picture's session ended, before its file comes, says Image not found until it arrives: the host could say which files a commit names that are not yet here, so the frame shows…
 
 ### [1016](1016-the-ways-of-opening-one-list.md) The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed
 
@@ -150,12 +143,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0765-office-documents-drawn-as-printed-in-their-own-fonts.md#not-decided)):
 
 - Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here.
-
-### [0766](0766-fields-and-settings-for-every-file.md) Fields and settings for every file
-
-*Later* ([Later](0766-fields-and-settings-for-every-file.md#later)):
-
-- Fields of a file without a header read by what reads a document's: the workspace's index (sets' columns, a status in the outline, a link to a PDF by its id) reads a document's header alone; a PDF's fields are kept…
 
 ## Reading and research
 
@@ -403,12 +390,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Other views (a board grouped by a choice, a table, a calendar by a date), and more than one list with filters of its own; a set's properties shown and edited with an open document (its header is in Document settings…
 
-### [0148](0148-a-folder-as-one-text.md) A folder as one text
-
-*Later* ([Not yet](0148-a-folder-as-one-text.md#not-yet)):
-
-- Rooms taken down again as they are scrolled far away; features turned on or off while the view is open reaching the editors already made (they are made with the features as they are then).
-
 ### [0149](0149-a-set-is-one-row.md) A document set is one row in the file tree
 
 *Later* ([Not yet](0149-a-set-is-one-row.md#not-yet)):
@@ -474,7 +455,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not done](0396-a-formatting-bar-over-the-text.md#not-done)):
 
-- A part of a page of several (a composition's) has no bar, here as on a touch screen.
 - Images, tasks, math and citations have no buttons: pasted, dropped or typed, as before.
 
 ### [0414](0414-header-art.md) Header art
@@ -542,21 +522,11 @@ not listed. See the [index](README.md) for the records themselves.
 - Starting folded for everyone: the file has room for it when it is asked for.
 - Other surfaces drawing headings: a folder's view (corkboard, outline) draws a section as the folder it is, until one of them has a reason to draw headings.
 
-### [0717](0717-the-phones-bar-keyboard-and-page.md) The phone's bar, its keyboard, and its page on coming back
-
-*Later* ([Later](0717-the-phones-bar-keyboard-and-page.md#later)):
-
-- Tried on a phone: the bar under the keyboard, and the blank page on coming back, as the tester saw them.
-
 ### [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) The iPhone's keyboard, and its folders as the app starts
 
 *Not decided* ([Not decided](0857-the-iphones-keyboard-and-folds-as-it-starts.md#not-decided)):
 
 - Whether a phone's early file list should say it is not whole (`/api/tree`), so that a view can tell.
-
-*Later* ([Later](0857-the-iphones-keyboard-and-folds-as-it-starts.md#later)):
-
-- Tried on an iPhone: the gap gone, the caret where it is left, the folders closed from the start.
 
 ### [0878](0878-workspace-parameters.md) Workspace parameters
 
@@ -591,12 +561,6 @@ not listed. See the [index](README.md) for the records themselves.
 - The host's refusals of under a dozen words, and those it was not plain a page shows, were not gone through one by one.
 - The components have no (?) of their own (HelpTip is the core client's): what was cut from them was shortened or dropped, not moved.
 
-### [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
-
-*Later* ([Later](0972-the-page-and-the-app-hold-what-they-are-given.md#later)):
-
-- Other zips read whole, by the person's own choice rather than a member's: a Notion export's parts (`components/import-notion/src/recognize.ts`), a zip offered to Import (`components/import/src/choose.ts`), and a…
-
 ### [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) A document's room asked for at once, and a first screen before the page's code has run
 
 *Later* ([Later](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md#later)):
@@ -613,7 +577,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](1036-the-iphones-page-kept-as-its-host-starts-again.md#later)):
 
-- Tried on an iPhone: left and come back to, with a document open and something half typed; and a document made from a set, the keyboard staying up.
 - A set's last rows kept from one start of the app to the next.
 - What makes typing slow on an older iPhone: its log is needed.
 
@@ -650,31 +613,17 @@ not listed. See the [index](README.md) for the records themselves.
 
 - "Then the editor header appears, which forces everything down": not reproduced, with an icon or a cover, its component slow to load, or nothing kept from before.
 
-*Later* ([Later](1121-nothing-moves-as-it-opens.md#later)):
-
-- What a component draws in its own card in Settings (a site's links, tablets) says nothing of waiting: it may still grow as it is answered.
-
 ### [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) Ten more open questions: windows opened again, items moved by keys, and Scrivener's folders with text
 
 *Later* ([Later](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md#later)):
 
 - A published link that ends on a date (6).
 
-### [1149](1149-ten-more-open-questions-bibliographies-and-back.md) Ten more open questions: bibliographies that follow a move, words over time, and Back in Settings
-
-*Later* ([Later](1149-ten-more-open-questions-bibliographies-and-back.md#later)):
-
-- A file linked by someone who has since closed the document is said not to be in the workspace until it comes, as a picture is (0882).
-
 ### [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) Twenty more open questions: pictures commented on, and files opened elsewhere
 
 *Not decided* ([Not decided](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md#not-decided)):
 
 - Coding a place in a picture, as comments have: a code's passages are listed by their words, and a place has none.
-
-*Later* ([Later](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md#later)):
-
-- A spot in a picture chosen by the keyboard alone.
 
 ## Rendering, export and publishing
 
@@ -718,10 +667,6 @@ not listed. See the [index](README.md) for the records themselves.
 ## Running code
 
 ### [0842](0842-a-sessions-state-named-and-kept.md) A session's state named, and kept
-
-*Not decided* ([Not decided](0842-a-sessions-state-named-and-kept.md#not-decided)):
-
-- Whether a chunk's own option should keep or not keep its state (knitr's `cache = TRUE` is close), beside the budget.
 
 *Later* ([Later](0842-a-sessions-state-named-and-kept.md#later)):
 
@@ -824,12 +769,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A visible push for 0391's notices (a comment on yours) while the phone sleeps, its words sealed for the phone (a notification service extension opens them on the phone; the relay and Apple see only sealed bytes).
 
-### [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md) A repository Kuraa made, deleted with its backup where you tick it
-
-*Not decided* ([Not decided here](0544-a-repository-kuraa-made-deleted-with-its-backup.md#not-decided-here)):
-
-- Removing a workspace: from your list offers no deletion: it leaves its folder on this computer, and your other computers keep it and its backup.
-
 ### [0651](0651-sync-noticed-again-once-back-online.md) Back online, sync is reached at once and its warnings taken away
 
 *Not decided* ([Not decided](0651-sync-noticed-again-once-back-online.md#not-decided)):
@@ -870,12 +809,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0756-past-versions-of-large-files-fetched-when-opened.md#later)):
 
 - Fetching ahead: past versions likely to be opened (a document's history being read back) fetched before they are asked for.
-
-### [0769](0769-packs-that-leave-past-versions-out.md) Packs that leave past versions out
-
-*Later* ([Later](0769-packs-that-leave-past-versions-out.md#later)):
-
-- How long fetched versions are kept, as a setting, if asked for: 30 days for now.
 
 ### [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md) What a copy and a backup say of how they stand
 
@@ -989,7 +922,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](0968-the-git-program-runs-nothing-a-repository-names.md#later)):
 
-- A push to the host's `/git` (the owner's alone, with the host's access code) checks the files out in place (`receive.denyCurrentBranch=updateInstead`), with the repository's filters (`filter.<driver>.smudge`).
 - A repository's `url.<x>.insteadOf` still rewrites a backup's address, for both gits: nothing it can rewrite to runs a program now, and the token goes only to its site, but the backup may go elsewhere than the address…
 
 ### [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers
@@ -1144,18 +1076,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Trying the dialogs by hand, on a Mac, an iPhone and Windows (below).
 
-### [0686](0686-a-new-identity-takes-a-lost-ones-place.md) A new identity takes the place of a lost one
-
-*Not decided* ([Not decided](0686-a-new-identity-takes-a-lost-ones-place.md#not-decided)):
-
-- The mark elsewhere: History, comments and authorship still show the old identity's name alone.
-
-### [0689](0689-continuity-carried-further.md) Continuity carried further
-
-*Not decided* ([Not decided](0689-continuity-carried-further.md#not-decided)):
-
-- History: Versions name their authors by the commits' author and co-author strings, which carry no identity: a lost identity's commits show the name it went by.
-
 ### [0709](0709-a-servers-keys-open-only-while-you-are-there.md) A server's keys open only while you are there
 
 *Later* ([Later](0709-a-servers-keys-open-only-while-you-are-there.md#later)):
@@ -1250,12 +1170,6 @@ not listed. See the [index](README.md) for the records themselves.
 - The Aging Project itself: Whether it is unsealed by (2), when that is built, or founded again unsealed by (1) and everyone invited again, which keeps the files, the codebook and the codings, as they are in the…
 - A server device's copy (0170) of an unsealed workspace made from the server's plain copy again, as before 0757, or kept as it is made now: for (2).
 
-### [0915](0915-the-genesis-carries-its-state.md) The genesis carries its state
-
-*Later* ([Later](0915-the-genesis-carries-its-state.md#later)):
-
-- The transition (the old forms read, the carry, the first checkpoint reaching the start) goes at 0.36.
-
 ### [0929](0929-the-policy-read-checked.md) The policy's reading checked
 
 *Later* ([Later](0929-the-policy-read-checked.md#later)):
@@ -1293,13 +1207,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0959-cutoffs-for-spaces-the-remover-cannot-read.md#later)):
 
 - A key revoked by its own person (`revoke-key` records, passed on by their devices with their tips): its heads cover only the spaces that device holds, as removals did.
-
-### [0969](0969-the-servers-limits-against-strangers.md) The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
-
-*Later* ([Later](0969-the-servers-limits-against-strangers.md#later)):
-
-- The global passcode limit counted by the domain of the address mailed as well (the audit's suggestion), so that mail to one domain does not use up another's.
-- A report's upload given a time of its own, shorter than Node's five minutes for a request, so that slow senders hold the eight places less long.
 
 ### [0971](0971-the-keys-boundary-closed.md) The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew
 
@@ -1441,12 +1348,6 @@ not listed. See the [index](README.md) for the records themselves.
 - The box key, to which nothing is sealed since 0871, still made and stored; a statement as a device told by it.
 - A term ended with no one named folded into passing the role on (1053's Later).
 - Old forms read with no marker, or past theirs: `node dev/scripts/transitions.mjs --due`.
-
-### [1061](1061-out-without-a-word-said.md) Out, or back in, without a word: said
-
-*Later* ([Later](1061-out-without-a-word-said.md#later)):
-
-- A recovery made knowingly over a removal is said on your other devices too, until the device is removed or you recover there: the choice is kept only where it was made.
 
 ### [1063](1063-the-writers-rules-on-random-histories.md) The writer's rules on random histories, and "Authority one way" tried on a model
 
@@ -1629,7 +1530,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0591-templates-and-shapes-joined.md#not-yet)):
 
-- A template refreshed for its shape: a template's text brought up to a shape that changed, by the shape's repairs applied there, from the shapes page.
 - A component's shapes offered in New from template…, where a component wants it.
 
 ### [0627](0627-the-session-engine-neutral.md) The session engine-neutral: ProseMirror's binding its own, runs the run broker's words
@@ -1656,7 +1556,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](0906-callout-kinds-components-add.md#later)):
 
-- A kind's label in other languages: a component gives one label, in its own words, for now.
 - What the editor and the bar show is read when a box is drawn and when the editor is opened.
 - The page reads formats' own points from the manifests it is passed: Kuraa's own formats.
 
@@ -1754,7 +1653,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not done](0244-kept-in-the-menu-bar.md#not-done)):
 
 - The window closed, not hidden: A hidden window keeps its webview, and the page in it stays connected: memory, and the person present in the workspace that is open, as with a minimized window.
-- A tray-only app (no window at all), or the hub as a service with the tray as its controller: `kuraa-host install --service` already runs a host without any app.
 - Other hosts in the menu: The icon's menu is about this computer's hub, as Open in Browser opens it even while the window shows a host joined (0127).
 
 ### [0275](0275-kuraa-on-ios-a-first-app.md) Kuraa on iOS, a first app
@@ -1786,12 +1684,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md#not-decided)):
 
 - The same for a person's window beside the first (0479): their hub's address and code would be opened instead.
-
-### [0943](0943-the-page-reconnects-as-it-comes-back.md) The page reconnects as it comes back to the front
-
-*Later* ([Later](0943-the-page-reconnects-as-it-comes-back.md#later)):
-
-- Not yet tried on a phone: a suspension long enough to show it, then the page connected again within a second or two.
 
 ### [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) A browser opened by a code good once, and phones' photos kept without where they were taken
 
@@ -1827,36 +1719,11 @@ not listed. See the [index](README.md) for the records themselves.
 - Tried on an iPhone: the first screen's requests and the other workspaces' readiness, by 0981's lines and the new step.
 - The look outside the app made cheaper: a whole workspace's status and its spaces' files hashed at every start, where the index's times would say most are as they were.
 
-### [0992](0992-back-in-settings-by-a-swipe.md) Back in Settings by a swipe
-
-*Later* ([Later](0992-back-in-settings-by-a-swipe.md#later)):
-
-- Untried on an iPhone, beside iOS's own swipe back from the edge, which the app's web view does not take.
-
-### [0994](0994-the-drawers-button-at-the-pages-top.md) The drawer's button at the page's top, and a grip at the edge
-
-*Later* ([Later](0994-the-drawers-button-at-the-pages-top.md#later)):
-
-- Untried on an iPhone: the button's place under the clock with the page reaching up there, and the grip beside iOS's own swipe back from the left edge.
-
-### [1015](1015-the-iphones-reports-of-23-december.md) The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen
-
-*Later* ([Later](1015-the-iphones-reports-of-23-december.md#later)):
-
-- Tried on the iPhone: away for some minutes, with and without a network, then its log's started again by the app lines.
-
 ### [1017](1017-the-iphones-own-menus.md) The iPhone's own menus: a long press's, and ⋯
 
 *Later* ([Later](1017-the-iphones-own-menus.md#later)):
 
-- Tried on the iPhone: a long press in the file tree let go, held and moved; ⋯ with the keyboard up; a menu near each edge.
 - The desktop app's ⋯ as the system's, once its menus draw headings and notes (macOS has them since 14).
-
-### [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) The sidebar beneath the page on a phone
-
-*Later* ([Later](1037-the-sidebar-beneath-the-page-on-a-phone.md#later)):
-
-- Tried on an iPhone, the older one too.
 
 ### [1049](1049-the-signer-is-the-shells.md) The signer is the shell's: what is compiled into the app from outside its folder is in its fingerprint
 
@@ -1892,12 +1759,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1100-the-page-starts-as-it-was-left.md#later)):
 
 - The page itself sooner: its files served by the app, before the host's code is read (0.65 s on the owner's iPhone).
-
-### [1103](1103-the-page-kept-before-it-is-left.md) The page kept as it changes, not only as it is left
-
-*Later* ([Later](1103-the-page-kept-before-it-is-left.md#later)):
-
-- Tried on an iPhone, by the log's line.
 
 ### [1153](1153-a-reading-not-answered-asked-again.md) A reading this device's own host did not answer is asked again, and the host woken as the app begins to come back
 

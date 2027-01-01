@@ -65,7 +65,8 @@ async function writes(id: string, on: boolean) {
 
 <template>
   <p v-if="failed" class="devices-settings-note" role="alert">{{ failed }}</p>
-  <p v-else-if="devices && !devices.length" class="devices-settings-note">{{ S.noDevices }}</p>
+  <p v-else-if="!devices" class="devices-settings-note" data-waiting>{{ S.loading }}</p>
+  <p v-else-if="!devices.length" class="devices-settings-note">{{ S.noDevices }}</p>
   <section v-for="d in shown" :key="d.id" class="devices-settings" :data-testid="`devices:${d.id}`">
     <h3>{{ d.label }}</h3>
     <p v-if="!d.account" class="devices-settings-note">

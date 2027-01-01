@@ -87,8 +87,6 @@ describe('typed routes', () => {
     expect([e.code, e.message, e.status]).toEqual(['forbidden', 'Only your own.', 403]);
     // A host's own refusal, in its own shape, read as one too.
     expect(failureOf(409, { error: 'Marks is off for this workspace' }, '').code).toBe('conflict');
-    // As hosts before 1000 K7 sent it, and the server's web side still does: read alike.
-    expect(failureOf(403, { error: { code: 'forbidden', message: 'Only your own.' } }, '').message).toBe('Only your own.');
   });
 
   it('say the kind of what failed, as a core route does, and no path of the host’s in a 500: that is logged (1000 K7)', async () => {
@@ -97,8 +95,6 @@ describe('typed routes', () => {
     const said = (await r.json()) as { error: string; code: string; kind?: string };
     expect(said).toEqual({ error: "ENOSPC: no space left on device, write '…/cache.json'", code: 'failed', kind: 'disk-full' });
     expect(logged.some((m) => m.includes('/Users/ada/Kuraa Workspaces/Notes/.kuraa/cache.json'))).toBe(true);
-    // As the server's web side still sends it (core/server's serverWeb.ts): its code and words, a 500's plain too.
-    expect(failureOf(500, { error: { code: 'failed', message: 'x' } }, '').code).toBe('failed');
   });
 
   it('check their reply as it is sent: one not as the route says is the feature’s failure', async () => {

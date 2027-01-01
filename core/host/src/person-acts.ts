@@ -32,7 +32,10 @@ export const hostPerson = async (host: PersonHere) => {
   const p = await keys.readPerson();
   // Removed as a workspace here says too (0433), as its People does: not only by this device's key among those cut, which
   // a workspace that could not say left out (the iPhone of 21 December, told in People and not in Settings › You).
-  const info = await keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined, { removedSaid: !!p && (await host.person.removedHere()) });
+  const info = await keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined, {
+    removedSaid: !!p && (await host.person.removedHere()),
+    kept: (await host.person.keptKeys?.()) ?? [],
+  });
   host.person.recoverySeen?.(info.identity?.recovery ?? null);
   return info;
 };

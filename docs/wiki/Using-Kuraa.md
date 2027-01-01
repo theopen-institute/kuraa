@@ -128,7 +128,8 @@ names the document by an id in its header (`[words](doc:k7f3q2)`), so it still w
 moved ([decision 0182](../decisions/0182-links-between-documents.md)). Every document made in Kuraa is given its id as
 it is made, Links on or off (`kuraa-document-id:` in its header), and a copy one of its own, made in Kuraa or outside it
 (in Finder, say); a notes workspace, whose notes are named by their files, gives none
-([1000](../decisions/1000-what-the-review-of-21-december-found.md), M6). To see which documents link to the one open,
+([1000](../decisions/1000-what-the-review-of-21-december-found.md), M6). A PDF, or another file shown in Kuraa, is found by its
+name after the documents, and given an id too, kept beside it ([1156](../decisions/1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)). To see which documents link to the one open,
 choose **Linked from** in its ⋯ menu: a panel beside it lists them, each opened by a click, and keeps up as
 documents change. Where your computer holds other workspaces,
 Link to document… lets you choose one and link to a document of it: the document is **imported**, a copy of it
@@ -254,7 +255,8 @@ AVIF photo and a TIFF scan, without where it was taken, the camera or when. A ca
 removed, is left out and said so; a BMP holds none, and is kept as it is
 ([decisions 0976](../decisions/0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md), [1147](../decisions/1147-ten-more-open-questions-tiff-components-and-looking.md)).
 On another device the image's line arrives before its file does: there it shows as a frame of the picture's shape,
-*On its way*, until the file has synced, then as the picture; an image whose file no device tells of says *Image not
+*On its way*, until the file has synced, then as the picture. So does one added by someone no longer there, and a file
+linked, while other devices' work is still coming in ([1156](../decisions/1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)); else it says *Image not
 found*, and shows the moment the file is there ([0882](../decisions/0882-a-picture-not-here-yet-shown-on-its-way.md)).
 An image dropped beside the text, in its margins, goes in at the line beside it, and one dropped below the text at its
 end, a caret showing where as you drag; files dropped where nothing takes them are refused, never opened in place of
@@ -506,7 +508,8 @@ among its own files, and its callouts, highlights and comments in pandoc's Markd
 with typewriter scrolling, the document's words and target at the foot of the page, and the other
 paragraphs faded, as you choose in Settings › Components › Composition mode
 ([0120](../decisions/0120-composition-mode.md)). ⌥⌘P in a folder's **Text** shows that alone, without the count
-([1131](../decisions/1131-ten-more-open-questions-built-or-closed.md)).
+([1131](../decisions/1131-ten-more-open-questions-built-or-closed.md)). It works in
+**Source** too, and for an earlier version shown from History ([1156](../decisions/1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).
 
 ## Read Aloud
 
@@ -618,14 +621,15 @@ shape applies to it, a new document there begins with what the shape requires: i
 written in your workspace that you choose for a document by name are listed in **New from template…** and **Template for
 new documents…** after the templates. A template is checked against its shape as any document is, so you see where it no
 longer fits, but it is not counted as one of that kind elsewhere: a concept map saved as a template is not on the project's
-dashboard, nor offered when you link to a concept map ([0591](../decisions/0591-templates-and-shapes-joined.md)).
+dashboard, nor offered when you link to a concept map ([0591](../decisions/0591-templates-and-shapes-joined.md)). Where a shape has
+changed since, its page lists the templates behind it, and **Update it** puts in the headings each lacks ([1156](../decisions/1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).
 
 ## A folder as one text
 
 Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
 another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
 next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](../decisions/0148-a-folder-as-one-text.md)).
-The word count, the **⋯** menu and the panels are about the one the cursor is in ([1155](../decisions/1155-twenty-more-open-questions-web-pages-versions-and-first-words.md)).
+The word count, the **⋯** menu, the formatting bar ([1156](../decisions/1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)) and the panels are about the one the cursor is in ([1155](../decisions/1155-twenty-more-open-questions-web-pages-versions-and-first-words.md)).
 ⌘F finds and replaces in all of them, **Replace all** asking first
 ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)).
 Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
@@ -1096,7 +1100,7 @@ passage a block quote); the PDF's reference is the one its name says (`smith2020
 kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.md)). A PDF opened from the **Library** is quoted
 the same way, its reference known ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)), and shows what is marked on it in Zotero, its
 highlights, underlines, ink and notes, a comment opened by its button ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)): to read here, and change there. An image (PNG, JPEG, GIF, WebP, AVIF, SVG) opens
-the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch), an SVG's code shown by **Source** on its **⋯** menu, to be edited ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)); click a spot in a picture, or drag over a part of it, to comment on it, in the Comments panel as a PDF's are (an SVG's comments are on its code), [1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md); drop images from your computer onto a
+the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch), an SVG's code shown by **Source** on its **⋯** menu, to be edited ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)); click a spot in a picture, or drag over a part of it, to comment on it (by keys, Enter puts a spot in the middle, the arrows move it, with ⇧ they make it an area, and Enter comments, [1156](../decisions/1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)), in the Comments panel as a PDF's are (an SVG's comments are on its code), [1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
 document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). A saved web page (`.html`) opens as the page it was, nothing in it run or asked of the web, its links opening in your browser, its code by **Source** on its **⋯** menu ([1155](../decisions/1155-twenty-more-open-questions-web-pages-versions-and-first-words.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. It is drawn as it prints, without the grey lines an editor draws around a table that has no borders, and in its own fonts: those this computer has, or those Google Fonts has openly, fetched once (a document waits a few seconds for them at most) ([0765](../decisions/0765-office-documents-drawn-as-printed-in-their-own-fonts.md)); the fetching is turned off on the page of **Office documents** in Settings › Components, those fetched before still used ([1109](../decisions/1109-ten-more-open-questions-answered.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, find words in it (⌘F), make its type smaller or larger (**A− A+**), and choose its font and how wide its lines are ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)) and its page's colour, sepia among them ([1154](../decisions/1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md)); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is

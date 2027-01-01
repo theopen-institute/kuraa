@@ -139,6 +139,7 @@ function wheel(e: WheelEvent) {
 function key(e: KeyboardEvent) {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'Escape' && areas.chosen.value) areas.choose(null);
+  else if (e.target === e.currentTarget && areas.byKey(e)) void 0;
   else if (e.key === '+' || e.key === '=') step(1);
   else if (e.key === '-' || e.key === '_') step(-1);
   else if (e.key === '0') zoomTo(null);
@@ -195,7 +196,7 @@ onBeforeUnmount(() => {
     </div>
     <p v-else-if="undrawable" class="format-image-failed" role="alert" data-testid="image-file-undrawable">{{ S.undrawable }}</p>
     <!-- The pane scrolls an image larger than it; one smaller is in its middle. -->
-    <div ref="scroller" class="format-image-pane" :class="{ 'format-image-fitted': chosen === null }" tabindex="0" :aria-label="ctx.name" data-testid="image-file-pane" @wheel="wheel" @keydown="key">
+    <div ref="scroller" class="format-image-pane" :class="{ 'format-image-fitted': chosen === null }" tabindex="0" :aria-label="ctx.name" data-testid="image-file-pane" @wheel="wheel" @keydown="key" @scroll.passive="areas.moved">
       <div
         v-if="url && !undrawable"
         ref="picture"

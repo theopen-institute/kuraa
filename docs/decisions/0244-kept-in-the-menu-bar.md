@@ -87,5 +87,6 @@ thing in the desktop host: an address that lasts.
 - **A tray-only app (no window at all), or the hub as a service with the tray as its controller.**
   `kuraa-host install --service` already runs a host without any app. Joining the two would mean
   the app finding a host it did not start, which 0136's one-app-on-one-data-folder does not cover yet.
+  *Decided against in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md): the app in the menu bar, and the service, each do their part.*
 - **Other hosts in the menu.** The icon's menu is about this computer's hub, as Open in Browser opens
   it even while the window shows a host joined (0127).

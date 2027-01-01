@@ -30,6 +30,21 @@ export const MAKE_SHAPE = defineRoute({
   reply: z.object({ path: z.string() }),
 });
 
+/** The templates that lack something their shapes ask for (1156), each with its shapes' ids: asked by the page of shapes. */
+export const TEMPLATES_BEHIND = defineRoute({
+  method: 'GET',
+  path: 'templates',
+  reply: z.object({ templates: z.array(z.object({ path: z.string(), shapes: z.array(z.string()) })) }),
+});
+
+/** A template brought up to its shapes (./refresh.ts): whether anything in it changed. */
+export const UPDATE_TEMPLATE = defineRoute({
+  method: 'POST',
+  path: 'template',
+  body: z.object({ path: z.string() }),
+  reply: z.object({ changed: z.boolean() }),
+});
+
 /** A document given an id where it has none (0182), so that a link may name it: its id. */
 export const DOCUMENT_ID = defineRoute({
   method: 'POST',

@@ -10,8 +10,6 @@ import deviceOneKey from './device-one-key.js';
 import formatBarTheEditors from './format-bar-the-editors.js';
 import genesisFromStart from './genesis-from-start.js';
 import logBegunAgain from './log-begun-again.js';
-import podmanBuildMinutes from './podman-build-minutes.js';
-import rImagesAnOption from './r-images-an-option.js';
 import serverPushMoved from './server-push-moved.js';
 import serverReportsMoved from './server-reports-moved.js';
 import settingsGenesisFromStart from './settings-genesis-from-start.js';
@@ -41,8 +39,6 @@ export const CARRIES: readonly AnyCarry[] = [
   logBegunAgain,
   serverReportsMoved,
   serverPushMoved,
-  rImagesAnOption,
-  podmanBuildMinutes,
   deviceOneKey,
   copiesUnsealedData,
 ];

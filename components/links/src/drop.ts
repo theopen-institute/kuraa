@@ -8,9 +8,12 @@ import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { idFor, keep, kept, titleOf, type LinkEditor, type PickerDeps } from './picker.js';
 
-/** The documents a drag carries, those that are the workspace's documents and not this one. */
+/** A picture: dropped on a text it is shown there, as the editor puts it in (0209), not linked to. */
+const PICTURE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
+
+/** The workspace's files a drag carries that a link may go to, this one aside. */
 const documentsDragged = (drag: FileDrag, ctx: LinkEditor) =>
-  (drag.together ?? [drag.path]).flatMap((path) => ctx.files().find((f) => f.path === path && path !== ctx.path && f.title !== undefined && !f.cannotOpen) ?? []);
+  (drag.together ?? [drag.path]).flatMap((path) => ctx.files().find((f) => f.path === path && path !== ctx.path && !f.cannotOpen && !PICTURE.test(path)) ?? []);
 
 export function dropPlugin(ctx: LinkEditor, deps: PickerDeps): Plugin {
   return new Plugin({

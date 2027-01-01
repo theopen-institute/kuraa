@@ -193,6 +193,10 @@ export interface SettingsPanel {
    * @since shell.settings 1.1
    */
   varies?: ('workspace' | 'device')[];
+  /**
+   * Draws it in `element`. While it waits for an answer before it can say what it holds, it says so with `data-waiting` on
+   * what it has drawn so far (or on `element`), and what comes after it in Settings is not shown until it has its place.
+   */
   mount(element: HTMLElement, panel: SettingsPanelFrame): () => void;
 }
 

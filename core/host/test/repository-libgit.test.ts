@@ -1286,7 +1286,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     const [, n] = both(dir);
     const alone = new LibgitRepository(lg!, dir);
     opened.push(alone);
-    n.serveHttp({}, { hooks: dir }).stop();
+    (await n.serveHttp({}, { hooks: dir })).stop();
     expect(() => alone.serveHttp({}, { hooks: dir })).toThrow('not something this device\'s git does');
     expect(await alone.head()).toBe(await n.head());
   });

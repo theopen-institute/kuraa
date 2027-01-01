@@ -1139,6 +1139,14 @@ export class Bringing {
     this.leftToMerger.clear();
   }
 
+  /**
+   * Whether other devices' work is still coming in (1156): being fetched or brought in, waiting to be tried again, or
+   * left to the device that merges it. A file a text names and this device lacks may be in it.
+   */
+  get arriving(): boolean {
+    return this.fetching.all().length > 0 || this.sealing.all().length > 0 || this.retries.size > 0 || this.sealedRetries.size > 0 || this.leftToMerger.size > 0;
+  }
+
   /** The fetches under way, of branches and of device data. */
   underWay(): Promise<void>[] {
     return [...this.fetching.all(), ...this.fetchingData.all(), ...this.sealing.all()];

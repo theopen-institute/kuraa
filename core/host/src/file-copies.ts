@@ -5,9 +5,10 @@
 // numbered, a document's title with it, so that the two are told apart in the list.
 import { absent, isThere } from './base/files.js';
 import { lstat, readdir } from 'node:fs/promises';
-import { filesFolderOf, isAppPath, movedBy, rewriteReferences } from '@kuraa-writer/kernel';
+import { fieldsFileOf, filesFolderOf, isAppPath, movedBy, rewriteReferences } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './base/errors.js';
+import { copiedFields } from './file-fields.js';
 import type { HostPorts } from './host-ports.js';
 import { MAX_MOVE_BYTES } from './move-across.js';
 
@@ -15,6 +16,9 @@ type CopyHost = Pick<HostPorts, 'createFiles' | 'features' | 'listFiles' | 'live
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+
+/** What the file of another's fields beside it ends with (`report.pdf.files/fields.yml`). */
+const FIELDS_BESIDE = fieldsFileOf('');
 
 /** One thing copied: where from and to, whether a folder, and the number its name was given (1: none). */
 interface Copied {
@@ -70,7 +74,11 @@ export async function copyInto(host: CopyHost, paths: readonly string[], folder:
     // Never read by others for being copied: into a folder with readers of its own, only what everyone reads, or they do.
     if (space !== null && goes !== null && goes !== space) throw new HttpError(409, `${p} can’t be copied into ${into}: other people read that folder`);
     const type = host.typeFor(p);
-    const text = type ? ((await host.liveTextOf(p)) ?? (await host.readPathText(p).catch(() => null))) : null;
+    let text = type ? ((await host.liveTextOf(p)) ?? (await host.readPathText(p).catch(() => null))) : null;
+    if (text !== null && p.endsWith(FIELDS_BESIDE)) {
+      text = copiedFields(text);
+      if (!text) continue;
+    }
     const bytes = text === null ? await host.readPathBytes(p) : null;
     size += bytes?.length ?? Buffer.byteLength(text!);
     if (size > MAX_MOVE_BYTES) throw new HttpError(413, `That is more than ${MAX_MOVE_BYTES / 1024 / 1024} MB. Copy it a part at a time.`);

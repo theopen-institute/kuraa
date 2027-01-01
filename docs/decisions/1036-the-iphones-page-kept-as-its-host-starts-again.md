@@ -43,7 +43,7 @@ changes: [0653, 0984, 1016]
 ## Later
 
 - Tried on an iPhone: left and come back to, with a document open and something half typed; and a document made from a
-  set, the keyboard staying up.
+  set, the keyboard staying up. *Done: the owner's iPhone has had it since, and none of their reports since is about it ([1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md)).*
 - A set's documents read again only where they changed: the host reads each of them for every answer, one to two seconds
   for four hundred on a phone, and up to ten as the app starts. *Done in [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).*
 - A set's last rows kept from one start of the app to the next.

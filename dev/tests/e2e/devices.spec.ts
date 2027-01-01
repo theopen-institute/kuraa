@@ -102,7 +102,9 @@ test('people on two devices edit one document; a member made owner renames their
     await expect.poll(() => git(dirA, 'rev-parse', 'HEAD') === git(dirB, 'rev-parse', 'HEAD') && git(dirB, 'status', '--porcelain') === '', { timeout: 20_000 }).toBe(true);
 
     // Workspace settings list the people (0111), by kind, each online or not, in plain words: no keys or branches;
-    // nothing on the list changes anything.
+    // nothing on the list changes anything. Once this device has settled the order of who is in, a moment after Bo came
+    // in: Settings asks how it stands as it is opened, and what it offers below (Tidy…) is the writer's.
+    await expect.poll(async () => (await a.host.peers!.node.checkpointing.settling()).writer, { timeout: 15_000 }).toBe('here');
     await openSettings(ada);
     await ada.getByTestId('settings-tab-workspace').click();
     await expect(ada.getByTestId('state-of:Bo')).toHaveText('online', { timeout: 15_000 });

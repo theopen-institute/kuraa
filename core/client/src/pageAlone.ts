@@ -12,6 +12,8 @@ export interface PageAloneContext {
   setPageAlone: (on: boolean) => void;
   /** The open document's live view, given the focus as the page is left alone. */
   view: () => PMView | null | undefined;
+  /** The focus given to the open document: to its text, or the Source of it shown (1156). */
+  focus: () => void;
   /** Whether there is something to write in: a document open, or a folder's view with editors in it. None, and the page is not alone. */
   shown: () => boolean;
 }
@@ -26,8 +28,7 @@ export function usePageAlone(ctx: PageAloneContext) {
       // Writing is what it is for: the page has the focus (the menu it was asked from may have had it). Not given
       // again where it has it: that would put back a selection the editor has not yet read from a click.
       void nextTick(() => {
-        const v = ctx.view();
-        if (v && !v.hasFocus()) v.focus();
+        if (!ctx.view()?.hasFocus()) ctx.focus();
       });
     } else if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
   });

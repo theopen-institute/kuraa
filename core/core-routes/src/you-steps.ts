@@ -18,7 +18,7 @@ export interface YouStep {
  */
 const WITHIN: { [K in keyof YouSettings]?: number | 'set' } = {
   editorsOff: 'set', workspaceHidden: 'set',
-  shortcuts: 1, personFeatures: 1, noticeKinds: 1, keyNames: 1, browserServers: 1,
+  shortcuts: 1, personFeatures: 1, noticeKinds: 1, keyNames: 1, keptKeys: 1, browserServers: 1,
   editingIn: 2, personFeaturesIn: 2, features: 2, featuresIn: 3,
 };
 const within = (k: string): number | 'set' | undefined => (Object.hasOwn(WITHIN, k) ? WITHIN[k as keyof YouSettings] : undefined);

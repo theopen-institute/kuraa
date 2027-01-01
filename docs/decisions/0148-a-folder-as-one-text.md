@@ -5,7 +5,7 @@ area: interface
 # 0148 · A folder as one text
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1097](1097-a-service-asked-for-as-components-change.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), [1131](1131-ten-more-open-questions-built-or-closed.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
+> Changed by [1097](1097-a-service-asked-for-as-components-change.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), [1131](1131-ten-more-open-questions-built-or-closed.md), [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md) and [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md).
 <!-- /made -->
 
 **Status: built.** A component, **One text** (`@kuraa/onetext`, on by default): a folder view, **Text**, beside the
@@ -85,3 +85,4 @@ Its host half only names it: what it shows is navigation's, and each document is
   *Done in [0150](0150-files-chosen-together.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).*
 - Rooms taken down again as they are scrolled far away; features turned on or off while the view is
   open reaching the editors already made (they are made with the features as they are then).
+  *Done in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md): an editor far from the screen let go of. The other since [0423](0423-the-editor-a-component-its-contract-apart.md): an editor opens again as components change.*

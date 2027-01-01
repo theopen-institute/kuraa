@@ -262,12 +262,19 @@ function openAt(state: EditorState, dismissed: number | null): Open | null {
   return { from: at, to: from, query: m[1]! };
 }
 
-/** The documents that match what is typed: the title's words begin with it first, then any that hold it. */
+/**
+ * The documents that match what is typed: the title's words begin with it first, then any that hold it; then the other
+ * files shown here (a PDF, 1156), once something is typed.
+ */
 export function matching(files: readonly NavigationFile[], query: string, here: string): NavigationFile[] {
   const q = query.trim().toLocaleLowerCase();
-  const docs = files.filter((f) => f.title !== undefined && f.path !== here && !f.cannotOpen);
+  const docs = files.filter((f) => (q || f.title !== undefined) && f.path !== here && !f.cannotOpen);
   const shown = (f: NavigationFile) => titleOf(f).toLocaleLowerCase();
   const rank = (f: NavigationFile): number => {
+    const r = byWords(f);
+    return r >= 0 && f.title === undefined ? r + 10 : r;
+  };
+  const byWords = (f: NavigationFile): number => {
     if (!q) return 0;
     const t = shown(f);
     if (t.startsWith(q)) return 0;

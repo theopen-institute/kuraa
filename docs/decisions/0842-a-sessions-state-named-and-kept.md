@@ -110,7 +110,7 @@ Kept states live as long as their session: Restart, a stop after an hour idle, o
 
 ## Not decided
 
-- Whether a chunk's own option should keep or not keep its state (knitr's `cache = TRUE` is close), beside the budget.
+- Whether a chunk's own option should keep or not keep its state (knitr's `cache = TRUE` is close), beside the budget. *Decided against in [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md): the budget is enough.*
 - Whether "ran out of order" should be quieter where the only runs since were of the chunk itself or below it (editing
   a plot and running it again, where the state above it was not kept): exact now, it may be too loud. *Done in [1111](1111-ten-more-open-questions-answered-again.md).*
 

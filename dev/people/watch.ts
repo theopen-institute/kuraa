@@ -158,6 +158,12 @@ export class Watch {
   readersOf(workspace: string, folder: string | null = null): Set<string> {
     return new Set(this.audiences.find((x) => x.workspace === workspace && x.folder === folder)?.past.at(-1)!.who);
   }
+  /** Whether someone has been out of it once: what they wrote there while out is not kept, and they are told. */
+  private wasOut(person: string, workspace: string): boolean {
+    const past = this.audiences.find((x) => x.workspace === workspace && x.folder === null)?.past ?? [];
+    const first = past.findIndex((p) => p.who.has(person));
+    return first >= 0 && past.slice(first).some((p) => !p.who.has(person));
+  }
   knows(workspace: string): boolean {
     return this.audiences.some((x) => x.workspace === workspace && x.folder === null);
   }
@@ -272,7 +278,8 @@ export class Watch {
     // Well for a minute, and the page still says otherwise.
     const status = g.status ?? '';
     if (this.lasted(`${who} status`, wellFor > 60_000 && !!status && !/^(Connected|Saved|Synced)/i.test(status), 60_000)) got.push({ kind: 'not-connected', who, what: `its device on and on a network for ${Math.round(wellFor / 1000)} s, its page says “${status}”` });
-    const alerts = (g.alerts ?? []).filter((a) => !EXPECTED.some((x) => x.test(a)));
+    const wasOut = !!g.workspace && this.wasOut(this.personOf(who), g.workspace);
+    const alerts = (g.alerts ?? []).filter((a) => !EXPECTED.some((x) => x.test(a)) && !(wasOut && /were not kept/.test(a)));
     // One no longer there begins again when it comes back: two short ones are not one that stayed.
     const there = new Set(alerts.map((a) => `${who} alert ${gist(a)}`));
     for (const key of this.since.keys()) if (key.startsWith(`${who} alert `) && !there.has(key)) this.since.delete(key);

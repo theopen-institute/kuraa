@@ -31,6 +31,7 @@ import { splitTask, taskPlugin, taskRules, untask } from './tasks.js';
 import { markerPlugin } from './markers.js';
 import { texDefinitions } from './math.js';
 import { crossrefPlugin } from './crossrefs.js';
+import { includePlugin } from './includes.js';
 import { calloutsOf, divOnEnterWith } from './blockdivs.js';
 import { definitionEnter, definitionRule } from './deflists.js';
 
@@ -436,7 +437,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
     plugins(ctx: EditorContext): Plugin[] {
       const { schema } = ctx;
       const notes = footnotes(schema, ctx);
-      if (ctx.readOnly) return [pandocDoc(), ...notes.plugins, taskPlugin(true), markerPlugin(), imagePlacement(), imageCopy(ctx), crossrefPlugin()];
+      if (ctx.readOnly) return [pandocDoc(), ...notes.plugins, taskPlugin(true), markerPlugin(), imagePlacement(), imageCopy(ctx), crossrefPlugin(), includePlugin(ctx)];
       const keys = pandocKeys(schema, ctx, ext, notes);
       return [
         pandocDoc(),
@@ -457,6 +458,8 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
         markerPlugin(),
         // Figures, tables and equations numbered as they are written (0501).
         crossrefPlugin(),
+        // Documents included in this one, as boxes (1157).
+        includePlugin(ctx),
         // Quotation marks by the document's language, dashes and the ellipsis as typed (0274, step 4), where the person wants them.
         ...smartPunctuation({ language: () => ctx.language?.() ?? null, on: () => ctx.typing?.().smartPunctuation ?? true }),
       ];

@@ -27,6 +27,8 @@ export interface Property {
   value: Value;
   /** A file property's files. */
   files: Target[];
+  /** The pages a relation names (1160). */
+  pages?: Target[];
 }
 
 export interface PageInfo {
@@ -80,8 +82,9 @@ function dateValue(cell: El): string {
 }
 
 /** One property's value, by its kind; null for none. */
-function propertyValue(type: string, cell: El, from: string): { value: Value; files: Target[] } | null {
+function propertyValue(type: string, cell: El, from: string): { value: Value; files: Target[]; pages?: Target[] } | null {
   const files: Target[] = [];
+  let pages: Target[] | undefined;
   let value: Value | null;
   switch (type) {
     case 'checkbox':
@@ -109,7 +112,9 @@ function propertyValue(type: string, cell: El, from: string): { value: Value; fi
       value = dateValue(cell) || null;
       break;
     case 'relation': {
-      const titles = [...cell.querySelectorAll('a')].map(text).filter(Boolean);
+      const links = [...cell.querySelectorAll('a')];
+      const titles = links.map(text).filter(Boolean);
+      pages = links.flatMap((a) => (a.getAttribute('href') ? [target(a.getAttribute('href')!, from)] : []));
       value = titles.length ? titles.join(', ') : text(cell) || null;
       break;
     }
@@ -122,7 +127,7 @@ function propertyValue(type: string, cell: El, from: string): { value: Value; fi
     default:
       value = text(cell) || null;
   }
-  return value === null || (typeof value === 'string' && !value) ? null : { value, files };
+  return value === null || (typeof value === 'string' && !value) ? null : { value, files, ...(pages?.length ? { pages } : {}) };
 }
 
 /** What a page is: its title, properties, and where its links and rows go. */

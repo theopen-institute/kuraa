@@ -46,5 +46,6 @@ export const S = {
   ].filter(Boolean).join(', ') + '.',
   commentsShown: 'Turn on Annotations to see its comments.',
   left: 'Not brought:',
+  fieldsNotKept: (names: readonly string[]) => `${names.join(', ')}: in each document’s header, not among the workspace’s fields`,
   big: 'This is larger than 1 GB, the most one import may send.',
 };

@@ -12,6 +12,7 @@ import { droppedItems, droppedTree, type PageContext, type SurfaceFrame } from '
 import type { PickedFile } from '@kuraa-writer/platform-kit';
 import type { RouteReply } from '@kuraa-writer/feature-kit';
 import { fromDropped, fromPickedFile, fromPickedFolder, type Choice, type Chosen, type Sources } from './choose.js';
+import { DETAILS_FIELDS } from '@kuraa-writer/details/contract';
 import { SOURCES } from './contract.js';
 import type { ImportQuestion } from './contract.js';
 import { CANCEL, RUN, UPLOAD } from './routes.js';
@@ -175,7 +176,9 @@ async function run() {
       return;
     }
     questions.value = [];
-    result.value = r;
+    // Its fields made the workspace's (1160), by whoever may; else each is in its documents' headers alone.
+    const kept = r.fields.length ? await ctx.service(DETAILS_FIELDS)?.add?.(r.fields).catch(() => false) ?? false : true;
+    result.value = kept ? r : { ...r, left: [...r.left, S.fieldsNotKept(r.fields.map((f) => f.name))] };
     stage.value = 'done';
   } catch (e) {
     if (!stopped) error.value = ctx.explain(e).text;

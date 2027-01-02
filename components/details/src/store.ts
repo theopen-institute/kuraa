@@ -7,7 +7,7 @@ import type { Property } from '@kuraa-writer/sets/contract';
 import type { DetailsFields } from './contract.js';
 import { colourOf, DEFAULT_STATUSES, readColours, type Details } from './details.js';
 import { DOCUMENTS } from './routes.js';
-import { chosenNames, fieldNames, ownFields } from './settings.js';
+import { chosenNames, fieldNames, ownFields, reservedField } from './settings.js';
 import { S } from './strings.js';
 
 export const known = shallowRef<Record<string, Details>>({});
@@ -108,4 +108,13 @@ export const detailsFields = (ctx: PageContext): DetailsFields => ({
   labelColour: (label) => colourOf(label, labelColours(ctx)),
   keywordColour: (keyword) => colourOf(keyword, keywordColours(ctx)),
   own: () => fieldsOf(ctx),
+  async add(fields) {
+    const had = fieldsOf(ctx);
+    const more = fields.filter((f) => !reservedField(f.key) && !had.some((h) => h.key === f.key));
+    if (!more.length) return true;
+    if (!ctx.status().mayChange) return false;
+    const now = settingsOf(ctx);
+    await ctx.settings.save({ ...now, fields: [...(Array.isArray(now.fields) ? now.fields : []), ...more] as FeatureSettings[string] });
+    return true;
+  },
 });

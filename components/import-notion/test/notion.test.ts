@@ -440,3 +440,39 @@ describe('dates written with slashes (0957)', () => {
     expect((r.folder.items[0] as { header?: Record<string, unknown> }).header?.due).toBe('2024-01-05 → 2024-01-06');
   });
 });
+
+describe('a relation (1160)', () => {
+  const ids = () => {
+    let n = 0;
+    return () => `id${String(++n).padStart(5, '0')}`;
+  };
+  const textsOf = (r: Awaited<ReturnType<typeof planNotion>>) => {
+    if (!r.ok) throw new Error(r.message);
+    return new Map(writePlan(r.folder, '', []).files.map((f) => [f.path.slice(f.path.lastIndexOf('/') + 1), f.text ?? '']));
+  };
+  it('of an HTML export: its titles in the header, and a link to each page at the text’s end', async () => {
+    const t = new TextEncoder();
+    const files = new Map([
+      [`Tasks ${DB}/First ${FIRST}.html`, t.encode(page('First', '<p>One.</p>', prop('relation', 'After', `<a href="${enc(`Second ${SECOND}.html`)}">Second</a>, <a href="https://www.notion.so/Gone-${hex(9)}">Gone</a>`)))],
+      [`Tasks ${DB}/Second ${SECOND}.html`, t.encode(page('Second', '<p>Two.</p>', prop('relation', 'After', '')))],
+    ]);
+    const made = textsOf(await planNotion({ files, name: 'x', convert }, ids()));
+    const id = /kuraa-document-id: (\w+)/.exec(made.get('second.md')!)![1];
+    expect(made.get('first.md')).toContain('after: Second, Gone\n');
+    expect(made.get('first.md')).toContain(`After: [Second](doc:${id})`);
+    expect(made.get('second.md')).not.toContain('After:');
+  });
+  it('of a Markdown & CSV export likewise, a row with no page of its own too', async () => {
+    const t = new TextEncoder();
+    const to = `Second (Tasks/${enc(`Second ${SECOND}.md`)})`;
+    const files = new Map([
+      [`Tasks ${DB}.csv`, t.encode(`Name,After\nFirst,${to}\nSecond,\nThird,${to}\n`)],
+      [`Tasks/First ${FIRST}.md`, t.encode(`# First\n\nAfter: ${to}\n\nOne.`)],
+      [`Tasks/Second ${SECOND}.md`, t.encode('# Second\n\nTwo.')],
+    ]);
+    const made = textsOf(await planMarkdownExport({ files, name: 'x', convert }, ids()));
+    const id = /kuraa-document-id: (\w+)/.exec(made.get('second.md')!)![1];
+    expect(made.get('first.md')).toMatch(new RegExp(`after: Second\\n[\\s\\S]*One\\.\\n\\nAfter: \\[Second\\]\\(doc:${id}\\)\\n$`));
+    expect(made.get('third.md')).toContain(`After: [Second](doc:${id})`);
+  });
+});

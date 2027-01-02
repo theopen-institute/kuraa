@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { writePlan } from '@kuraa-writer/import';
 import type { SourceEntry } from '@kuraa-writer/import/contract';
-import { callouts, convertNote, planVault, splitProperties, Vault } from '../src/index.js';
+import { blockHeadings, callouts, convertNote, planVault, splitProperties, Vault } from '../src/index.js';
 import { recognizeVault } from '../src/recognize.js';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -75,6 +75,13 @@ describe('a note’s Markdown', () => {
     expect(convertNote('![[p.png|120x80]] ![[p.png|A map]] ![](p.png) [x](A.md#Two%20Words)', r).body)
       .toBe('![](F/p.png){width=120px height=80px} ![A map](F/p.png) ![](F/p.png) [x](doc:k7f3q2#two-words)');
     expect(convertNote('| [[A\\|the a]] |', r).body).toBe('| [the a](doc:k7f3q2) |');
+  });
+  it('takes a link to a block to the heading it is under (1160)', () => {
+    const blocks = blockHeadings('Before. ^top\n\n# One ^one\n\nA line. ^a1\n\n```\n# Not one\ncode ^no\n```\n\n## Two *words*\n\n> A quote.\n\n^q-2');
+    expect([...blocks]).toEqual([['one', 'One'], ['a1', 'One'], ['q-2', 'Two *words*']]);
+    const to = { resolve: (t: string) => (t === 'A' ? { kind: 'note' as const, id: 'k7f3q2', title: 'A', headingOf: (b: string) => blocks.get(b) ?? null } : null) };
+    expect(convertNote('[[A#^q-2]] [[A#^a1|there]] [[A#^top]] [x](A#^a1)', to).body)
+      .toBe('[A > Two *words*](doc:k7f3q2#two-words) [there](doc:k7f3q2#one) [doc:k7f3q2](doc:k7f3q2) [x](doc:k7f3q2#one)');
   });
   it('keeps the words of a link to nothing, and says how many', () => {
     expect(convertNote('[[Gone]] [[Gone|g]] ![[gone.png]]', r)).toEqual({ body: 'Gone g gone.png', unresolved: 3, embedded: 0 });

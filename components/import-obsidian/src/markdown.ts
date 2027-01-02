@@ -5,7 +5,7 @@
 //   [[Note|words]]                 [words](doc:k7f3q2)
 //   [[Note#Heading]]               [Note > Heading](doc:k7f3q2#heading), to the heading as pandoc names it
 //   [[#Heading]]                   the same, in the note itself
-//   [[Note#^block]]                to the note (Kuraa has no blocks' ids)
+//   [[Note#^block]]                to the heading the block is under (Kuraa has no blocks' ids), else the note (1160)
 //   ![[image.png|300]]             ![](…/image.png){width=300px}, the image among the note's files (0109)
 //   ![[report.pdf]], [[report.pdf]] a link to the file, among the note's files
 //   ![[Note]]                      on a line of its own, the note included (1157): a box here, its text in an export;
@@ -23,7 +23,7 @@ import { pandocIdentifier } from '@kuraa-writer/links/contract';
 import { baseName } from './vault.js';
 
 /** What a link names: a note (its id and title), a file (its name among the note's files), or nothing in the vault. */
-export type Named = { kind: 'note'; id: string; title: string } | { kind: 'file'; name: string; image: boolean } | null;
+export type Named = { kind: 'note'; id: string; title: string; /** The heading a block of its is under, by the block's id (1160). */ headingOf?: (block: string) => string | null } | { kind: 'file'; name: string; image: boolean } | null;
 
 export interface Resolver {
   /** What a link from this note names (a name, or a path from the note or the vault's top); '' the note itself. */
@@ -50,6 +50,22 @@ const decode = (s: string) => {
 };
 /** A wikilink's words where they stand alone (a callout's title): `[[a|b]]` → b, `[[a#h]]` → a > h. */
 const wikiWords = (s: string) => s.replace(/!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, t: string, a?: string) => a ?? t.replace(/#\^.*$/, '').replace(/#/g, ' > '));
+
+/** The heading each block with an id is under, by the id (`… ^id`, or on a line after it), as the note is written: none for one before the first. */
+export function blockHeadings(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  let under: string | null = null;
+  byFence(text, (prose) => {
+    for (const line of prose.split('\n')) {
+      const id = /(?:^|[ \t])\^([A-Za-z0-9-]+)[ \t]*$/.exec(line)?.[1];
+      const h = /^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$/.exec(id ? line.slice(0, line.lastIndexOf('^')) : line)?.[1];
+      if (h) under = h;
+      if (id && under && !out.has(id)) out.set(id, under);
+    }
+    return prose;
+  });
+  return out;
+}
 
 /** Each run of lines in or out of fenced code, as found at the top of the text. */
 function byFence(text: string, fn: (prose: string) => string): string {
@@ -120,8 +136,10 @@ export function convertNote(text: string, r: Resolver): Converted {
     const target = (bar >= 0 ? raw.slice(0, bar) : raw).trim();
     const alias = bar >= 0 ? raw.slice(bar + 1).trim() : null;
     const [name, ...parts] = target.split('#');
-    const heading = parts.filter((p) => p && !p.startsWith('^')).at(-1)?.trim() ?? null;
+    const said = parts.filter((p) => p && !p.startsWith('^')).at(-1)?.trim() ?? null;
+    const block = parts.at(-1)?.startsWith('^') ? parts.at(-1)!.slice(1).trim() : null;
     const hit = r.resolve(name!.trim());
+    const heading = said ?? (block && hit?.kind === 'note' ? hit.headingOf?.(block) ?? null : null);
     if (hit?.kind === 'note') {
       if (embed) embedded++;
       const href = `${documentHref(hit.id)}${heading ? `#${pandocIdentifier(heading)}` : ''}`;
@@ -147,7 +165,10 @@ export function convertNote(text: string, r: Resolver): Converted {
     const path = decode(hash >= 0 ? to.slice(0, hash) : to);
     const anchor = hash >= 0 ? decode(to.slice(hash + 1)) : '';
     const hit = r.resolve(path);
-    if (hit?.kind === 'note') return `${documentHref(hit.id)}${anchor && !anchor.startsWith('^') ? `#${pandocIdentifier(anchor)}` : ''}`;
+    if (hit?.kind === 'note') {
+      const heading = anchor.startsWith('^') ? hit.headingOf?.(anchor.slice(1)) : anchor;
+      return `${documentHref(hit.id)}${heading ? `#${pandocIdentifier(heading)}` : ''}`;
+    }
     return hit?.kind === 'file' ? hit.name : null;
   };
 

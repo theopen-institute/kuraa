@@ -10,7 +10,7 @@ import { PLANS } from '@kuraa-writer/import/contract';
 import { planVault } from './plan.js';
 
 export { planVault, splitProperties } from './plan.js';
-export { convertNote, callouts } from './markdown.js';
+export { blockHeadings, convertNote, callouts } from './markdown.js';
 export { Vault } from './vault.js';
 
 export const obsidianImportFeature = defineHost({

@@ -66,9 +66,10 @@ export const DOCUMENT_ICON: FileIcon = {
  * 8: and `[doc:k7f3q2](doc:k7f3q2)`, which every Markdown reads as a link, its form kept (0182).
  * 9: and to a heading in it, `doc:k7f3q2#the-harbour` (0182).
  * 10: display math with its label, `$$` … `$$ {#eq-x}`, is a block of math with its attributes (0501).
- * 11: it opens `.qmd` too, Quarto's documents, which are Pandoc's Markdown (1158).
+ * Opening `.qmd` too, Quarto's documents, which are Pandoc's Markdown (1158), is no version of its own: it adds no node,
+ * mark or attribute, and another number would only keep devices from editing any document together.
  */
-export const PANDOC_VERSION = 11;
+export const PANDOC_VERSION = 10;
 
 /**
  * Its merge's own version (merge.ts), bumped where the merge changes and the schema does not (0428 §8): devices tell

@@ -7,6 +7,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { Transform } from 'prosemirror-transform';
+import { pandocMarkdown } from '../../../components/format-pandoc/src/index.js';
+import { connectHeadless, type HeadlessClient } from '../../../core/session-prosemirror/src/testing.js';
 import { addByWords, BEFORE, bring, type Device, firstDevice, newWorkspace, phonePacked, ROOT, sleep, trial, until, within, type Runtime } from './harness.js';
 
 beforeAll(() => (BEFORE ? phonePacked() : undefined), 400_000);
@@ -203,4 +206,64 @@ describe.skipIf(!BEFORE).concurrent('your devices on two versions at once', () =
       await addByWords(laptop, tablet);
       expect(await takeAll(tablet, 3)).toHaveLength(3);
     }), 900_000);
+
+  it('a document is typed in together, live, and ends the same on both (a release that changes the Markdown format’s version says it is not)', () =>
+    trial('versions-live', async (w) => {
+      const laptop = w.device('laptop');
+      const old = w.device('old');
+      old.root = BEFORE!;
+      await laptop.start();
+      const { id } = await firstDevice(laptop);
+      await laptop.write(id, 'notes.md', 'Ana:\n\nBen:\n\n{{< include parts.md >}}\n');
+      await old.start();
+      const there = await bring(laptop, old);
+      expect(await within(() => old.has(there, 'notes.md'), Boolean, 60_000), 'the document on the older one').toBe(true);
+      const open = async (d: Device, ws: string): Promise<HeadlessClient> => {
+        const { room } = (await d.get(`/w/${ws}/api/rooms?path=notes.md`)).body as { room: string };
+        const c = connectHeadless({ url: `${d.url.replace(/^http/, 'ws')}/w/${ws}/collab`, room, token: d.token, user: { name: d.name, email: `${d.name}@trial.invalid`, color: '#aa3355' }, schema: pandocMarkdown.schema });
+        await c.ready;
+        return c;
+      };
+      const [a, b] = [await open(laptop, id), await open(old, there)];
+      try {
+        const words = (c: HeadlessClient) => c.read().textContent;
+        /** The end of the paragraph that begins so. */
+        const endOf = (doc: ReturnType<HeadlessClient['read']>, begins: string) => {
+          let at = -1;
+          doc.forEach((n, pos) => {
+            if (n.textContent.startsWith(begins)) at = pos + n.nodeSize - 1;
+          });
+          return at;
+        };
+        /** Letter by letter, with never a pause long enough to be committed: how much of it the other has before its end. */
+        const type = async (on: HeadlessClient, other: HeadlessClient, begins: string, text: string) => {
+          let seen = 0;
+          for (const ch of text) {
+            const doc = on.read();
+            on.write(new Transform(doc).insert(endOf(doc, begins), pandocMarkdown.schema.text(ch)).doc);
+            await sleep(60);
+            for (let n = seen; n <= text.length; n++) if (words(other).includes(`${begins}${text.slice(0, n)}`)) seen = n;
+          }
+          return seen;
+        };
+        await sleep(4000);
+        const ana = ' we came by night over the water';
+        const ben = ' nobody met us at the old harbour';
+        const one = await type(a, b, 'Ana:', ana);
+        const two = await type(b, a, 'Ben:', ben);
+        console.log(`typed on this version, there while it was typed: ${one} of ${ana.length}; on the older: ${two} of ${ben.length}`);
+        expect(one, 'letters on the older one while they were typed on this').toBeGreaterThan(ana.length / 2);
+        expect(two, 'letters on this one while they were typed on the older').toBeGreaterThan(ben.length / 2);
+        // Both at once.
+        await Promise.all([type(a, b, `Ana:${ana}`, ' and waited for the tide'), type(b, a, `Ben:${ben}`, ' so we slept in the boat')]);
+        const whole = (c: HeadlessClient) => [...Array(c.read().childCount).keys()].map((n) => c.read().child(n).textContent);
+        const said = [`Ana:${ana} and waited for the tide`, `Ben:${ben} so we slept in the boat`, '{{< include parts.md >}}'];
+        await until(() => JSON.stringify([whole(a), whole(b)]), (t) => t === JSON.stringify([said, said]), 30_000, 'the same text on both');
+        const file = (d: Device, ws: string) => d.get(`/w/${ws}/api/files?path=notes.md`).then((r) => (typeof r.body === 'string' ? r.body : null));
+        await until(async () => [await file(laptop, id), await file(old, there)], ([x, y]) => x !== null && x === y && said.slice(0, 2).every((t) => x.split(t).length === 2), 60_000, 'the same file on both, each passage once');
+      } finally {
+        a.destroy();
+        b.destroy();
+      }
+    }), 300_000);
 });

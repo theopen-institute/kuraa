@@ -80,8 +80,9 @@ export const PANDOC_VERSION = 11;
  * 4: a block both put in that one side typed on in is one, the longer (1142).
  * 5: what a side typed in a conflict's original comes after the conflict; what is beside a conflict is merged apart (1160).
  * 6: a block both put in is one, though one side deleted or changed what is beside it (1161).
+ * 7: a clash is split at a block both sides only typed on in (1164).
  */
-const PANDOC_MERGE_VERSION = 6;
+const PANDOC_MERGE_VERSION = 7;
 
 export function createPandocType(ext?: PandocExtension): DocumentType {
   const nodes: Record<string, NodeSpec> = { ...pandocNodes };

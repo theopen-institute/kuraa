@@ -382,7 +382,7 @@ export class SpaceMoves {
         rec.openedFor(target);
         this.port.readersChanged(rec, from);
       }
-      if (!target) await this.host.commitPaths(turn, [path], message(`Move ${path} to everyone in the workspace`));
+      if (!target) await this.host.commitPaths(turn, [path], message(`Move ${path} to everyone in the workspace`), [], [], { placed: true });
       this.host.refsChanged();
       this.host.filesChanged([path], { rooms: true });
     });
@@ -572,7 +572,7 @@ export class SpaceMoves {
     // Those the workspace's own had not until now, the space's since before: laid out as they are.
     for (const f of kept) this.laidOut.add(f.path);
     await this.settleLimited(turn);
-    for (const path of more) await this.host.commitPaths(turn, [path], `Take what was written in ${path} for everyone`);
+    for (const path of more) await this.host.commitPaths(turn, [path], `Take what was written in ${path} for everyone`, [], [], { placed: true });
   }
 
   /**

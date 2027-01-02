@@ -470,6 +470,11 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     return Promise.resolve(0);
   }
 
+  /** The space a file not in git yet goes into (0069): as its folder says; null for everyone's. */
+  async spaceForNewFile(path: string): Promise<string | null> {
+    return this.peers ? this.peers.spaceForNew(path) : null;
+  }
+
   spaceOf(path: string): string | null {
     return this.spaces.spaceOf(path);
   }

@@ -49,7 +49,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 180 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 223 records, 11 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 224 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 82 records
@@ -789,7 +789,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0066](0066-permissions-without-a-centre.md) | Who may read and change what, without a centre | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0072](0072-ranks-devices-and-changes-not-kept.md), [0075](0075-review-fixes.md), [0110](0110-the-owner-reads-everything.md), [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md), [0975](0975-the-gate-and-commits-bound-to-their-workspace.md), [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md), [1148](1148-kept-out-while-they-were-out.md) |
 | [0067](0067-permissions-from-the-document.md) | A document's permissions, from its ⋯ menu | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0646](0646-a-documents-permissions-in-its-settings.md) |
 | [0068](0068-people-and-their-computers.md) | People, with their computers; one's own removed by oneself | done; changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0111](0111-people-first.md) |
-| [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done; changed by [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) |
+| [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done; changed by [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md), [1163](1163-what-no-commit-has-yet-goes-where-its-folder-says.md) |
 | [0070](0070-an-owner.md) | An owner, above the admins | done; changed by [0942](0942-a-handover-is-final.md), [0979](0979-a-handover-the-identitys-own-act.md) |
 | [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md), [1084](1084-changes-not-kept-said-wherever-you-are.md) |
 | [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | done; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md), [0769](0769-packs-that-leave-past-versions-out.md), [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0778](0778-every-workspace-sealed-without-asking.md), [0829](0829-carrying-apart-from-past-versions.md), [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0868](0868-sealed-packs-on-refs-of-their-own.md), [0914](0914-a-workspace-unsealed-by-its-owners-choice.md), [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [1014](1014-a-line-earns-its-place.md), [1041](1041-a-persons-key-and-three-acts.md), [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md) |
@@ -1003,6 +1003,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1144](1144-back-before-their-leaving-was-heard.md) | Someone back before their leaving was heard stays | done |
 | [1145](1145-told-of-a-removal-while-away.md) | Told of a removal while away | done |
 | [1148](1148-kept-out-while-they-were-out.md) | Kept out while they were out | done |
+| [1163](1163-what-no-commit-has-yet-goes-where-its-folder-says.md) | What no commit has yet goes where its folder says, whoever saves it | done |
 
 ## Hosts, hubs and servers
 

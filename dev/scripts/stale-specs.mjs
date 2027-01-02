@@ -19,6 +19,8 @@
 //              checkout has (committed or not) since it left main (git merge-base main HEAD), or since --base <ref>, or
 //              KURAA_STALE_SPECS_BASE (CI: what the push or pull request changed). With none (main itself, or no main
 //              here), the wording is not checked.
+//   its run    a spec is named by a project of playwright.config.ts (testMatch), or no run has it: three had been
+//              written, and never run
 //
 // What it cannot tell, it passes over: a name made at run time, a regular expression, a name looked for to be gone
 // (`.not.toHaveText`). A name it cannot find that is there all the same (made by a library, say) is said so in the spec,
@@ -289,6 +291,12 @@ for (const f of specFiles) {
   }
 }
 
+// A spec no project's testMatch names is never run, here or on CI. released.spec.ts has a run of its own (1034).
+const RUN_APART = new Set([`${E2E}/released.spec.ts`]);
+const matches = [...read('playwright.config.ts').matchAll(/^(?!\s*\/\/).*?\/(\S+\\\.spec\\\.ts)\//gm)].map((m) => new RegExp(m[1]));
+const notRun = matches.length ? specFiles.filter((f) => f.endsWith('.spec.ts') && !RUN_APART.has(f) && !matches.some((re) => re.test(f))) : [];
+for (const f of notRun) console.log(`${f}: no project of playwright.config.ts has it, so it is never run: name it in WEB, or in the project it is for`);
+
 const SAY = { id: 'test id', class: 'class', words: 'wording' };
 for (const s of stale) console.log(`${s.file}:${s.line}: ${SAY[s.kind]} ${JSON.stringify(s.name)} ${s.why}`);
 if (verbose) {
@@ -301,3 +309,4 @@ if (stale.length) {
   );
   process.exit(1);
 }
+if (notRun.length) process.exit(1);

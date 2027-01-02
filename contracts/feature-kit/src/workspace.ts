@@ -13,7 +13,7 @@
 // result is told in (MergeResult, MergeSide) are the main entry's, as they were.
 
 // Names and paths: a title's filename, a document's own files, a path written in a document (0109, 0270).
-export { filesFolderOf, folderName, isOwnFileName, pathForTitle, relativeTarget, rewriteReferences, slugify, untitledName, workspacePath } from '@kuraa-writer/kernel';
+export { COPIED_LINK, filesFolderOf, folderName, isOwnFileName, pathForTitle, relativeTarget, rewriteReferences, slugify, untitledName, workspacePath } from '@kuraa-writer/kernel';
 
 // The workspace's bibliography (0195), whose path `/host` and `/client` give (`WORKSPACE_BIBLIOGRAPHY`): what it held
 // before it was one (a library chosen, 0177) read as no bibliography yet, by the core's renders and the Library alike.
@@ -57,4 +57,4 @@ export { findQuote, readable, readableOf, readableQuote, type FoundQuote } from 
 export { countMarkers, diff3, hunksBy, mergeLines, type MergeChunk, type MergeHunk, type MergeKey } from '@kuraa-writer/kernel';
 
 // Images (0108): which a workspace keeps, known by their bytes.
-export { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage, type ImageType } from '@kuraa-writer/kernel/images';
+export { IMAGE_MIME, MAX_IMAGE_BYTES, mediaKind, sniffImage, type ImageType } from '@kuraa-writer/kernel/images';

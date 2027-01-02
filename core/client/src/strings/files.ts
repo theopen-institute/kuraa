@@ -30,7 +30,12 @@ export const filesStrings = {
   versions: messages('core', {
     restorePaused: (why: string) => `${why} Restore the version once it is done.`,
     restoreAsk: (date: string) => `Restore the version of ${date}? You can undo it${undoKeys()}.`,
+    /** Of a file shown as it is (a PDF, a Word file), which has no undo of its own. */
+    restoreFileAsk: (date: string) => `Restore the version of ${date}? The file as it is now stays in its history.`,
     restore: 'Restore',
+    restoreThis: 'Restore this version…',
+    readOnly: '· read only',
+    back: 'Back to live',
     cannotRestore: 'The document cannot be changed now, so nothing was restored.',
     restored: (date: string) => `Restored the version of ${date}.`,
     useOutsideAsk: (name: string) => `Use ${name} as the document? You can undo it${undoKeys()}.`,

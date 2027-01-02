@@ -12,6 +12,7 @@
 // A viewer of a text document may read it aloud (0693): a view of reading's own for it (reading.ts), made when first
 // asked for and let go with the viewer, gives its text, where stretches of it are, and where a point is in it.
 import { createHash, randomBytes } from 'node:crypto';
+import type { FileVersion } from '@kuraa-writer/format-kit';
 import type { FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession } from '@kuraa-writer/format-kit/host';
 import { fontsDir, libreofficeDir, libreofficeDownload, fetchLibreoffice, fetchProgress } from './download.js';
 import { HostOfficeEngine } from './engine/host-engine.js';
@@ -58,7 +59,10 @@ interface Viewer {
 }
 
 interface OpenDocument {
+  /** Its path; a past version's (1167), its commit before its path then, as no file's is. */
   path: string;
+  /** A past version, only looked at: never saved. */
+  past: boolean;
   format: string;
   doc: number;
   viewers: Map<string, Viewer>;
@@ -150,9 +154,10 @@ class OfficeSession implements FormatServiceSession {
     const path = typeof (body as { path?: unknown })?.path === 'string' ? (body as { path: string }).path : '';
     if (!path || !this.ctx.isOfType(path)) return { status: 400, json: { error: 'Not an office document here.' } };
     if (!libreofficeDir()) return { status: 409, json: { needs: 'libreoffice', ...(this.status().json as object) } };
-    const format = officeFormatOf(path);
+    const version = versionIn(body);
+    const format = officeFormatOf(version?.path ?? path);
     if (!format) return { status: 400, json: { error: 'Not an office document here.' } };
-    const d = await this.documentAt(path, format);
+    const d = await (version ? this.documentAt(`${version.commit}\0/${version.path}`, format, () => this.ctx.readAt(version)) : this.documentAt(path, format));
     const view = d.viewers.size ? await this.engine.createView(d.doc) : await this.firstView(d);
     const v: Viewer = { id: randomBytes(12).toString('hex'), view, events: [], n: 0, waiting: new Set(), seen: Date.now() };
     d.viewers.set(v.id, v);
@@ -161,7 +166,7 @@ class OfficeSession implements FormatServiceSession {
     d.closeTimer = null;
     d.by ??= person;
     const info = await this.engine.info(d.doc, view);
-    const readOnly = !(await this.ctx.canWrite(path));
+    const readOnly = d.past || !(await this.ctx.canWrite(path));
     v.readOnly = readOnly;
     return { json: { viewer: v.id, info: { ...info, modified: d.modified }, tilePx: TILE_PX, readOnly } };
   }
@@ -295,13 +300,13 @@ class OfficeSession implements FormatServiceSession {
   }
 
   /** The document open for a file, opened (once, however many ask at once) if it is not. */
-  private async documentAt(path: string, format: string): Promise<OpenDocument> {
+  private async documentAt(path: string, format: string, past?: () => Promise<Uint8Array>): Promise<OpenDocument> {
     const open = this.docs.get(path);
     if (open) return open;
     let p = this.opening.get(path);
     if (!p) {
       p = (async () => {
-        const bytes = await this.ctx.read(path);
+        const bytes = await (past ? past() : this.ctx.read(path));
         // Its fonts first, so it is laid out in them from the start.
         try {
           await this.engine.useFonts(await sharedFonts((m) => this.ctx.log(m)).forDocument(bytes, this.ctx.options().googleFonts !== false));
@@ -309,7 +314,7 @@ class OfficeSession implements FormatServiceSession {
           this.ctx.log(`the fonts ${path} names were not looked for: ${(e as Error).message}`);
         }
         const { doc, view } = await this.engine.load(path.slice(path.lastIndexOf('/') + 1), bytes);
-        const d: OpenDocument = { path, format, doc, viewers: new Map(), hash: contentHash(bytes), modified: false, lastSaved: 0, saveTimer: null, closeTimer: null, saving: Promise.resolve(), by: null };
+        const d: OpenDocument = { path, past: !!past, format, doc, viewers: new Map(), hash: contentHash(bytes), modified: false, lastSaved: 0, saveTimer: null, closeTimer: null, saving: Promise.resolve(), by: null };
         // The first view, made with the document, is kept for the first viewer.
         this.firstViews.set(doc, view);
         this.docs.set(path, d);
@@ -367,7 +372,7 @@ class OfficeSession implements FormatServiceSession {
   /** Saved, one save at a time; `always`: even with no changes LibreOffice knows of (asked for). */
   private save(d: OpenDocument, always: boolean): Promise<void> {
     const next = d.saving.then(async () => {
-      if (!d.modified && !always) return;
+      if (d.past || (!d.modified && !always)) return;
       if (!this.docs.has(d.path)) return;
       try {
         const saved = await this.engine.save(d.doc, d.format);
@@ -453,16 +458,16 @@ class OfficeSession implements FormatServiceSession {
    * A file about to be used by another program (1152): saved where it was changed, and with `close` closed here, its
    * viewers told, as LibreOffice and the other app would otherwise each save their own text.
    */
-  async handOver(path: string, o: { close: boolean }): Promise<void> {
+  async handOver(path: string, o: { close: boolean; why?: string }): Promise<void> {
     const named = (p: string) => !path || p === path || p.startsWith(`${path}/`);
     await Promise.all([...this.opening].filter(([p]) => named(p)).map(([, opened]) => opened.catch(() => undefined)));
-    for (const d of [...this.docs.values()].filter((x) => named(x.path))) {
+    for (const d of [...this.docs.values()].filter((x) => !x.past && named(x.path))) {
       if (!o.close) {
         await this.save(d, false);
         continue;
       }
       await this.save(d, false);
-      const why = 'it was opened in another app.';
+      const why = o.why ?? 'it was opened in another app.';
       this.sayAll(d, SAID.GONE, { message: why });
       for (const id of d.viewers.keys()) {
         this.viewers.delete(id);
@@ -486,6 +491,12 @@ class OfficeSession implements FormatServiceSession {
     }
     this.docs.clear();
   }
+}
+
+/** The past version a page asks to open (1167), if it asks for one. */
+function versionIn(body: unknown): FileVersion | null {
+  const v = (body as { version?: { commit?: unknown; path?: unknown } } | undefined)?.version;
+  return typeof v?.commit === 'string' && typeof v.path === 'string' ? { commit: v.commit, path: v.path } : null;
 }
 
 /** Keys that move the cursor or select, changing nothing (arrows, Home, End, the page keys), with any modifiers. */

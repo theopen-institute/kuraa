@@ -270,7 +270,7 @@ function takeOver(port) {
       for (const e of list) {
         if (e.kind === 'key') dcall(d, D.postKeyEvent, e.type === 'up' ? 1 : 0, e.charCode | 0, e.keyCode | 0);
         else if (e.kind === 'mouse') dcall(d, D.postMouseEvent, { down: 0, up: 1, move: 2 }[e.type], Math.round(e.x), Math.round(e.y), e.count | 0, e.buttons | 0, e.modifier | 0);
-        else if (e.kind === 'command') withStrings([e.command, e.args ? JSON.stringify(e.args) : null], (c, a) => dcall(d, D.postUnoCommand, c, a, 0));
+        else if (e.kind === 'command') withStrings([e.command, e.args ? JSON.stringify(e.args) : null], (c, a) => dcall(d, D.postUnoCommand, c, a, 1));
         else if (e.kind === 'text') withStrings([e.text], (s) => { dcall(d, D.postWindowExtTextInputEvent, 0, 0, s); dcall(d, D.postWindowExtTextInputEvent, 0, 2, s); });
         else if (e.kind === 'part') dcall(d, D.setPart, e.part | 0);
         // What the page has in sight (a spreadsheet grows as it is scrolled, and keeps its cursor in it).

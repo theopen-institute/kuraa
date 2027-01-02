@@ -76,12 +76,12 @@ describe('Compile', () => {
     expect(await folders()).toEqual([{ ...emptyCompile('novel'), title: 'The Coast', format: 'pdf', exclude: ['notes.md', 'research'] }]);
 
     // The book's target in words (0094), and none again.
-    expect((await post('target', { folder: 'novel', target: 80000 })).status).toBe(200);
+    expect((await post('target', { folder: 'novel', target: 80000, by: null })).status).toBe(200);
     expect(read('novel/.kuraa-compile.yml')).toContain('target-words: 80000\n');
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('A target of 80,000 words for novel/');
     expect((await folders())[0]!.target).toBe(80000);
-    expect((await post('target', { folder: 'novel', target: 0 })).status).toBe(400);
-    expect((await post('target', { folder: 'novel', target: null })).status).toBe(200);
+    expect((await post('target', { folder: 'novel', target: 0, by: null })).status).toBe(400);
+    expect((await post('target', { folder: 'novel', target: null, by: null })).status).toBe(200);
 
     // A folder's name no heading where it is compiled inside another, and a heading again.
     expect((await post('heading', { folder: 'novel/research', heading: false })).status).toBe(200);
@@ -112,12 +112,12 @@ describe('Compile', () => {
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: 'novel/.kuraa-compile.yml', content: HAND }) })).status).toBe(201);
     expect((await post('settings', { folder: 'novel', format: 'pdf' })).status).toBe(200);
     expect((await post('include', { path: 'novel/notes.md', include: false })).status).toBe(200);
-    expect((await post('target', { folder: 'novel', target: 80000 })).status).toBe(200);
+    expect((await post('target', { folder: 'novel', target: 80000, by: null })).status).toBe(200);
     expect(read('novel/.kuraa-compile.yml')).toBe(`${HAND}format: pdf\nexclude:\n  - notes.md\ntarget-words: 80000\n`);
     // All that Compile keeps taken away again: the file as it was written by hand, not gone.
     await post('settings', { folder: 'novel', format: null, title: null });
     await post('include', { path: 'novel/notes.md', include: true });
-    await post('target', { folder: 'novel', target: null });
+    await post('target', { folder: 'novel', target: null, by: null });
     expect(read('novel/.kuraa-compile.yml')).toBe('# Ask Ana before changing.\npublisher: Lighthouse Press # ours\n');
     expect(await folders()).toEqual([emptyCompile('novel')]);
   });

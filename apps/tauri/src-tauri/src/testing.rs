@@ -139,6 +139,18 @@ mod control {
                 }
                 Ok(Value::Null)
             }
+            // Edit › Copy (the system's own item, so no id of Kuraa's): what it tells the page's view (1167).
+            #[cfg(target_os = "macos")]
+            Some("copy") => {
+                let w = app.get_webview_window("main").ok_or("no window")?;
+                w.with_webview(|v| {
+                    let view = v.inner() as *mut objc2::runtime::AnyObject;
+                    // SAFETY: on the main thread, where Tauri gives the view, alive meanwhile; `copy:` takes its sender, or none.
+                    unsafe { objc2::msg_send![&*view, copy: std::ptr::null::<objc2::runtime::AnyObject>()] }
+                })
+                .map_err(|e| e.to_string())?;
+                Ok(Value::Null)
+            }
             Some("folder") => {
                 with(|a| a.folders.push_back(s("path")));
                 Ok(Value::Null)

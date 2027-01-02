@@ -43,7 +43,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 ## Areas
 
 - [Writing in the editor](#writing-in-the-editor): 72 records, 1 replaced
-- [Formats and files](#formats-and-files): 43 records
+- [Formats and files](#formats-and-files): 44 records
 - [Reading and research](#reading-and-research): 71 records
 - [The window](#the-window): 238 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
@@ -152,20 +152,20 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0021](0021-document-header.md) | The document header is edited in its own dialog | done |
 | [0106](0106-a-books-own-settings-and-epub.md) | A book's own settings, and EPUB | done; changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) |
 | [0108](0108-images-in-git.md) | Images and other binary files: in git, cleaned on the way in, shown before they are kept | done; changed by [0109](0109-a-documents-own-files.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) |
-| [0109](0109-a-documents-own-files.md) | A document's own files: `report.md.files/`, kept, moved and read with it; references that follow | done; changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0960](0960-links-to-private-files.md), [1109](1109-ten-more-open-questions-answered.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md), [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md) |
-| [0116](0116-importing.md) | Importing Word documents and Scrivener projects | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
+| [0109](0109-a-documents-own-files.md) | A document's own files: `report.md.files/`, kept, moved and read with it; references that follow | done; changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0960](0960-links-to-private-files.md), [1109](1109-ten-more-open-questions-answered.md), [1149](1149-ten-more-open-questions-bibliographies-and-back.md), [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md), [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md) |
+| [0116](0116-importing.md) | Importing Word documents and Scrivener projects | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md), [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md) |
 | [0123](0123-what-a-document-is-its-type-says.md) | What a document is, its type says | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0185](0185-an-items-pdf-in-a-tab-of-its-own.md) | An item's PDF in a tab of its own, fetched only when asked for | done; changed by [0192](0192-one-page-tabs-and-beside.md), [1131](1131-ten-more-open-questions-built-or-closed.md) |
-| [0194](0194-importing-from-notion.md) | Importing from Notion | done; changed by [0200](0200-notion-markdown-and-csv.md), [0439](0439-text-colour-and-alignment-by-named-classes.md), [0957](0957-notion-dates-day-or-month-first.md), [1106](1106-small-open-items-the-easy-ones.md), [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md) |
-| [0197](0197-importing-from-obsidian.md) | Importing from Obsidian | done; changed by [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md) |
+| [0194](0194-importing-from-notion.md) | Importing from Notion | done; changed by [0200](0200-notion-markdown-and-csv.md), [0439](0439-text-colour-and-alignment-by-named-classes.md), [0957](0957-notion-dates-day-or-month-first.md), [1106](1106-small-open-items-the-easy-ones.md), [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md), [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md) |
+| [0197](0197-importing-from-obsidian.md) | Importing from Obsidian | done; changed by [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md), [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md) |
 | [0198](0198-pdfs-a-format-shown-as-it-is.md) | PDFs: a format shown as it is | done; changed by [0330](0330-a-pdfs-pictures-let-go-out-of-view.md), [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md) |
 | [0199](0199-word-comments-imported.md) | A Word document's comments imported | done; changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) |
 | [0200](0200-notion-markdown-and-csv.md) | Notion's Markdown & CSV export imported | done; changed by [0957](0957-notion-dates-day-or-month-first.md) |
 | [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress; changed by [0766](0766-fields-and-settings-for-every-file.md) |
 | [0209](0209-images-a-format-shown-as-they-are.md) | Images: a format shown as they are, added to a folder, opened from a document | done; changed by [0297](0297-any-file-dropped-on-the-file-list.md), [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) |
-| [0213](0213-search-finds-text-in-pdfs.md) | Search finds text in PDFs | done |
+| [0213](0213-search-finds-text-in-pdfs.md) | Search finds text in PDFs | done; changed by [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md) |
 | [0215](0215-quoting-a-pdf.md) | Quoting a PDF | done; changed by [0794](0794-a-shown-files-right-click-menu.md), [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) |
-| [0219](0219-office-documents.md) | Office documents, opened and edited by LibreOffice | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) |
+| [0219](0219-office-documents.md) | Office documents, opened and edited by LibreOffice | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md) |
 | [0330](0330-a-pdfs-pictures-let-go-out-of-view.md) | A PDF's pictures let go out of view | done; changed by [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md) |
 | [0331](0331-format-3-the-drawing-checker-the-cores.md) | Format 3.0: the drawing checker the core's | done |
 | [0334](0334-the-pdf-viewer-the-pdf-formats.md) | The PDF viewer the PDF format's | done; changed by [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md) |
@@ -179,7 +179,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0460](0460-epubs-a-format-shown-as-it-is.md) | EPUBs: a format shown as it is, read as a book | in progress; changed by [1105](1105-small-open-items-the-page.md), [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md), [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md) |
 | [0513](0513-the-header-merged-by-its-fields.md) | The header merged by its fields | done |
 | [0519](0519-a-notebooks-document-read-by-a-markdown-reader.md) | A linked notebook's document read by a Markdown reader | done |
-| [0543](0543-an-image-copied.md) | An image copied | done; changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
+| [0543](0543-an-image-copied.md) | An image copied | done; changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md), [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md) |
 | [0571](0571-import-adds-any-file-and-create-in-plus.md) | Import adds any file; Create document set… and Create Kuraa Khaani… on ＋'s menu | done; changed by [0608](0608-a-folder-of-a-kind-offered-its-way-back.md), [0920](0920-a-testers-sixth-round.md) |
 | [0634](0634-the-host-without-kuraas-own-formats.md) | The host without Kuraa's own formats | done; changed by [0841](0841-kuraas-own-components-made-from-their-manifests.md) |
 | [0664](0664-the-pdf-viewer-loaded-when-a-pdf-is-shown.md) | The PDF viewer loaded when a PDF is shown | done |
@@ -189,6 +189,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) | A notes workspace's .txt notes read as Markdown | done; changed by [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md) |
 | [0946](0946-file-names-in-the-titles-own-script.md) | File names in the title's own script | done; changed by [1072](1072-one-place-for-each-answer.md), [1104](1104-small-open-items-the-host.md) |
 | [0957](0957-notion-dates-day-or-month-first.md) | Notion's dates, day or month first | done |
+| [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md) | Formats and files closed: video and sound in the text, sheets and slides, a PDF's page linked, and every file's versions | done |
 
 ## Reading and research
 

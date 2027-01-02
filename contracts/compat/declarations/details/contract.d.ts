@@ -36,6 +36,14 @@ interface DetailsFields {
     keywordColour(keyword: string): string;
     /** The workspace's own fields, every document's (0210), of a set's properties' shape. @since details.fields 1.0 */
     own(): Property[];
+    /**
+     * Fields made the workspace's own, after those it has (one of the same key stays as it is): what an import's documents
+     * have. False where this person may not change the workspace's settings. @since details.fields 1.1
+     */
+    add?(fields: readonly (Pick<Property, 'key' | 'name' | 'type'> & {
+        options?: string[];
+        default?: Property['default'];
+    })[]): Promise<boolean>;
 }
 /** `details.fields` 1.x, a service point on the page: `ctx.service(DETAILS_FIELDS)`, null while Document details is not in use. */
 declare const DETAILS_FIELDS: _kuraa_writer_feature_kit.ServicePoint<DetailsFields>;

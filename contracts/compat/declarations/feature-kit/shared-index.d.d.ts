@@ -135,6 +135,12 @@ declare function isFormerLibraryChoice(text: string | null): boolean;
  * @since feature-kit 5.0
  */
 declare function workspacePath(docPath: string, written: string): string | null;
+/**
+ * On a link copied from a file of the workspace (1167: a PDF's page), as HTML: the file's path in the workspace and the
+ * place in it (`sources/smith.pdf#page=12`), which a document it is pasted in writes from where it is.
+ * @since feature-kit 7.5
+ */
+declare const COPIED_LINK = "data-kuraa-link";
 /** How the document at `docPath` writes the workspace path `path`: relative to the document's folder, with `/`. @since feature-kit 5.0 */
 declare function relativeTarget(docPath: string, path: string): string;
 /**
@@ -605,5 +611,5 @@ interface HeaderField {
     initial?: unknown;
 }
 
-export { OWN_NAME as O, countMarkers as m, diff3 as n, ownerOf as o, filesFolderOf as p, hunksBy as q, isFormerLibraryChoice as r, isOwnFileName as s, mergeLines as t, relativeTarget as u, rewriteReferences as v, workspacePath as w };
+export { COPIED_LINK as C, OWN_NAME as O, countMarkers as m, diff3 as n, ownerOf as o, filesFolderOf as p, hunksBy as q, isFormerLibraryChoice as r, isOwnFileName as s, mergeLines as t, relativeTarget as u, rewriteReferences as v, workspacePath as w };
 export type { DocumentHeaderFields as D, FileIcon as F, MergeResult as M, ParsedDocument as P, Reference as R, ShownGlyph as S, DocumentTitle as a, DocumentType as b, MergeSide as c, ShownGlyphPage as d, ShownText as e, SourceMap as f, DocumentSemantics as g, DocumentHeaderBlock as h, DocumentLines as i, MergeChunk as j, MergeHunk as k, MergeKey as l };

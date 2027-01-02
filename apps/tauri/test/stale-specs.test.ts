@@ -128,4 +128,15 @@ describe('dev/scripts/stale-specs.mjs', () => {
     const base = git(dir, 'rev-parse', 'HEAD~1');
     expect((await run(dir, '--base', base)).said).toContain('2 names the specs look for');
   });
+
+  it('says a spec no project of playwright.config.ts has, which no run would ever run', async () => {
+    const dir = repository();
+    const config = (names: string) => writeFileSync(join(dir, 'playwright.config.ts'), `const WEB = /(${names})\\.spec\\.ts/;\nexport default { projects: [{ name: 'web', testMatch: WEB }] };\n`);
+    config('app|hub');
+    const r = await run(dir);
+    expect(r.status).toBe(1);
+    expect(r.said).toContain('dev/tests/e2e/files.spec.ts: no project of playwright.config.ts has it');
+    config('app|files|hub');
+    expect((await run(dir)).status).toBe(0);
+  });
 });

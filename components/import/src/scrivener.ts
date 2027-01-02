@@ -4,7 +4,8 @@
 // else first in it, untitled: the folder's name is its heading in a book). Each document's synopsis, label, status and
 // keywords go in its header (0094); whether it is in the Draft's compile, in
 // Compile's settings, as do the project's title, author and word target
-// (0093, 0106). Research's PDFs and images come as files; notes, into a Notes
+// (0093, 0106); its own fields (its custom metadata) in its header, and the workspace's asked for; its own word target
+// too (1167). Research's PDFs and images come as files; notes, into a Notes
 // folder, with the project's notes (Scrivener 2's). Its comments become Kuraa's
 // comments on the words they were on (0082), its linked footnotes footnotes in
 // the text; its inline annotations and footnotes (1134) likewise. The Trash and snapshots are left, and said so.
@@ -25,6 +26,7 @@
 // {\Scrv_ps=…\end_Scrv_ps} is a passage whose formatting Compile keeps.
 import { DOMParser, type Element } from '@xmldom/xmldom';
 import type { ConvertedFile } from '@kuraa-writer/host-kit';
+import { keyFor } from '@kuraa-writer/sets/contract';
 import { splitHeader as headerOf } from './word.js';
 import type { ImportedComment, Planned, PlannedDocument, PlannedFolder } from './plan.js';
 import { quoteAt } from './quote.js';
@@ -37,14 +39,32 @@ export interface ScrivenerItem {
   status: string | null;
   keywords: string[];
   include: boolean;
+  /** Its own target in words. */
+  target: number | null;
+  /** What it has of the project's own fields, by their header's key. */
+  fields: Record<string, string | boolean>;
   children: ScrivenerItem[];
+}
+
+/** A field of the project's own (its custom metadata), as a field of the workspace's (0210). */
+export interface ScrivenerField {
+  key: string;
+  name: string;
+  type: 'text' | 'checkbox' | 'select' | 'date';
+  /** A choice's. */
+  options?: string[];
+  /** A checkbox ticked where a document says nothing. */
+  default?: boolean;
 }
 
 export interface ScrivenerProject {
   title: string | null;
   author: string | null;
-  /** The Draft's target in words. */
+  /** The Draft's target in words, and the day to reach it by. */
   target: number | null;
+  targetDate: string | null;
+  /** Its own fields, those some document has a value of. */
+  fields: ScrivenerField[];
   items: ScrivenerItem[];
 }
 
@@ -63,6 +83,24 @@ const kid = (e: Element | null | undefined, tag: string): Element | null => (e ?
 const text = (e: Element | null | undefined): string => (e?.textContent ?? '').trim();
 const path = (e: Element | null, ...tags: string[]): Element | null => tags.reduce<Element | null>((at, t) => kid(at, t), e);
 
+/** Header fields a project's own field may not be written as: the document's own, and fields Kuraa or pandoc reads. */
+const RESERVED = new Set(['title', 'synopsis', 'label', 'status', 'keywords', 'target-words', 'document-id', 'icon', 'cover', 'body', 'style', 'lang', 'bibliography', 'references']);
+/** A header's key for a field's name, unique among `used`. */
+function keyOf(name: string, used: Set<string>): string {
+  let base = keyFor(name) || 'field';
+  if (RESERVED.has(base) || base.startsWith('kuraa-')) base = `scrivener-${base}`;
+  let key = base;
+  for (let n = 2; used.has(key); n++) key = `${base}-${n}`;
+  used.add(key);
+  return key;
+}
+const KINDS: { [type: string]: ScrivenerField['type'] } = { Checkbox: 'checkbox', List: 'select', Date: 'date' };
+const isYes = (s: string | null) => s?.toLowerCase() === 'yes';
+const wordsOf = (target: Element | null): number | null => {
+  const words = Number(text(target));
+  return target && (target.getAttribute('Type') ?? 'Words') === 'Words' && Number.isFinite(words) && words > 0 ? Math.round(words) : null;
+};
+
 /** What a project's file says: its binder, and the names of its labels, statuses and keywords. */
 export function readProject(xml: string): ScrivenerProject {
   const doc = new DOMParser({ onError: () => undefined }).parseFromString(xml, 'text/xml');
@@ -80,6 +118,30 @@ export function readProject(xml: string): ScrivenerProject {
   const labels = named(path(root, 'LabelSettings', 'Labels'), 'Label');
   const statuses = named(path(root, 'StatusSettings', 'StatusItems'), 'Status');
   const keywords = named(kid(root, 'Keywords'), 'Keyword');
+  // Its own fields, by their ids there: a name (Scrivener 3's Title, 2's own text), a kind, a list's choices by their ids.
+  const used = new Set<string>();
+  const own = new Map<string, { field: ScrivenerField; choices: Map<string, string>; met: boolean }>();
+  for (const f of kid(root, 'CustomMetaDataSettings') ? kids(kid(root, 'CustomMetaDataSettings')!, 'MetaDataField') : []) {
+    const id = f.getAttribute('ID') ?? '';
+    const name = text(kid(f, 'Title')) || (kid(f, 'ListOptions') ? '' : text(f)) || id;
+    if (!id || !name) continue;
+    const type = KINDS[f.getAttribute('Type') ?? ''] ?? 'text';
+    const choices = named(kid(f, 'ListOptions'), 'Option');
+    own.set(id, { field: { key: keyOf(name, used), name, type, ...(type === 'select' ? { options: [...choices.values()] } : {}), ...(type === 'checkbox' && isYes(f.getAttribute('Default')) ? { default: true } : {}) }, choices, met: false });
+  }
+  const fieldsOf = (meta: Element | null): Record<string, string | boolean> => {
+    const out: Record<string, string | boolean> = {};
+    for (const i of kid(meta, 'CustomMetaData') ? kids(kid(meta, 'CustomMetaData')!, 'MetaDataItem') : []) {
+      const f = own.get(text(kid(i, 'FieldID')));
+      const said = text(kid(i, 'Value'));
+      // A list's value is its choice's id; a date's, its day and a time (`2026-10-05 15:02:00.00000 +0200`).
+      const value = !f || !said ? null : f.field.type === 'checkbox' ? isYes(said) : f.field.type === 'select' ? f.choices.get(said) ?? null : f.field.type === 'date' ? /^\d{4}-\d{2}-\d{2}/.exec(said)?.[0] ?? said : said;
+      if (!f || value === null) continue;
+      out[f.field.key] = value;
+      f.met = true;
+    }
+    return out;
+  };
   const item = (e: Element): ScrivenerItem => {
     const meta = kid(e, 'MetaData');
     const ids = [...(kid(e, 'Keywords') ? kids(kid(e, 'Keywords')!, 'KeywordID') : []), ...(kid(meta, 'Keywords') ? kids(kid(meta, 'Keywords')!, 'KeywordID') : [])].map((k) => text(k));
@@ -92,18 +154,23 @@ export function readProject(xml: string): ScrivenerProject {
       status: statuses.get(text(kid(meta, 'StatusID'))) ?? null,
       keywords: [...new Set([...ids, ...refs].map((id) => keywords.get(id)).filter((k): k is string => !!k))],
       include: text(kid(meta, 'IncludeInCompile')).toLowerCase() !== 'no',
+      target: wordsOf(path(e, 'TextSettings', 'Target')),
+      fields: fieldsOf(meta),
       children: kid(e, 'Children') ? kids(kid(e, 'Children')!, 'BinderItem').map(item) : [],
     };
   };
   const props = kid(root, 'ProjectProperties');
   const full = text(kid(props, 'FullName')) || [text(kid(props, 'FirstName')), text(kid(props, 'LastName'))].filter(Boolean).join(' ');
   const target = kid(kid(root, 'ProjectTargets'), 'DraftTarget');
-  const words = Number(text(target));
+  const items = kid(root, 'Binder') ? kids(kid(root, 'Binder')!, 'BinderItem').map(item) : [];
+  const draft = wordsOf(target);
   return {
     title: text(kid(props, 'ProjectTitle')) || null,
     author: full || null,
-    target: target && (target.getAttribute('Type') ?? 'Words') === 'Words' && Number.isFinite(words) && words > 0 ? Math.round(words) : null,
-    items: kid(root, 'Binder') ? kids(kid(root, 'Binder')!, 'BinderItem').map(item) : [],
+    target: draft,
+    targetDate: draft && !isYes(target!.getAttribute('IgnoreDeadline')) ? /^\d{4}-\d{2}-\d{2}/.exec(target!.getAttribute('Deadline') ?? '')?.[0] ?? null : null,
+    fields: [...own.values()].filter((f) => f.met).map((f) => f.field),
+    items,
   };
 }
 
@@ -346,6 +413,7 @@ export async function planScrivener(project: ScrivenerProject, name: string, fil
     const content = contentOf(it, f);
     const title = it.title || 'Untitled';
     const details = { synopsis: decode(f.synopsis), label: it.label ?? undefined, status: it.status ?? undefined, keywords: it.keywords };
+    const header = { ...it.fields, ...(it.target ? { 'target-words': it.target } : {}) };
     const own = f.notes ? converted.get(f.notes) : undefined;
     if (own?.body) {
       const inline = linkInline(own.body, new Map());
@@ -357,7 +425,7 @@ export async function planScrivener(project: ScrivenerProject, name: string, fil
       // Its own text: the folder's, its title the folder's heading (0147); where folders have none here, first in it,
       // without a title of its own, as the folder's name is its heading.
       if (content?.body || content?.comments.length) {
-        const own: PlannedDocument = { kind: 'document', title: o.folderTexts ? title : null, name: title, details, body: content.body, media: content.media, comments: content.comments };
+        const own: PlannedDocument = { kind: 'document', title: o.folderTexts ? title : null, name: title, details, header, body: content.body, media: content.media, comments: content.comments };
         if (o.folderTexts) folder.text = own;
         else folder.items.push(own);
       }
@@ -367,7 +435,7 @@ export async function planScrivener(project: ScrivenerProject, name: string, fil
       }
       return folder;
     }
-    if (it.type === 'Text') return { kind: 'document', title, details, body: content?.body ?? '', media: content?.media ?? [], comments: content?.comments ?? [], ...(it.include ? {} : { leftOut: true }) };
+    if (it.type === 'Text') return { kind: 'document', title, details, header, body: content?.body ?? '', media: content?.media ?? [], comments: content?.comments ?? [], ...(it.include ? {} : { leftOut: true }) };
     // Research: a PDF, an image, a film, as it is.
     if (f.media) {
       const ext = f.media.slice(f.media.lastIndexOf('.')).toLowerCase();
@@ -384,7 +452,7 @@ export async function planScrivener(project: ScrivenerProject, name: string, fil
     if (!p) continue;
     // The Draft: the book Compile makes, with the project's title, author and target.
     if (it.type === 'DraftFolder' && p.kind === 'folder') {
-      p.compile = { title: project.title || name, ...(project.author ? { author: project.author } : {}), ...(project.target ? { target: project.target } : {}) };
+      p.compile = { title: project.title || name, ...(project.author ? { author: project.author } : {}), ...(project.target ? { target: project.target, targetDate: project.targetDate } : {}) };
     }
     root.items.push(p);
   }

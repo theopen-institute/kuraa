@@ -17,12 +17,16 @@ export type Viewing = { commit: CommitInfo | null; outside?: string; text: strin
  * document, the app's note and saying what went wrong.
  */
 export interface VersionsContext {
+  /** A file's type as a document, by its path; none for one shown as it is (1167: a PDF), whose versions have no text. */
+  typeAt: (p: string) => DocumentType | undefined;
   /** The open document's type, the document as its surface gives it (0423 §3), and the version shown in its place. */
   type: () => DocumentType | undefined;
   document: () => OpenDocument | null;
   viewing: () => Viewing | null;
   /** What components keep through a restore (0182). */
   restoreKeeps: () => string[];
+  /** The open file's history has a version more. */
+  historyChanged: () => void;
 }
 
 export function useVersions(ctx: VersionsContext) {
@@ -41,7 +45,7 @@ export function useVersions(ctx: VersionsContext) {
       return;
     }
     try {
-      const text = await api.value.textAt(commit.hash, commit.path || p);
+      const text = ctx.typeAt(p) ? await api.value.textAt(commit.hash, commit.path || p) : '';
       if (n === pane.viewAsked && p === panes.pathOf(group)) pane.viewing = { commit, text };
     } catch (e) {
       if (n === pane.viewAsked) fail(e);
@@ -86,10 +90,27 @@ export function useVersions(ctx: VersionsContext) {
     };
   }
 
+  /** Make a file shown as it is what it was in the version shown (1167): the one there now stays in its history. */
+  async function restoreFile(v: Viewing, commit: CommitInfo, p: string) {
+    const date = S.versions.date(commit.date);
+    if (!(await askConfirm(S.versions.restoreFileAsk(date), S.versions.restore)) || ctx.viewing() !== v) return;
+    try {
+      await api.value.restoreFile(commit.hash, commit.path || p, p);
+    } catch (e) {
+      fail(e);
+      return;
+    }
+    ctx.historyChanged();
+    if (ctx.viewing() === v) void view(null);
+    notice.value = { kind: 'info', text: S.versions.restored(date), document: true };
+  }
+
   /** Make the document read as the version shown (a past one, or an outside edit's copy), as this person's edit. */
   async function restoreVersion() {
     const v = ctx.viewing();
     if (!v) return;
+    const p = path.value;
+    if (v.commit && p && !ctx.typeAt(p)) return restoreFile(v, v.commit, p);
     const date = v.commit ? S.versions.date(v.commit.date) : null;
     // Why saving the open document is paused (git busy outside the app), as its room says (rooms.ts).
     const paused = rooms.value?.savePaused(layout.value.active) ?? null;

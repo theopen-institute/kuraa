@@ -25,7 +25,7 @@ import { HttpError } from './base/errors.js';
 import { given, personOf } from './input.js';
 import { absent, isThereAsync, MAX_FILE_BYTES, unportablePath, writeAtomic } from './base/files.js';
 import { filesFolderOf, relativeTarget, shownTypeFor } from '@kuraa-writer/kernel';
-import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage as sniff, type ImageDetail } from '@kuraa-writer/kernel/images';
+import { IMAGE_MIME, MAX_IMAGE_BYTES, MEDIA_MIME, sniffImage as sniff, type ImageDetail } from '@kuraa-writer/kernel/images';
 import { cleanBy, imageKindOf } from './image-check.js';
 
 /** What adding files and pictures needs of the host (0792 R1: its port). */
@@ -36,7 +36,7 @@ export { MAX_IMAGE_BYTES };
 /** Types a workspace file is served as, by extension. Anything else is a download, never shown. */
 const TYPES: Record<string, string> = {
   // The images that can be added, as the kernel names their types; and others that may be in a workspace.
-  ...IMAGE_MIME, jpeg: 'image/jpeg', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', pdf: 'application/pdf',
+  ...IMAGE_MIME, ...MEDIA_MIME, jpeg: 'image/jpeg', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', pdf: 'application/pdf',
   txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', csv: 'text/plain; charset=utf-8', json: 'application/json',
 };
 
@@ -457,6 +457,19 @@ export async function historySize(host: WritingHost): Promise<number> {
   return (await host.git.size()) ?? 0;
 }
 
+/** What a workspace file is served with, by its name: its type where a page shows it, else a download. */
+export const fileHeaders = (name: string): Record<string, string> => {
+  const type = TYPES[/\.([A-Za-z0-9]+)$/.exec(name)?.[1]?.toLowerCase() ?? ''];
+  return {
+    'content-type': type ?? 'application/octet-stream',
+    'x-content-type-options': 'nosniff',
+    'cache-control': 'no-store',
+    // An SVG opened on its own runs nothing; elsewhere, only a download.
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+    ...(type ? {} : { 'content-disposition': 'attachment' }),
+  };
+};
+
 /** An image added: the document it is for, its name, and who added it (a name, an email), if said. */
 const ImageQuery = z.object({ doc: given('doc'), name: z.string().catch('image'), by: z.string().optional(), email: z.string().optional() });
 /** An image added to a folder (0209): the folder ('' for the top), its name, and who added it, if said. */
@@ -474,8 +487,6 @@ export const writingRoutes: Route[] = [
     const asked = String(q.get('path') ?? '');
     const there = await isThereAsync(host.resolvePath(asked));
     const { abs, rel } = workspaceFile(host, there ? asked : (host.begunFrom(asked) ?? asked));
-    const ext = /\.([A-Za-z0-9]+)$/.exec(rel)?.[1]?.toLowerCase() ?? '';
-    const type = TYPES[ext];
     // Opened before anything is said (1000 B3): a file that cannot be read (gone since the look, not this user's to read,
     // a disk's error) is answered, never an error nothing listens for, which stops a server; one failing as it is sent
     // ends its answer.
@@ -483,14 +494,7 @@ export const writingRoutes: Route[] = [
     await new Promise<void>((resolve, reject) => file.once('open', () => resolve()).once('error', reject)).catch((e: NodeJS.ErrnoException) => {
       throw e.code === 'ENOENT' || e.code === 'ENOTDIR' ? new HttpError(404, 'No such file') : new HttpError(500, 'The file could not be read');
     });
-    res.writeHead(200, {
-      'content-type': type ?? 'application/octet-stream',
-      'x-content-type-options': 'nosniff',
-      'cache-control': 'no-store',
-      // An SVG opened on its own runs nothing; elsewhere, only a download.
-      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
-      ...(type ? {} : { 'content-disposition': 'attachment' }),
-    });
+    res.writeHead(200, fileHeaders(rel));
     file.on('error', () => res.destroy()).pipe(res);
     return SENT;
   }),

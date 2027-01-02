@@ -9,7 +9,7 @@ import type { MergeResult, MergeSide } from './merge.js';
 export { countMarkers, diff3, hunksBy, matches, matchesBy, mergeLines, mergeWords, ORIGINAL, wordTokens, type MergeChunk, type MergeHunk, type MergeKey, type MergeResult, type MergeSide, type WordMergeOptions } from './merge.js';
 export { sourceMapOf, type SourceMap } from './sourcemap.js';
 export { countWords, liveWords, proseWords, targetOf, wordChange } from './words.js';
-export { documentOfFiles, fieldsFileOf, filesFolderOf, FILES_SUFFIX, isFormerLibraryChoice, isOwnFileName, movedBy, OWN_NAME, ownerOf, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
+export { COPIED_LINK, documentOfFiles, fieldsFileOf, filesFolderOf, FILES_SUFFIX, isFormerLibraryChoice, isOwnFileName, movedBy, OWN_NAME, ownerOf, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
 export { charWidth, displayWidth } from './width.js';
 export { createdAt, createdStamp, folderName, noteFileName, noteTitle, pathForTitle, slugify, spokenDate, untitledName } from './filenames.js';
 export { APP_FOLDER, inAppFolder, isAppName, isAppPath, KEEP_FILE } from './app-files.js';

@@ -8,7 +8,7 @@
 import { parse } from 'yaml';
 import { DOCUMENT_ID_FIELD, formerFieldName, newDocumentId, slugify } from '@kuraa-writer/feature-kit/workspace';
 import type { Planned, PlannedFolder, PlanInput, PlanResult } from '@kuraa-writer/import/contract';
-import { convertNote, type Named } from './markdown.js';
+import { blockHeadings, convertNote, type Named } from './markdown.js';
 import { IMAGE, Vault, baseName, dirName, extName, isHidden, isNote, stemOf } from './vault.js';
 import { S } from './strings.js';
 
@@ -63,6 +63,12 @@ export async function planVault(input: PlanInput, newId: () => string = newDocum
     used.add(path);
     return mine.get(path)!;
   };
+  /** Each note's blocks with ids, by the heading they are under: read the first time one is linked to. */
+  const blocks = new Map<string, Map<string, string>>();
+  const headingOf = (note: string) => (block: string) => {
+    if (!blocks.has(note)) blocks.set(note, blockHeadings(read.get(note)!.body));
+    return blocks.get(note)!.get(block) ?? null;
+  };
   let unresolved = 0;
   let embedded = 0;
   const bodies = new Map<string, string>();
@@ -73,7 +79,7 @@ export async function planVault(input: PlanInput, newId: () => string = newDocum
       resolve: (target): Named => {
         const p = target ? vault.resolve(target, n) : n;
         if (!p) return null;
-        if (isNote(p)) return { kind: 'note', id: ids.get(p)!, title: titleOf.get(p)! };
+        if (isNote(p)) return { kind: 'note', id: ids.get(p)!, title: titleOf.get(p)!, headingOf: headingOf(p) };
         return { kind: 'file', name: fileIn(n, p), image: IMAGE.test(extName(p)) };
       },
     });

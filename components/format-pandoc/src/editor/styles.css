@@ -146,6 +146,13 @@
 .format-pandoc-image.format-pandoc-image-on-its-way .format-pandoc-image-turn { display: none; }
 .format-pandoc-image-coming { font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); padding: var(--sp-2) var(--sp-6); text-align: center; }
 .format-pandoc-image .format-pandoc-image-load { font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
+/* A video, sound or a PDF (1167): its name in a box, then its player. */
+.format-pandoc-media { display: inline-block; max-width: 100%; text-indent: 0; }
+.format-pandoc-media > video { display: block; max-width: 100%; }
+.format-pandoc-media-box { max-width: 100%; padding: var(--sp-8) var(--sp-12); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--panel); color: var(--text); font: 13px var(--font); font-variation-settings: var(--font-axes); cursor: pointer; }
+.format-pandoc-media-box::before { content: '▶\FE0E'; margin-right: var(--sp-8); color: var(--accent); }
+.format-pandoc-media-box[data-kind="pdf"]::before { content: 'PDF'; }
+.format-pandoc-media.ProseMirror-selectednode { outline: 2px solid var(--accent); border-radius: var(--r-6); }
 .format-pandoc-image-uploading { font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 
 /* Columns (0130): side by side, each its share of the line; the gap between two dragged to share it otherwise. */

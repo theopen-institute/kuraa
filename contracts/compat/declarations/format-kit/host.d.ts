@@ -1,4 +1,4 @@
-import { Acknowledgment, Format } from './index.js';
+import { Acknowledgment, FileVersion, Format } from './index.js';
 import 'prosemirror-model';
 
 /**
@@ -56,6 +56,12 @@ interface FormatServiceContext {
     isOfType(path: string): boolean;
     /** A file's bytes: a plain file in the workspace, never through a link, nor in .git. Rejects, in words for people. */
     read(path: string): Promise<Uint8Array>;
+    /**
+     * A file's bytes as they were in a commit of its history, by its path then, for a past version shown
+     * (`FormatViewContext.version`). Rejects, in words for people, where it was not there.
+     * @since kuraa.format 4.24
+     */
+    readAt(version: FileVersion): Promise<Uint8Array>;
     /** Whether this host's person may change a file (a member who may only read it may not). */
     canWrite(path: string): Promise<boolean>;
     /**
@@ -87,10 +93,13 @@ interface FormatServiceSession {
      * file under a folder; '' the whole workspace's): what was changed in it here is written to it first, and with `close`
      * it is let go of here too, as the other program may change it, whoever has it open told. Nothing for a file it does
      * not have open. Rejects, in words for people, where what was changed could not be written: it is then still open here.
+     * `why` (since 4.24): said to whoever has it open as it is let go of, where it is not another app's to use (a past
+     * version restored, 1167).
      * @since kuraa.format 4.20
      */
     handOver?(path: string, o: {
         close: boolean;
+        why?: string;
     }): Promise<void>;
     close?(): void | Promise<void>;
 }

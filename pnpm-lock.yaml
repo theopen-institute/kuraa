@@ -1226,6 +1226,9 @@ importers:
       '@kuraa-writer/compile':
         specifier: workspace:*
         version: link:../compile
+      '@kuraa-writer/details':
+        specifier: workspace:*
+        version: link:../details
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../../contracts/feature-kit
@@ -1238,6 +1241,9 @@ importers:
       '@kuraa-writer/platform-kit':
         specifier: workspace:*
         version: link:../../contracts/platform-kit
+      '@kuraa-writer/sets':
+        specifier: workspace:*
+        version: link:../sets
       '@xmldom/xmldom':
         specifier: ^0.9.12
         version: 0.9.12
@@ -1473,6 +1479,9 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../../core/kernel
+      linkedom:
+        specifier: ^0.18.15
+        version: 0.18.15
 
   components/menu-bar:
     dependencies:

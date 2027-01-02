@@ -5,7 +5,7 @@
 // page). Without a surface in use that opens it (the editor off), it says so (NoDocumentSurface). Around a document, what is the shell's: the crumbs, the ⋯ button, the access, link and conflicts bars, the
 // layer over it (the Outline) and the pane's foot. What it reads and does is the app's, given as one `app`.
 import { computed, onBeforeUnmount, ref } from 'vue';
-import type { FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
+import type { CommitInfo, FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
 import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
 import type { OpenDocument, OpenIn } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
@@ -34,6 +34,7 @@ import NoDocumentSurface from './NoDocumentSurface.vue';
 import TabStrip from './TabStrip.vue';
 import OthersHere from './OthersHere.vue';
 import OpenElsewhere from './OpenElsewhere.vue';
+import ShownVersion from './ShownVersion.vue';
 
 type Mount = (el: HTMLElement) => () => void;
 
@@ -45,6 +46,8 @@ export interface PaneView {
   type: DocumentType | undefined;
   shown: ShownType | undefined;
   shownMount: Mount | null;
+  /** The past version of it shown in its place (1167). */
+  shownVersion: CommitInfo | null;
   /** Its document drawn by the surface that opens it (0423 §3), given its tab's frame; null where it shows none. */
   documentMount: Mount | null;
   /** What its document's drawing is kept by: another, drawn anew. */
@@ -122,6 +125,11 @@ export interface PaneGroupApp {
   /** Settings › You opened (0565: whose window this is, pressed). */
   showYou: () => void;
   showNotKept: (commit: string) => void;
+  /** Whether a pane's file may not be changed by this person. */
+  readOnlyIn: (group: string) => boolean;
+  /** A pane's file as it is now again, its past version put away; the active pane's restored (1167). */
+  backToNow: (group: string) => void;
+  restoreVersion: () => void;
   linkOf: (p: string | null | undefined) => OutsideLinkView | null;
   linkAct: (p: string, what: 'take-over' | 'unlink' | 'update') => Promise<void>;
   showPage: (feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }) => boolean;
@@ -336,7 +344,8 @@ onBeforeUnmount(() => gripDown?.());
           data-testid="document-menu-button"
           @click="app.openDocMenu"
         >⋯</button>
-        <FeatureMount :key="`${app.api.baseUrl}|${v.path}|${v.shown?.id}|${app.shownDrawn.get(v.path) ?? 0}`" class="shown-file" testid="shown-file" :mount="v.shownMount" />
+        <ShownVersion v-if="v.shownVersion" :commit="v.shownVersion" :may-restore="!app.readOnlyIn(v.id)" @back="app.backToNow(v.id)" @restore="app.restoreVersion" />
+        <FeatureMount :key="`${app.api.baseUrl}|${v.path}|${v.shown?.id}|${v.shownVersion?.hash ?? ''}|${app.shownDrawn.get(v.path) ?? 0}`" class="shown-file" testid="shown-file" :mount="v.shownMount" />
         <!-- At its foot too, the panels that say they are shown beside a file (0254: reading a PDF aloud). -->
         <div v-if="v.active && app.footPanels.length" class="foot-panels">
           <FeaturePanel

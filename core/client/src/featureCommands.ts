@@ -13,6 +13,9 @@ import { SURFACE, type usePanels } from './panels.js';
 import { keyMatches, specOnlyTypes } from './keys.js';
 import type { ContextItem } from './ContextMenu.vue';
 
+/** What features add to the ⋯ menu: their panels, each ticked while open, and the rest in groups. */
+export type FeatureMenu = { panels: (FeatureMenuItem & { checked: boolean })[]; groups: MenuLine[][] };
+
 /** Where a surface is shown with the document, listed under Show in its ⋯ menu as panels beside it are (0417 §2). */
 const SHOWN_BESIDE = new Set(['side', 'beside', 'over']);
 
@@ -172,17 +175,25 @@ export function useFeatureCommands(o: CommandsShell, from: CommandsFrom) {
    * shortcuts sheet (Preview's and the Outline's) together. Made as the menu opens, each given the open document (0423
    * §3: as its surface gave it, none while it opens), its live view and header (0094: its words).
    */
-  function documentMenu(path: string, type: DocumentType, source: boolean, doc: OpenDocument | null): { panels: (FeatureMenuItem & { checked: boolean })[]; groups: MenuLine[][] } {
-    const panels: (FeatureMenuItem & { checked: boolean })[] = [];
+  function documentMenu(path: string, type: DocumentType, source: boolean, doc: OpenDocument | null): FeatureMenu {
+    return openMenu((f) => {
+      // Its entries from `shell.menus` (0417 §1), each given the document.
+      // The editor's view, ProseMirror's, only where its manifest names kuraa.prosemirror (1000 K4).
+      const pm = prosemirrorHold(f.feature.id, () => f.status.points);
+      const document: DocumentMenuContext = { path, type, source, view: pm.held(READS_VIEW, () => doc?.view() ?? null), header: () => doc?.header() ?? null, opened: () => pm.opened(doc) };
+      return ownTo(f, SHELL_MENUS_2).flatMap((m) => m.documentMenu?.(document) ?? []);
+    });
+  }
+  /** What features add to the ⋯ menu of a file shown as it is (1167: History), listed as a document's. */
+  const shownFileMenu = (path: string): FeatureMenu => openMenu((f) => ownTo(f, SHELL_MENUS_2).flatMap((m) => m.shownMenu?.(path) ?? []));
+  /** The ⋯ menu's lines from each feature's entries. */
+  function openMenu(entriesOf: (f: ActiveFeature) => FeatureMenuEntry[]): FeatureMenu {
+    const panels: FeatureMenu['panels'] = [];
     const groups = new Map<string, MenuLine[]>();
     for (const f of features.value) {
       let entries: FeatureMenuEntry[];
       try {
-        // Its entries from `shell.menus` (0417 §1), each given the document.
-        // The editor's view, ProseMirror's, only where its manifest names kuraa.prosemirror (1000 K4).
-        const pm = prosemirrorHold(f.feature.id, () => f.status.points);
-        const document: DocumentMenuContext = { path, type, source, view: pm.held(READS_VIEW, () => doc?.view() ?? null), header: () => doc?.header() ?? null, opened: () => pm.opened(doc) };
-        entries = ownTo(f, SHELL_MENUS_2).flatMap((m) => m.documentMenu?.(document) ?? []);
+        entries = entriesOf(f);
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to the menu`, e);
         continue;
@@ -232,5 +243,5 @@ export function useFeatureCommands(o: CommandsShell, from: CommandsFrom) {
     const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id), { keyless: true }), ...ownTo(f, SHELL_MENUS_2).flatMap((m) => m.help ?? [])];
     return lines.length ? [[`feature:${f.feature.id}`, { help: lines }]] : [];
   })));
-  return { commands, claimed, shownKeys, editorCommandList, runCommand, commandKey, typedKeys, featureCommandList, menuLines, menuItems, documentMenu, fileMenu, ofKind, help };
+  return { commands, claimed, shownKeys, editorCommandList, runCommand, commandKey, typedKeys, featureCommandList, menuLines, menuItems, documentMenu, shownFileMenu, fileMenu, ofKind, help };
 }

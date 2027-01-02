@@ -684,7 +684,8 @@ async function openAtText(p: string, at?: { from: number; to: number }, how?: Op
 const featureMenu = () => {
   if (workedPath.value && workedType.value) return fh.documentMenu(workedPath.value, workedType.value, showSource.value, activeDoc.value);
   if (!path.value) return { panels: [], groups: [] };
-  return { panels: [], groups: fh.shownMenu(path.value).map((m) => fh.menuLines(m.feature, m.entries)) };
+  const own = fh.shownFileMenu(path.value);
+  return { panels: own.panels, groups: [...fh.shownMenu(path.value).map((m) => fh.menuLines(m.feature, m.entries)), ...own.groups] };
 };
 /** Lines features add to the ⋯ menu's foot (0094: the word count). */
 const featureFooter = () => (workedPath.value && workedType.value ? fh.documentFooter(workedPath.value, workedType.value, showSource.value, activeDoc.value) : []);
@@ -1047,7 +1048,7 @@ function openDocumentSettings(next: string) {
 
 // The workspace's file list as the page has it: asked as it opens and as the host says its files changed (0204), the
 // answers that overlap told apart (0134), the tabs of files gone closed; a move shown at once (workspaceTree.ts).
-const { refreshTree } = useWorkspaceTree({
+const { refreshTree, shownDrawn } = useWorkspaceTree({
   folderMarks,
   orders,
   folderIcons,
@@ -1148,7 +1149,12 @@ function openLink(href: string, from: string | null = path.value) {
   // A place in this document (#a-heading): it is open already.
   if (href.startsWith('#')) return;
   const target = from ? workspacePath(from, href) : null;
-  if (target && fileByPath.value.has(target) && !notYours.known(target)) select(target);
+  if (target && fileByPath.value.has(target) && !notYours.known(target)) {
+    select(target);
+    // A place in a file shown as it is (1167: a PDF's page).
+    const fragment = /#(.+)$/.exec(href)?.[1];
+    if (fragment && shownAt(target)) revealMatch(target, { fragment });
+  }
   // Shared with fewer people, not you (0960): said so, rather than not a file here; or on its way, while other devices'
   // work is still coming in (1156).
   else if (target) void Promise.all([notYours.check(target), api.value.arriving()]).then(([not, arriving]) => {
@@ -1334,10 +1340,12 @@ function reconnect() {
 // Versions of a pane's file: a past one, or an outside edit's copy, shown in its place and restored; one saved by name
 // (versions.ts).
 const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
+  typeAt,
   type: () => type.value,
   document: () => activeDoc.value,
   viewing: () => viewing.value,
   restoreKeeps: () => fh.restoreKeeps(),
+  historyChanged: () => void historyKey.value++,
 });
 
 /**
@@ -1356,7 +1364,8 @@ function showVersion(v: DocumentVersion | null) {
   void view(v ? { hash: v.id, author: v.author.name, email: v.author.email, date: v.date, subject: v.subject, coAuthors: v.coAuthors, path: v.path, kind: v.kind } : null);
 }
 // The history has a version more (a save, a version saved, a merge): components listening are told (0317).
-watch(historyKey, () => fh.historyChanged());
+// A document's room says each version made of it; a file shown as it is has none, and is told by its change (1167).
+watch([historyKey, () => path.value && shownDrawn.value.get(path.value)], () => fh.historyChanged());
 
 /**
  * This device named as Kuraa first starts on it (0332): given to the hub, which names it so in every workspace. Not
@@ -1813,6 +1822,9 @@ const paneApp = makePaneApp(shellState, {
   openDocMenu,
   showYou: () => openSettings('you'),
   showNotKept: (commit) => void showNotKept(commit),
+  readOnlyIn,
+  backToNow: (group) => void view(null, group),
+  restoreVersion: () => void restoreVersion(),
   linkOf,
   linkAct,
   showPage,

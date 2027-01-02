@@ -40,6 +40,8 @@ export interface Launched {
    * had the keys (the tests' windows, out of sight, have none).
    */
   menu(id: string, o?: { focused?: string }): Promise<void>;
+  /** Edit › Copy, the system's own item (a Mac's). It writes to this computer's clipboard. */
+  copy(): Promise<void>;
   /** The next folder dialog picks `path` (null: cancelled). */
   answerFolder(path: string | null): Promise<void>;
   /** The next question asking `asking` is answered so. */
@@ -370,6 +372,7 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
         }
       }
     },
+    copy: () => ask({ op: 'copy' }),
     answerFolder: (path) => ask({ op: 'folder', path }),
     answerConfirm: (asking, answer) => ask({ op: 'confirm', asking, answer }),
     answerSave: (path) => ask({ op: 'save', path }),

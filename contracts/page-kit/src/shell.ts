@@ -109,6 +109,12 @@ export interface ShellMenus {
   /** Entries for the open document's ⋯ menu, in its group, made as the menu opens. */
   documentMenu?(document: DocumentMenuContext): FeatureMenuEntry[];
   /**
+   * Entries for the ⋯ menu of a file shown as it is (a PDF, a picture, an office document), by its path: a surface's
+   * command there is one that says `shown`.
+   * @since shell.menus 2.5
+   */
+  shownMenu?(path: string): FeatureMenuEntry[];
+  /**
    * Entries for a file's right-click menu, or a folder's (its path ending in `/`). `together`: on a row chosen with
    * others (0150), all of them, in the tree's order; an entry about one file alone is then not for them. An app before
    * shell.menus 2.3 does not say it.

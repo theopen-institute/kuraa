@@ -12,7 +12,7 @@
 // A text document offers its places (0693: ./officePlaces.ts), for read aloud: its text, the passage selected, the
 // words being said marked over its pages, a click's place, all asked of the host's view of reading's own.
 import { computed, h as make, onBeforeUnmount, onMounted, ref, shallowRef, type FunctionalComponent } from 'vue';
-import { Bold, Italic, Plus, Redo2, Trash2, Underline, Undo2, ZoomIn, ZoomOut, type IconNode } from 'lucide';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Italic, Pencil, Plus, Redo2, Trash2, Underline, Undo2, ZoomIn, ZoomOut, type IconNode } from 'lucide';
 import type { FileMenuItem, FormatViewContext } from '@kuraa-writer/format-kit';
 import { KEY, LOK, TWIPS_PER_PX, keyInput, rectangle, rectangles, type Headers, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from '../engine/protocol.js';
 import { OfficePlaces } from './officePlaces.js';
@@ -39,6 +39,14 @@ const S = {
   bar: 'Document',
   newSlide: 'New slide',
   deleteSlide: 'Delete slide',
+  slideUp: 'Move slide up',
+  slideDown: 'Move slide down',
+  newSheet: 'New sheet',
+  renameSheet: 'Rename sheet',
+  deleteSheet: 'Delete sheet',
+  sheetLeft: 'Move sheet left',
+  sheetRight: 'Move sheet right',
+  sheetName: (n: number) => `Sheet${n}`,
   sheets: 'Sheets',
   slides: 'Slides',
   slide: (n: number, name: string) => `Slide ${n}${name && name !== `Slide ${n}` ? `: ${name}` : ''}`,
@@ -48,6 +56,7 @@ const S = {
   saved: 'Saved',
   edited: 'Edited',
   readOnly: 'You may only read this document',
+  pastVersion: 'A past version',
   savedCopy: (copy: string) => `It changed elsewhere while open: your edits are saved as ${copy}`,
   problem: (why: string) => why,
 };
@@ -81,6 +90,9 @@ const zoom = ref(1);
 const states = ref<{ [command: string]: string }>({});
 const pointer = ref('text');
 const kind = computed(() => info.value?.kind ?? 'text');
+/** The part shown (a sheet, a slide), and the last there is, from 0. */
+const shownPart = computed(() => info.value?.part ?? 0);
+const lastPart = computed(() => (info.value?.parts ?? 1) - 1);
 /** A spreadsheet's cell (its address) and what is in it, as LibreOffice says; the latter as typed in its bar. */
 const cell = ref('');
 const formula = ref('');
@@ -152,7 +164,7 @@ async function open() {
   phase.value = 'opening';
   problem.value = null;
   try {
-    const r = await request('POST', 'open', { body: { path: props.ctx.path } });
+    const r = await request('POST', 'open', { body: { path: props.ctx.path, ...(props.ctx.version ? { version: props.ctx.version } : {}) } });
     if (r.status === 409) {
       const j = (await r.json()) as { downloading: string | null; downloadBytes: number };
       downloadMb.value = Math.max(1, Math.round(j.downloadBytes / 1_000_000));
@@ -329,6 +341,40 @@ function showPart(part: number) {
   input.value?.focus({ preventScroll: true });
 }
 
+/** What is done with the sheet shown (1167), its arguments as LibreOffice types them; its sheets are asked for again once it has (UNO_COMMAND_RESULT). */
+function sheet(what: 'Insert' | 'Name' | 'Move' | 'Remove', args: Record<string, string | number | boolean>) {
+  const typed = Object.entries(args).map(([k, value]) => [k, { type: typeof value === 'number' ? 'long' : typeof value, value }] as const);
+  send({ kind: 'command', command: `.uno:${what}`, args: Object.fromEntries(typed) });
+}
+/** A new sheet after the one shown, by the first name free. */
+function newSheet() {
+  const names = info.value?.partNames ?? [];
+  let n = names.length + 1;
+  while (names.includes(S.sheetName(n))) n++;
+  sheet('Insert', { Name: S.sheetName(n), Index: shownPart.value + 2 });
+}
+/** The sheet shown moved one to the left or the right: its place, counted from 1. */
+const moveSheet = (by: -1 | 1) => sheet('Move', { Copy: false, UseCurrentDocument: true, Index: shownPart.value + 1 + by });
+/** The sheet shown named in its tab; a name LibreOffice does not take (another's, one with a slash) is left as it was. */
+const naming = ref(false);
+function named(e: Event) {
+  if (!naming.value) return;
+  naming.value = false;
+  const name = (e.target as HTMLInputElement).value.trim();
+  if (name && name !== info.value?.partNames[shownPart.value]) sheet('Name', { Name: name, Index: shownPart.value + 1 });
+  input.value?.focus({ preventScroll: true });
+}
+const vNaming = {
+  mounted(el: HTMLInputElement) {
+    el.focus();
+    el.select();
+  },
+};
+/** A slide moved, by LibreOffice's own command: each slide drawn small again. */
+const moveSlide = (by: -1 | 1) => command(by < 0 ? '.uno:MovePageUp' : '.uno:MovePageDown');
+/** The commands that change which parts there are, their names or their order. */
+const PARTS = new Set(['Insert', 'Name', 'Move', 'Remove', 'MovePageUp', 'MovePageDown'].map((c) => `.uno:${c}`));
+
 function partShown(part: number) {
   const i = info.value;
   if (!i || part === i.part) return;
@@ -361,7 +407,7 @@ async function refreshInfo() {
   const before = info.value;
   info.value = j.info;
   if (before && before.part !== j.info.part) clearTiles();
-  if (j.info.kind === 'presentation' && (!before || before.parts !== j.info.parts)) allThumbsStale();
+  if (j.info.kind === 'presentation' && before?.partNames.join('\n') !== j.info.partNames.join('\n')) allThumbsStale();
   scheduleLayout();
 }
 
@@ -630,6 +676,10 @@ function handle(e: OfficeEvent) {
       else if (command) states.value = { ...states.value, [command]: state };
       break;
     }
+    // A command carried out, as it is some time after it is asked for.
+    case LOK.UNO_COMMAND_RESULT:
+      if (PARTS.has((JSON.parse(e.payload) as { commandName?: string }).commandName ?? '')) scheduleInfo();
+      break;
     case LOK.MOUSE_POINTER:
       pointer.value = e.payload || 'text';
       break;
@@ -905,7 +955,7 @@ function headStyle(s: Span, across: boolean) {
 
 const on = (c: string) => states.value[c] === 'true';
 const enabled = (c: string) => states.value[c] !== 'disabled';
-const status = computed(() => (readOnly.value ? S.readOnly : saving.value ? S.saving : modified.value ? S.edited : S.saved));
+const status = computed(() => (props.ctx.version ? S.pastVersion : readOnly.value ? S.readOnly : saving.value ? S.saving : modified.value ? S.edited : S.saved));
 
 function zoomBy(by: number) {
   const box = scroller.value;
@@ -962,6 +1012,16 @@ onBeforeUnmount(() => {
         <span class="format-office-bar-divider" aria-hidden="true" />
         <button type="button" class="format-office-bar-button" :title="S.newSlide" :aria-label="S.newSlide" :disabled="readOnly" data-testid="office-new-slide" @mousedown.prevent @click="command('.uno:InsertPage')"><Icon :node="Plus" /></button>
         <button type="button" class="format-office-bar-button" :title="S.deleteSlide" :aria-label="S.deleteSlide" :disabled="readOnly || (info?.parts ?? 0) < 2" @mousedown.prevent @click="command('.uno:DeletePage')"><Icon :node="Trash2" /></button>
+        <button type="button" class="format-office-bar-button" :title="S.slideUp" :aria-label="S.slideUp" :disabled="readOnly || shownPart === 0" data-testid="office-slide-up" @mousedown.prevent @click="moveSlide(-1)"><Icon :node="ArrowUp" /></button>
+        <button type="button" class="format-office-bar-button" :title="S.slideDown" :aria-label="S.slideDown" :disabled="readOnly || shownPart >= lastPart" data-testid="office-slide-down" @mousedown.prevent @click="moveSlide(1)"><Icon :node="ArrowDown" /></button>
+      </template>
+      <template v-if="kind === 'spreadsheet'">
+        <span class="format-office-bar-divider" aria-hidden="true" />
+        <button type="button" class="format-office-bar-button" :title="S.newSheet" :aria-label="S.newSheet" :disabled="readOnly" data-testid="office-new-sheet" @mousedown.prevent @click="newSheet"><Icon :node="Plus" /></button>
+        <button type="button" class="format-office-bar-button" :title="S.renameSheet" :aria-label="S.renameSheet" :disabled="readOnly" data-testid="office-rename-sheet" @mousedown.prevent @click="naming = true"><Icon :node="Pencil" /></button>
+        <button type="button" class="format-office-bar-button" :title="S.sheetLeft" :aria-label="S.sheetLeft" :disabled="readOnly || shownPart === 0" data-testid="office-sheet-left" @mousedown.prevent @click="moveSheet(-1)"><Icon :node="ArrowLeft" /></button>
+        <button type="button" class="format-office-bar-button" :title="S.sheetRight" :aria-label="S.sheetRight" :disabled="readOnly || shownPart >= lastPart" data-testid="office-sheet-right" @mousedown.prevent @click="moveSheet(1)"><Icon :node="ArrowRight" /></button>
+        <button type="button" class="format-office-bar-button" :title="S.deleteSheet" :aria-label="S.deleteSheet" :disabled="readOnly || lastPart < 1" data-testid="office-delete-sheet" @mousedown.prevent @click="sheet('Remove', { Index: shownPart + 1 })"><Icon :node="Trash2" /></button>
       </template>
       <span class="format-office-bar-divider" aria-hidden="true" />
       <button type="button" class="format-office-bar-button" :title="S.zoomOut" :aria-label="S.zoomOut" @mousedown.prevent @click="zoomBy(-0.1)"><Icon :node="ZoomOut" /></button>
@@ -1040,9 +1100,10 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <nav v-if="kind === 'spreadsheet' && (info?.parts ?? 0) > 0" class="format-office-tabs" :aria-label="S.sheets" data-testid="office-sheets">
+      <template v-for="(name, p) in info?.partNames ?? []" :key="p">
+      <input v-if="naming && p === info?.part" v-naming class="format-office-tab format-office-naming" :value="name" :aria-label="S.renameSheet" spellcheck="false" data-testid="office-sheet-name" @keydown.enter.prevent="named" @keydown.escape.prevent="naming = false" @blur="named" />
       <button
-        v-for="(name, p) in info?.partNames ?? []"
-        :key="p"
+        v-else
         type="button"
         class="format-office-tab"
         :class="{ 'format-office-current': p === info?.part }"
@@ -1050,6 +1111,7 @@ onBeforeUnmount(() => {
         :data-testid="`office-sheet-${p}`"
         @click="showPart(p)"
       >{{ name }}</button>
+      </template>
     </nav>
     </template>
     <div v-else-if="phase === 'needs'" class="format-office-message">

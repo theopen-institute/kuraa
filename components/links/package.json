@@ -83,6 +83,7 @@
   },
   "devDependencies": {
     "@kuraa-writer/format-pandoc": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*"
+    "@kuraa-writer/kernel": "workspace:*",
+    "linkedom": "^0.18.15"
   }
 }

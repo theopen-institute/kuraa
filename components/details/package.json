@@ -34,7 +34,7 @@
       "search.properties": "1.1"
     },
     "provides": {
-      "details.fields": "1.0"
+      "details.fields": "1.1"
     },
     "may": ["notify"]
   },

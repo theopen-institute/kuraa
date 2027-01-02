@@ -112,6 +112,8 @@ export function readCsv(text: string): { names: string[]; rows: string[][] } {
 /** A link a value names a page by, as Notion writes it after the page's title: ` (Page%201a2b….md)` or ` (https://www.notion.so/…)`. */
 const LINKED = /\s*\((?:[^()]*\.md|https?:\/\/[^()\s]*)\)/g;
 const HAS_LINK = new RegExp(LINKED.source);
+/** Where the links a value names pages by go: a relation's pages (1167). */
+export const valueLinks = (v: string, at: string): Target[] => [...v.matchAll(LINKED)].map((m) => target(m[0].trim().slice(1, -1), at));
 /** A value without the links it names pages by: a relation's titles. */
 export const valueWords = (v: string) => v.replace(LINKED, '').trim();
 

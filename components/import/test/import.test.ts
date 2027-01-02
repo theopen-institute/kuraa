@@ -255,6 +255,41 @@ describe('a Scrivener project', () => {
   });
 });
 
+describe('a Scrivener project’s own fields and targets (1167)', () => {
+  // As Scrivener 3.5 writes them.
+  const scrivx = (items: string) => `<ScrivenerProject Version="2.0"><Binder><BinderItem UUID="D" Type="DraftFolder"><Title>Draft</Title><Children>${items}</Children></BinderItem></Binder>
+    <CustomMetaDataSettings>
+      <MetaDataField ID="mood" Type="Text" Wraps="No" Align="Left"><Title>Mood</Title></MetaDataField>
+      <MetaDataField ID="checked" Type="Checkbox" Default="Yes"><Title>Checked</Title></MetaDataField>
+      <MetaDataField ID="place" Type="List"><Title>Place</Title><ListOptions None="None"><Option ID="0">Paris</Option><Option ID="1">Rome</Option></ListOptions></MetaDataField>
+      <MetaDataField ID="when" Type="Date" DateType="Short"><Title>When</Title><DateFormat></DateFormat></MetaDataField>
+      <MetaDataField ID="status" Type="Text"><Title>Status</Title></MetaDataField>
+      <MetaDataField ID="bgs" Wraps="No">BGs</MetaDataField>
+      <MetaDataField ID="caption" Type="Text"><Title>Caption</Title></MetaDataField>
+    </CustomMetaDataSettings>
+    <ProjectTargets><DraftTarget Type="Words" Deadline="2027-10-05 14:55:00 +0200" IgnoreDeadline="No">50000</DraftTarget></ProjectTargets></ScrivenerProject>`;
+  const value = (id: string, v: string) => `<MetaDataItem><FieldID>${id}</FieldID><Value>${v}</Value></MetaDataItem>`;
+  const item = (id: string, title: string, values: string, target = '') => `<BinderItem UUID="${id}" Type="Text"><Title>${title}</Title><MetaData><CustomMetaData>${values}</CustomMetaData></MetaData><TextSettings><TextSelection>0,0</TextSelection>${target}</TextSettings></BinderItem>`;
+  it('are in each document’s header, and the fields some document has are said for the workspace', async () => {
+    const project = readProject(scrivx([
+      item('1', 'One', [value('place', '1'), value('mood', 'Calm'), value('when', '2026-10-05 15:02:00.00000 +0200'), value('status', 'x'), value('bgs', 'Bus')].join(''), '<Target Type="Words" Notify="No">1200</Target>'),
+      item('2', 'Two', [value('checked', 'No'), value('place', '9')].join(''), '<Target Type="Characters">300</Target>'),
+    ].join('')));
+    expect(project.fields).toEqual([
+      { key: 'mood', name: 'Mood', type: 'text' },
+      { key: 'checked', name: 'Checked', type: 'checkbox', default: true },
+      { key: 'place', name: 'Place', type: 'select', options: ['Paris', 'Rome'] },
+      { key: 'when', name: 'When', type: 'date' },
+      { key: 'scrivener-status', name: 'Status', type: 'text' },
+      { key: 'bgs', name: 'BGs', type: 'text' },
+    ]);
+    const w = writePlan((await planScrivener(project, 'P', new Map(), fakeConvert)).folder, '', []);
+    expect(text(w.files, 'P/Draft/one.md')).toBe('---\ntitle: One\nplace: Rome\nmood: Calm\nwhen: 2026-10-05\nscrivener-status: x\nbgs: Bus\ntarget-words: 1200\n---\n\n');
+    expect(text(w.files, 'P/Draft/two.md')).toBe('---\ntitle: Two\nchecked: false\n---\n\n');
+    expect(text(w.files, 'P/Draft/.kuraa-compile.yml')).toMatch(/target-words: 50000\ntarget-date: 2027-10-05/);
+  });
+});
+
 describe('a Word document’s comments (0199)', () => {
   const md = [
     '# Arrival ⟦c:3⟧⟦/c:3⟧', '',

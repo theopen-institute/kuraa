@@ -20,7 +20,7 @@ import { DOCUMENT_ID_FIELD, documentHref, newDocumentId, slugify } from '@kuraa-
 import type { Planned, PlannedDocument, PlannedFolder, PlanInput, PlanResult } from '@kuraa-writer/import/contract';
 import { baseName, dirName, extName, idInUrl, isLeftover, notionId, stripId, withoutExportRoot } from './export.js';
 import { answered, dateOrders, dateQuestion } from './dates.js';
-import { cellValue, guessType, linksIn, pageText, readCsv, splitPage } from './md.js';
+import { cellValue, guessType, linksIn, pageText, readCsv, splitPage, valueLinks } from './md.js';
 import type { Target } from './page.js';
 import { NOTION_URL, byTitle, keyFor, setFile, type Column } from './plan.js';
 import { S } from './strings.js';
@@ -161,9 +161,10 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
       .sort((a, b) => (a.n !== b.n ? a.n - b.n : byTitle(a, b)))
       .map((x) => x.item);
   };
-  const planPage = (page: string, header?: Record<string, unknown>): Planned => {
+  const planPage = (page: string, header?: Record<string, unknown>, after = ''): Planned => {
     const dir = folderOf(page);
     const doc = documentOf(page, header);
+    if (after) doc.body = `${doc.body}${doc.body ? '\n\n' : ''}${after}`;
     const items = dir ? planDir(dir, page) : [];
     return items.length ? { kind: 'folder', title: doc.title!, items, text: doc } : doc;
   };
@@ -183,6 +184,12 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
       }
       return out;
     };
+    /** A row's relations, for its text's end: each one's name and a link to each of its pages (1167), as its field holds their titles alone. */
+    const relationsOf = (cells: (string | undefined)[]) =>
+      columns.flatMap((c) => {
+        const to = [...new Set(valueLinks(cells[c.at] ?? '', csv ?? `${folder}.csv`).map(pageAt))].filter((p): p is string => p !== null);
+        return to.length ? [`${c.name}: ${to.map((p) => `[${parsed.get(p)!.title.replace(/([\\[\]])/g, '\\$1')}](${documentHref(docIds.get(p)!)})`).join(', ')}`] : [];
+      }).join('\n\n');
     // Each row its page: the first not yet taken titled as it is, else named as it is (Notion shortens long names),
     // else titled so with a link in it said as each says it (`Ba’s words (https://…)` in the CSV, `@Ba’s words` in the page).
     const unmatched = pagesIn(folder);
@@ -201,15 +208,16 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
       const rowTitle = row[0] || 'Untitled';
       const page = take(rowTitle);
       const planned: Planned = page
-        ? planPage(page, headerOf(row))
-        : { kind: 'document', title: plainTitle(rowTitle) || 'Untitled', header: { [DOCUMENT_ID_FIELD]: newId(), ...headerOf(row) }, body: '', media: [] };
+        ? planPage(page, headerOf(row), relationsOf(row))
+        : { kind: 'document', title: plainTitle(rowTitle) || 'Untitled', header: { [DOCUMENT_ID_FIELD]: newId(), ...headerOf(row) }, body: relationsOf(row), media: [] };
       if (planned.kind === 'folder') nested++;
       items.push(planned);
     }
     // Pages in its folder the CSV has no row for: their own lines of properties, read by the same columns.
     for (const page of unmatched) {
       const own = new Map(parsed.get(page)!.props);
-      const planned = planPage(page, headerOf([undefined, ...columns.map((c) => own.get(c.name))]));
+      const cells = [undefined, ...columns.map((c) => own.get(c.name))];
+      const planned = planPage(page, headerOf(cells), relationsOf(cells));
       if (planned.kind === 'folder') nested++;
       items.push(planned);
     }

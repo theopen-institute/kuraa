@@ -8,6 +8,7 @@
 import { lstat, readFile } from 'node:fs/promises';
 import type { FormatDownload, FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession } from '@kuraa-writer/format-kit/host';
 import type { FeatureSettings } from '@kuraa-writer/feature-kit';
+import type { FileVersion } from '@kuraa-writer/format-kit';
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import type { HostPorts } from './host-ports.js';
 import { creditFor } from './committer.js';
@@ -18,7 +19,7 @@ import { workspaceFile } from './writing.js';
 import { openPart, PartClosed, waitedFor } from './part-lifetime.js';
 
 /** What the formats' services need of the host (0792 R1: its port). */
-type FormatServicesHost = Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'dir' | 'log' | 'peers' | 'relPath' | 'requireWritable' | 'resolvePath' | 'serial' | 'shown' | 'spaceOf' | 'typeFor'>;
+type FormatServicesHost = Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'dir' | 'git' | 'log' | 'peers' | 'relPath' | 'requireWritable' | 'resolvePath' | 'serial' | 'shown' | 'spaceOf' | 'typeFor'>;
 
 /** The media types a route's bytes may be served as (images, shown); anything else is a download. */
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/webp']);
@@ -97,6 +98,12 @@ export class FormatServices {
         const { abs } = workspaceFile(this.host, rel);
         return new Uint8Array(await readFile(abs));
       },
+      readAt: async ({ commit, path }) => {
+        const rel = this.host.relPath(path);
+        const bytes = /^[0-9a-f]{4,40}$/.test(commit) && this.isOfType(type, rel) ? await this.host.git.fileAt(commit, rel) : null;
+        if (!bytes) throw new Error(`${rel} is not in that version.`);
+        return new Uint8Array(bytes);
+      },
       canWrite: async (path) => this.mayEdit(type) && (!this.host.peers || (await this.host.peers.access(this.host.relPath(path))).canWrite),
       write: async (path, bytes, o) => {
         if (ended) throw new PartClosed();
@@ -131,7 +138,7 @@ export class FormatServices {
    * A file (each under a folder; '' all) about to be used by another program (1152): every session that has it open
    * writes what was changed in it, and with `close` lets go of it.
    */
-  async handOver(path: string, o: { close: boolean }): Promise<void> {
+  async handOver(path: string, o: { close: boolean; why?: string }): Promise<void> {
     for (const { ready } of [...this.sessions.values()]) {
       // One that never opened has no file open.
       const session = await ready.catch(() => null);
@@ -144,7 +151,26 @@ export class FormatServices {
     const rel = this.host.relPath(path);
     if (!this.mayEdit(type)) throw new NotAllowed(`${this.services.get(type)?.label ?? type} writes ${rel} without its manifest saying it may ("may": ["workspace.edit"]).`);
     if (!this.isOfType(type, rel)) throw new Error(`${rel} is not a file of this format.`);
-    if (this.host.peers && !(await this.host.peers.access(rel)).canWrite) throw new Error(`You may not change ${rel}.`);
+    await this.put(rel, bytes, o);
+  }
+
+  /**
+   * A file shown as it is made what it was in a commit (1167), as a save of this person's: what a service has open of it
+   * is written first, so that it is in the history too, and let go of.
+   */
+  async restore(path: string, version: FileVersion, by: { name: string; email: string } | null): Promise<void> {
+    const rel = this.host.relPath(path);
+    if (this.host.typeFor(rel)) throw new HttpError(409, `${rel} is a document: its text is restored where it is open.`);
+    const bytes = await this.host.git.fileAt(version.commit, this.host.relPath(version.path));
+    if (!bytes) throw new HttpError(404, 'Not found at that commit');
+    const name = rel.slice(rel.lastIndexOf('/') + 1);
+    await this.handOver(rel, { close: true, why: 'an earlier version was restored.' });
+    await this.put(rel, new Uint8Array(bytes), { message: `Restore an earlier version of ${name}`, by });
+  }
+
+  /** A file written whole and committed, in its space, credited to `by`, where this person may change it. */
+  private async put(rel: string, bytes: Uint8Array, o: { message: string; by?: { name: string; email: string } | null }): Promise<void> {
+    if (this.host.peers && !(await this.host.peers.access(rel)).canWrite) throw new NotAllowed(`You may not change ${rel}.`);
     await this.host.serial(async (turn) => {
       // Not while git is busy outside the app (a rebase, a merge).
       await this.host.requireWritable();

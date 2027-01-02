@@ -3,6 +3,7 @@
 // stopped if it is closed first; a failure said, with Try again. Once its text
 // is read, the places in it offered (0202: FilePlaces), for features to mark.
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue';
+import { COPIED_LINK } from '@kuraa-writer/format-kit';
 import type { FileMenuItem, FilePlaces, FileSelection, FormatViewContext, PassageMark } from '@kuraa-writer/format-kit';
 import { pageAt, type PdfMark, type PdfSelection, type PdfText } from '../pdfText.js';
 import PdfView from './PdfView.vue';
@@ -13,6 +14,9 @@ const S = {
   failed: (why: string) => `The PDF could not be had from the host: ${why}`,
   again: 'Try again',
   copy: 'Copy',
+  copyLink: 'Copy link to this page',
+  /** What a link to a page shows, as it is pasted. */
+  page: (name: string, page: string) => `${name}, page ${page}`,
 };
 
 /** RFC 3778, PDF's fragment identifiers: what a W3C FragmentSelector naming a page conforms to. */
@@ -72,6 +76,10 @@ function ready(text: PdfText) {
       return () => clickListeners.delete(fn);
     },
     reveal: (offset) => view.value?.reveal(offset),
+    revealFragment(value) {
+      const page = Number(/(?:^|&)page=(\d+)/.exec(value)?.[1]);
+      if (page > 0) return view.value?.goToPage(page);
+    },
     markRect: (layer, id) => view.value?.markRect(drawnId(layer, id)) ?? null,
     pageLabel: (offset) => view.value?.pageLabel(offset) ?? null,
     // What of it is read aloud (0254), and a click on its text.
@@ -85,7 +93,11 @@ function ready(text: PdfText) {
       menuListeners.add(fn);
       return () => menuListeners.delete(fn);
     },
-    menuItems: (): FileMenuItem[] => [{ label: S.copy, edit: 'copy', keys: 'Mod-c', disabled: !selection, testid: 'pdf-menu-copy', run: () => void document.execCommand('copy') }],
+    menuItems: (): FileMenuItem[] => [
+      { label: S.copy, edit: 'copy', keys: 'Mod-c', disabled: !selection, testid: 'pdf-menu-copy', run: () => void document.execCommand('copy') },
+      // Of a file of the workspace's, in its own tab, as it is now.
+      ...(props.ctx.top && !props.ctx.version && menuPage ? [{ label: S.copyLink, testid: 'pdf-menu-copy-link', run: () => void copyLink(menuPage) }] : []),
+    ],
   };
   props.ctx.offer(places);
 }
@@ -95,10 +107,23 @@ function selected(s: PdfSelection | null) {
   for (const fn of selectionListeners) fn(s);
 }
 
+/** The page last right-clicked; 0 for none. */
+let menuPage = 0;
+/** A link to a page on the clipboard (1167), for a document to be given: where it goes as the workspace has it (`COPIED_LINK`). */
+async function copyLink(page: number) {
+  const a = document.createElement('a');
+  a.setAttribute(COPIED_LINK, `${encodeURI(props.ctx.path)}#page=${page}`);
+  a.href = `#page=${page}`;
+  a.textContent = S.page(props.ctx.name, view.value?.pageName(page) ?? String(page));
+  const as = (type: string, text: string) => ({ [type]: new Blob([text], { type }) });
+  await navigator.clipboard.write([new ClipboardItem({ ...as('text/html', a.outerHTML), ...as('text/plain', a.textContent) })]).catch(() => undefined);
+}
+
 /** A right-click on its pages, its selection said: the file's menu, where one listens (the browser's own otherwise). */
 function menu(e: MouseEvent) {
   if (!menuListeners.size) return;
   e.preventDefault();
+  menuPage = Number((e.target as Element | null)?.closest<HTMLElement>('.format-pdf-page')?.dataset.page) || 0;
   for (const fn of menuListeners) fn({ x: e.clientX, y: e.clientY });
 }
 

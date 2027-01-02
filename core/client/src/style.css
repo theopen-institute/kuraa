@@ -458,7 +458,7 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 .format-bar-place { flex: none; }
 /* The bar in the pane's top band as tall as the window's row, its buttons on the line of Back, Forward and ⋯ (0564). */
 .format-bar-place:has(> *) { display: flex; flex-direction: column; justify-content: center; min-height: var(--row-h); }
-.pane-history ~ .centre-stack > .format-bar-place, .pane-history ~ .shown-file-pane .shown-file-band { --format-bar-start: var(--sp-76); }
+.pane-history ~ .centre-stack > .format-bar-place, .pane-history ~ .shown-file-pane :is(.shown-file-band, .shown-version) { --format-bar-start: var(--sp-76); }
 :is(.centre-stack, .shown-file-pane):has(> .document-crumbs) .format-bar-place:has(> *) { margin-top: 38px; border-top: 1px solid var(--border); }
 .app.page-alone .format-bar-place { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .format-bar-place:hover, .app.page-alone .format-bar-place:focus-within { opacity: 1; }
@@ -1567,7 +1567,7 @@ button.device-tag:disabled { cursor: progress; }
 @media (pointer: coarse) {
   .pane-history ~ :is(.centre-stack, .shown-file-pane) { --clear-of-history: 108px; }
   .pane-history ~ :is(.centre-stack, .shown-file-pane) .document-crumbs { left: var(--clear-of-history); max-width: calc(100% - 172px - var(--here-room, 0px)); }
-  .pane-history ~ .centre-stack > .format-bar-place, .pane-history ~ .shown-file-pane .shown-file-band { --format-bar-start: var(--clear-of-history); }
+  .pane-history ~ .centre-stack > .format-bar-place, .pane-history ~ .shown-file-pane :is(.shown-file-band, .shown-version) { --format-bar-start: var(--clear-of-history); }
   /* The way back one row, each crumb cut short as the row runs out: wrapped, each line a finger's height, two lines
      reached over the document's title and hid it. */
   .document-crumbs { flex-wrap: nowrap; overflow: hidden; }
@@ -1579,7 +1579,7 @@ button.device-tag:disabled { cursor: progress; }
 .pane-group.under-row .pane-history { left: calc(var(--row-over, 0px) + 2px); }
 .pane-group.under-row > .tab-strip { padding-left: var(--row-over, 0px); }
 .pane-group.under-row .document-crumbs { left: calc(var(--row-over, 0px) + 76px); }
-.pane-group.under-row :is(.centre-stack > .format-bar-place, .shown-file-band) { --format-bar-start: calc(var(--row-over, 0px) + var(--sp-76)); }
+.pane-group.under-row :is(.centre-stack > .format-bar-place, .shown-file-band, .shown-version) { --format-bar-start: calc(var(--row-over, 0px) + var(--sp-76)); }
 .pane-group.under-row:not(.tabs-shown) > .pane-body > :is(.folder-view-pane, .shown-file-pane, .pane-empty) { margin-top: var(--row-h); }
 .app.page-alone .pane-history { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .pane-history:hover, .app.page-alone .pane-history:focus-within { opacity: 1; }
@@ -1692,6 +1692,9 @@ dialog.modal-backdrop.help-tip-sheet-over[open] { place-items: end stretch; }
    even before the view has put it there (or where a view puts none), so Back, Forward and ⋯ are never over the file. */
 .shown-file > .shown-file-band { min-height: var(--row-h); }
 .app.page-alone .shown-file > .shown-file-band { min-height: 0; }
+/* Over a past version of it (1167): when it is from, and the ways back; Back and Forward are at its start. */
+.shown-version { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-8); min-height: var(--row-h); padding: var(--sp-4) var(--sp-12) var(--sp-4) var(--format-bar-start, var(--sp-12)); background: var(--accent-soft); font-size: var(--fs-12); }
+.shown-version-label { flex: 1; min-width: 0; }
 .shown-file-pane > .shown-file { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .shown-file > .shown-file-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* Over it, what features draw (0202): placed from its top left, taking the pointer only where something is. */

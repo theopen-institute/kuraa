@@ -13,7 +13,7 @@ import { defineHost, route, routeError, type WorkspaceContext } from '@kuraa-wri
 import { PLANS } from './contract.js';
 import { CANCEL, RUN, UPLOAD } from './routes.js';
 import { writePlan, type PlannedFolder } from './plan.js';
-import { planScrivener, projectFile, readProject } from './scrivener.js';
+import { planScrivener, projectFile, readProject, type ScrivenerField } from './scrivener.js';
 import { planWord, type Split } from './word.js';
 
 export { planWord, splitHeader, headingsUp, plainTitle } from './word.js';
@@ -88,6 +88,7 @@ export const importFeature = defineHost({
         const name = body.name?.trim() ? body.name.trim().slice(0, 200) : 'Imported';
         let folder: PlannedFolder;
         let left: string[] = [];
+        let fields: ScrivenerField[] = [];
         if (body.kind === 'word') {
           const [file, bytes] = [...s.files][0] ?? [];
           if (!file || !bytes) throw routeError('bad-request', 'Nothing was sent to import.');
@@ -114,6 +115,7 @@ export const importFeature = defineHost({
           });
           folder = plan.folder;
           left = plan.left;
+          fields = project.fields;
         } else {
           // Another component's kind (0194): its host half's planner, by the component's id.
           const planner = ctx.contributions(PLANS).find((c) => c.from === body.source)?.value;
@@ -142,6 +144,7 @@ export const importFeature = defineHost({
           others: written.others,
           comments: written.comments,
           left,
+          fields,
         };
       }),
     ];

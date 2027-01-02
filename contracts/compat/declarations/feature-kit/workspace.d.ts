@@ -1,6 +1,6 @@
 import { g as DocumentSemantics, h as DocumentHeaderBlock, i as DocumentLines } from './shared-index.d.js';
 import { DocumentType } from './index.js';
-export { j as MergeChunk, k as MergeHunk, l as MergeKey, m as countMarkers, n as diff3, p as filesFolderOf, q as hunksBy, r as isFormerLibraryChoice, s as isOwnFileName, t as mergeLines, u as relativeTarget, v as rewriteReferences, w as workspacePath } from './shared-index.d.js';
+export { C as COPIED_LINK, j as MergeChunk, k as MergeHunk, l as MergeKey, m as countMarkers, n as diff3, p as filesFolderOf, q as hunksBy, r as isFormerLibraryChoice, s as isOwnFileName, t as mergeLines, u as relativeTarget, v as rewriteReferences, w as workspacePath } from './shared-index.d.js';
 import { Node } from 'prosemirror-model';
 
 /** What `liveWords` reads of a document's type: what its code is, and its header's block (0428). */
@@ -283,6 +283,8 @@ declare const notIncludedText: (missing: readonly NotIncluded[]) => string;
 type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
 /** Each image type's MIME type. @since feature-kit 5.0 */
 declare const IMAGE_MIME: Record<ImageType, string>;
+/** What a file written as an image is (`![A walk](walk.mp4)`), by its name: one played, a PDF, or null, an image. @since kuraa.format 4.24, feature-kit 7.5 */
+declare function mediaKind(src: string): 'video' | 'audio' | 'pdf' | null;
 /** The largest image that may be kept in a workspace (after its details are removed and it is made smaller, if it is). @since feature-kit 5.0 */
 declare const MAX_IMAGE_BYTES: number;
 /** The kind of image the bytes are, or null. An SVG must at least look like one. @since feature-kit 5.0 */
@@ -380,5 +382,5 @@ declare function findQuote(text: string, quote: string, context?: {
     suffix?: string;
 }): FoundQuote | null;
 
-export { APP_FOLDER, DOCUMENT_ID, DOCUMENT_ID_FIELD, DOC_SCHEME, IMAGE_MIME, IMPORTED_FROM, KEEP_FILE, KURAA_FIELD_PREFIX, MAX_IMAGE_BYTES, UNLINKED, arranged, buildTree, byShownName, byView, chooseRows, chosenIn, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, draftNames, fieldIn, fieldNames, findQuote, folderName, formerFieldName, importOf, inAppFolder, inOrder, interchangeOf, isAppName, isAppPath, isImportPath, kuraaField, linkerFields, linkerOf, liveWords, newDocumentId, notIncludedText, nudgeName, pathForTitle, placeName, proseWords, readable, readableOf, readableQuote, shownName, slugify, sniffImage, targetOf, untitledName, whose, withIncludes, wordChange, writingFields };
+export { APP_FOLDER, DOCUMENT_ID, DOCUMENT_ID_FIELD, DOC_SCHEME, IMAGE_MIME, IMPORTED_FROM, KEEP_FILE, KURAA_FIELD_PREFIX, MAX_IMAGE_BYTES, UNLINKED, arranged, buildTree, byShownName, byView, chooseRows, chosenIn, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, draftNames, fieldIn, fieldNames, findQuote, folderName, formerFieldName, importOf, inAppFolder, inOrder, interchangeOf, isAppName, isAppPath, isImportPath, kuraaField, linkerFields, linkerOf, liveWords, mediaKind, newDocumentId, notIncludedText, nudgeName, pathForTitle, placeName, proseWords, readable, readableOf, readableQuote, shownName, slugify, sniffImage, targetOf, untitledName, whose, withIncludes, wordChange, writingFields };
 export type { Child, ChooseMode, Folder, FolderTexts, FoundQuote, ImageType, Imported, Linker, NotIncluded, OrderedFile, Orders };

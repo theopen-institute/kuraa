@@ -26,25 +26,25 @@ export function workspaceFiles(api: () => HostApi, doc: string, by: () => { name
     if (e instanceof ApiError && (e.status === 404 || e.status === 400 || e.status === 403 || e.status === 415)) return null;
     throw e;
   };
+  /** A file's address, made for this page once: null for one of another kind. */
+  const urlOf = (path: string, shows: (type: string) => boolean) => {
+    let url = urls.get(path);
+    if (!url) {
+      url = api().rawFile(path).then((blob) => (disposed || !shows(blob.type) ? null : URL.createObjectURL(blob))).catch((e: unknown) => {
+        urls.delete(path);
+        return missing(e);
+      });
+      urls.set(path, url);
+    }
+    return url;
+  };
   return {
     text: (path) => api().fileText(path).catch(missing),
     // Told as the workspace's files change (0882): the page's follow of the feed says so, by the host's address.
     changed: (listener) => onFilesChanged(api().baseUrl, listener),
-    imageUrl(path) {
-      let url = urls.get(path);
-      if (!url) {
-        url = api().rawFile(path).then((blob) => {
-          // Only images are shown, and an SVG only ever as an image (never in the page).
-          if (disposed || !SHOWN.has(blob.type)) return null;
-          return URL.createObjectURL(blob);
-        }).catch((e: unknown) => {
-          urls.delete(path);
-          return missing(e);
-        });
-        urls.set(path, url);
-      }
-      return url;
-    },
+    // Only images are shown, and an SVG only ever as an image (never in the page).
+    imageUrl: (path) => urlOf(path, (type) => SHOWN.has(type)),
+    mediaUrl: (path) => urlOf(path, (type) => /^(video|audio)\//.test(type)),
     arriving: () => api().arriving(),
     imageFile: (path) => api().rawFile(path).then((blob) => (SHOWN.has(blob.type) ? blob : null)).catch(missing),
     async uploadImage(file, name) {

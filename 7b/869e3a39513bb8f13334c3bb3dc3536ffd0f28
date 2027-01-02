@@ -1,0 +1,81 @@
+Kuraa-Release: v0.39.11
+
+A fix for documents in restricted folders that could reach everyone in a workspace, and for text and comments that could be lost or doubled when people work apart. Also documents included in others, Quarto files, video and sound, and many smaller additions.
+
+This version syncs with 0.39.0 to 0.39.10, and people on those versions and this one can still write in the same Markdown document together. Update all your devices, and your servers, if you can: some of the fixes below only work fully once every device has them.
+
+## Who could read a document
+
+- **A new document in a folder only some people can read could go to everyone in the workspace** (1163). It happened when the document was given a title, or changed in certain other ways, in the first seconds, before it was first saved. Versions since at least 0.30.0 have this fault. This version stops it, but cannot take back what was already sent: a document shared this way stays in the history of those who received it.
+
+## Fixed
+
+**Words and comments**
+
+- Text typed just after a conflict, at the end of a document, could be lost (1160).
+- A passage two people had written together could be there twice, and a paragraph one of them had deleted could come back (1161, 1164).
+- A first comment made while its document was renamed on another device was left behind (1165). Comments left behind before are not moved.
+- A document that one person deleted while another was writing in it was kept, but without its comments (1166).
+
+**Syncing and access**
+
+- After you removed a device, your other devices could stop getting changes to your settings or to encrypted folders through a server (1162).
+- In an encrypted workspace, a choice made just as Permissions opened was put back, and Save did nothing.
+- Leaving a document you can only read no longer says that it could not be renamed.
+- "Connection lost" is no longer said when Kuraa on your own computer is only busy (1158).
+
+## New
+
+**Writing**
+
+- **Documents included in others** (1157, 1158): a line such as `{{< include methods.qmd >}}` is shown as a box that opens the document. What you export has the document's text in its place.
+- **Quarto's files (`.qmd`)** open as documents (1158). Their code is shown and exported, not run. Earlier versions open them as plain text, so to write in one together, everyone needs this version.
+- **Video and sound** play in the text, and in web pages and e-books you export (1167).
+- **An index** (1159): mark the words, and they are listed with their pages in a PDF, or as links elsewhere.
+- **Blocks of code with captions** are numbered, and can be referred to (1157).
+- **A day to reach a book's word target by** (1159), with how many words a day that is.
+- **Keys for the colour and alignment menus** (1159).
+- **Comments follow the text** when a document is split in two (1159).
+
+**Finding and arranging**
+
+- **Space peeks at the chosen document**, in the file list, on the corkboard and in Search (1158).
+- **Label, status and keywords of several documents** are set at once (1159).
+
+**PDFs, pictures and Office files**
+
+- **Code a spot or an area of a picture** (1157).
+- **Link to a page of a PDF**: right-click the page (1167).
+- **Earlier versions of PDFs, pictures and Office files** are in History, and can be restored (1167).
+- **Spreadsheets**: add, name, move and delete sheets. **Presentations**: move slides (1167).
+
+**Exporting and publishing**
+
+- **Kuraa's own fonts in PDFs** (1159), downloaded the first time one is used.
+- **A folder published as one page** from your server (1159), which needs this version too.
+
+**Importing**
+
+- **Scrivener**: a project's own fields, word targets and deadline (1167).
+- **Notion**: covers, block colours, and relations as links (1158, 1167).
+- **Obsidian**: notes shown inside others are included, and links to a block go to its heading (1158, 1167).
+
+**Devices**
+
+- **A device that is on but can't be reached** is said to be so (1157).
+- **Files of up to 256 MB** can be dropped into a tablet's folder; it was 64 MB (1157).
+- **Statistics** says how much each device has sent and received (1158).
+
+## Changed
+
+- **Codings carry their code's name and colour**, so they can be read wherever their file goes (1158).
+- **Several notifications about one document** are one line (1157).
+- **A line dismissed in Health** is dismissed on all your devices (1157).
+- **A browser tab left open while Kuraa was updated** says so, and offers to reload (1158).
+- **Kuraa quits sooner** (1157), and reads less again when it starts and in large workspaces (1157, 1158).
+
+## Kuraa Notes
+
+- A new note in a folder only some people can read could go to everyone in the workspace, if it was changed in certain ways before it was first saved (1163). What was already sent cannot be taken back.
+- Text that two people wrote together no longer comes twice, and text typed after a conflict is no longer lost (1160, 1161, 1164).
+- After you removed a device, your others could stop getting changes through a server (1162).

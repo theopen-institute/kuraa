@@ -3,15 +3,18 @@
 // else of the computer reachable, by pandoc or by a document's own Typst.
 // Skipped where the programs have not been fetched (dev/scripts/fetch-render-tools.mjs).
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { RenderFormat, RendererContext } from '@kuraa-writer/run-kit';
+import { BUNDLED_FACES } from '@kuraa-writer/theme-kit';
 import vm from 'node:vm';
 import { inflateSync } from 'node:zlib';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { pandocRenderer, pandocWasm, sealGlue, typstParts } from '../src/index.js';
+import { FACES_TOOL } from '../src/faces.js';
+import { FOLDERS, sources } from '../src/fetch.js';
 import { codeOf } from '../src/typst.js';
 import { FRONT_MATTER } from '../src/front-matter.js';
 import { NUMBER_LINE, PART } from '../src/parts.js';
@@ -719,6 +722,42 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     const own = await render(doc('---\nstyle: own\n---\n\nThe boat.\n'), 'pdf');
     expect(own).toMatchObject({ ok: true, message: 'Rendered to PDF. Styled by Own.' });
     expect(readFileSync(join(scratch, 'out', 'document.typ'), 'utf8')).toContain('#import "/work/ws/.kuraa/styles/own/page.typ": conf');
+  });
+
+  // 1159: Kuraa's own fonts, downloaded when a PDF first names one; a font of the style's own under that name stays its own.
+  it.skipIf(!typstParts())('sets a PDF in Kuraa’s fonts where a style or a header names them, asking for them where they are not here', async () => {
+    const was = { KURAA_RENDER_TOOLS: process.env.KURAA_RENDER_TOOLS, KURAA_PANDOC_WASM: process.env.KURAA_PANDOC_WASM, KURAA_TYPST_WASM: process.env.KURAA_TYPST_WASM, KURAA_TYPST_FONTS: process.env.KURAA_TYPST_FONTS };
+    const typst = typstParts()!;
+    Object.assign(process.env, { KURAA_PANDOC_WASM: pandocWasm()!, KURAA_TYPST_WASM: dirname(typst.module), KURAA_TYPST_FONTS: typst.fonts, KURAA_RENDER_TOOLS: join(dir, 'tools') });
+    try {
+      addStyle('mine', 'name: Mine\nmainfont: newsreader\nmonofont: DejaVu Sans Mono\n');
+      byDefault('mine');
+      const text = '---\nmonofont: Recursive Mono\n---\n\nThe `boat`.\n';
+      const without = await render(doc(text), 'pdf');
+      if (where === 'here') expect(without).toMatchObject({ ok: false, needs: { tool: FACES_TOOL } });
+      else expect(without.message).toBe('Rendered to PDF. Styled by Mine. Recursive Mono and newsreader are not on this device, so another font is in their place.');
+      // Nothing is asked for in a format that names a font alone.
+      expect((await render(doc(text), 'html')).ok).toBe(true);
+
+      const faces = join(dir, 'tools', FOLDERS.faces);
+      mkdirSync(faces, { recursive: true });
+      for (const f of Object.values(sources.faces.families)) for (const [name] of f.files) writeFileSync(join(faces, name!), FRAKTUR);
+      writeFileSync(join(faces, '.kuraa-fetched'), '');
+      expect(await render(doc(text), 'pdf')).toMatchObject({ ok: true, message: 'Rendered to PDF. Styled by Mine.' });
+      const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+      expect(typ).toContain('"Newsreader 16pt"');
+      expect(typ).toContain('"Recursive Mn Lnr St"');
+      expect(readdirSync(join(scratch, 'work', 'fonts')).sort()).toEqual(['Newsreader-Italic-Variable.ttf', 'Newsreader-Variable.ttf', ...['Bold', 'BoldItalic', 'Italic', 'Regular'].map((s) => `RecursiveMonoLnrSt-${s}.otf`)]);
+    } finally {
+      for (const [k, v] of Object.entries(was)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
+  it('has each of the fonts Kuraa bundles for a PDF', () => {
+    expect(Object.keys(sources.faces.families).sort()).toEqual(BUNDLED_FACES.map((f) => f.label).sort());
   });
 
   it('styles Word from the style’s settings where no Word template is named: fonts, sizes, spacing, page, columns, page numbers', async () => {

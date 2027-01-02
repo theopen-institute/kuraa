@@ -152,7 +152,7 @@ describe('definition lists, typed', () => {
 });
 
 describe('an index of the terms marked (1159)', () => {
-  const src = 'The [harbour]{.index}, an [old **boat**]{.index entry="Boats, old"}.\n\nThe [Harbour]{.index} again.\n\n::: index\n:::\n';
+  const src = 'The [harbour]{.index}, an [old **boat**]{.index entry="Boats, old"}.\n\nThe [Harbour]{.index} again.\n\n::: index\n\n:::\n';
 
   it('lists each once, in order, and how many times it is marked', () => {
     const doc = parse(src);

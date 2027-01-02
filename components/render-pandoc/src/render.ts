@@ -40,6 +40,7 @@ import { CALLOUT_KINDS, readCallouts } from '@kuraa-writer/format-pandoc/contrac
 import { epubAuthor, namesAuthor, typstAuthor, wordAuthor, xml } from './author.js';
 import { putComments, type CommentsPut } from './sent-comments.js';
 import { defaultStyle, fontFaces, NO_STYLE, readStyle, styleCss, stylePath, styleVariables, STYLE_FILE, STYLES_DIR, STYLES_FILE, type FontFace, type Style, type StyleSettings } from './style.js';
+import { copyFaces, FACES_TOOL, facesHere, isFace, NEEDS_FACES, typstName } from './faces.js';
 import { fontFace, fontKind } from './fonts.js';
 import { FOOTER_PART, styleWordPage, styleWordStyles, withFooterRelationship, withFooterType } from './word-style.js';
 
@@ -219,6 +220,22 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   // The style it takes (0471): its header's, else the workspace's default; its settings where the header has none.
   const style = await styleOf(ctx, header.style, fromWorkspace ? posix.dirname(toPosix(relative(workspace, input))).replace(/^\.$/, '') : '', ext, notes);
   const styled = style ? await styleInto(style, ext, { work, meta, read: ctx.read, copy: (p) => provideOwn(join(workspace, p)), notes }) : null;
+  // The fonts a PDF is set in, those of Kuraa's own it names given to Typst (1159).
+  if (ext === 'pdf') {
+    const brought = (styled?.families ?? []).map((n) => n.toLowerCase());
+    const kuraas = (name: string) => isFace(name) && !brought.includes(name.toLowerCase());
+    const named = new Set<string>();
+    const asTypst = (name: string) => (kuraas(name) ? (named.add(name), typstName(name)) : name);
+    // pandoc's Typst calls the font for code `codefont`, where a header may name it as the other formats do.
+    if ('monofont' in meta && !('codefont' in meta)) [meta.codefont, header.codefont] = [meta.monofont, header.monofont];
+    for (const k of ['mainfont', 'codefont']) if (typeof header[k] === 'string' && k in meta && kuraas(header[k].trim())) meta[k] = { t: 'MetaString', c: asTypst(header[k].trim()) };
+    if (styled) styled.variables = styled.variables.map((v) => v.replace(/^(--variable=(?:main|code)font:)(.*)$/, (_, at: string, name: string) => at + asTypst(name)));
+    if (named.size) {
+      if (facesHere()) await copyFaces([...named], join(work, 'fonts'));
+      else if (!ctx.webAssembly) return { ok: false, message: NEEDS_FACES, log: await log(), needs: { tool: FACES_TOOL } };
+      else notes.push(`${[...named].join(' and ')} ${named.size === 1 ? 'is' : 'are'} not on this device, so another font is in ${named.size === 1 ? 'its' : 'their'} place.`);
+    }
+  }
   // A book's front matter (1115) is not among its chapters: no heading in it is numbered.
   unlistFrontMatter(tree as { blocks?: [] });
   // Figures, tables, equations, sections and theorems numbered, and references to them made words (0501), before
@@ -385,6 +402,8 @@ interface Styled {
   referenceDoc: string | null;
   /** Fonts for an EPUB to embed. */
   fonts: string[];
+  /** The families of the fonts it brings. */
+  families: string[];
   /** The style's settings and fonts as an EPUB's stylesheet, if it has any. */
   epubCss: string | null;
 }
@@ -432,7 +451,7 @@ async function styleInto(style: Style, format: RenderFormat, o: { work: string; 
       taken.add(name);
       await mkdir(join(o.work, 'fonts'), { recursive: true });
       await writeFile(join(o.work, 'fonts', name), bytes);
-      fonts.push({ at: name, face: format === 'pdf' ? null : await fontFace(new Uint8Array(bytes)) });
+      fonts.push({ at: name, face: await fontFace(new Uint8Array(bytes)) });
     }
   }
   if (missing.length) o.notes.push(`Of the files the style names, ${missing.length === 1 ? 'one' : `${missing.length}`} ${missing.length === 1 ? 'was' : 'were'} not found: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', …' : ''}.`);
@@ -453,7 +472,7 @@ async function styleInto(style: Style, format: RenderFormat, o: { work: string; 
       epubCss = '/work/style/style.css';
     }
   }
-  return { variables, css, referenceDoc, fonts: format === 'epub' ? fonts.map((f) => `/work/fonts/${f.at}`) : [], epubCss };
+  return { variables, css, referenceDoc, families: faced.map((f) => f.face.family), fonts: format === 'epub' ? fonts.map((f) => `/work/fonts/${f.at}`) : [], epubCss };
 }
 
 /**

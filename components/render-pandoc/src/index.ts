@@ -25,7 +25,8 @@ import type { Download } from '@kuraa-writer/host-kit';
 import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { RENDERERS, type Renderer, type RenderFormat, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { convertToMarkdown, READERS } from './convert.js';
-import { fetched, fetchPandoc, fetchTypst, FOLDERS, removeFetched, sources } from './fetch.js';
+import { FACES_TOOL, facesHere } from './faces.js';
+import { fetched, fetchFaces, fetchPandoc, fetchTypst, FOLDERS, removeFetched, sources } from './fetch.js';
 import { pandocPage } from './page-tools.js';
 import { programsHere, programsThere } from './programs.js';
 import { latexAsked, renderMarkdown } from './render.js';
@@ -78,6 +79,16 @@ export const pandocDownloads: Download[] = [
       await removeFetched(FOLDERS.typst);
       await removeFetched(FOLDERS.fonts);
     },
+  },
+  {
+    id: FACES_TOOL,
+    label: 'Kuraa’s fonts',
+    description: 'Sets PDFs in the fonts Kuraa has for writing: Literata, Inter, IBM Plex and others.',
+    version: sources.faces.version,
+    downloadBytes: sources.faces.bytes,
+    present: () => presence([FOLDERS.faces], facesHere()),
+    fetch: async ({ progress, signal }) => void (await fetchFaces(progress, signal)),
+    remove: () => removeFetched(FOLDERS.faces),
   },
 ];
 

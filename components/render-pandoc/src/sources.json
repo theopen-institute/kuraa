@@ -1,5 +1,5 @@
 {
-  "$comment": "What @kuraa-writer/render-pandoc fetches when it is first needed (decision 0135), and dev/scripts/fetch-render-tools.mjs in a checkout: each checked against its checksum here. bytes: roughly what is downloaded.",
+  "$comment": "What @kuraa-writer/render-pandoc fetches when it is first needed (decision 0135), and dev/scripts/fetch-render-tools.mjs in a checkout: each checked against its checksum here. bytes: roughly what is downloaded. faces: the fonts Kuraa bundles for the page, as TrueType and OpenType, for PDFs (1159), by the name a writer gives each; `as`, the name Typst knows it by where that is another. From Google Fonts' repository, and their makers', at a commit: a change to them raises their version.",
   "pandoc": {
     "version": "3.14",
     "url": "https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-wasm.zip",
@@ -88,5 +88,304 @@
       ]
     ],
     "bytes": 9723904
+  },
+  "faces": {
+    "version": "1",
+    "bytes": 15991340,
+    "families": {
+      "IBM Plex Mono": {
+        "files": [
+          [
+            "IBMPlexMono-Regular.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexmono/IBMPlexMono-Regular.ttf",
+            "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46"
+          ],
+          [
+            "IBMPlexMono-Italic.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexmono/IBMPlexMono-Italic.ttf",
+            "3362fc791b0652193328b862c1c5f23a789bc7288b1617fa63302f88689a2a34"
+          ],
+          [
+            "IBMPlexMono-Bold.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexmono/IBMPlexMono-Bold.ttf",
+            "ac27abd6450a64dd94467580a02fe6235156d5b92f2926ebbc8e7489df64e0be"
+          ],
+          [
+            "IBMPlexMono-BoldItalic.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexmono/IBMPlexMono-BoldItalic.ttf",
+            "af4e05a761e98c1adf064c48a6352c9bec1a6ad70982cd2a544149323391f98e"
+          ]
+        ]
+      },
+      "Atkinson Hyperlegible Mono": {
+        "files": [
+          [
+            "AtkinsonHyperlegibleMono-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/atkinsonhyperlegiblemono/AtkinsonHyperlegibleMono%5Bwght%5D.ttf",
+            "5ce8b1698d1ded7dff2178c1a3ad159470085a58ea239e8b2cb88f4fb4a6f646"
+          ],
+          [
+            "AtkinsonHyperlegibleMono-Italic-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/atkinsonhyperlegiblemono/AtkinsonHyperlegibleMono-Italic%5Bwght%5D.ttf",
+            "e18f523877530e4abe229df6a36d394326254da488a7f5abb9b7b5ea8f780cd4"
+          ]
+        ]
+      },
+      "Courier Prime": {
+        "files": [
+          [
+            "CourierPrime-Regular.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/courierprime/CourierPrime-Regular.ttf",
+            "72f793376f8e2841656bf21d77a5de010f2929bd6956a22ee848ad0c7eb978af"
+          ],
+          [
+            "CourierPrime-Italic.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/courierprime/CourierPrime-Italic.ttf",
+            "f1b9a5829789f7e56432a9f3bc7665ef4531dbba1c112639e48bef39621a006b"
+          ],
+          [
+            "CourierPrime-Bold.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/courierprime/CourierPrime-Bold.ttf",
+            "ff1f38786c849d1c41fa8e447960abdb2bd75fdfb0cfcdeb524fad65a5af3638"
+          ],
+          [
+            "CourierPrime-BoldItalic.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/courierprime/CourierPrime-BoldItalic.ttf",
+            "3355273f3ea6d6362658f9564f4e83d59e156cf1a182e3c1592b5c5943627dcc"
+          ]
+        ]
+      },
+      "DM Mono": {
+        "files": [
+          [
+            "DMMono-Regular.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/dmmono/DMMono-Regular.ttf",
+            "55b4c98f123daebb3ed27947ba47b2af00554fc6284d639a540bcef5e6258ad2"
+          ],
+          [
+            "DMMono-Italic.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/dmmono/DMMono-Italic.ttf",
+            "32b5bad9cbce64eac6d05c8abbeb619317f7e4cb354e1c33db761adbfaae1b16"
+          ],
+          [
+            "DMMono-Medium.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/dmmono/DMMono-Medium.ttf",
+            "fd327daf461db87b44a87def475d251bf03b997f7c07d9680592d75dbbfaad0b"
+          ],
+          [
+            "DMMono-MediumItalic.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/dmmono/DMMono-MediumItalic.ttf",
+            "a3b2211bb9cf5c4fc1a0b487553e673a737c2270c59b86bf1e0b48c77e587aa2"
+          ]
+        ]
+      },
+      "Drafting Mono": {
+        "files": [
+          [
+            "DraftingMono-Regular.otf",
+            "https://raw.githubusercontent.com/indestructible-type/Drafting/22d99c5c92c0a48ccb5b001b6aabb1b67d44083b/fonts/otf/DraftingMono-Regular.otf",
+            "e567c2dffc30ef3e604ed00f0c0c6c9683ae4ea81ac8c1986b4150710ad1956f"
+          ],
+          [
+            "DraftingMono-Italic.otf",
+            "https://raw.githubusercontent.com/indestructible-type/Drafting/22d99c5c92c0a48ccb5b001b6aabb1b67d44083b/fonts/otf/DraftingMono-Italic.otf",
+            "d6e3776f172a84da2f85dab65e8fd07a0aae02eb2739c9b46863045d58843c04"
+          ],
+          [
+            "DraftingMono-Bold.otf",
+            "https://raw.githubusercontent.com/indestructible-type/Drafting/22d99c5c92c0a48ccb5b001b6aabb1b67d44083b/fonts/otf/DraftingMono-Bold.otf",
+            "2350538c434efd395e9f2422e35fcb765bcfbcb97c9750ca701dcda1e1922db9"
+          ],
+          [
+            "DraftingMono-BoldItalic.otf",
+            "https://raw.githubusercontent.com/indestructible-type/Drafting/22d99c5c92c0a48ccb5b001b6aabb1b67d44083b/fonts/otf/DraftingMono-BoldItalic.otf",
+            "049b9a96521ed08c16dd2b2ea2994ee4255002484feeeb9acd43cb7942c30a3e"
+          ]
+        ]
+      },
+      "Recursive Mono": {
+        "as": "Recursive Mn Lnr St",
+        "files": [
+          [
+            "RecursiveMonoLnrSt-Regular.otf",
+            "https://raw.githubusercontent.com/arrowtype/recursive/6d491202cea5cf6a493ef710cbef2527b9b08939/fonts/ArrowType-Recursive-1.085/Recursive_Desktop/separate_statics/OTF/RecursiveMonoLnrSt-Regular.otf",
+            "da66c4854316959000470771775d33c18fd9dc2339cadfe6ce8642fb277aa5ec"
+          ],
+          [
+            "RecursiveMonoLnrSt-Italic.otf",
+            "https://raw.githubusercontent.com/arrowtype/recursive/6d491202cea5cf6a493ef710cbef2527b9b08939/fonts/ArrowType-Recursive-1.085/Recursive_Desktop/separate_statics/OTF/RecursiveMonoLnrSt-Italic.otf",
+            "56df65f90e9c3c148beb4e59ab669552343a6a15451384a77c1ac572b8aaf9fa"
+          ],
+          [
+            "RecursiveMonoLnrSt-Bold.otf",
+            "https://raw.githubusercontent.com/arrowtype/recursive/6d491202cea5cf6a493ef710cbef2527b9b08939/fonts/ArrowType-Recursive-1.085/Recursive_Desktop/separate_statics/OTF/RecursiveMonoLnrSt-Bold.otf",
+            "917f2cb02be6270132ec645b13d034e503611052b948fbce823f91d1c806554a"
+          ],
+          [
+            "RecursiveMonoLnrSt-BoldItalic.otf",
+            "https://raw.githubusercontent.com/arrowtype/recursive/6d491202cea5cf6a493ef710cbef2527b9b08939/fonts/ArrowType-Recursive-1.085/Recursive_Desktop/separate_statics/OTF/RecursiveMonoLnrSt-BoldItalic.otf",
+            "7f291b8dc396e7d607aa3a2a5947f4418c87d457e1190bc5b8d7922d1e2681a5"
+          ]
+        ]
+      },
+      "IBM Plex Serif": {
+        "files": [
+          [
+            "IBMPlexSerif-Regular.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexserif/IBMPlexSerif-Regular.ttf",
+            "e882efa9c41949a528ac2369079ec5ef050c1c996bbd0bacce3c3326d44cf80d"
+          ],
+          [
+            "IBMPlexSerif-Italic.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexserif/IBMPlexSerif-Italic.ttf",
+            "4b75b38be4673527231f49c48818d090c913d5042dd5c747b525bf6185d29ecb"
+          ],
+          [
+            "IBMPlexSerif-Bold.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexserif/IBMPlexSerif-Bold.ttf",
+            "534c02c295999dd86e770457ece1d43db0de9256dd98bf741426f63ae904209e"
+          ],
+          [
+            "IBMPlexSerif-BoldItalic.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexserif/IBMPlexSerif-BoldItalic.ttf",
+            "2a32b76ac19c1942bf5942dbbd2a1566e5f1ae9833e421ebcf36d3522715e153"
+          ]
+        ]
+      },
+      "Literata": {
+        "files": [
+          [
+            "Literata-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/literata/Literata%5Bopsz%2Cwght%5D.ttf",
+            "b41138c9373112f32abb589cc22e8674b06ed4048b0c513be922bdd26f274440"
+          ],
+          [
+            "Literata-Italic-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/literata/Literata-Italic%5Bopsz%2Cwght%5D.ttf",
+            "d483dfaeba9cbf4ce71d32a52ee65df82f7e35b15fff8d1011cdb242d1fcd465"
+          ]
+        ]
+      },
+      "Source Serif 4": {
+        "files": [
+          [
+            "SourceSerif4-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sourceserif4/SourceSerif4%5Bopsz%2Cwght%5D.ttf",
+            "97b2d4da6e3cb494b5a1e66ae176914d852ccabef49e0c02c0df25f3e39aca0b"
+          ],
+          [
+            "SourceSerif4-Italic-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sourceserif4/SourceSerif4-Italic%5Bopsz%2Cwght%5D.ttf",
+            "15fbc7e4679489a501998c3669272637a6646388ef7e4bd77eebb5bf967a1f42"
+          ]
+        ]
+      },
+      "Charis SIL": {
+        "files": [
+          [
+            "CharisSIL-Regular.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/charissil/CharisSIL-Regular.ttf",
+            "346337374aa347d64ee015b26d441f1970d8631914e2f3941b00e1c4761e28c5"
+          ],
+          [
+            "CharisSIL-Italic.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/charissil/CharisSIL-Italic.ttf",
+            "e776e2961117b39cf924c0139de01748a77b2fcb99c437b2c77bdd9401606c13"
+          ],
+          [
+            "CharisSIL-Bold.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/charissil/CharisSIL-Bold.ttf",
+            "68460d2b76c8f781b49f9168f2c7dc3c9f7b788a3a1b8f267c5fa6bb47d5c64d"
+          ],
+          [
+            "CharisSIL-BoldItalic.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/charissil/CharisSIL-BoldItalic.ttf",
+            "acdf6dc54c0ee5e03cae3398f64133c335084cd1ecab655f2a8636c5d56acedb"
+          ]
+        ]
+      },
+      "Newsreader": {
+        "as": "Newsreader 16pt",
+        "files": [
+          [
+            "Newsreader-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/newsreader/Newsreader%5Bopsz%2Cwght%5D.ttf",
+            "8a08d13f8a6c0d51be379a60af84f945f65369a67e509ee3c3bdcc421254d7c1"
+          ],
+          [
+            "Newsreader-Italic-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/newsreader/Newsreader-Italic%5Bopsz%2Cwght%5D.ttf",
+            "796668611f80b64d5adf182fde3b6f29ed83b4e7cbec7b96937e84ac01364792"
+          ]
+        ]
+      },
+      "IBM Plex Sans": {
+        "files": [
+          [
+            "IBMPlexSans-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf",
+            "3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3"
+          ],
+          [
+            "IBMPlexSans-Italic-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexsans/IBMPlexSans-Italic%5Bwdth%2Cwght%5D.ttf",
+            "0b94c5e981993764db32bf9c610ecc60cbd34ad77ec2f10ba03c64ab75124d8e"
+          ]
+        ]
+      },
+      "Atkinson Hyperlegible Next": {
+        "files": [
+          [
+            "AtkinsonHyperlegibleNext-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext%5Bwght%5D.ttf",
+            "5a455d1cfa099b601ab70751bb9673e8fe1854dc4500c80e1a220d0d75e31745"
+          ],
+          [
+            "AtkinsonHyperlegibleNext-Italic-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext-Italic%5Bwght%5D.ttf",
+            "ce9cffed32742ad2d9238c561a93220385e5934cdc02b8eb4097a50efa957dc6"
+          ]
+        ]
+      },
+      "Inter": {
+        "files": [
+          [
+            "Inter-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+            "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031"
+          ],
+          [
+            "Inter-Italic-Variable.ttf",
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/inter/Inter-Italic%5Bopsz%2Cwght%5D.ttf",
+            "acd98e64795781b2058f07b18475e0ecee2a0fe2b42a49e2f9e37d0d6bf66ce6"
+          ]
+        ]
+      },
+      "Recursive": {
+        "as": "Recursive Sn Lnr St",
+        "files": [
+          [
+            "RecursiveSansLnrSt-Regular.otf",
+            "https://raw.githubusercontent.com/arrowtype/recursive/6d491202cea5cf6a493ef710cbef2527b9b08939/fonts/ArrowType-Recursive-1.085/Recursive_Desktop/separate_statics/OTF/RecursiveSansLnrSt-Regular.otf",
+            "e099f39d5761590ca1f2be8ee94a0b8c7531e43fbe92e692c955aed21bcad315"
+          ],
+          [
+            "RecursiveSansLnrSt-Italic.otf",
+            "https://raw.githubusercontent.com/arrowtype/recursive/6d491202cea5cf6a493ef710cbef2527b9b08939/fonts/ArrowType-Recursive-1.085/Recursive_Desktop/separate_statics/OTF/RecursiveSansLnrSt-Italic.otf",
+            "7d95dd765f078ffe428def790b432a595e1fad7df281ac6af3ae14cb1f0d1de9"
+          ],
+          [
+            "RecursiveSansLnrSt-Bold.otf",
+            "https://raw.githubusercontent.com/arrowtype/recursive/6d491202cea5cf6a493ef710cbef2527b9b08939/fonts/ArrowType-Recursive-1.085/Recursive_Desktop/separate_statics/OTF/RecursiveSansLnrSt-Bold.otf",
+            "b157c22878d767881141c152c21334df65ee166225f02dbc55fc9ad0b4144fd8"
+          ],
+          [
+            "RecursiveSansLnrSt-BoldItalic.otf",
+            "https://raw.githubusercontent.com/arrowtype/recursive/6d491202cea5cf6a493ef710cbef2527b9b08939/fonts/ArrowType-Recursive-1.085/Recursive_Desktop/separate_statics/OTF/RecursiveSansLnrSt-BoldItalic.otf",
+            "4dd3fa8c8d28c8132d487e20b867fc26f69103ef1dcd7dba11f1a566791eae95"
+          ]
+        ]
+      }
+    }
   }
 }

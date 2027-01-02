@@ -36,7 +36,7 @@ describe('what pandoc and Typst need, fetched when first needed', () => {
   });
 
   it('says what it downloads, and that none is here', async () => {
-    expect(pandocDownloads.map((d) => d.id)).toEqual(['pandoc', 'typst']);
+    expect(pandocDownloads.map((d) => d.id)).toEqual(['pandoc', 'typst', 'kuraa-fonts']);
     for (const d of pandocDownloads) {
       expect(d.downloadBytes).toBeGreaterThan(5_000_000);
       expect(await d.present()).toBeNull();

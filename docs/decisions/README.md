@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 238 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 181 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 182 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 224 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
@@ -757,12 +757,13 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) | A document in a space is renamed as any other is | done |
 | [1140](1140-what-was-asked-or-written-last-is-kept.md) | What was written last goes before you leave, and what was asked for is copied after a stop | done |
 | [1141](1141-a-document-both-renamed-alike-merged-as-one.md) | A document both renamed alike is merged as one (merge version 14) | done |
-| [1142](1142-what-one-side-went-on-with-follows-the-other.md) | A comment made as its document is renamed goes with it, and a paragraph typed on in is one | done; changed by [1161](1161-what-two-devices-both-put-in-comes-once.md) |
+| [1142](1142-what-one-side-went-on-with-follows-the-other.md) | A comment made as its document is renamed goes with it, and a paragraph typed on in is one | done; changed by [1161](1161-what-two-devices-both-put-in-comes-once.md), [1165](1165-a-first-comment-follows-its-document.md) |
 | [1151](1151-a-change-undone-in-a-folder.md) | A change undone in a folder, and a pack that never ended | done |
 | [1160](1160-what-is-typed-in-a-conflicts-original-is-kept-after-it.md) | What is typed in a conflict's original is kept, after the conflict | done |
 | [1161](1161-what-two-devices-both-put-in-comes-once.md) | What two devices both put in comes once, whatever is changed beside it | done; changed by [1164](1164-merged-from-the-latest-version-both-had.md) |
 | [1162](1162-a-removed-devices-work-held-by-a-whole-pack-at-once.md) | A removed device's work, held by a whole pack at once | done |
 | [1164](1164-merged-from-the-latest-version-both-had.md) | A file is merged from the latest version both sides had of it | done |
+| [1165](1165-a-first-comment-follows-its-document.md) | A document's first comment follows it to its new name | done |
 
 ## Identity, keys and permissions
 

@@ -134,6 +134,23 @@ describe('merging documents', () => {
     for (const p of put) expect(r.text.split(p)).toHaveLength(2);
   });
 
+  it('holds in a clash only the paragraph both typed on in, not what each did before and after it (1164)', () => {
+    const [list, winter, road] = ['The old ferry kept a list.', 'It remembered the winter.', 'The road was made later.'];
+    const [a, b] = [doc('One.', `${winter} So did we.`, road, 'Ada’s.'), doc('One.', list, `${winter} Nobody agreed.`, 'Bo’s.', 'Bo’s too.')];
+    const r = merge(doc('One.', list, winter, road), a, b);
+    expect(r.conflicts).toBe(1);
+    const [before, clash, after] = [r.text.slice(0, r.text.indexOf('::::')), r.text.slice(r.text.indexOf('::::'), r.text.lastIndexOf('::::')), r.text.slice(r.text.lastIndexOf('::::') + 5)];
+    expect(before.trim()).toBe('One.');
+    expect(clash.match(/^(?![:\s]).+$/gm)).toEqual([`${winter} So did we.`, `${winter} Nobody agreed.`, winter]);
+    expect(after.trim().split('\n\n').sort()).toEqual(['Ada’s.', 'Bo’s too.', 'Bo’s.'].sort());
+    // As many blocks on all three, and not one in its place.
+    const same = merge(doc('One.', list, winter, road), a, doc('One.', list, `${winter} Nobody agreed.`, 'Bo’s.'));
+    expect(same.conflicts).toBe(1);
+    expect(same.text.split(winter)).toHaveLength(4);
+    for (const put of ['So did we.', 'Nobody agreed.', 'Ada’s.', 'Bo’s.']) expect(same.text.split(put)).toHaveLength(2);
+    for (const out of [list, road]) expect(same.text).not.toContain(out);
+  });
+
   it('reads an emptied document as every block deleted: changed on the other side, kept changed (0892)', () => {
     const changed = doc('# Notes', 'One, changed.', 'Two.');
     expect(merge(base, changed, '')).toEqual({ text: changed, conflicts: 0 });

@@ -5,6 +5,10 @@ changes: [1142]
 ---
 # 1161 · What two devices both put in comes once, whatever is changed beside it
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1164](1164-merged-from-the-latest-version-both-had.md).
+<!-- /made -->
+
 > Found by the people sim ([1119](1119-people-simulated.md)), 2027-01-02: two people wrote in one document together, and
 > each one's device saved what was typed. One then deleted the paragraph above it. The passage came twice, for everyone.
 

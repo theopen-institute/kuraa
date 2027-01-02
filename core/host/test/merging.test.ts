@@ -300,6 +300,62 @@ describe('Kuraa’s own merges (0222)', () => {
     const r = await both(dir, x, y);
     expect(r.conflicts).toEqual([{ path: 'list.txt', count: 1 }]);
   });
+
+  describe('merges a file from the latest version both sides had of it (1164)', () => {
+    const body = (...ps: string[]) => `${ps.join('\n\n')}\n`;
+    const [start, ferry, winter, road] = ['We met in March.', 'The old ferry kept a list.', 'It remembered the winter.', 'The road was made later.'];
+    const text = (dir: string, c: string, path = 'notes.md') => show(dir, `${c}:${path}`);
+    /** What was written together, in a commit of each side's own; then what each made of it alone. */
+    const session = (more: Record<string, string> = {}) => {
+      const dir = repo();
+      const base = git(dir, 'rev-parse', 'main');
+      const from = make(dir, [base], 'Ada', { 'notes.md': body(start) });
+      const together = { 'notes.md': body(start, ferry, winter, road) };
+      return { dir, from, ada: make(dir, [from], 'Ada', together), bo: make(dir, [from], 'Bo', { ...together, ...more }) };
+    };
+
+    it('so what was written together comes once, and what one then took out of it stays out', async () => {
+      const { dir, ada, bo } = session({ 'bo.md': 'Bo’s own.\n' });
+      const a = make(dir, [ada], 'Ada', { 'notes.md': body(start, `${winter} So did we.`, road, 'The log said so.') });
+      const b = make(dir, [bo], 'Bo', { 'notes.md': body(start, ferry, `${winter} Nobody agreed.`, 'The bridge came first.') });
+      const r = await both(dir, a, b);
+      const merged = text(dir, r.commit);
+      // What both typed on in, each its own way, is theirs to choose: that alone.
+      expect(r.conflicts).toEqual([{ path: 'notes.md', count: 1 }]);
+      expect(merged.slice(0, merged.indexOf('::::')).trim()).toBe(start);
+      expect(merged).not.toContain(ferry);
+      expect(merged).not.toContain(road);
+      for (const own of ['So did we.', 'Nobody agreed.', 'The log said so.', 'The bridge came first.']) expect(merged).toContain(own);
+    });
+
+    it('under the name one side gave it since, and a file the other left as both had it deleted', async () => {
+      const { dir, ada, bo } = session({ 'bo.md': 'Bo’s own.\n' });
+      const moved = make(dir, [ada], 'Ada', { 'notes.md': null, 'ferry.md': body(start, winter, road) }, [], `Rename\n\n${movedTrailer('notes.md', 'ferry.md')}`);
+      const b = make(dir, [bo], 'Bo', { 'notes.md': body(start, ferry, winter, `${road} Long after.`) });
+      const r = await both(dir, moved, b);
+      expect(r.conflicts).toEqual([]);
+      expect(text(dir, r.commit, 'ferry.md')).toBe(body(start, winter, `${road} Long after.`).trimEnd());
+      const gone = make(dir, [ada], 'Ada', { 'notes.md': null });
+      expect(files(dir, (await both(dir, gone, bo)).commit)).not.toContain('notes.md');
+      // Changed since, it stays, as it did.
+      expect(files(dir, (await both(dir, gone, b)).commit)).toContain('notes.md');
+    });
+
+    it('the one furthest into both, where one went back to an earlier; not one a merge kept out', async () => {
+      const { dir, from, ada, bo } = session({ 'bo.md': 'Bo’s own.\n' });
+      const on = { 'notes.md': body(start, ferry, winter, road, 'More, together.') };
+      const back = make(dir, [make(dir, [ada], 'Ada', on)], 'Ada', { 'notes.md': body(start, ferry, winter, road) });
+      const b = make(dir, [make(dir, [bo], 'Bo', on)], 'Bo', { 'notes.md': body(`${start} In the rain.`, ferry, winter, road, 'More, together.') });
+      expect(text(dir, (await both(dir, back, b)).commit)).toBe(body(`${start} In the rain.`, ferry, winter, road).trimEnd());
+      // Bo's version merged by Ada, and not taken (0066): what Bo made of it since is a change to what Ada has.
+      const own = make(dir, [from], 'Ada', { 'ada.md': 'Ada’s own.\n' });
+      const refused = make(dir, [own, bo], 'Ada', {});
+      const cy = make(dir, [make(dir, [from], 'Cy', { 'notes.md': body(start, ferry, winter, road), 'cy.md': 'Cy’s own.\n' })], 'Cy', { 'notes.md': body(start, ferry, winter, road, 'Cy wrote on.') });
+      const r = await both(dir, make(dir, [refused], 'Ada', { 'notes.md': body(`${start} In the sun.`) }), cy);
+      expect(text(dir, r.commit)).toContain('In the sun.');
+      expect(text(dir, r.commit)).toContain(ferry);
+    });
+  });
 });
 
 describe('merges whatever this computer’s git settings (0025)', () => {

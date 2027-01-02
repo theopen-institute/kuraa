@@ -53,7 +53,9 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 // 14: a file both sides moved to the same new name is merged from what it was at the old one (1141); a type may be told
 //    when each side last changed the file (mergeByTime: a set's file merged by its settings, the later choice kept, 1087);
 //    a file one side added in a folder the other moved goes where the folder went (1142).
-export const MERGE_VERSION = 14;
+// 15: a file both sides changed is merged from the latest version both had of it, where they had one alike since their
+//    common ancestor, not from the ancestor's (1164, lastAlike).
+export const MERGE_VERSION = 15;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,
@@ -363,6 +365,67 @@ async function changedAt(git: Repository, paths: string[], ctx: MergeContext): P
 }
 
 /**
+ * A side's commits since the merge bases that hold all of them, each with how many commits it is past them at most: an
+ * order of their history alone, whatever their clocks said.
+ */
+async function pastBases(git: Repository, side: string, bases: string[]): Promise<Map<string, number>> {
+  const parents = new Map((await git.log({ from: [side], not: bases })).map((c) => [c.oid, c.parents]));
+  const seen = new Map<string, { far: number; holds: Set<string> }>(bases.map((b) => [b, { far: 0, holds: new Set([b]) }]));
+  const todo = [...parents.keys()];
+  while (todo.length) {
+    const at = todo.at(-1)!;
+    const before = (parents.get(at) ?? []).filter((p) => parents.has(p) || seen.has(p));
+    const first = seen.has(at) ? [] : before.filter((p) => !seen.has(p));
+    if (first.length) {
+      todo.push(...first);
+      continue;
+    }
+    todo.pop();
+    if (seen.has(at)) continue;
+    const known = before.map((p) => seen.get(p)!);
+    seen.set(at, { far: 1 + Math.max(0, ...known.map((k) => k.far)), holds: new Set(known.flatMap((k) => [...k.holds])) });
+  }
+  return new Map([...parents.keys()].filter((c) => seen.get(c)!.holds.size === bases.length).map((c) => [c, seen.get(c)!.far]));
+}
+
+/**
+ * The latest version of a file that both sides had alike since the merge bases (1164): what was written in one session
+ * is committed by more than one device, each in a commit of its own, and each side goes on from there. Merged from the
+ * bases, that is put in on both sides, and what one of them then took out of it comes back. Of several, the one
+ * furthest into both histories. A version a merge did not take (one refused, 0066) is none of its side's: `log` walks
+ * past it. Null where they had none, and in a merge of merge bases. The same on every device, as all it reads is.
+ */
+function lastAlike(git: Repository, ctx: MergeContext): (names: string[]) => Promise<Entry | null> {
+  const { commits, bases } = ctx;
+  if (!commits || !bases?.length) return async () => null;
+  const past = new Map<string, Promise<Map<string, number>>>();
+  const had = async (side: string, names: string[]) => {
+    if (!past.has(side)) past.set(side, pastBases(git, side, bases));
+    const far = await past.get(side)!;
+    const out = new Map<string, { far: number; commit: string; path: string }>();
+    for (const c of await git.log({ from: [side], not: bases, paths: names })) {
+      const n = far.get(c.oid);
+      if (n === undefined) continue;
+      for (const path of names) {
+        const oid = await git.objectAt(c.oid, path);
+        if (!oid) continue;
+        if (n > (out.get(oid)?.far ?? 0)) out.set(oid, { far: n, commit: c.oid, path });
+        break;
+      }
+    }
+    return out;
+  };
+  return async (names) => {
+    const one = await had(commits[0], names);
+    const two = one.size ? await had(commits[1], names) : one;
+    const alike = [...one].flatMap(([oid, v]) => (two.has(oid) ? [{ oid, ...v, far: Math.min(v.far, two.get(oid)!.far) }] : []));
+    const last = alike.sort((a, b) => b.far - a.far || byCodeUnit(a.oid, b.oid))[0];
+    const entry = last && (await git.list(last.commit, { paths: [last.path], mayFail: true })).find((e) => e.path === last.path && e.oid === last.oid);
+    return entry && isFile(entry.mode) ? { mode: entry.mode, oid: entry.oid } : null;
+  };
+}
+
+/**
  * Files one side (`o`) added in a folder the other (`s`) moved, by the moves its commits say, each with where the folder
  * went (1142): a reply made as its document is renamed, whose comments' folder went with it. The folder one of the
  * base's, or beside a file of it (its comments', none there before), gone from where it was; and nothing at the new name.
@@ -457,6 +520,7 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
   // What each file was called before a side moved it.
   const before = new Map([...r1, ...r2, ...alike].map(([from, to]) => [to, from]));
 
+  const alikeLast = lastAlike(git, ctx);
   const result = new Map<string, Entry | null>();
   const toMerge: { path: string; old: Entry | null; a: Entry; b: Entry; mode: string }[] = [];
   for (const path of [...new Set([...d1.keys(), ...d2.keys()])].sort(byCodeUnit)) {
@@ -467,8 +531,11 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
       result.set(path, (a ?? b)!.new);
       continue;
     }
-    const old = a.old ?? b.old;
     const [x, y] = [a.new, b.new];
+    const atBase = a.old ?? b.old;
+    // Changed on both sides, each its own way: from the latest version both had, where they had one since.
+    const apart = !sameEntry(x, y) && !sameEntry(x, atBase) && !sameEntry(y, atBase);
+    const old = (apart ? await alikeLast([path, ...(before.has(path) ? [before.get(path)!] : [])]) : null) ?? atBase;
     if (sameEntry(x, y) || sameEntry(y, old)) result.set(path, x);
     else if (sameEntry(x, old)) result.set(path, y);
     // Changed on one side, deleted on the other: kept, changed.

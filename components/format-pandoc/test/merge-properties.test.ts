@@ -26,14 +26,15 @@ const reworded = (p: string, at: number, by: string) => {
   return `${ws.join(' ')}.`;
 };
 
-/** Changes to a document's paragraphs: some taken out, some put in (each new), some reworded. */
-type Change = { kind: 'out' | 'in' | 'reword'; at: number; n: number };
-const changes = fc.array(fc.record({ kind: fc.constantFrom<Change['kind']>('out', 'in', 'reword'), at: fc.double({ min: 0, max: 1, noNaN: true }), n: fc.nat(999) }), { maxLength: 4 });
+/** Changes to a document's paragraphs: some taken out, some put in (each new), some reworded, some typed on in. */
+type Change = { kind: 'out' | 'in' | 'reword' | 'on'; at: number; n: number };
+const changes = fc.array(fc.record({ kind: fc.constantFrom<Change['kind']>('out', 'in', 'reword', 'on'), at: fc.double({ min: 0, max: 1, noNaN: true }), n: fc.nat(999) }), { maxLength: 4 });
 function changed(paras: readonly string[], cs: readonly Change[], who: string): string[] {
   const out = [...paras];
   for (const c of cs) {
     const i = Math.min(out.length, Math.floor(c.at * (out.length + 1)));
     if (c.kind === 'in') out.splice(i, 0, `${who} wrote this, ${c.n}.`);
+    else if (c.kind === 'on' && i < out.length) out[i] += ` Then ${who}${c.n} went on.`;
     else if (i < out.length) out.splice(i, 1, ...(c.kind === 'reword' ? [reworded(out[i]!, c.at, `${who}${c.n}`)] : []));
   }
   return out;

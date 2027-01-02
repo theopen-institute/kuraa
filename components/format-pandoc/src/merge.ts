@@ -519,6 +519,22 @@ function atBothPut(o: readonly Block[], x: readonly Block[], y: readonly Block[]
   };
 }
 
+/**
+ * A passage changed on both sides, split at the first of the base's blocks that each side still has whole and only typed
+ * on in (1164): what is before it and after it is merged apart from what each put at its end. Null where there is none.
+ */
+function atBothTypedOn(o: readonly Block[], x: readonly Block[], y: readonly Block[]): { before: Blocks; on: Blocks; after: Blocks } | null {
+  if (o.length === 1 && x.length === 1 && y.length === 1) return null;
+  const wentOn = (b: Block, side: readonly Block[]) => side.flatMap((z, k) => (z.key === b.key || typedOn(b, z) === z ? [k] : []));
+  for (const [i, b] of o.entries()) {
+    const [xs, ys] = [wentOn(b, x), wentOn(b, y)];
+    if (xs.length !== 1 || ys.length !== 1) continue;
+    const [j, k] = [xs[0]!, ys[0]!];
+    return { before: [o.slice(0, i), x.slice(0, j), y.slice(0, k)], on: [[b], [x[j]!], [y[k]!]], after: [o.slice(i + 1), x.slice(j + 1), y.slice(k + 1)] };
+  }
+  return null;
+}
+
 /** How alike two blocks are, 0 to 1: the words they share, of those of the longer. */
 function likeness(p: Block, q: Block): number {
   const [a, b] = [p, q].map((z) => new Set(z.key.split(/\s+/))) as [Set<string>, Set<string>];
@@ -620,9 +636,12 @@ export function createMerge(parse: (text: string) => ParsedDocument) {
           pieces.push(yaml.text);
           continue;
         }
+        // A block both only typed on in, and where: none in another place than it was, where the blocks are changed in place.
+        const on = atBothTypedOn(o, x, y);
+        const inPlace = !on || on.before.every((bs) => bs.length === on.before[0].length);
         // Changed in place on both sides (no block added or removed, what both have alike in one place): merge block by
         // block, so a conflict holds only the blocks that clash.
-        if (o.length === x.length && x.length === y.length && matchesBy(x, y, byKey).every((t, i) => t < 0 || t === i)) {
+        if (inPlace && o.length === x.length && x.length === y.length && matchesBy(x, y, byKey).every((t, i) => t < 0 || t === i)) {
           for (let i = 0; i < o.length; i++) {
             const [bo, bx, by] = [[o[i]!], [x[i]!], [y[i]!]];
             const changed = bx[0]!.key !== by[0]!.key && bx[0]!.key !== bo[0]!.key && by[0]!.key !== bo[0]!.key;
@@ -644,6 +663,11 @@ export function createMerge(parse: (text: string) => ParsedDocument) {
           continue;
         }
         const whole = mergeGroup(o, x, y) ?? besideEachOther(o, x, y);
+        // A clash holds what clashes: not a block both only typed on in with what is past it.
+        if (whole === null && on) {
+          for (const part of [on.before, on.on, on.after]) mergeBlocks(...part);
+          continue;
+        }
         pieces.push(whole ?? conflictBlock(joined(x), joined(y), sides, joined(o)));
       }
     };

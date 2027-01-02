@@ -146,7 +146,7 @@
 .format-pandoc-image.format-pandoc-image-on-its-way .format-pandoc-image-turn { display: none; }
 .format-pandoc-image-coming { font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); padding: var(--sp-2) var(--sp-6); text-align: center; }
 .format-pandoc-image .format-pandoc-image-load { font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
-/* A video, sound or a PDF (1160): its name in a box, then its player. */
+/* A video, sound or a PDF (1167): its name in a box, then its player. */
 .format-pandoc-media { display: inline-block; max-width: 100%; text-indent: 0; }
 .format-pandoc-media > video { display: block; max-width: 100%; }
 .format-pandoc-media-box { max-width: 100%; padding: var(--sp-8) var(--sp-12); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--panel); color: var(--text); font: 13px var(--font); font-variation-settings: var(--font-axes); cursor: pointer; }

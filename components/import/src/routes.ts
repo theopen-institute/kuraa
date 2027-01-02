@@ -54,7 +54,7 @@ export const RUN = defineRoute({
     others: z.number(),
     comments: z.number(),
     left: z.array(z.string()),
-    /** Fields its documents have (Scrivener's custom metadata), for the workspace's own (1160). */
+    /** Fields its documents have (Scrivener's custom metadata), for the workspace's own (1167). */
     fields: z.array(z.object({ key: z.string(), name: z.string(), type: z.enum(['text', 'checkbox', 'select', 'date']), options: z.array(z.string()).optional(), default: z.boolean().optional() })),
   }), z.object({
     ask: z.array(z.object({ id: z.string(), text: z.string(), choices: z.array(z.object({ value: z.string(), label: z.string() })), suggested: z.string().optional() })),

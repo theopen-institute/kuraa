@@ -176,7 +176,7 @@ async function run() {
       return;
     }
     questions.value = [];
-    // Its fields made the workspace's (1160), by whoever may; else each is in its documents' headers alone.
+    // Its fields made the workspace's (1167), by whoever may; else each is in its documents' headers alone.
     const kept = r.fields.length ? await ctx.service(DETAILS_FIELDS)?.add?.(r.fields).catch(() => false) ?? false : true;
     result.value = kept ? r : { ...r, left: [...r.left, S.fieldsNotKept(r.fields.map((f) => f.name))] };
     stage.value = 'done';

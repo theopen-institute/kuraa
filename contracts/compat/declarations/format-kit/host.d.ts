@@ -94,7 +94,7 @@ interface FormatServiceSession {
      * it is let go of here too, as the other program may change it, whoever has it open told. Nothing for a file it does
      * not have open. Rejects, in words for people, where what was changed could not be written: it is then still open here.
      * `why` (since 4.24): said to whoever has it open as it is let go of, where it is not another app's to use (a past
-     * version restored, 1160).
+     * version restored, 1167).
      * @since kuraa.format 4.20
      */
     handOver?(path: string, o: {

@@ -27,7 +27,7 @@ export interface Property {
   value: Value;
   /** A file property's files. */
   files: Target[];
-  /** The pages a relation names (1160). */
+  /** The pages a relation names (1167). */
   pages?: Target[];
 }
 

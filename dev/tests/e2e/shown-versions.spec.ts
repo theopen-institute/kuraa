@@ -1,4 +1,4 @@
-// Past versions of files shown as they are (1160): a PDF's and a Word file's in History, from the ⋯ menu; one shown in
+// Past versions of files shown as they are (1167): a PDF's and a Word file's in History, from the ⋯ menu; one shown in
 // the file's place, read only; back to the file as it is; and one restored, the version it took the place of kept.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';

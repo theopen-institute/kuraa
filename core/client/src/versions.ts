@@ -17,7 +17,7 @@ export type Viewing = { commit: CommitInfo | null; outside?: string; text: strin
  * document, the app's note and saying what went wrong.
  */
 export interface VersionsContext {
-  /** A file's type as a document, by its path; none for one shown as it is (1160: a PDF), whose versions have no text. */
+  /** A file's type as a document, by its path; none for one shown as it is (1167: a PDF), whose versions have no text. */
   typeAt: (p: string) => DocumentType | undefined;
   /** The open document's type, the document as its surface gives it (0423 §3), and the version shown in its place. */
   type: () => DocumentType | undefined;
@@ -90,7 +90,7 @@ export function useVersions(ctx: VersionsContext) {
     };
   }
 
-  /** Make a file shown as it is what it was in the version shown (1160): the one there now stays in its history. */
+  /** Make a file shown as it is what it was in the version shown (1167): the one there now stays in its history. */
   async function restoreFile(v: Viewing, commit: CommitInfo, p: string) {
     const date = S.versions.date(commit.date);
     if (!(await askConfirm(S.versions.restoreFileAsk(date), S.versions.restore)) || ctx.viewing() !== v) return;

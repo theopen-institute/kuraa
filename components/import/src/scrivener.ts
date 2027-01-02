@@ -5,7 +5,7 @@
 // keywords go in its header (0094); whether it is in the Draft's compile, in
 // Compile's settings, as do the project's title, author and word target
 // (0093, 0106); its own fields (its custom metadata) in its header, and the workspace's asked for; its own word target
-// too (1160). Research's PDFs and images come as files; notes, into a Notes
+// too (1167). Research's PDFs and images come as files; notes, into a Notes
 // folder, with the project's notes (Scrivener 2's). Its comments become Kuraa's
 // comments on the words they were on (0082), its linked footnotes footnotes in
 // the text; its inline annotations and footnotes (1134) likewise. The Trash and snapshots are left, and said so.

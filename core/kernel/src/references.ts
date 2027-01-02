@@ -139,7 +139,7 @@ export function workspacePath(docPath: string, written: string): string | null {
 }
 
 /**
- * On a link copied from a file of the workspace (1160: a PDF's page), as HTML: the file's path in the workspace and the
+ * On a link copied from a file of the workspace (1167: a PDF's page), as HTML: the file's path in the workspace and the
  * place in it (`sources/smith.pdf#page=12`), which a document it is pasted in writes from where it is.
  * @since feature-kit 7.5
  */

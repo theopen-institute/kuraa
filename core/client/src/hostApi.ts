@@ -394,7 +394,7 @@ export class HostApi {
   history(path: string) { return this.call(HISTORY.commits, { query: { path } }).then((r) => r.commits); }
   /** The same, any file's, as it is (a picture's). */
   async bytesAt(commit: string, path: string, signal?: AbortSignal) { return (await this.call(HISTORY.textAt, { params: { commit }, query: { path }, ...(signal ? { signal } : {}) })).blob(); }
-  /** A file shown as it is made what it was in a commit (1160); `was`, its path then. */
+  /** A file shown as it is made what it was in a commit (1167); `was`, its path then. */
   restoreFile(commit: string, was: string, path: string) { return this.call(HISTORY.restore, { params: { commit }, body: { path, was, by: credited() } }); }
   async textAt(commit: string, path: string) { return (await this.call(HISTORY.textAt, { params: { commit }, query: { path } })).text(); }
   components() { return this.call(WORKSPACE.components); }

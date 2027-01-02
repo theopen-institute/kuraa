@@ -1151,7 +1151,7 @@ function openLink(href: string, from: string | null = path.value) {
   const target = from ? workspacePath(from, href) : null;
   if (target && fileByPath.value.has(target) && !notYours.known(target)) {
     select(target);
-    // A place in a file shown as it is (1160: a PDF's page).
+    // A place in a file shown as it is (1167: a PDF's page).
     const fragment = /#(.+)$/.exec(href)?.[1];
     if (fragment && shownAt(target)) revealMatch(target, { fragment });
   }
@@ -1364,7 +1364,7 @@ function showVersion(v: DocumentVersion | null) {
   void view(v ? { hash: v.id, author: v.author.name, email: v.author.email, date: v.date, subject: v.subject, coAuthors: v.coAuthors, path: v.path, kind: v.kind } : null);
 }
 // The history has a version more (a save, a version saved, a merge): components listening are told (0317).
-// A document's room says each version made of it; a file shown as it is has none, and is told by its change (1160).
+// A document's room says each version made of it; a file shown as it is has none, and is told by its change (1167).
 watch([historyKey, () => path.value && shownDrawn.value.get(path.value)], () => fh.historyChanged());
 
 /**

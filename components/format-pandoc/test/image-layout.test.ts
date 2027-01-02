@@ -275,7 +275,7 @@ describe('an image of the workspace put in a document (0209: dragged from the fi
     expect(run(s, insertFile('a/b.md')('a/c/logo.svg'))).toBe('Old ![logo](c/logo.svg) here\n');
   });
 
-  it('puts in a video or sound as an image is written, to be played there (1160)', () => {
+  it('puts in a video or sound as an image is written, to be played there (1167)', () => {
     const s = state('The bay at night\n');
     const end = paragraphWith(s.doc, 'The bay').pos + 1 + 'The bay at night'.length;
     expect(run(s, insertFile('one.md')('sound/low_tide.mp3', end))).toBe('The bay at night![low tide](sound/low_tide.mp3)\n');

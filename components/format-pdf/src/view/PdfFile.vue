@@ -109,7 +109,7 @@ function selected(s: PdfSelection | null) {
 
 /** The page last right-clicked; 0 for none. */
 let menuPage = 0;
-/** A link to a page on the clipboard (1160), for a document to be given: where it goes as the workspace has it (`COPIED_LINK`). */
+/** A link to a page on the clipboard (1167), for a document to be given: where it goes as the workspace has it (`COPIED_LINK`). */
 async function copyLink(page: number) {
   const a = document.createElement('a');
   a.setAttribute(COPIED_LINK, `${encodeURI(props.ctx.path)}#page=${page}`);

@@ -194,7 +194,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     const target = c[2]?.[0] ?? '';
     // Data, or a block's drawing copied in above.
     if (target.startsWith('data:') || [...drawn.values()].includes(target)) continue;
-    // A video or sound plays in a page and an e-book; elsewhere, as a PDF everywhere, its words are in its place (1160).
+    // A video or sound plays in a page and an e-book; elsewhere, as a PDF everywhere, its words are in its place (1167).
     const media = mediaKind(target);
     if (media && (media === 'pdf' || (ext !== 'html' && ext !== 'epub'))) {
       n.t = 'Span';

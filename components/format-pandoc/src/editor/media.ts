@@ -1,4 +1,4 @@
-// A video, sound or a PDF in the text (1160), written as an image is (`![The tide](tide.mp4)`), which is how pandoc reads
+// A video, sound or a PDF in the text (1167), written as an image is (`![The tide](tide.mp4)`), which is how pandoc reads
 // them: a box with its name. Pressed, a video or sound is fetched and played in its place, and a PDF opens in a tab; a
 // video can be large, so nothing is fetched before.
 import { mediaKind } from '@kuraa-writer/format-kit';

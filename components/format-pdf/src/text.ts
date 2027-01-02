@@ -54,7 +54,7 @@ export async function eachPage<T>(
       const page = await doc.getPage(n);
       out.push(await each(page, n));
       page.cleanup();
-      // The host goes on between pages: one not compressed is read without once waiting (1160).
+      // The host goes on between pages: one not compressed is read without once waiting (1167).
       await new Promise((resolve) => setImmediate(resolve));
     }
     stopped(o?.signal);

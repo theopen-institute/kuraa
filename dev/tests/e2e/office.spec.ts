@@ -116,7 +116,7 @@ test('a spreadsheet: its headers, sheets and cells; a cell typed in and saved ba
   await expect(doc.getByTestId('office-sheet-1')).toHaveAttribute('aria-current', 'true');
   await expect(doc.getByTestId('office-formula')).toHaveValue('Low tide');
 
-  // Its sheets (1160): one added after the one shown, named in its tab, moved left, and another taken away.
+  // Its sheets (1167): one added after the one shown, named in its tab, moved left, and another taken away.
   const tabs = doc.getByTestId('office-sheets').getByRole('button');
   await doc.getByTestId('office-new-sheet').click();
   await expect(tabs).toHaveText(['Tides', 'Notes', 'Sheet3']);
@@ -171,7 +171,7 @@ test('a presentation: its slides drawn small beside the one shown; a slide added
   await expect(doc.getByTestId('office-slide-2')).toHaveAttribute('aria-current', 'true');
   await expect(list.locator('img[src^="blob:"]')).toHaveCount(3, { timeout: 30_000 });
   await expect(doc.getByTestId('office-status')).toHaveText('Edited', { timeout: 15_000 });
-  // The boats moved before the harbour (1160).
+  // The boats moved before the harbour (1167).
   await doc.getByTestId('office-slide-1').click();
   await expect(doc.getByTestId('office-slide-1')).toHaveAttribute('aria-current', 'true');
   await doc.getByTestId('office-slide-up').click();

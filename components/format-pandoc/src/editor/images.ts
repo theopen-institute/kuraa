@@ -855,7 +855,7 @@ export function imageViews(ctx: EditorContext): Record<string, NodeViewConstruct
   };
 }
 
-/** The workspace's file an image names that is not a picture (1160): a video, sound, a PDF; null for any other image. */
+/** The workspace's file an image names that is not a picture (1167): a video, sound, a PDF; null for any other image. */
 function mediaOf(node: PMNode, ctx: EditorContext): string | null {
   const src = String(node.attrs.src);
   const source = mediaKind(src) ? imageSource(ctx.path, src) : null;
@@ -942,7 +942,7 @@ async function addImages(view: EditorView, ctx: EditorContext, files: File[], po
 
 /**
  * Keep files that are not images with the document (1111), where they were put: each one of its own files, linked from
- * the text by its name, in order; a video or sound, to be played there (1160).
+ * the text by its name, in order; a video or sound, to be played there (1167).
  */
 async function linkFiles(view: EditorView, ctx: EditorContext, files: File[], pos: number): Promise<void> {
   const keep = ctx.files?.uploadFile;
@@ -970,9 +970,9 @@ async function linkFiles(view: EditorView, ctx: EditorContext, files: File[], po
   if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(uploadsKey, { remove: { id } }));
 }
 
-/** A file of the workspace a document shows as an image, by its name (an SVG too, though it opens as text: 0209), or plays (1160). */
+/** A file of the workspace a document shows as an image, by its name (an SVG too, though it opens as text: 0209), or plays (1167). */
 const shownInText = (path: string) => /[^/]\.(png|jpe?g|gif|webp|svg|avif)$/i.test(path) || plays(path);
-/** Whether a file's name says it is a video or sound (1160). */
+/** Whether a file's name says it is a video or sound (1167). */
 const plays = (path: string) => ['video', 'audio'].includes(mediaKind(path) ?? '');
 
 /**

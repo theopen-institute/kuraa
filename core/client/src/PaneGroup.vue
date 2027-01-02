@@ -46,7 +46,7 @@ export interface PaneView {
   type: DocumentType | undefined;
   shown: ShownType | undefined;
   shownMount: Mount | null;
-  /** The past version of it shown in its place (1160). */
+  /** The past version of it shown in its place (1167). */
   shownVersion: CommitInfo | null;
   /** Its document drawn by the surface that opens it (0423 §3), given its tab's frame; null where it shows none. */
   documentMount: Mount | null;
@@ -127,7 +127,7 @@ export interface PaneGroupApp {
   showNotKept: (commit: string) => void;
   /** Whether a pane's file may not be changed by this person. */
   readOnlyIn: (group: string) => boolean;
-  /** A pane's file as it is now again, its past version put away; the active pane's restored (1160). */
+  /** A pane's file as it is now again, its past version put away; the active pane's restored (1167). */
   backToNow: (group: string) => void;
   restoreVersion: () => void;
   linkOf: (p: string | null | undefined) => OutsideLinkView | null;

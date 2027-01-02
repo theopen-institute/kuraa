@@ -127,7 +127,7 @@ export function usePaneViews(o: PaneViewsOptions) {
       path: p,
       type,
       shown,
-      // A past version in its place (1160), by the same view, given its bytes as they were.
+      // A past version in its place (1167), by the same view, given its bytes as they were.
       shownMount: shown && p ? shownMountOf(p, shown, placeKeyOf(tab), pane.viewing?.commit ? { commit: pane.viewing.commit.hash, path: pane.viewing.commit.path || p } : undefined) : null,
       shownVersion: (shown && pane.viewing?.commit) || null,
       // Its document, by the surface that opens it, drawn anew for another host, document or type (as the editor opened

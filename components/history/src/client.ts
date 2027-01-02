@@ -37,7 +37,7 @@ export const historyPage = definePage('history', (ctx) => ({
       place: { region: 'beside' },
       about: 'document',
       versions: true,
-      // A PDF's, a picture's, a Word file's too (1160).
+      // A PDF's, a picture's, a Word file's too (1167).
       shown: true,
       opens: {},
       mount(element, surface) {

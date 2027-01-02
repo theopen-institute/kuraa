@@ -59,7 +59,7 @@ interface Viewer {
 }
 
 interface OpenDocument {
-  /** Its path; a past version's (1160), its commit before its path then, as no file's is. */
+  /** Its path; a past version's (1167), its commit before its path then, as no file's is. */
   path: string;
   /** A past version, only looked at: never saved. */
   past: boolean;
@@ -493,7 +493,7 @@ class OfficeSession implements FormatServiceSession {
   }
 }
 
-/** The past version a page asks to open (1160), if it asks for one. */
+/** The past version a page asks to open (1167), if it asks for one. */
 function versionIn(body: unknown): FileVersion | null {
   const v = (body as { version?: { commit?: unknown; path?: unknown } } | undefined)?.version;
   return typeof v?.commit === 'string' && typeof v.path === 'string' ? { commit: v.commit, path: v.path } : null;

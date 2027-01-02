@@ -11,7 +11,7 @@ import { matchInShown, type MatchTarget } from './docActions.js';
 import { cachedMount, keepMount } from './mountCache.js';
 import { useShellState } from './shellState.js';
 
-/** Where in a shown file to open it: a search match (0213), a range of its text (0511), or a place a link names (1160: `page=12`). */
+/** Where in a shown file to open it: a search match (0213), a range of its text (0511), or a place a link names (1167: `page=12`). */
 export type ShownTarget = MatchTarget | { from: number; to: number } | { fragment: string };
 
 /**
@@ -98,7 +98,7 @@ export function useShownFiles(ctx: ShownFilesContext) {
   }
   /**
    * How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type; a past
-   * version of it (1160), once for each: its bytes as they were, and neither its place kept nor anything of features' on it.
+   * version of it (1167), once for each: its bytes as they were, and neither its place kept nor anything of features' on it.
    */
   const shownMounts = new Map<string, (element: HTMLElement) => () => void>();
   function shownMountOf(p: string, t: ShownType, tab: string | null, version?: FileVersion) {

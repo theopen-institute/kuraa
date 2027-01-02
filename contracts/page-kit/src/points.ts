@@ -92,7 +92,7 @@ export const POINTS = Object.freeze({
   // group in a folder's menu, a folder of a kind offered only its way back.
   // shell.menus 2.3 (1112): a file's menu told what its row is chosen with (`fileMenu`'s `together`).
   // shell.menus 2.4 (1149): a folder of a component's kind by the folder it is in (`ofKind`), offered no other kind.
-  // shell.menus 2.5 (1160): entries for the ⋯ menu of a file shown as it is (`shownMenu`).
+  // shell.menus 2.5 (1167): entries for the ⋯ menu of a file shown as it is (`shownMenu`).
   'shell.menus': '2.5', // contribution point, passed on by kuraa.page.window (commandList(), editorCommands())
   // shell.settings 1.1 (0669): a `you` panel's settings set otherwise in a workspace or on this device (`varies`), drawn
   // for the place chosen (`SettingsPanelFrame.you`). 1.2 (1009): whether another feature's key is in the panel's card

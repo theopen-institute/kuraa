@@ -1,4 +1,4 @@
-// A link copied from a file of the workspace (1160: a PDF's page), pasted in a document: written from where that is.
+// A link copied from a file of the workspace (1167: a PDF's page), pasted in a document: written from where that is.
 import { DOMParser } from 'linkedom';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { copiedLinks } from '../src/drop.js';

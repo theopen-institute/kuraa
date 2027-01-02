@@ -96,7 +96,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     if (jobs) expect(new Set(jobs.jobs.map((j) => j.program))).toEqual(new Set(['pandoc']));
   });
 
-  it('plays a video in a page and an e-book, and has its words elsewhere, as a PDF’s everywhere (1160)', async () => {
+  it('plays a video in a page and an e-book, and has its words elsewhere, as a PDF’s everywhere (1167)', async () => {
     writeFileSync(join(ws, 'novel', 'art', 'tide.mp4'), 'a video');
     writeFileSync(join(ws, 'novel', 'art', 'chart.pdf'), '%PDF-');
     const input = doc('![The tide](art/tide.mp4)\n\nSee ![](art/chart.pdf) here.\n');

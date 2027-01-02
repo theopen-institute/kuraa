@@ -36,7 +36,7 @@ longer has (`file:line`, the name, why):
   or within what it reads, is stale. The change: what the checkout has since it left `main` (`git merge-base main
   HEAD`, committed or not), `--base <ref>`, or `KURAA_STALE_SPECS_BASE` (CI's Check gives the push's or pull request's
   base). On `main` itself, with none, wording is not checked.
-- **A spec no project runs** (since 1160): each `*.spec.ts` is named by a project's `testMatch` in `playwright.config.ts`.
+- **A spec no project runs** (since 1167): each `*.spec.ts` is named by a project's `testMatch` in `playwright.config.ts`.
   Three had been written and never run, here or on CI, as the list there is by name.
 - Passed over: names made at run time, regular expressions, names looked for to be gone (`.not.…`, `toHaveCount(0)`,
   `toBeHidden()`). A name it cannot find that is there all the same is said so in the spec, on its line or the one

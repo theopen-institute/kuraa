@@ -141,7 +141,7 @@ declare const WORKSPACE_BIBLIOGRAPHY = ".kuraa/references.json";
  */
 declare function workspacePath(docPath: string, written: string): string | null;
 /**
- * On a link copied from a file of the workspace (1160: a PDF's page), as HTML: the file's path in the workspace and the
+ * On a link copied from a file of the workspace (1167: a PDF's page), as HTML: the file's path in the workspace and the
  * place in it (`sources/smith.pdf#page=12`), which a document it is pasted in writes from where it is.
  * @since feature-kit 7.5
  */
@@ -1272,14 +1272,14 @@ interface FormatViewContext {
      */
     top?(): HTMLElement | null;
     /**
-     * The past version of the file shown in its place (1160): its commit, and its path then. `file` gives that version's
+     * The past version of the file shown in its place (1167): its commit, and its path then. `file` gives that version's
      * bytes. A view that shows the file by its service asks that for the version (`FormatServiceContext.readAt`), and
      * offers nothing that changes it. Absent for the file as it is.
      * @since kuraa.format 4.24
      */
     version?: FileVersion;
 }
-/** A file as it was in a commit of its history (1160): the commit, and the file's path in it. @since kuraa.format 4.24 */
+/** A file as it was in a commit of its history (1167): the commit, and the file's path in it. @since kuraa.format 4.24 */
 interface FileVersion {
     commit: string;
     path: string;
@@ -1352,7 +1352,7 @@ interface FilePlaces {
     /** Bring a place into view: done once it is drawn there, where the view says so (a promise). */
     reveal(offset: number): void | Promise<void>;
     /**
-     * Bring a place a link names into view (1160), as `fragment` says places: `page=12`, a PDF's page. Nothing for one it
+     * Bring a place a link names into view (1167), as `fragment` says places: `page=12`, a PDF's page. Nothing for one it
      * does not know.
      * @since kuraa.format 4.24
      */

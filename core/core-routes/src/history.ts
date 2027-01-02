@@ -35,7 +35,7 @@ export const HISTORY = {
   commits: coreRoute({ method: 'GET', path: '/api/history', query: wire<{ path: string }>(), reply: wire<{ commits: CommitInfo[] }>() }),
   /** A file at a commit, byte for byte. */
   textAt: coreRoute({ method: 'GET', path: '/api/history/:commit', params: { commit: HASH }, query: wire<{ path: string }>(), reply: BYTES }),
-  /** A file shown as it is made what it was in a commit (1160), where it is now (`was`, its path then), committed as `by`'s. */
+  /** A file shown as it is made what it was in a commit (1167), where it is now (`was`, its path then), committed as `by`'s. */
   restore: coreRoute({ method: 'POST', path: '/api/history/:commit/restore', params: { commit: HASH }, body: wire<{ path: string; was: string; by?: Asker | null }>(), reply: wire<{ path: string }>() }),
   /** Who made a commit, and when (ISO). */
   commit: coreRoute({ method: 'GET', path: '/api/commits/:hash', params: { hash: HASH }, reply: wire<{ author: string; date: string }>() }),

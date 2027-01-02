@@ -5,7 +5,7 @@ area: formats
 # 0213 · Search finds text in PDFs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1160](1160-formats-and-files-closed-video-sheets-pages-and-versions.md).
+> Changed by [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md).
 <!-- /made -->
 
 **Status: built.** Search (0042, 0154, 0203) finds words in the workspace's PDFs, and a result opens the PDF with
@@ -82,8 +82,8 @@ were read before it. What has been read is found at once, and what has not is sa
 ## Not decided
 
 - **Reading on a thread of its own.** pdf.js reads on the host's thread; one page of a heavy PDF can hold it for a
-  moment. A worker would need the bundled desktop host to carry a second entry. *Settled by [1160](1160-formats-and-files-closed-video-sheets-pages-and-versions.md): measured, and not needed.*
+  moment. A worker would need the bundled desktop host to carry a second entry. *Settled by [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md): measured, and not needed.*
 - **Scanned PDFs**, whose pages are pictures: no text without recognising it (OCR).
 - **What the client bundle carries.** The web page's build includes the PDF format's reading (pdf.js for Node) as a
   chunk it never loads. *Known limit.*
-- **Other shown types**, and a PDF's text anywhere else (words counted, links to a passage). *Done in [1160](1160-formats-and-files-closed-video-sheets-pages-and-versions.md): a link to a page; decided against: its words counted.*
+- **Other shown types**, and a PDF's text anywhere else (words counted, links to a passage). *Done in [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md): a link to a page; decided against: its words counted.*

@@ -145,7 +145,7 @@ describe('format services (0219)', () => {
     expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toBe('# Notes\n');
   });
 
-  it('reads a past version, and a file shown as it is made what it was in one (1160)', async () => {
+  it('reads a past version, and a file shown as it is made what it was in one (1167)', async () => {
     const first = git(dir, 'rev-parse', 'HEAD');
     await post('/api/formats/box/write', { path: 'a.box', text: 'second' });
     const at = (commit: string, path: string) => api(`/api/formats/box/read-at?commit=${commit}&path=${path}`);

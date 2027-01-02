@@ -59,4 +59,4 @@ for LibreOffice's next start, as does one too large to carry.
 
 - Whether a person may turn the fetching from Google Fonts off. Not asked for; it would be a setting of the office
   documents component's own. *Settled by [1109](1109-ten-more-open-questions-answered.md).*
-- Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here. *Settled by [1160](1160-formats-and-files-closed-video-sheets-pages-and-versions.md).*
+- Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here. *Settled by [1167](1167-formats-and-files-closed-video-sheets-pages-and-versions.md).*

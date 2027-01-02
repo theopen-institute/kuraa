@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-137 not decided and 247 left for later, in 212 records.
-145 not decided and 254 left for later, in 219 records.
+137 not decided and 248 left for later, in 213 records.
 
 - [Writing in the editor](#writing-in-the-editor): 1
 - [Formats and files](#formats-and-files): 4

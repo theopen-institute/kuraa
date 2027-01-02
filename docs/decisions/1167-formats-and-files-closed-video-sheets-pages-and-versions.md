@@ -3,7 +3,7 @@ status: done
 area: formats
 changes: [0109, 0116, 0194, 0197, 0213, 0219, 0543]
 ---
-# 1160 · Formats and files closed: video and sound in the text, sheets and slides, a PDF's page linked, and every file's versions
+# 1167 · Formats and files closed: video and sound in the text, sheets and slides, a PDF's page linked, and every file's versions
 
 > The eighteen questions the records had left about formats and files, each answered as it was recommended.
 

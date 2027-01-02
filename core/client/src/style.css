@@ -1692,7 +1692,7 @@ dialog.modal-backdrop.help-tip-sheet-over[open] { place-items: end stretch; }
    even before the view has put it there (or where a view puts none), so Back, Forward and ⋯ are never over the file. */
 .shown-file > .shown-file-band { min-height: var(--row-h); }
 .app.page-alone .shown-file > .shown-file-band { min-height: 0; }
-/* Over a past version of it (1160): when it is from, and the ways back; Back and Forward are at its start. */
+/* Over a past version of it (1167): when it is from, and the ways back; Back and Forward are at its start. */
 .shown-version { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-8); min-height: var(--row-h); padding: var(--sp-4) var(--sp-12) var(--sp-4) var(--format-bar-start, var(--sp-12)); background: var(--accent-soft); font-size: var(--fs-12); }
 .shown-version-label { flex: 1; min-width: 0; }
 .shown-file-pane > .shown-file { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }

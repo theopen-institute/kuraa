@@ -341,7 +341,7 @@ function showPart(part: number) {
   input.value?.focus({ preventScroll: true });
 }
 
-/** What is done with the sheet shown (1160), its arguments as LibreOffice types them; its sheets are asked for again once it has (UNO_COMMAND_RESULT). */
+/** What is done with the sheet shown (1167), its arguments as LibreOffice types them; its sheets are asked for again once it has (UNO_COMMAND_RESULT). */
 function sheet(what: 'Insert' | 'Name' | 'Move' | 'Remove', args: Record<string, string | number | boolean>) {
   const typed = Object.entries(args).map(([k, value]) => [k, { type: typeof value === 'number' ? 'long' : typeof value, value }] as const);
   send({ kind: 'command', command: `.uno:${what}`, args: Object.fromEntries(typed) });

@@ -184,7 +184,7 @@ export function useFeatureCommands(o: CommandsShell, from: CommandsFrom) {
       return ownTo(f, SHELL_MENUS_2).flatMap((m) => m.documentMenu?.(document) ?? []);
     });
   }
-  /** What features add to the ⋯ menu of a file shown as it is (1160: History), listed as a document's. */
+  /** What features add to the ⋯ menu of a file shown as it is (1167: History), listed as a document's. */
   const shownFileMenu = (path: string): FeatureMenu => openMenu((f) => ownTo(f, SHELL_MENUS_2).flatMap((m) => m.shownMenu?.(path) ?? []));
   /** The ⋯ menu's lines from each feature's entries. */
   function openMenu(entriesOf: (f: ActiveFeature) => FeatureMenuEntry[]): FeatureMenu {

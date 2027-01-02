@@ -1,4 +1,4 @@
-// What is not a picture in a document's text (1160): sound dropped on it, kept with the document and played there; a PDF
+// What is not a picture in a document's text (1167): sound dropped on it, kept with the document and played there; a PDF
 // in a box that opens it; and a link to a PDF's page, copied from the page and pasted in the text, which opens it there.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

@@ -9,7 +9,7 @@ import type { EditorView } from 'prosemirror-view';
 import { idFor, keep, kept, titleOf, type LinkEditor, type PickerDeps } from './picker.js';
 
 /**
- * A link copied from a file of the workspace (1160: a PDF's page) as it is pasted: written from this document, where the
+ * A link copied from a file of the workspace (1167: a PDF's page) as it is pasted: written from this document, where the
  * file is here; else its words alone (copied in another workspace).
  */
 export function copiedLinks(html: string, from: string, here: (path: string) => boolean): string {
@@ -26,7 +26,7 @@ export function copiedLinks(html: string, from: string, here: (path: string) => 
   return body.innerHTML;
 }
 
-/** A picture, a video or sound: dropped on a text it is shown there, as the editor puts it in (0209, 1160), not linked to. */
+/** A picture, a video or sound: dropped on a text it is shown there, as the editor puts it in (0209, 1167), not linked to. */
 const shownThere = (path: string) => /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(path) || /^[va]/.test(mediaKind(path) ?? '');
 
 /** The workspace's files a drag carries that a link may go to, this one aside. */

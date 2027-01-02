@@ -76,7 +76,7 @@ describe('a note’s Markdown', () => {
       .toBe('![](F/p.png){width=120px height=80px} ![A map](F/p.png) ![](F/p.png) [x](doc:k7f3q2#two-words)');
     expect(convertNote('| [[A\\|the a]] |', r).body).toBe('| [the a](doc:k7f3q2) |');
   });
-  it('takes a link to a block to the heading it is under (1160)', () => {
+  it('takes a link to a block to the heading it is under (1167)', () => {
     const blocks = blockHeadings('Before. ^top\n\n# One ^one\n\nA line. ^a1\n\n```\n# Not one\ncode ^no\n```\n\n## Two *words*\n\n> A quote.\n\n^q-2');
     expect([...blocks]).toEqual([['one', 'One'], ['a1', 'One'], ['q-2', 'Two *words*']]);
     const to = { resolve: (t: string) => (t === 'A' ? { kind: 'note' as const, id: 'k7f3q2', title: 'A', headingOf: (b: string) => blocks.get(b) ?? null } : null) };

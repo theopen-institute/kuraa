@@ -139,7 +139,7 @@ mod control {
                 }
                 Ok(Value::Null)
             }
-            // Edit › Copy (the system's own item, so no id of Kuraa's): what it tells the page's view (1160).
+            // Edit › Copy (the system's own item, so no id of Kuraa's): what it tells the page's view (1167).
             #[cfg(target_os = "macos")]
             Some("copy") => {
                 let w = app.get_webview_window("main").ok_or("no window")?;

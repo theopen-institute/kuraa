@@ -5,7 +5,7 @@
 //   [[Note|words]]                 [words](doc:k7f3q2)
 //   [[Note#Heading]]               [Note > Heading](doc:k7f3q2#heading), to the heading as pandoc names it
 //   [[#Heading]]                   the same, in the note itself
-//   [[Note#^block]]                to the heading the block is under (Kuraa has no blocks' ids), else the note (1160)
+//   [[Note#^block]]                to the heading the block is under (Kuraa has no blocks' ids), else the note (1167)
 //   ![[image.png|300]]             ![](…/image.png){width=300px}, the image among the note's files (0109)
 //   ![[report.pdf]], [[report.pdf]] a link to the file, among the note's files
 //   ![[Note]]                      on a line of its own, the note included (1157): a box here, its text in an export;
@@ -23,7 +23,7 @@ import { pandocIdentifier } from '@kuraa-writer/links/contract';
 import { baseName } from './vault.js';
 
 /** What a link names: a note (its id and title), a file (its name among the note's files), or nothing in the vault. */
-export type Named = { kind: 'note'; id: string; title: string; /** The heading a block of its is under, by the block's id (1160). */ headingOf?: (block: string) => string | null } | { kind: 'file'; name: string; image: boolean } | null;
+export type Named = { kind: 'note'; id: string; title: string; /** The heading a block of its is under, by the block's id (1167). */ headingOf?: (block: string) => string | null } | { kind: 'file'; name: string; image: boolean } | null;
 
 export interface Resolver {
   /** What a link from this note names (a name, or a path from the note or the vault's top); '' the note itself. */

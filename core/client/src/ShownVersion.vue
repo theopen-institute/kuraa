@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Over a past version of a file shown as it is (1160: a PDF, a picture, a Word file), in its place: when it is from and
+// Over a past version of a file shown as it is (1167: a PDF, a picture, a Word file), in its place: when it is from and
 // whose, back to the file as it is now, and restoring it. A document's is its editor's (text-editor's PastVersion.vue).
 // Browser spec: shown-versions.spec.ts
 import { computed } from 'vue';

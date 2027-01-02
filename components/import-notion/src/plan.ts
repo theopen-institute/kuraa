@@ -262,7 +262,7 @@ export async function planNotion(input: PlanInput, newId: () => string = newDocu
         if (name && 'path' in t) attached += `<p><a href="${escapeHtml(name)}">${escapeHtml(baseName(t.path))}</a></p>`;
       }
     }
-    // A relation's pages: its name and a link to each, likewise (1160), as its field holds their titles alone.
+    // A relation's pages: its name and a link to each, likewise (1167), as its field holds their titles alone.
     for (const p of i.properties) {
       const to = (p.pages ?? []).map(pageAt).filter((at): at is string => at !== null && docIds.has(at));
       if (to.length) attached += `<p>${escapeHtml(p.name)}: ${to.map((at) => `<a href="${documentHref(docIds.get(at)!)}">${escapeHtml(info.get(at)!.title)}</a>`).join(', ')}</p>`;

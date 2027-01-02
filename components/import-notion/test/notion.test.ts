@@ -441,7 +441,7 @@ describe('dates written with slashes (0957)', () => {
   });
 });
 
-describe('a relation (1160)', () => {
+describe('a relation (1167)', () => {
   const ids = () => {
     let n = 0;
     return () => `id${String(++n).padStart(5, '0')}`;

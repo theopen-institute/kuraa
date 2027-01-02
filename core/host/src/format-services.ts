@@ -155,7 +155,7 @@ export class FormatServices {
   }
 
   /**
-   * A file shown as it is made what it was in a commit (1160), as a save of this person's: what a service has open of it
+   * A file shown as it is made what it was in a commit (1167), as a save of this person's: what a service has open of it
    * is written first, so that it is in the history too, and let go of.
    */
   async restore(path: string, version: FileVersion, by: { name: string; email: string } | null): Promise<void> {

@@ -184,7 +184,7 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
       }
       return out;
     };
-    /** A row's relations, for its text's end: each one's name and a link to each of its pages (1160), as its field holds their titles alone. */
+    /** A row's relations, for its text's end: each one's name and a link to each of its pages (1167), as its field holds their titles alone. */
     const relationsOf = (cells: (string | undefined)[]) =>
       columns.flatMap((c) => {
         const to = [...new Set(valueLinks(cells[c.at] ?? '', csv ?? `${folder}.csv`).map(pageAt))].filter((p): p is string => p !== null);

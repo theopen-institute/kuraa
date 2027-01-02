@@ -255,7 +255,7 @@ describe('a Scrivener project', () => {
   });
 });
 
-describe('a Scrivener project’s own fields and targets (1160)', () => {
+describe('a Scrivener project’s own fields and targets (1167)', () => {
   // As Scrivener 3.5 writes them.
   const scrivx = (items: string) => `<ScrivenerProject Version="2.0"><Binder><BinderItem UUID="D" Type="DraftFolder"><Title>Draft</Title><Children>${items}</Children></BinderItem></Binder>
     <CustomMetaDataSettings>

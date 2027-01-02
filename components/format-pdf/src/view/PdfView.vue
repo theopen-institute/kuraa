@@ -622,7 +622,7 @@ async function reveal(from: number) {
   span?.scrollIntoView({ block: 'center' });
 }
 
-/** A page brought to the top (1160: a link to it). */
+/** A page brought to the top (1167: a link to it). */
 async function goToPage(page: number) {
   await laid;
   if (!gone) goTo({ page, at: 0, zoom: zoom.value });

@@ -37,6 +37,7 @@
 // have it: whether it is in a book is the document's own.
 import { interchangeOf } from '@kuraa-writer/feature-kit/workspace';
 import { isMap, isScalar, parseDocument, stringify, type Scalar } from 'yaml';
+import type { CompileRequest } from './compiling.js';
 
 export const COMPILE_FILE = '.kuraa-compile.yml';
 
@@ -268,6 +269,27 @@ export const noHeadingPaths = (all: readonly FolderCompile[]): string[] => all.f
 
 /** Every path left out, from every folder's settings (a folder's: all in it). */
 export const excludedPaths = (all: readonly FolderCompile[]): string[] => all.flatMap((c) => c.exclude.map((n) => inFolder(c.folder, n)));
+
+/**
+ * A folder compiled as its settings have it, and those of every folder (`all`): what the panel asks for where nothing
+ * in it was changed.
+ */
+export function requestOf(all: readonly FolderCompile[], folder: string): CompileRequest {
+  const c = all.find((x) => x.folder === folder) ?? emptyCompile(folder);
+  const under = (x: string) => !folder || x === folder || x.startsWith(`${folder}/`);
+  const given = <T>(v: T | null): T | undefined => v ?? undefined;
+  return {
+    exclude: excludedPaths(all).filter(under),
+    statuses: c.statuses,
+    noHeading: noHeadingPaths(all).filter((x) => x !== folder && under(x)),
+    noTitles: noTitlesPaths(all).filter(under),
+    frontMatter: frontMatterPaths(all).filter(under),
+    title: given(c.title), subtitle: given(c.subtitle), author: given(c.author),
+    toc: c.toc, lof: c.lof, lot: c.lot, numbering: given(c.numbering), chapterWords: c.chapterWords, chapterLine: c.chapterLine,
+    figuresByChapter: c.figuresByChapter, parts: c.parts, separator: given(c.separator), style: given(c.style),
+    referenceDoc: given(c.referenceDoc), cover: given(c.cover),
+  };
+}
 
 /** What leaves a path out: it, or a folder it is in; null where nothing does. */
 export function excludedBy(all: readonly FolderCompile[], path: string): string | null {

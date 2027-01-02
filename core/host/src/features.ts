@@ -27,7 +27,7 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, NOTICE_KINDS, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBegun, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, NOTICE_KINDS, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBegun, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type FilesAt, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
 import type { Anchors, FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -383,9 +383,9 @@ export class HostFeatures {
    * A folder joined into one document to render (0126), by the feature on that compiles folders, the one the workspace
    * chose where several do (0417 §7); a string says why not.
    */
-  async compileFolder(folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
+  async compileFolder(folder: string, request: Json, format: string, at?: FilesAt): Promise<CompiledFolder | string> {
     const one = this.slotted('compileFolder', this.toCore(COMPILE_FOLDER));
-    if (one) return one.value.compile(folder, request, format);
+    if (one) return one.value.compile(folder, request, format, at);
     return 'Nothing here compiles folders: Export is off for this workspace.';
   }
 

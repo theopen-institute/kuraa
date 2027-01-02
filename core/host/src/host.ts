@@ -36,6 +36,7 @@ import type { RunOptions } from './run-environment.js';
 import { Downloads } from './downloads.js';
 import { HostRuns } from './runs-service.js';
 import { DeviceShelves } from './deviceData.js';
+import { bookAt } from './publications.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { DeviceWork } from './device-work.js';
 import type { NotKeptLate } from './not-kept.js';
@@ -2194,11 +2195,18 @@ export class Host implements HostPorts, HostServed {
    * it is in (its space's, or the branch's) that holds it; null where none does.
    */
   async committedAt(path: string): Promise<string | null> {
-    await this.writeForRender(path);
+    // A folder's (1159): every document open in it.
+    for (const p of [path, ...this.openRooms().map((r) => r.path).filter((p) => p.startsWith(`${path}/`))]) await this.writeForRender(p);
     const space = this.spaceOf(path);
     const ref = space ? this.spaces.refOf(space) : 'HEAD';
     const commit = ref ? await this.git.commitAt(ref) : null;
     return commit && (await this.git.objectAt(commit, path)) ? commit : null;
+  }
+
+  /** Why a folder as it was at a commit makes no book to publish (1159), or null. */
+  async noBookAt(version: string, folder: string): Promise<string | null> {
+    const book = await bookAt(this, version, folder);
+    return typeof book === 'string' ? book : null;
   }
 
   /** Documents' comments as the features in use give them (0999), by the names people go by here: everyone's, or this device's person's (1118). */

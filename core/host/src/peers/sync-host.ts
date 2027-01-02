@@ -91,6 +91,9 @@ export interface SyncHost {
   /** Move a file into a space, or out of one (null). */
   moveToSpace(path: string, target: string | null): Promise<void>;
 
+  /** Why a folder as it was at a commit makes no book to publish (1159), or null. A host without it publishes no folders. */
+  noBookAt?(version: string, folder: string): Promise<string | null>;
+
   /** The type of a file, by its name. */
   typeFor(path: string): DocumentType | undefined;
   /** The document a path is kept beside (its comments, its own files), or null: not counted apart (0938). None: none is known. */

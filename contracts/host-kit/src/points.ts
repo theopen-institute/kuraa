@@ -73,7 +73,8 @@ export const POINTS = Object.freeze({
   'kuraa.workspaces': '1.0', // service point
   // The core's own points on the host (0417 §5): what the core asks of the features in use, contributed to as any point is.
   // kuraa.compile-folder 1.1: a book's documents' comments asked for (CompiledFolder.comments, 0999). 1.2: only yours (1118).
-  'kuraa.compile-folder': '1.2', // contribution point
+  // 1.3: as the folder's settings have it, and as it was at a version (FilesAt, 1159).
+  'kuraa.compile-folder': '1.3', // contribution point
   'kuraa.new-document': '1.0', // contribution point
   'kuraa.send-back': '1.0', // contribution point
   'kuraa.moved-in': '1.0', // contribution point

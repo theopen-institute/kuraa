@@ -14,7 +14,7 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, COMPILE_FOLDER, contribute, defineHost, route, type WorkspaceContext, type Json, type PartRoute, type Person } from '@kuraa-writer/host-kit';
 import { bookContents, compileFolder as compileFolderBook } from './compiling.js';
 import { CONTENTS, FILES, FOLDERS, FRONT, HEADING, INCLUDE, SETTINGS, TARGET, TITLES } from './routes.js';
-import { afterDelete, afterRename, COMPILE_FILE, compileFileOf, compileFolder, emptyCompile as empty, isBookDocument, isCoverImage, isTemplate, readCompile, statusesOf, STYLE_ID, styleIdOf, styleName, withFrontMatter, withIncluded, writeCompile, type FolderCompile } from './settings.js';
+import { afterDelete, afterRename, COMPILE_FILE, compileFileOf, compileFolder, emptyCompile as empty, isBookDocument, isCoverImage, isTemplate, readCompile, requestOf, statusesOf, STYLE_ID, styleIdOf, styleName, withFrontMatter, withIncluded, writeCompile, type FolderCompile } from './settings.js';
 
 export { COMPILE_FILE, emptyCompile, readCompile, writeCompile, type FolderCompile } from './settings.js';
 export type { BookContent, CompileRequest } from './compiling.js';
@@ -199,7 +199,13 @@ export const compileFeature = defineHost({
     return {
       routes,
       // A folder's documents joined, for the core to render (0126).
-      contributes: [contribute(COMPILE_FOLDER, { compile: (folder: string, request: Json, format: string) => compileFolderBook(ctx, folder, request, format) })],
+      contributes: [contribute(COMPILE_FOLDER, { 
+        // As it was at a version, where asked for (1159): read from there, nothing open in it.
+        compile: async (folder, request, format, at) => {
+          const from: WorkspaceContext = at ? { ...ctx, list: () => at.list(), read: (p: string) => at.read(p), live: async () => null } : ctx;
+          return compileFolderBook(from, folder, request ?? requestOf([...(await folders(from)).values()], folder) as unknown as Json, format);
+        },
+      })],
       close: () => stops.forEach((s) => s()),
     };
   },

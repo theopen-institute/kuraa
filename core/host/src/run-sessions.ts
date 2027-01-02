@@ -206,13 +206,13 @@ export class RunSessions {
   }
 
   /** Queue code from a chunk of the document at `path`. */
-  run(path: string, req: { engine: Engine; code: string; header: string; chunk: ChunkRef; by: PresenceUser; id?: string }): RunRecord {
+  run(path: string, req: { engine: Engine; code: string; header: string; chunk: ChunkRef; by: PresenceUser; askedFrom?: string; id?: string }): RunRecord {
     // An id the asking device gave it (0368: a run that waited there, shown under it), where none here has it.
     const given = req.id && RUN_ID.test(req.id) && !this.pending(path).some((r) => r.id === req.id) ? req.id : null;
     const record: RunRecord = {
       id: given ?? newRunId(),
       path, chunk: req.chunk, engine: req.engine.id, state: 'queued', outputs: [],
-      by: { name: req.by.name, color: req.by.color },
+      by: { name: req.by.name, color: req.by.color }, ...(req.askedFrom ? { askedFrom: req.askedFrom } : {}),
       queuedAt: new Date().toISOString(), finishedAt: null, ms: null,
     };
     const job: Job = { record, engine: req.engine, code: req.code, header: req.header, cancel: () => undefined, cancelled: null!, interrupted: false, reached: false };

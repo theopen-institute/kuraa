@@ -107,9 +107,9 @@ async function openSettings(app: Launched): Promise<void> {
 }
 
 /** Type at the end of the paragraph that has `paragraph` in it, as the system would put typed text in. */
-async function typeAtEnd(app: Launched, paragraph: string, text: string): Promise<void> {
+async function typeAtEnd(app: Launched, paragraph: string, text: string, window?: string): Promise<void> {
   // Its text may show a moment after the editor says it is connected.
-  await app.waitFor(inPage(`return [...document.querySelectorAll('[data-testid="editor"] p')].some((p) => p.textContent.includes(${JSON.stringify(paragraph)}));`));
+  await app.waitFor(inPage(`return [...document.querySelectorAll('[data-testid="editor"] p')].some((p) => p.textContent.includes(${JSON.stringify(paragraph)}));`), { window });
   await app.evaluate(
     inPage(`
       const p = [...document.querySelectorAll('[data-testid="editor"] p')].find((p) => p.textContent.includes(${JSON.stringify(paragraph)}));
@@ -126,6 +126,7 @@ async function typeAtEnd(app: Launched, paragraph: string, text: string): Promis
       document.execCommand('insertText', false, ${JSON.stringify(text)});
       return true;
     `),
+    window,
   );
 }
 
@@ -582,6 +583,45 @@ test('a document’s own window is opened again as the app next starts, showing 
     await app.waitFor(inPage(`return !!$t('editor')?.textContent.includes('The tide');`), { timeout: 40_000, window: again });
   } finally {
     if (!quit) await app.quit();
+  }
+});
+
+test('two windows write in one document: each shows what the other types, both are kept, and Undo takes back a window’s own (1016)', async () => {
+  const dir = makeRepo();
+  const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
+  try {
+    await openNotes(app);
+    await app.waitFor(inPage(`
+      const e = $t('context:open-window');
+      if (shown(e)) { e.click(); return true; }
+      $t('file:notes.md').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 }));
+      return false;`));
+    await expect.poll(async () => (await app.windows()).some((w) => w.startsWith('window-'))).toBe(true);
+    const own = (await app.windows()).find((w) => w.startsWith('window-'))!;
+    await app.waitFor(inPage(`return ($t('status')?.textContent ?? '').includes('Connected') && !!$t('editor')?.textContent.includes('The tide');`), { timeout: 40_000, window: own });
+    // The paragraph's own text: a button over the text (Comment) is in the editor too, in whichever window shows it.
+    const text = (window?: string) => app.evaluate<string>(inPage(`return [...$t('editor').querySelectorAll('p')].find((p) => p.textContent.includes('The tide'))?.textContent ?? '';`), window);
+
+    // In the same paragraph, at once.
+    await Promise.all([typeAtEnd(app, 'The tide', ' From the main window.'), typeAtEnd(app, 'The tide', ' From its own window.', own)]);
+    for (const w of [undefined, own]) {
+      await expect.poll(() => text(w)).toContain('From the main window.');
+      await expect.poll(() => text(w)).toContain('From its own window.');
+    }
+    expect(await text()).toBe(await text(own));
+    await expect.poll(() => read(dir)).toMatch(/From the main window\.[\s\S]*From its own window\.|From its own window\.[\s\S]*From the main window\./);
+
+    // Undone in one: what was typed there, in both; what was typed in the other stays.
+    await app.evaluate(inPage(`
+      const mac = navigator.platform.startsWith('Mac');
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', keyCode: 90, metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }));
+      return true;`), own);
+    for (const w of [undefined, own]) await expect.poll(() => text(w)).not.toContain('From its own window.');
+    expect(await text()).toContain('From the main window.');
+    await expect.poll(() => read(dir)).not.toContain('From its own window.');
+    expect(read(dir)).toContain('From the main window.');
+  } finally {
+    await app.quit();
   }
 });
 

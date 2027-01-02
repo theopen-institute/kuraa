@@ -50,6 +50,18 @@ export function detailsOfText(type: DocumentType | undefined, source: string): D
 
 export const isEmpty = (d: Details): boolean => !d.synopsis && !d.label && !d.status && !d.keywords.length;
 
+/**
+ * What several documents' details have in common (1159): a label or a status they all have (null: none has one;
+ * undefined: they differ), and the keywords every one of them has.
+ */
+export function inCommon(all: readonly (Details | undefined)[]): { label?: string | null; status?: string | null; keywords: string[] } {
+  const same = (key: 'label' | 'status') => {
+    const first = all[0]?.[key] ?? null;
+    return all.every((d) => (d?.[key] ?? null) === first) ? first : undefined;
+  };
+  return { label: same('label'), status: same('status'), keywords: (all[0]?.keywords ?? []).filter((k) => all.every((d) => d?.keywords.includes(k))) };
+}
+
 /** Labels' and keywords' colours: from a name, always the same one, among colours that read on light and dark alike. */
 export const COLOURS = ['#d9534f', '#e67e22', '#d4ac0d', '#27ae60', '#16a085', '#2e86de', '#8e44ad', '#c0398b'];
 export function labelColour(label: string): string {

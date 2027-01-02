@@ -111,6 +111,21 @@ declare function findPassage(text: string, p: Extract<About, {
     to: number;
 } | null;
 /**
+ * A document split (1159): a person's annotations (`mine`) that go with the text taken from it. Those on a passage found
+ * in the new document (`there`, its text) better than in the one split (`here`); and a reply, or what is said of a
+ * comment's thread, with the annotation it is of, whoever's (`others`: everyone else's on the one split; `gone`: those
+ * on the new document already). Where a passage is as well in both, its annotation stays.
+ */
+declare function takenWith(o: {
+    mine: readonly Item[];
+    others: readonly Item[];
+    gone: readonly Item[];
+    here: string;
+    there: string;
+}): string[];
+/** Whether a passage's annotation moved to a split's new document (`there`) has its text in the one split again (`here`), as well as there: put back. */
+declare function putBack(item: Item, here: string, there: string): boolean;
+/**
  * A point in a text, not a passage (`exact` empty: a TextPositionSelector with
  * its start at its end, which the W3C model allows, though it says nothing of
  * it): a code put between two characters (#, typed at the caret).
@@ -444,5 +459,5 @@ declare function lineIcon(path: string, cls: string): SVGElement;
 /** An action under the title: its icon (a line drawing, paths in a 16×16 box), and its label, said in full to a screen reader and as its tooltip. */
 declare function topAction(icon: string, label: string, full: string, testid: string, run: () => void): HTMLElement;
 
-export { CONTEXT, EXTENSION, HOST_KINDS, INLINE_CLASS, KINDS, SENT_FROM, SHOWN, SUFFIX, aboutOf, annotationsDocOf, annotationsOf, areaSelector, authorIn, authorOf, button, codeOf, creator, creatorColourOf, creatorOf, describePages, el, findPassage, fromCodePoints, imageOf, isInline, isPage, isPoint, kindOf, lineIcon, mergePages, namesOf, overlaps, ownedBy, readPage, resolvedIn, resolvingOf, screenAt, select, selectorsFor, sentBack, shownText, textForFinding, textOf, toCodePoints, topAction, touchScreen, viewLink, when, whoMade, writePage };
+export { CONTEXT, EXTENSION, HOST_KINDS, INLINE_CLASS, KINDS, SENT_FROM, SHOWN, SUFFIX, aboutOf, annotationsDocOf, annotationsOf, areaSelector, authorIn, authorOf, button, codeOf, creator, creatorColourOf, creatorOf, describePages, el, findPassage, fromCodePoints, imageOf, isInline, isPage, isPoint, kindOf, lineIcon, mergePages, namesOf, overlaps, ownedBy, putBack, readPage, resolvedIn, resolvingOf, screenAt, select, selectorsFor, sentBack, shownText, takenWith, textForFinding, textOf, toCodePoints, topAction, touchScreen, viewLink, when, whoMade, writePage };
 export type { About, AnnotatedDocument, AnnotatedFile, ClientKind, HostKind, Item, KindEditor, Names, Passage, PeopleContext, RoomAnnotation, ScreenBox, Shown, Store, TextPosition, TextQuote, TopPart, ViewLinkDocument, Whose };

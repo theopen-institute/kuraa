@@ -1557,6 +1557,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../../contracts/page-kit
+      '@kuraa-writer/theme-kit':
+        specifier: workspace:*
+        version: link:../../contracts/theme-kit
       fflate:
         specifier: ^0.8.3
         version: 0.8.3

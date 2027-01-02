@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// The open document's pages published (0268), from its ⋯ menu (Publish's since 0328): Publish makes a page of it, as
+// The open document's pages published (0268), from its ⋯ menu (Publish's since 0328), or a folder's, as a book, from
+// its menu in the file list (1159: the surface's `arg`). Publish makes a page of it, as
 // it is now, for anyone with its link, served by the workspace's servers with a web address. A page stays as it was
 // published (a snapshot): it says how far the document has moved on since, and Update page shows it as
 // it is now, at the same link. Unpublish takes the page away for good. Whoever may say who reads the file may do each;
@@ -12,8 +13,9 @@ const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
 const publications = ctx.service(KURAA_PUBLICATIONS);
 
-/** The document it was opened on: the open one then. */
-const path = props.surface.document?.path() ?? '';
+/** What it was opened on: a folder, or the document open then. */
+const arg = props.surface.arg();
+const path = typeof arg === 'string' ? arg : props.surface.document?.path() ?? '';
 const file = ctx.files.list().find((f) => f.path === path);
 const name = file?.title || path.slice(path.lastIndexOf('/') + 1);
 

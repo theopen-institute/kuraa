@@ -36,6 +36,7 @@ import type { RunOptions } from './run-environment.js';
 import { Downloads } from './downloads.js';
 import { HostRuns } from './runs-service.js';
 import { DeviceShelves } from './deviceData.js';
+import { bookAt } from './publications.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { DeviceWork } from './device-work.js';
 import type { NotKeptLate } from './not-kept.js';
@@ -2105,7 +2106,7 @@ export class Host implements HostPorts, HostServed {
     return this.making.replaceFolder(folder, files, o);
   }
 
-  createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+  createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; split?: true; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     return this.making.createFiles(files, o);
   }
 
@@ -2194,11 +2195,18 @@ export class Host implements HostPorts, HostServed {
    * it is in (its space's, or the branch's) that holds it; null where none does.
    */
   async committedAt(path: string): Promise<string | null> {
-    await this.writeForRender(path);
+    // A folder's (1159): every document open in it.
+    for (const p of [path, ...this.openRooms().map((r) => r.path).filter((p) => p.startsWith(`${path}/`))]) await this.writeForRender(p);
     const space = this.spaceOf(path);
     const ref = space ? this.spaces.refOf(space) : 'HEAD';
     const commit = ref ? await this.git.commitAt(ref) : null;
     return commit && (await this.git.objectAt(commit, path)) ? commit : null;
+  }
+
+  /** Why a folder as it was at a commit makes no book to publish (1159), or null. */
+  async noBookAt(version: string, folder: string): Promise<string | null> {
+    const book = await bookAt(this, version, folder);
+    return typeof book === 'string' ? book : null;
   }
 
   /** Documents' comments as the features in use give them (0999), by the names people go by here: everyone's, or this device's person's (1118). */
@@ -2428,6 +2436,7 @@ export class Host implements HostPorts, HostServed {
         else if (this.changes) this.changes.feature(feature, message);
         else for (const rec of this.desk.records.values()) this.broadcast(rec, m);
       },
+      changeInRoom: (p, id, change) => this.desk.life.changeOwn(p, id, change),
       roomOpen: (p) => this.desk.records.ofPath(p).some((r) => !!this.relay && this.relay.isOpen(r.room)),
       person: () => this.personId(),
     };

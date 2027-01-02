@@ -74,6 +74,7 @@ export const DIV_WORDS: Readonly<Record<string, { attrs: string } | { label: The
   contents: { attrs: 'toc' },
   figures: { attrs: 'lof' },
   tables: { attrs: 'lot' },
+  index: { attrs: 'index' },
 });
 
 /** What a word typed after `:::` makes: one of DIV_WORDS, else a callout a component adds (0906), by its name; else null. */
@@ -85,14 +86,14 @@ export function divWord(word: string, callouts: Callouts = BUILT_IN_CALLOUTS): {
 /**
  * What the document makes in a div (0499): its bibliography where `::: {#refs}` is (Pandoc's, as Quarto's), its
  * contents (`::: toc`), its lists of figures and tables (`::: lof`, `::: lot`), a glossary of terms (`::: glossary`,
- * a definition list, sorted in renders). What the div holds is its title; the rest is made.
+ * a definition list, sorted in renders), an index of the terms marked in the text (`::: index`, 1159). What the div holds is its title; the rest is made.
  */
-export type MadeKind = 'refs' | 'toc' | 'lof' | 'lot' | 'glossary';
+export type MadeKind = 'refs' | 'toc' | 'lof' | 'lot' | 'glossary' | 'index';
 
 export function madeKind(attrs: string): MadeKind | null {
   const a = parseAttrs(attrs);
   if (a.id === 'refs') return 'refs';
-  return (['toc', 'lof', 'lot', 'glossary'] as const).find((c) => a.classes.includes(c)) ?? null;
+  return (['toc', 'lof', 'lot', 'glossary', 'index'] as const).find((c) => a.classes.includes(c)) ?? null;
 }
 
 /** The title each is given where it has none of its own (nothing in it, no heading before it), as renders give it. */
@@ -102,6 +103,7 @@ export const MADE_TITLES: Readonly<Record<MadeKind, string>> = Object.freeze({
   lof: 'List of Figures',
   lot: 'List of Tables',
   glossary: 'Glossary',
+  index: 'Index',
 });
 
 /**

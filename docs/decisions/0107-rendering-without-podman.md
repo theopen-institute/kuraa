@@ -100,7 +100,7 @@ it for. A format the engine can't make is still made by the built-in pandoc.
 - A native pandoc instead of the WebAssembly build, for speed or a version of one's own. It would be
   another renderer, run with `--sandbox`, the host still copying in what it reads. *Known limit.*
 - LaTeX without Podman. It is safe only with its file and shell access shut, which is well known but
-  is its own work.
+  is its own work. *Decided against in [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).*
 - Renderers in Settings' **Components**, with a switch of their own.
   *Done: Pandoc is a component of its own, with its switch in Components ([0426](0426-every-component-sealed.md)).*
 - `.qmd` rendered at all. It still opens as text. *Done in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md).*

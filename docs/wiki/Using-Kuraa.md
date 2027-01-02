@@ -168,11 +168,14 @@ five, and show any other kind as plain text.
 
 What the document makes from itself can be put where you want it: `::: references` and Enter for the works cited
 (`::: {#refs}` in the file), `::: contents` for its headings, `::: figures` and `::: tables` for its numbered figures
-and tables, `::: glossary` for a glossary. Each is shown in place as it will be rendered (a click on an entry goes to
+and tables, `::: glossary` for a glossary, `::: index` for an index. Each is shown in place as it will be rendered (a click on an entry goes to
 it), under its title: what you write in it, else *Contents*, *References* and so on, unless a heading is just before it.
 A glossary holds terms and their meanings, typed as a term on its line and then `: ` at the start of the next; renders
 sort them, and `@gls-mean-free-path` refers to one by its words
 ([decision 0499](../decisions/0499-references-contents-and-glossary-where-written.md)).
+An index lists the words marked for it: select them and press ⌥⇧⌘X. The file has `[harbour]{.index}`, or
+`[the old harbour]{.index entry="Harbour, old"}` to list them as something else. A PDF gives each one's pages; other
+formats link to its places ([1159](../decisions/1159-twenty-more-open-questions-books-fonts-and-an-index.md)).
 
 Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
@@ -281,7 +284,7 @@ a document of another workspace gets a copy of its picture, through the images d
 ([decision 0543](../decisions/0543-an-image-copied.md)). **Copy image** in its right-click menu does the same, and text copied with
 images in it takes them along ([1112](../decisions/1112-ten-more-open-questions-headings-books-and-merging.md)). The formatting bar's
 **Colour** gives selected text one of nine colours, or a background in one, and **Alignment** sets the selected
-paragraphs left, centred, right or justified. The file keeps them as named classes on Pandoc's spans and divs
+paragraphs left, centred, right or justified; ⌥⇧⌘C and ⌥⇧⌘A open their menus ([1159](../decisions/1159-twenty-more-open-questions-books-fonts-and-an-index.md)). The file keeps them as named classes on Pandoc's spans and divs
 (`[words]{.red}`, `[words]{.yellow-background}`, `::: text-center`), the theme decides how each colour looks, light
 and dark (a theme's **Text colours**), and every export follows them in Kuraa's light colours
 ([decision 0439](../decisions/0439-text-colour-and-alignment-by-named-classes.md)); `| a | b |` then Enter
@@ -568,7 +571,8 @@ opens a panel to set a target for the document (kept in its header as
 `target-words`) and one for a day (yours, on this device), and to see everyone's words today and
 yours for the last seven days. Words by day come from the workspace's history: every save but merges
 counts on the day it was made, for everyone it names, on whichever device; [templates](#templates) are not counted. A folder's Export shows each document's words, the
-book's total, and a target for the book ([0094](../decisions/0094-word-counts-and-document-details.md)).
+book's total, and a target for the book ([0094](../decisions/0094-word-counts-and-document-details.md)), with a day to reach it by, which
+says how many words a day are left to write ([1159](../decisions/1159-twenty-more-open-questions-books-fonts-and-an-index.md)).
 
 ## The inspector
 
@@ -577,7 +581,8 @@ documents are opened, and after a reload, until it is closed. Its sections come 
 **synopsis**, **label**, **status** and **keywords** (tags, each in its colour), kept in the document's header
 (`synopsis`, `label`, `status`, `keywords`), a label's colour by the document in the file tree; Label and Status called
 what you like and a label's or keyword's colour chosen in Settings › Components › Document details ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)); a
-keyword dragged onto a document in the file list, or onto one or several chosen on a corkboard beside, given to them too ([1131](../decisions/1131-ten-more-open-questions-built-or-closed.md)); the
+keyword dragged onto a document in the file list, or onto one or several chosen on a corkboard beside, given to them too ([1131](../decisions/1131-ten-more-open-questions-built-or-closed.md)); the label, status and keywords of
+several documents chosen in the file list set at once, by **Details of 3 documents…** on their menu ([1159](../decisions/1159-twenty-more-open-questions-books-fonts-and-an-index.md)); the
 workspace's own **fields** (a checkbox, text, number, date, choice or tags, set in Settings › Components ›
 Document details, a default shown faint until set); a set's columns, for a document in a set; its **words**
 and target; **notes**, a document of their own kept with it (`chapter.md.files/notes.md`), edited there by
@@ -592,7 +597,7 @@ A document can have **documents in it**, and a folder a text of its own: both ar
 heads the folder by that title, its text first. **New document inside** (a document's menu in the file tree) and
 dropping a document onto another's row put documents in it; **New document after…** puts one just below it ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)); **Add text to this folder** gives a folder its text. **Split
 at cursor** (⌥⇧⌘K, or **Split here** in the text's right-click menu) puts what follows the cursor in a new document after this one, titled by a selection or the heading
-it begins with, its footnotes, label, status and keywords with it, and copies of the pictures it uses; **Merge with next** (a document's menu in the
+it begins with, its footnotes, label, status and keywords with it, copies of the pictures it uses, and the comments on it ([1159](../decisions/1159-twenty-more-open-questions-books-fonts-and-an-index.md)); **Merge with next** (a document's menu in the
 file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
 deletes it (a folder after it, its own text and then every document in it, [1155](../decisions/1155-twenty-more-open-questions-web-pages-versions-and-first-words.md)), and one Undo there gives both back ([1109](../decisions/1109-ten-more-open-questions-answered.md)); several documents chosen in the file
 tree are merged into the first of them by **Merge 3 documents** on their menu ([1112](../decisions/1112-ten-more-open-questions-headings-books-and-merging.md)) ([0147](../decisions/0147-documents-in-documents.md), [0192](../decisions/0192-one-page-tabs-and-beside.md)).

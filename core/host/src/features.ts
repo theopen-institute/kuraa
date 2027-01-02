@@ -27,10 +27,10 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, NOTICE_KINDS, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBegun, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, NOTICE_KINDS, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBegun, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type FilesAt, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
-import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
+import type { Anchors, FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { creditFor } from './committer.js';
 import type { OtherWorkspacesHere } from './given-here.js';
@@ -123,6 +123,8 @@ export interface FeaturePort {
   tell(feature: string, message: Json, path: string | null): void;
   /** Whether a document's room is open here (its companions are then the room's to write). */
   roomOpen(path: string): boolean;
+  /** This person's own file for a feature beside an open document, changed in its room; false where it is not open. */
+  changeInRoom(path: string, feature: string, change: (text: string | null) => string | null): Promise<boolean>;
   /** This host's person: their identity ID, whose own files it writes; null until there is one. */
   person(): Promise<string | null>;
   /** A file converted into Markdown by a renderer that converts its kind (0116). */
@@ -381,9 +383,9 @@ export class HostFeatures {
    * A folder joined into one document to render (0126), by the feature on that compiles folders, the one the workspace
    * chose where several do (0417 §7); a string says why not.
    */
-  async compileFolder(folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
+  async compileFolder(folder: string, request: Json, format: string, at?: FilesAt): Promise<CompiledFolder | string> {
     const one = this.slotted('compileFolder', this.toCore(COMPILE_FOLDER));
-    if (one) return one.value.compile(folder, request, format);
+    if (one) return one.value.compile(folder, request, format, at);
     return 'Nothing here compiles folders: Export is off for this workspace.';
   }
 
@@ -1140,6 +1142,37 @@ export class HostFeatures {
       }
     }
     return out;
+  }
+
+  /**
+   * What changing this host's person's own file for a feature (`change`, given its text as the room would write it)
+   * changes of their map in the room: what it then holds otherwise, set, and what it holds no longer, removed; null where nothing
+   * changes. Made with the room's anchors, as its seed is.
+   */
+  async ownChange(id: string, path: string, change: (text: string | null) => string | null): Promise<((type: DocumentType, doc: Node, parsed: ParsedDocument, view: FeatureView, mine: Mine) => { person: string; changes: (anchors: Anchors) => { set: { [key: string]: Json }; remove: string[] } } | null) | null> {
+    const person = await this.whoAmI();
+    const f = this.roomFeatures().find((x) => x.id === id);
+    if (!person || !f || this.documentOf(path)) return null;
+    const c = ownFile(path, f.room!.companion, person, f.room!.extension);
+    const current = new Map([[c, utf8OrNull(await this.port.readPlainPath(c))]]);
+    return (type, doc, parsed, view, mine) => {
+      const written = this.companionTexts(path, type, doc, parsed, view, current, mine).get(c);
+      const now = written ? written.text : current.get(c)!;
+      const next = change(now);
+      if (next === now) return null;
+      const sourceMap = sourceMapOf(type, doc, parsed);
+      const held = view.entries(f.id, person);
+      return {
+        person,
+        changes: ({ anchorAt }) => {
+          const [was, is] = [now, next].map((companion) => f.room!.seed({ path, type, doc, text: parsed.text, parsed, person, companion, sourceMap, anchorAt, settings: this.settings(f.id) }));
+          return {
+            set: Object.fromEntries(Object.entries(is!).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was![k]))),
+            remove: Object.keys(held).filter((k) => k in was! && !(k in is!)),
+          };
+        },
+      };
+    };
   }
 
   /**

@@ -8,7 +8,7 @@ import { filesFolderOf, isOwnFileName } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { ConvertedFile } from '@kuraa-writer/host-kit';
 import { creditFor } from './committer.js';
-import { copiedTrailer } from './history.js';
+import { copiedTrailer, splitTrailer } from './history.js';
 import { HttpError } from './base/errors.js';
 import { SLOW_MS, type Turn } from './base/serial.js';
 import { absent, exists, present, readBytesIfThere, unportablePath, writeAtomic } from './base/files.js';
@@ -30,11 +30,11 @@ export class FileMaking {
    * one whose details could not be found, or that no format here cleans, is left out, said in `skipped`.
    * `space`: the one a file goes into where its folder puts it in none (1111: a copy, read by those its original is).
    */
-  async createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+  async createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; split?: true; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     if (!files.length) return { created: [], skipped: [] };
     const started = Date.now();
     const seen = new Set<string>();
-    const ready: { path: string; abs: string; data: string | Uint8Array; copiedFrom?: string; space: string | null }[] = [];
+    const ready: { path: string; abs: string; data: string | Uint8Array; copiedFrom?: string; split?: true; space: string | null }[] = [];
     const skipped: { path: string; why: string }[] = [];
     for (const f of files) {
       const path = this.host.relPath(f.path);
@@ -62,7 +62,7 @@ export class FileMaking {
         }
         data = kept.bytes;
       }
-      ready.push({ path, abs, data, space: f.space ?? null, ...(copiedFrom ? { copiedFrom } : {}) });
+      ready.push({ path, abs, data, space: f.space ?? null, ...(copiedFrom ? { copiedFrom } : {}), ...(copiedFrom && f.split ? { split: true as const } : {}) });
     }
     // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
     const bySpace = new Map<string | null, string[]>();
@@ -80,7 +80,7 @@ export class FileMaking {
       await this.host.requireWritable();
       await this.host.makeFiles(step, ready, async (committed) => {
         for (const [space, paths] of bySpace) {
-          const copies = ready.filter((f) => f.copiedFrom && paths.includes(f.path)).map((f) => copiedTrailer(f.copiedFrom!, f.path));
+          const copies = ready.filter((f) => f.copiedFrom && paths.includes(f.path)).flatMap((f) => [copiedTrailer(f.copiedFrom!, f.path), ...(f.split ? [splitTrailer(f.copiedFrom!, f.path)] : [])]);
           if (space) await this.host.commitIntoSpace(step, space, paths, o.message, by, copies);
           else await this.host.commitPaths(step, paths, o.message, by, copies);
           committed(paths);

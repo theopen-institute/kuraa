@@ -8,14 +8,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-148 not decided and 267 left for later, in 227 records.
+145 not decided and 253 left for later, in 218 records.
 
-- [Writing in the editor](#writing-in-the-editor): 6
+- [Writing in the editor](#writing-in-the-editor): 1
 - [Formats and files](#formats-and-files): 18
 - [Reading and research](#reading-and-research): 59
 - [The window](#the-window): 37
-- [Rendering, export and publishing](#rendering-export-and-publishing): 11
-- [Running code](#running-code): 3
+- [Rendering, export and publishing](#rendering-export-and-publishing): 2
 - [Sync, history and backups](#sync-history-and-backups): 76
 - [Identity, keys and permissions](#identity-keys-and-permissions): 84
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 25
@@ -25,36 +24,11 @@ not listed. See the [index](README.md) for the records themselves.
 
 ## Writing in the editor
 
-### [0094](0094-word-counts-and-document-details.md) Word counts and document details
-
-*Later* ([Not yet](0094-word-counts-and-document-details.md#not-yet)):
-
-- The corkboard and the outliner (folders' documents as cards or rows, with their synopses, statuses and words, reordered as the tree is); collections and saved searches by status or keyword; details set for several…
-
-### [0147](0147-documents-in-documents.md) Documents in documents
-
-*Later* ([Not yet](0147-documents-in-documents.md#not-yet)):
-
-- Comments following a split (0146's `subdocuments.split`, its step 3).
-- The top level's own text; a document set's (0142) folder text left out of its list.
-
-### [0439](0439-text-colour-and-alignment-by-named-classes.md) Text colour, background and alignment: named classes on Pandoc's spans and divs
-
-*Later* ([Not now](0439-text-colour-and-alignment-by-named-classes.md#not-now)):
-
-- Names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu.
-
-### [0499](0499-references-contents-and-glossary-where-written.md) References, contents, lists and a glossary where they are written
-
-*Later* ([4. Not done](0499-references-contents-and-glossary-where-written.md#4-not-done)):
-
-- No index: of terms with pages: a glossary lists meanings, not where words are used.
-
 ### [1016](1016-the-ways-of-opening-one-list.md) The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed
 
 *Later* ([Later](1016-the-ways-of-opening-one-list.md#later)):
 
-- Tried in the desktop app by hand: two windows writing in one document, ⌘W, signing out with one open.
+- Tried in the desktop app by hand: signing out with a window of this kind open.
 
 ## Formats and files
 
@@ -526,50 +500,11 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A folder's top level as real parts in a LaTeX PDF (`--top-level-division=part`); a heading other than the folder's name; R Markdown's chunks run when compiled; a book's other settings (later: author, a table of…
 
-### [0107](0107-rendering-without-podman.md) Rendering Markdown without Podman
-
-*Later* ([Not yet](0107-rendering-without-podman.md#not-yet)):
-
-- LaTeX without Podman.
-
-### [0113](0113-typst-sealed-in-webassembly.md) Typst sealed in WebAssembly
-
-*Later* ([Not yet](0113-typst-sealed-in-webassembly.md#not-yet)):
-
-- typst.ts 0.8.0, when released.
-
 ### [0268](0268-pages-published-from-a-server.md) Pages published from a server, for anyone with the link
 
 *Later* ([Not yet](0268-pages-published-from-a-server.md#not-yet)):
 
 - A setting of the owner's: turning publishing off for the workspace, or keeping it to admins: an operation of its own, under later rules.
-- R Markdown: A server runs no code.
-- Review before a comment is shown (`reviewed`): a member's `moderating` annotation approving it.
-- Search engines, a publication's own address (`/p/my-essay`), a book compiled from a folder (0093) published as one.
-- Copying a visitor's comment into the workspace: for good, as a member's, so it outlives the server.
-
-### [0471](0471-export-styles.md) Export styles: how a document looks to its readers, in every format
-
-*Not decided* ([Not decided here](0471-export-styles.md#not-decided-here)):
-
-- Kuraa's bundled faces in a PDF: they are WOFF2 split by script, which Typst cannot read; a PDF takes them once they are fetched as OpenType, as Typst's own fonts are (0135).
-- R Markdown, rendered by R's own script (0041): styles reach it later.
-- LaTeX PDFs, made where code runs: with R Markdown.
-
-## Running code
-
-### [0842](0842-a-sessions-state-named-and-kept.md) A session's state named, and kept
-
-*Later* ([Later](0842-a-sessions-state-named-and-kept.md#later)):
-
-- Kept states saved to disk, as knitr's cache does, so they outlive a restart.
-- Which chunks use what another defines (knitr's `autodep`), to say "probably unaffected" of a chunk below a change.
-
-### [0978](0978-whose-device-on-a-shelf.md) Whose device on a shelf: a clearing counts where its person may change, a run shown as by them
-
-*Later* ([Later](0978-whose-device-on-a-shelf.md#later)):
-
-- A run made on a device for another person (asked of another device, or a server's that runs for others) is shown as by the device's person, or by the server's name, no longer by the person who asked.
 
 ## Sync, history and backups
 

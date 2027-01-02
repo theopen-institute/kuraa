@@ -5,7 +5,7 @@
   },
   "host-kit": {
     "points": {
-      "kuraa.host": "6.17",
+      "kuraa.host": "6.18",
       "kuraa.host.person": "1.1",
       "kuraa.server": "1.0",
       "server.web": "1.1",
@@ -18,7 +18,7 @@
       "kuraa.rendered": "1.0",
       "kuraa.document-types": "1.0",
       "kuraa.workspaces": "1.0",
-      "kuraa.compile-folder": "1.2",
+      "kuraa.compile-folder": "1.3",
       "kuraa.new-document": "1.0",
       "kuraa.send-back": "1.0",
       "kuraa.moved-in": "1.0",

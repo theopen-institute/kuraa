@@ -36,21 +36,35 @@ export function remember(ctx: PageContext, path: string, d: Details): void {
   ctx.files.marksChanged();
 }
 
+/** What is given to several documents: a label or a status set (null: taken away), keywords added and taken away. */
+export interface DetailsChange { label?: string | null; status?: string | null; add?: string[]; remove?: string[] }
+
 /**
- * A keyword given to documents, open or not (1131), after those each has, as the host has them now; how many had it not.
- * One that cannot be written stops the rest, and is said by the caller.
+ * Details given to documents, open or not (1131, 1159), each with the rest of what it has, as the host has it now; how
+ * many it changed. One that cannot be written stops the rest, and is said by the caller.
  */
-export async function giveKeyword(ctx: PageContext, keyword: string, paths: readonly string[]): Promise<number> {
+export async function setAll(ctx: PageContext, paths: readonly string[], change: DetailsChange): Promise<number> {
   const { documents } = await ctx.route(DOCUMENTS);
-  const to = paths.filter((p) => !documents[p]?.keywords.includes(keyword));
-  for (const p of to) {
-    const had = documents[p] ?? { synopsis: null, label: null, status: null, keywords: [] };
-    const keywords = [...had.keywords, keyword];
-    await ctx.service(KURAA_DOCUMENTS).setHeader(p, { keywords });
-    remember(ctx, p, { ...had, keywords });
+  let changed = 0;
+  for (const p of paths) {
+    const had: Details = documents[p] ?? { synopsis: null, label: null, status: null, keywords: [] };
+    const now: Details = {
+      ...had,
+      ...(change.label !== undefined && { label: change.label }),
+      ...(change.status !== undefined && { status: change.status }),
+      keywords: [...new Set([...had.keywords, ...(change.add ?? [])])].filter((k) => !change.remove?.includes(k)),
+    };
+    const fields = Object.fromEntries((['label', 'status', 'keywords'] as const).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(had[k])).map((k) => [k, k === 'keywords' && !now.keywords.length ? null : now[k]]));
+    if (!Object.keys(fields).length) continue;
+    await ctx.service(KURAA_DOCUMENTS).setHeader(p, fields);
+    remember(ctx, p, now);
+    changed++;
   }
-  return to.length;
+  return changed;
 }
+
+/** A keyword given to documents (1131), after those each has; how many had it not. */
+export const giveKeyword = (ctx: PageContext, keyword: string, paths: readonly string[]): Promise<number> => setAll(ctx, paths, { add: [keyword] });
 
 /** Values used in the workspace, most used first: for suggestions. */
 export function used(pick: (d: Details) => (string | null)[]): string[] {

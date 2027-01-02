@@ -172,6 +172,8 @@ export interface RunRecord {
   state: RunState;
   outputs: ChunkOutput[];
   by: { name: string; color: string };
+  /** The device (its key) that asked for it, where the one it ran on ran it for another (1159): whose person it is shown as by. */
+  askedFrom?: string;
   /** The device of the workspace it ran on, when that is another device than the one showing it (0058). */
   device?: string;
   /** Waiting on the device that asked for it until `device`, which would run it, is online (0368). */

@@ -253,7 +253,7 @@ export class DeviceWork implements WorkGiven {
       await new Promise((r) => setTimeout(r, 500));
     }
     if (header === null) return { ok: false, why: `${run.path} has not synced that code to this device yet. Try again soon.` };
-    const record = this.host.runner.run(run.path, { engine, code: run.code, header, chunk: run.chunk, by: { name: asker.name, email: '', color: run.color ?? '#888888' }, ...(run.id ? { id: run.id } : {}) });
+    const record = this.host.runner.run(run.path, { engine, code: run.code, header, chunk: run.chunk, by: { name: asker.name, email: '', color: run.color ?? '#888888' }, askedFrom: asker.key, ...(run.id ? { id: run.id } : {}) });
     signal.addEventListener('abort', () => this.host.runner.dropRun(run.path, record.id), { once: true });
     return { ok: true, record: { ...record } };
   }

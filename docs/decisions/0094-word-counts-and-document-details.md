@@ -5,7 +5,7 @@ area: editor
 # 0094 · Word counts and document details
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0192](0192-one-page-tabs-and-beside.md), [0210](0210-the-inspector.md) and [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).
+> Changed by [0192](0192-one-page-tabs-and-beside.md), [0210](0210-the-inspector.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) and [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).
 <!-- /made -->
 
 *Since [0210](0210-the-inspector.md):* a document's details are sections of the inspector, a column beside the document that stays open; **Details…** in the ⋯ menu is **Inspector**; keywords are coloured tags.
@@ -90,7 +90,7 @@ it saying so, as 0091 has it: `uses: ['history']`).
 The corkboard and the outliner (folders' documents as cards or rows, with their synopses, statuses and
 words, reordered as the tree is); collections and saved searches by status or keyword; details set for several documents at once, or for a document not open;
 labels' colours chosen by hand; a deadline for a book (words a day to reach its target by a date).
-*Partly built in [0096](0096-corkboard-and-outline.md); Compile choosing by status in
+*Done in [0096](0096-corkboard-and-outline.md); Compile choosing by status in
 [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md), labels' colours chosen by hand in
-[1118](1118-ten-more-open-questions-colours-columns-and-marks.md); left: details set for several documents at once, and a
-book's deadline.*
+[1118](1118-ten-more-open-questions-colours-columns-and-marks.md); details set for several documents at once, and a
+book's deadline, in [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).*

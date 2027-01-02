@@ -482,11 +482,16 @@ export class PathRules {
         changed: text !== (await this.host.git.objectAt(pub.version, path).catch(() => null)),
       });
     }
-    return { path, ...this.mayPublishHere(policy, me, path, space, servers), inSpace: !!space, servers, pages };
+    return { path, ...this.mayPublishHere(policy, me, path, space, servers, await this.isFolder(path)), inSpace: !!space, servers, pages };
+  }
+
+  /** Whether a path is a folder of the workspace's, published as a book (1159). */
+  private async isFolder(path: string): Promise<boolean> {
+    return (await this.host.git.list('HEAD', { paths: [path], mayFail: true }))[0]?.type === 'tree';
   }
 
   /** Whether this person may publish a file here, and why not (0268). */
-  private mayPublishHere(policy: Policy, me: string | null, path: string, space: string | null, servers: string[]): { may: boolean; why: string | null } {
+  private mayPublishHere(policy: Policy, me: string | null, path: string, space: string | null, servers: string[], folder: boolean): { may: boolean; why: string | null } {
     const no = (why: string) => ({ may: false, why });
     if (!policy.founded || !me) return no('Pages are published from a workspace shared through a server.');
     if (!policy.mayPublish(me, space)) return no(space ? 'Only whoever chose who reads this file, or the workspace’s owner, publishes it.' : 'Only the workspace’s admins publish its files: they say who reads them.');
@@ -495,20 +500,21 @@ export class PathRules {
     // renderers read (0428 §4: its `interchange`) and runs no code.
     const type = this.host.typeFor(path);
     const renderer = this.host.runner?.standaloneFor(path, type);
-    if (!(renderer ? renderer.formats.includes('html') : !!type && Object.keys(interchangeOf(type)).length > 0 && !runsCode(type))) return no(type && runsCode(type) ? 'A document whose code runs cannot be published yet: a server runs no code.' : 'Only Markdown documents can be published.');
+    if (folder ? !this.host.noBookAt : !(renderer ? renderer.formats.includes('html') : !!type && Object.keys(interchangeOf(type)).length > 0 && !runsCode(type))) return no(type && runsCode(type) ? 'A document whose code runs cannot be published yet: a server runs no code.' : 'Only Markdown documents can be published.');
     if (!servers.length) return no('Pages are published by a server with a web address, and none of this workspace’s servers has one.');
     return { may: true, why: null };
   }
 
   /**
-   * Publish a file (0268): its page made from the commit that holds it as it is now, what is being typed committed
+   * Publish a file (0268), or a folder as a book (1159), of what in it everyone in the workspace reads: its page made from the commit that holds it as it is now, what is being typed committed
    * first; `update`, a page of it already published, shown from now on as it is now instead, at the same link.
    */
   async publish(path: string, update?: string): Promise<PublicationsInfo> {
     const { policy, me } = await this.node.policy();
     const space = this.host.spaceOf(path);
     const servers = (await this.node.serverWebOrigins()).map((s) => s.web);
-    const may = this.mayPublishHere(policy, me, path, space, servers);
+    const folder = await this.isFolder(path);
+    const may = this.mayPublishHere(policy, me, path, space, servers, folder);
     if (!may.may) throw new NotAllowed(may.why!);
     const key = space ? hashedPath(policy.origin, path) : path;
     if (update) {
@@ -517,6 +523,8 @@ export class PathRules {
     }
     const version = await this.host.committedAt(path);
     if (!version) throw new HttpError(409, 'This file is not saved in the workspace’s history yet: try again in a moment.');
+    const no = folder ? await this.host.noBookAt!(version, path) : null;
+    if (no) throw new HttpError(409, no);
     const id = update ?? randomBytes(16).toString('hex');
     await this.node.identity.makePolicy({ t: 'publish', id, path: key, ...(space ? { space } : {}), version, kind: 'document' }, await this.node.signingKeyNow());
     await this.node.membersChanged();

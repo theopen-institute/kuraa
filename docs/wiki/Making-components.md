@@ -600,7 +600,8 @@ Some points take one contribution at a time: the navigation region (`shell.surfa
 page's providers but the theme editor (`shell.popup-menus`, `shell.citing`, `shell.search`, `shell.open-link`,
 `shell.folder-text`, `shell.new-document`; a choice kept as `popupMenus`, `citing`, `search`, `openLink`, `folderText`, `draftText`), and the host's
 one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`, `kuraa.render-links`,
-`kuraa.folder-text`). Where more than one feature in use fills one, which one does is chosen in Settings: for the
+`kuraa.folder-text`; what compiles a folder is asked for it as it was at a version too, where a server publishes it, and is given
+its files as they were then: `FilesAt`). Where more than one feature in use fills one, which one does is chosen in Settings: for the
 workspace at the head of Settings › Components' Workspace tab (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own
 (navigation, popup menus) at the head of its Device tab. Kuraa's own fills it where nothing is chosen, or what is chosen is
 not in use; a slot only one feature fills offers no choice. Only the one chosen is asked: its `null` is the core's

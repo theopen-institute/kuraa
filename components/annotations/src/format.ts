@@ -285,6 +285,42 @@ export function findPassage(text: string, p: Extract<About, { kind: 'passage' }>
   return best ? { from: best.from, to: best.from + p.exact.length } : null;
 }
 
+/** How much of what was around a passage is around it where it is in a text now; -1 where it is not found there. */
+function agreement(text: string, p: Extract<About, { kind: 'passage' }>): number {
+  const at = findPassage(text, p);
+  return at ? pointScore(text.slice(0, at.from) + text.slice(at.to), at.from, p) : -1;
+}
+
+/**
+ * A document split (1159): a person's annotations (`mine`) that go with the text taken from it. Those on a passage found
+ * in the new document (`there`, its text) better than in the one split (`here`); and a reply, or what is said of a
+ * comment's thread, with the annotation it is of, whoever's (`others`: everyone else's on the one split; `gone`: those
+ * on the new document already). Where a passage is as well in both, its annotation stays.
+ */
+export function takenWith(o: { mine: readonly Item[]; others: readonly Item[]; gone: readonly Item[]; here: string; there: string }): string[] {
+  const all = [...o.mine, ...o.others];
+  const taken = new Set([...o.gone].map((i) => String(i.id)));
+  const about = new Map(all.map((i) => [String(i.id), aboutOf(i)]));
+  for (const [id, a] of about) {
+    if (a?.kind !== 'passage') continue;
+    const there = agreement(o.there, a);
+    if (there >= 0 && there > agreement(o.here, a)) taken.add(id);
+  }
+  // A reply to a reply: as deep as they go.
+  for (let n = -1; n !== taken.size;) {
+    n = taken.size;
+    for (const [id, a] of about) if (a?.kind === 'annotation' && taken.has(a.id)) taken.add(id);
+  }
+  return o.mine.map((i) => String(i.id)).filter((id) => taken.has(id));
+}
+
+/** Whether a passage's annotation moved to a split's new document (`there`) has its text in the one split again (`here`), as well as there: put back. */
+export function putBack(item: Item, here: string, there: string): boolean {
+  const a = aboutOf(item);
+  const now = a?.kind === 'passage' ? agreement(here, a) : -1;
+  return now >= 0 && a?.kind === 'passage' && now >= agreement(there, a);
+}
+
 /**
  * A point in a text, not a passage (`exact` empty: a TextPositionSelector with
  * its start at its end, which the W3C model allows, though it says nothing of

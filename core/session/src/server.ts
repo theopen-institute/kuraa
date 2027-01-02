@@ -10,7 +10,7 @@ import * as Y from 'yjs';
 import { applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import type { RoomContent } from './content.js';
 import { type FeatureJson, type PresenceUser, type RoomMessage } from './model.js';
-import { featureChanges, seedIn, updateIn, viewOf, whatChanged, type FeatureSeed, type FeatureView, type Positions } from './features.js';
+import { featureChanges, seedIn, updateIn, viewOf, whatChanged, type Anchors, type FeatureSeed, type FeatureView, type Positions } from './features.js';
 
 export type { PresenceUser, RoomMessage, FeatureJson } from './model.js';
 export type { Anchors, FeatureSeed, FeatureView, Positions } from './features.js';
@@ -296,11 +296,11 @@ export class Relay {
     return true;
   }
 
-  /** Change this host's person's entries for a feature in the room, as the host. False if it is not loaded. */
-  updateFeature(room: string, id: string, person: string, changes: { set?: { [key: string]: FeatureJson }; remove?: string[] }): boolean {
+  /** Change this host's person's entries for a feature in the room, as the host: made with the room's anchors. False if it is not loaded. */
+  updateFeature(room: string, positions: Positions, id: string, person: string, changes: (anchors: Anchors) => { set: { [key: string]: FeatureJson }; remove: string[] }): boolean {
     const d = this.doc(room);
     if (!d) return false;
-    updateIn(d, id, person, changes, HOST_ORIGIN);
+    updateIn(d, id, person, changes({ anchorAt: (pos, assoc) => positions.anchorAt(d, pos, assoc) }), HOST_ORIGIN);
     return true;
   }
 

@@ -32,7 +32,9 @@ export const POINTS = Object.freeze({
   // 6.15: whether a file was changed by a move alone (`FileChange.moved`, 1154).
   // 6.16: when a file was made and last changed on this device's disk (`fileTimes`, 1155).
   // 6.17: how an event is said together with others about the same document (`NotificationGiven.together`, 1157).
-  'kuraa.host': '6.17', // service point
+  // 6.18: a document's text cut from another's (`NewFile.split`, `FileChange.split`), and your own file beside a document
+  // changed while it is open (`changeOwn`), 1159.
+  'kuraa.host': '6.18', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
   // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,
@@ -71,7 +73,8 @@ export const POINTS = Object.freeze({
   'kuraa.workspaces': '1.0', // service point
   // The core's own points on the host (0417 §5): what the core asks of the features in use, contributed to as any point is.
   // kuraa.compile-folder 1.1: a book's documents' comments asked for (CompiledFolder.comments, 0999). 1.2: only yours (1118).
-  'kuraa.compile-folder': '1.2', // contribution point
+  // 1.3: as the folder's settings have it, and as it was at a version (FilesAt, 1159).
+  'kuraa.compile-folder': '1.3', // contribution point
   'kuraa.new-document': '1.0', // contribution point
   'kuraa.send-back': '1.0', // contribution point
   'kuraa.moved-in': '1.0', // contribution point

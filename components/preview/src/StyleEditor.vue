@@ -5,6 +5,7 @@
 // (the host's SAVE). A new style (`initial.id` null) is made at its first save, and named from its name.
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
+import { BUNDLED_FACES } from '@kuraa-writer/theme-kit';
 import { FIELDS, SAVE, type Fields, type StyleView } from './routes.js';
 import { S } from './strings.js';
 
@@ -13,8 +14,8 @@ const emit = defineEmits<{ saved: [id: string, made: boolean]; close: [] }>();
 
 const NUMBERINGS = ['1', 'i', 'I', '1 / 1'];
 const PAPERS = ['a4', 'a5', 'a6', 'us-letter', 'us-legal', 'us-executive', 'iso-b5', 'jis-b5'];
-/** Typst's own (every PDF has them), then those most computers have. */
-const FONTS = ['Libertinus Serif', 'New Computer Modern', 'DejaVu Sans Mono', 'Georgia', 'Palatino', 'Times New Roman', 'Helvetica', 'Courier New'];
+/** Typst's own (every PDF has them), Kuraa's (1159), then those most computers have. */
+const FONTS = ['Libertinus Serif', 'New Computer Modern', 'DejaVu Sans Mono', ...new Set(BUNDLED_FACES.map((f) => f.label)), 'Georgia', 'Palatino', 'Times New Roman', 'Helvetica', 'Courier New'];
 
 const f = props.initial.fields;
 const shown = (v: number | null) => (v === null ? '' : String(v));

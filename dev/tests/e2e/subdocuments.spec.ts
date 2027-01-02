@@ -228,3 +228,33 @@ test('several documents chosen in the tree are merged into the first, in the lis
   await expect.poll(() => on(`${folder}/b.md`) && on(`${folder}/c.md`)).toBe(true);
   await expect.poll(() => readIn(`${folder}/a.md`), { timeout: 15_000 }).not.toMatch(/Second|Third/);
 });
+
+test('a comment goes with the text a split takes to a new document (1159)', async ({ page }) => {
+  const folder = `splitcomment-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/long.md`, 'Long', 'The first part.\n\n## Later\n\nThe second part.')).status).toBe(201);
+  await open(page);
+  await page.getByTestId(`file:${folder}/long.md`).click();
+  const editor = page.getByTestId('editor');
+  await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
+  const second = editor.locator('p', { hasText: 'The second part.' });
+  await second.selectText();
+  await page.getByTestId('comment-new').click();
+  await expect(page.getByTestId('comment-box-text')).toBeFocused();
+  await page.keyboard.type('Move this?');
+  await page.keyboard.press('Enter');
+  await expect(editor.locator('.comments-commented')).toHaveText('The second part.');
+
+  // The cursor at the heading's start, the keys once the editor knows it, as the bar's style shows.
+  await editor.locator('h2', { hasText: 'Later' }).click({ position: { x: 1, y: 12 } });
+  await expect(page.getByTestId('format-bar-top').getByTestId('format-bar:heading')).toHaveValue('h2');
+  await page.keyboard.press('ControlOrMeta+Alt+Shift+k');
+  await expect(editor).not.toContainText('The second part.');
+  const mine = (name: string) => {
+    const at = join(E2E.dir, folder, `${name}.annotations`);
+    return existsSync(at) ? readdirSync(at).map((n) => readFileSync(join(at, n), 'utf8')).join('') : '';
+  };
+  await expect.poll(() => mine('later.md'), { timeout: 20_000 }).toContain('Move this?');
+  await expect.poll(() => mine('long.md'), { timeout: 20_000 }).not.toContain('Move this?');
+  await page.getByTestId(`file:${folder}/later.md`).click();
+  await expect(editor.locator('.comments-commented')).toHaveText('The second part.');
+});

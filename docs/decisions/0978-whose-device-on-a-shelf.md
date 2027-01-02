@@ -5,6 +5,10 @@ changes: [0058, 0062, 0319, 0973]
 ---
 # 0978 · Whose device on a shelf: a clearing counts where its person may change, a run shown as by them
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).
+<!-- /made -->
+
 > Settles the item [0973](0973-the-rest-of-the-audit-closed.md) left open about shared run outputs. Changes whose
 > clearing of another device's outputs counts ([0058](0058-shared-outputs.md), [0062](0062-outputs-as-they-happen.md)),
 > and adds to what a component's shelf says ([0319](0319-device-data.md)).
@@ -42,6 +46,6 @@ The code component requires `kuraa.host` 6.6.
 
 - A run made on a device for another person (asked of another device, or a server's that runs for others) is shown as
   by the device's person, or by the server's name, no longer by the person who asked. Saying who asked would need the
-  asking proved by the device that ran it.
+  asking proved by the device that ran it. *Done in [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md), on that device's word.*
 - Which clearings count is weighed again as outputs come; a change of permissions alone is seen at the next one.
   *Known limit.*

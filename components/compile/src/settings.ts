@@ -7,6 +7,7 @@
 //   heading: false          compiled inside another, its name is no heading
 //   titles: false           its documents' titles are no headings (0106)
 //   target-words: 80000     the book's target in words (0094)
+//   target-date: 2027-06-30 the day the target is to be reached by (1159)
 //   exclude:                what in this folder is left out of any compile
 //     - notes.md
 //     - research
@@ -36,6 +37,7 @@
 // have it: whether it is in a book is the document's own.
 import { interchangeOf } from '@kuraa-writer/feature-kit/workspace';
 import { isMap, isScalar, parseDocument, stringify, type Scalar } from 'yaml';
+import type { CompileRequest } from './compiling.js';
 
 export const COMPILE_FILE = '.kuraa-compile.yml';
 
@@ -81,6 +83,8 @@ export interface FolderCompile {
   heading: boolean;
   /** The book's target in words, when this folder is compiled (0094). */
   target: number | null;
+  /** The day the target is to be reached by, `2027-06-30` (1159). */
+  targetDate: string | null;
   format: CompileFormat | null;
   /** Names in the folder left out of any compile. */
   exclude: string[];
@@ -115,7 +119,7 @@ export interface FolderCompile {
 
 /** A folder Compile says nothing of. */
 export const emptyCompile = (folder: string): FolderCompile => ({
-  folder, title: null, format: null, heading: true, target: null, exclude: [], statuses: [], frontMatter: [],
+  folder, title: null, format: null, heading: true, target: null, targetDate: null, exclude: [], statuses: [], frontMatter: [],
   titles: true, subtitle: null, author: null, toc: false, lof: false, lot: false, numbering: null, chapterWords: false, chapterLine: false, figuresByChapter: false, parts: false, separator: null, style: null, referenceDoc: null, cover: null,
 });
 
@@ -147,10 +151,11 @@ export function readCompile(folder: string, text: string): FolderCompile {
   const format = FORMATS.includes(o.format as CompileFormat) ? (o.format as CompileFormat) : null;
   const names = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && !!x.trim() && !x.includes('/')).map((x) => x.trim()))] : []);
   const target = typeof o['target-words'] === 'number' && o['target-words'] >= 1 ? Math.round(o['target-words']) : null;
+  const targetDate = dayOf(o['target-date']);
   const words = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : null);
   const path = (v: unknown, kind: (p: string) => boolean) => (typeof v === 'string' && kind(v.trim()) && !v.split('/').includes('..') ? v.trim().replace(/^\/+/, '') : null);
   return {
-    folder, title, format, heading: o.heading !== false, target, exclude: names(o.exclude), statuses: statusesOf(o.statuses), frontMatter: names(o['front-matter']),
+    folder, title, format, heading: o.heading !== false, target, targetDate, exclude: names(o.exclude), statuses: statusesOf(o.statuses), frontMatter: names(o['front-matter']),
     titles: o.titles !== false,
     subtitle: words(o.subtitle),
     author: words(o.author),
@@ -167,6 +172,18 @@ export function readCompile(folder: string, text: string): FolderCompile {
     referenceDoc: path(o['reference-doc'], isTemplate),
     cover: path(o['cover-image'], isCoverImage),
   };
+}
+
+/** A day as the file writes it, or null: one that is in the calendar. */
+export function dayOf(v: unknown): string | null {
+  const day = typeof v === 'string' ? v.trim() : '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && new Date(`${day}T00:00:00Z`).toJSON()?.slice(0, 10) === day ? day : null;
+}
+
+/** The words a day, today's among them, that reach the target by its day (1159); null where it is reached, or the day is past. */
+export function wordsADay(words: number, target: number, by: string, today: string): number | null {
+  const days = (Date.parse(`${by}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000 + 1;
+  return words < target && days >= 1 ? Math.ceil((target - words) / days) : null;
 }
 
 /** What the file says of a folder's settings, by its keys, in the order a new file has them. */
@@ -191,6 +208,7 @@ function bodyOf(c: FolderCompile): Record<string, unknown> {
   if (!c.heading) body.heading = false;
   if (!c.titles) body.titles = false;
   if (c.target) body['target-words'] = c.target;
+  if (c.targetDate) body['target-date'] = c.targetDate;
   if (c.exclude.length) body.exclude = [...c.exclude].sort();
   if (c.statuses.length) body.statuses = [...c.statuses].sort();
   if (c.frontMatter.length) body['front-matter'] = [...c.frontMatter].sort();
@@ -198,7 +216,7 @@ function bodyOf(c: FolderCompile): Record<string, unknown> {
 }
 
 /** The keys Compile writes; any other in the file is whoever wrote it's. */
-const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'lof', 'lot', 'numbering', 'chapter-words', 'chapter-line', 'figures-by-chapter', 'parts', 'separator', 'style', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude', 'statuses', 'front-matter'] as const;
+const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'lof', 'lot', 'numbering', 'chapter-words', 'chapter-line', 'figures-by-chapter', 'parts', 'separator', 'style', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'target-date', 'exclude', 'statuses', 'front-matter'] as const;
 
 /**
  * A folder's Compile file; null (none) where it says nothing.
@@ -251,6 +269,27 @@ export const noHeadingPaths = (all: readonly FolderCompile[]): string[] => all.f
 
 /** Every path left out, from every folder's settings (a folder's: all in it). */
 export const excludedPaths = (all: readonly FolderCompile[]): string[] => all.flatMap((c) => c.exclude.map((n) => inFolder(c.folder, n)));
+
+/**
+ * A folder compiled as its settings have it, and those of every folder (`all`): what the panel asks for where nothing
+ * in it was changed.
+ */
+export function requestOf(all: readonly FolderCompile[], folder: string): CompileRequest {
+  const c = all.find((x) => x.folder === folder) ?? emptyCompile(folder);
+  const under = (x: string) => !folder || x === folder || x.startsWith(`${folder}/`);
+  const given = <T>(v: T | null): T | undefined => v ?? undefined;
+  return {
+    exclude: excludedPaths(all).filter(under),
+    statuses: c.statuses,
+    noHeading: noHeadingPaths(all).filter((x) => x !== folder && under(x)),
+    noTitles: noTitlesPaths(all).filter(under),
+    frontMatter: frontMatterPaths(all).filter(under),
+    title: given(c.title), subtitle: given(c.subtitle), author: given(c.author),
+    toc: c.toc, lof: c.lof, lot: c.lot, numbering: given(c.numbering), chapterWords: c.chapterWords, chapterLine: c.chapterLine,
+    figuresByChapter: c.figuresByChapter, parts: c.parts, separator: given(c.separator), style: given(c.style),
+    referenceDoc: given(c.referenceDoc), cover: given(c.cover),
+  };
+}
 
 /** What leaves a path out: it, or a folder it is in; null where nothing does. */
 export function excludedBy(all: readonly FolderCompile[], path: string): string | null {

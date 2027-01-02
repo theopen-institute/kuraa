@@ -6,7 +6,7 @@ changes: [0490, 0541, 0596, 0679, 1002]
 # 1016 · The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1026](1026-the-reports-of-25-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) and [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).
+> Changed by [1026](1026-the-reports-of-25-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) and [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-23), who took [1015](1015-the-iphones-reports-of-23-december.md)'s recommendations. Built.**
@@ -52,5 +52,7 @@ phone, just after a start.
 
 ## Later
 
-- Tried in the desktop app by hand: two windows writing in one document, ⌘W, signing out with one open.
+- Tried in the desktop app: two windows writing in one document, ⌘W. *Done in [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md), by the desktop app's tests.*
+- Tried in the desktop app by hand: signing out with a window of this kind open. Its tests give the app one person, who
+  cannot sign out.
 - Such windows opened again at the next start. *Done in [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).*

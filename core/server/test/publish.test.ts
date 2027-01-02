@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { personKeys, startHost, type RunningHost } from '../../host/test/kuraa-host.js';
+import { standardFeatures, standardManifests } from '@kuraa-writer/own-components/node';
 import { joinServer, startServer, type RunningServer } from '../src/index.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -55,14 +56,15 @@ const freePort = () => new Promise<number>((done) => {
 
 const timings = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 };
 
-async function owner(): Promise<{ h: RunningHost; dir: string; id: string }> {
+/** `features`: with Kuraa's own, which a folder's book needs (Export). */
+async function owner(features = false): Promise<{ h: RunningHost; dir: string; id: string }> {
   const person = await (await personKeys()).createPerson('Ada', join(tmp('person'), 'person.json'));
   const dir = tmp('ada');
   git(dir, 'init', '-q', '-b', 'main');
   writeFileSync(join(dir, 'notes.md'), '# Notes\n\nThe first version.\n');
   git(dir, 'add', '-A');
   git(dir, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'Initial');
-  const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person, unsealed: true } });
+  const h = await startHost({ dir, invites: {}, managePerson: true, timings, ...(features ? { features: standardFeatures, manifests: standardManifests } : {}), peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person, unsealed: true } });
   running.push(h);
   await h.host.peersForInvites();
   return { h, dir, id: person.id };
@@ -165,5 +167,56 @@ describe('pages published (0268)', () => {
       return r.status === 200 ? r.text() : null;
     }, 40_000, 'the page from a space, on the server');
     expect(shown).toContain('Only for some.');
+  }, 180_000);
+
+  it('publishes a folder as a book (1159): its documents as they were, joined as its settings say, those left out or kept to some not in it', async () => {
+    const { h: a, dir, id: ada } = await owner(true);
+    mkdirSync(join(dir, 'novel', 'art'), { recursive: true });
+    const write = (name: string, text: string | Buffer) => writeFileSync(join(dir, 'novel', name), text);
+    write('one.md', '---\ntitle: Arrival\n---\n\nThe boat.\n\n![A lamp](art/lamp.png)\n');
+    write('two.md', '---\ntitle: Departure\n---\n\nThe tide.\n');
+    write('notes.md', '---\ntitle: Research\n---\n\nLeft out.\n');
+    write('art/lamp.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
+    write('.kuraa-compile.yml', 'title: The Coast\nnumbering: chapters\nexclude:\n  - notes.md\n');
+    mkdirSync(join(dir, 'empty'));
+    writeFileSync(join(dir, 'empty', 'a.csv'), 'a,b\n');
+    git(dir, 'add', '-A');
+    git(dir, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'A novel');
+    const s = await server();
+    await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
+    const call = (path: string, body?: unknown) => fetch(a.url + path, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${a.token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    await until(async () => ((await (await call('/api/publications?path=novel')).json()) as Info).may, 30_000, 'the folder, to be published');
+    // A chapter only some read: in the folder, and not in its book.
+    expect((await call('/api/files', { path: 'novel/secret.md', content: '---\ntitle: Secret\n---\n\nOnly for some.\n' })).status).toBe(201);
+    const other = crypto.keyPair().publicKey.toString('hex');
+    await a.host.peers!.node.identity.makePolicy({ t: 'grant', group: 'workspace', who: other, role: 'member' }, await a.host.peers!.node.signingKeyNow());
+    expect((await call('/api/audience', { path: 'novel/secret.md', audience: [ada, other] })).status).toBe(200);
+
+    const made = await call('/api/publications', { path: 'novel' });
+    const info = (await made.json()) as Info;
+    expect(made.status, JSON.stringify(info)).toBe(200);
+    const page = info.pages[0]!;
+    expect(page).toMatchObject({ changes: 0, changed: false });
+    const shown = await until(async () => {
+      const r = await fetch(page.links[0]!);
+      return r.status === 200 ? r.text() : null;
+    }, 30_000, 'the book, on the server');
+    expect(shown).toContain('The Coast');
+    expect(shown).toMatch(/Chapter 1: Arrival[\s\S]*The boat\.[\s\S]*src="data:image\/png[\s\S]*Chapter 2: Departure[\s\S]*The tide\./);
+    expect(shown).not.toContain('Left out.');
+    expect(shown).not.toContain('Only for some.');
+
+    // A chapter changed: the page as it was, said to be behind; updated, as the folder is now.
+    write('two.md', '---\ntitle: Departure\n---\n\nThe ebb.\n');
+    git(dir, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-am', 'Ebb');
+    await until(async () => ((await (await call('/api/publications?path=novel')).json()) as Info).pages[0]?.changed, 20_000, 'the page behind the folder');
+    expect(await (await fetch(page.links[0]!)).text()).toContain('The tide.');
+    expect((await call('/api/publications', { path: 'novel', update: page.id })).status).toBe(200);
+    await until(async () => (await (await fetch(page.links[0]!)).text()).includes('The ebb.'), 30_000, 'the book updated, on the server');
+
+    // A folder with nothing to make a book of says so, and is not published.
+    const nothing = await call('/api/publications', { path: 'empty' });
+    expect(nothing.status).toBe(409);
+    expect(JSON.stringify(await nothing.json())).toContain('has no documents to compile');
   }, 180_000);
 });

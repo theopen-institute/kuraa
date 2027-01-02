@@ -134,11 +134,10 @@ export const subdocumentsFeature = defineHost({
           const paths = await ctx.list();
           const ext = nameOf(path).includes('.') ? nameOf(path).slice(nameOf(path).lastIndexOf('.')) : '.md';
           const made = pathForTitle(title, ext, folder ? `${folder}/` : '', paths);
-          // The split is said in its commit, for every device (0146: what follows a split).
-          const message = `Split ${made} from ${path}\n\nKuraa-Split: ${path} -> ${made}`;
-          // A copy of part of the one split: read by whoever reads that, and none of it new writing.
+          // Said to be cut from the one split, in its commit, for every device (1159: the comments on it follow): read by
+          // whoever reads that, and none of it new writing.
           const { text, files } = await broughtText(ctx, body.text, path, made);
-          const { created } = await ctx.create([{ path: made, text, copiedFrom: path }, ...files], { message, by: person });
+          const { created } = await ctx.create([{ path: made, text, copiedFrom: path, split: true }, ...files], { message: `Split ${made} from ${path}`, by: person });
           if (!created.includes(made)) throw routeError('conflict', `${made} was not made`);
           const names = placeAfter(await shownNames(ctx, folder, await ctx.list()), nameOf(made), nameOf(path));
           return { path: made, names };

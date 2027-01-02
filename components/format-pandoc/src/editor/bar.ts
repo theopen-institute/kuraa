@@ -105,12 +105,12 @@ export function pandocBar(schema: Schema, keys: Record<string, Command>, callout
     } : null,
     // Colour and alignment (0439): each a small menu at the selection, as a table's.
     m.span ? {
-      id: 'colour', label: 'Colour', divided: true, run: openColourMenu,
+      id: 'colour', label: 'Colour', keys: 'Mod-Alt-Shift-c', divided: true, run: openColourMenu,
       active: (s) => colourAt(s, 'text') !== null || colourAt(s, 'background') !== null,
       glyph: icon(Baseline),
     } : null,
     n.fenced_div ? {
-      id: 'align', label: 'Alignment', run: openAlignMenu, active: (s) => alignAt(s) !== null,
+      id: 'align', label: 'Alignment', keys: 'Mod-Alt-Shift-a', run: openAlignMenu, active: (s) => alignAt(s) !== null,
       glyph: icon(ALIGN_ICONS.center),
     } : null,
     // A heading, a level smaller at each tap: 1, 2, 3, then a paragraph again.

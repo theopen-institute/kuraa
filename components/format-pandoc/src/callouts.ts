@@ -84,7 +84,7 @@ export const CALLOUT_NAME = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
  * The words `:::` makes something else of (divs.ts's DIV_WORDS but the callouts'): no kind may be named so, as `::: proof`
  * would then be two things. A test keeps it as DIV_WORDS has it.
  */
-export const WORDS_TAKEN = Object.freeze(['theorem', 'lemma', 'corollary', 'proposition', 'conjecture', 'definition', 'example', 'exercise', 'solution', 'remark', 'algorithm', 'proof', 'epigraph', 'references', 'bibliography', 'contents', 'figures', 'tables']);
+export const WORDS_TAKEN = Object.freeze(['theorem', 'lemma', 'corollary', 'proposition', 'conjecture', 'definition', 'example', 'exercise', 'solution', 'remark', 'algorithm', 'proof', 'epigraph', 'references', 'bibliography', 'contents', 'figures', 'tables', 'index']);
 
 /** A callout kind as it is drawn: Quarto's (`from: null`), a component's (its id), or one no component here adds (`unknown`). @since format-pandoc.callouts 1.0 */
 export interface ShownCallout {

@@ -99,4 +99,36 @@ test('words counted as typed, a document’s target and details kept in its head
   await page.getByTestId('compile-target').press('Enter');
   await expect(page.getByTestId('compile-total')).toHaveText('9 / 50,000 words');
   await expect.poll(() => readIn(`${folder}/.kuraa-compile.yml`)).toContain('target-words: 50000\n');
+  // A day to reach it by (1159): what is left, over the days there are, today with them.
+  const day = new Date();
+  day.setDate(day.getDate() + 9);
+  const by = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  await page.getByTestId('compile-target-date').fill(by);
+  await expect.poll(() => readIn(`${folder}/.kuraa-compile.yml`)).toContain(`target-date: ${by}\n`);
+  await expect(page.getByTestId('compile-total')).toContainText('5,000 words a day');
+});
+
+test('the details of documents chosen together, set for all of them at once (1159)', async ({ page }) => {
+  const folder = `several-${Date.now().toString(36)}`;
+  const paths = ['a', 'b'].map((n) => `${folder}/${n}.md`);
+  for (const [i, p] of paths.entries()) expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content: `---\ntitle: T${i}\nkeywords: [sea${i ? ', harbour' : ''}]\n---\n\nText.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Counter&email=c%40example.org`);
+  await page.getByTestId(`file:${paths[0]}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await page.getByTestId(`file:${paths[1]}`).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await page.getByTestId(`file:${paths[1]}`).click({ button: 'right' });
+  await page.getByTestId('context:details').click();
+  const dialog = page.getByTestId('details-several');
+  await expect(dialog).toBeVisible();
+  // What they have in common; a keyword added to both, one's own kept.
+  await expect(dialog.getByTestId('details-several-keywords-tag')).toHaveText(['sea×']);
+  await dialog.getByTestId('details-several-keywords').locator('input').fill('night');
+  await dialog.getByTestId('details-several-keywords').locator('input').press('Enter');
+  await dialog.getByTestId('details-several-status').selectOption('First draft');
+  for (const p of paths) await expect.poll(() => readIn(p), { timeout: 10_000 }).toMatch(/status: First draft/);
+  await expect.poll(() => readIn(paths[1]!)).toMatch(/keywords:[\s\S]*sea[\s\S]*harbour[\s\S]*night/);
+  await expect.poll(() => readIn(paths[0]!)).toMatch(/keywords:[\s\S]*sea[\s\S]*night/);
+  expect(readIn(paths[0]!)).not.toContain('harbour');
+  await dialog.getByTestId('details-several-done').click();
+  await expect(dialog).toHaveCount(0);
 });

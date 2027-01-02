@@ -10,6 +10,8 @@ interface FolderCompile {
     heading: boolean;
     /** The book's target in words, when this folder is compiled (0094). */
     target: number | null;
+    /** The day the target is to be reached by, `2027-06-30` (1159). */
+    targetDate: string | null;
     format: CompileFormat | null;
     /** Names in the folder left out of any compile. */
     exclude: string[];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyCompile, afterDelete, afterRename, compileFolder, excludedBy, frontMatterPaths, noHeadingPaths, noTitlesPaths, readCompile, styleIdOf, styleName, withFrontMatter, withIncluded, writeCompile, type FolderCompile } from '../src/settings.js';
+import { emptyCompile, afterDelete, afterRename, compileFolder, excludedBy, frontMatterPaths, noHeadingPaths, noTitlesPaths, readCompile, styleIdOf, styleName, withFrontMatter, withIncluded, wordsADay, writeCompile, type FolderCompile } from '../src/settings.js';
 
 const folder = (f: string, more: Partial<FolderCompile> = {}): FolderCompile => ({ ...emptyCompile(f), ...more });
 
@@ -141,5 +141,22 @@ describe('Compile’s file written into as it is (0136)', () => {
     expect(writeCompile(folder('novel', { title: 'T' }), '- a list\n')).toBe(mine);
     expect(writeCompile(folder('novel', { title: 'T' }), 'title: [unclosed\n')).toBe(mine);
     expect(writeCompile(folder('novel', { title: 'T' }), null)).toBe(mine);
+  });
+});
+
+describe('the day a book’s target is to be reached by (1159)', () => {
+  it('is kept beside the target, and only where it is a day', () => {
+    const c = readCompile('novel', 'target-words: 80000\ntarget-date: 2027-06-30\n');
+    expect(c).toMatchObject({ target: 80000, targetDate: '2027-06-30' });
+    expect(readCompile('novel', writeCompile(c, null)!)).toEqual(c);
+    expect(readCompile('novel', 'target-date: 2027-02-30\n').targetDate).toBeNull();
+    expect(readCompile('novel', 'target-date: in June\n').targetDate).toBeNull();
+  });
+
+  it('says the words a day that reach it, today’s among them', () => {
+    expect(wordsADay(70000, 80000, '2027-01-10', '2027-01-01')).toBe(1000);
+    expect(wordsADay(79999, 80000, '2027-01-01', '2027-01-01')).toBe(1);
+    expect(wordsADay(80000, 80000, '2027-01-10', '2027-01-01')).toBeNull();
+    expect(wordsADay(0, 80000, '2026-12-31', '2027-01-01')).toBeNull();
   });
 });

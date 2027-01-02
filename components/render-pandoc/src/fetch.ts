@@ -20,6 +20,7 @@ export const FOLDERS = {
   pandoc: `pandoc-${sources.pandoc.version}`,
   typst: `typst-ts-${sources.typst.version}`,
   fonts: `typst-fonts-${sources.fonts.tag}`,
+  faces: `pdf-faces-${sources.faces.version}`,
 };
 const DONE = '.kuraa-fetched';
 
@@ -131,6 +132,17 @@ export async function fetchFonts(progress: Progress = () => undefined, signal?: 
     for (const [i, [name, sha256]] of files.entries()) {
       progress(`Downloading Typst’s fonts: ${i + 1} of ${files.length}`);
       await writeFile(join(tmp, name!), await download(`${base}${name}`, { sha256 }, `Typst’s font ${name}`, () => undefined, signal));
+    }
+  });
+}
+
+/** Kuraa's own fonts as Typst reads them (1159), each checked. */
+export async function fetchFaces(progress: Progress = () => undefined, signal?: AbortSignal): Promise<string> {
+  return fill(FOLDERS.faces, async (tmp) => {
+    const files = Object.values(sources.faces.families).flatMap((f) => f.files);
+    for (const [i, [name, url, sha256]] of files.entries()) {
+      progress(`Downloading Kuraa’s fonts: ${i + 1} of ${files.length}`);
+      await writeFile(join(tmp, name!), await download(url!, { sha256 }, `The font ${name}`, () => undefined, signal));
     }
   });
 }

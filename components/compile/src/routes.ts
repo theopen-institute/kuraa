@@ -2,7 +2,7 @@
 // (./CompilePanel.vue, ./store.ts), each typed from the same object.
 import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
-import { FORMATS, NUMBERINGS } from './settings.js';
+import { dayOf, FORMATS, NUMBERINGS } from './settings.js';
 
 /** What Compile keeps of a folder (settings.ts, FolderCompile). */
 const FolderCompile = z.object({
@@ -10,6 +10,7 @@ const FolderCompile = z.object({
   title: z.string().nullable(),
   heading: z.boolean(),
   target: z.number().nullable(),
+  targetDate: z.string().nullable(),
   format: z.enum(FORMATS).nullable(),
   exclude: z.array(z.string()),
   statuses: z.array(z.string()),
@@ -118,12 +119,12 @@ export const FILES = defineRoute({
   reply: z.object({ templates: z.array(z.string()), images: z.array(z.string()), styles: z.array(z.object({ id: z.string(), name: z.string() })) }),
 });
 
-const TARGET_SAID = 'folder and target: which folder, and its words (or null)';
-/** The book's target in words (0094); none: null. */
+const TARGET_SAID = 'folder, target and by: which folder, its words (or null), and the day they are to be reached by (or null)';
+/** The book's target in words (0094), and its day (1159); none: null. */
 export const TARGET = defineRoute({
   method: 'POST',
   path: 'target',
-  body: z.object({ folder: z.string(TARGET_SAID), target: z.number(TARGET_SAID).min(1, TARGET_SAID).nullable() }),
+  body: z.object({ folder: z.string(TARGET_SAID), target: z.number(TARGET_SAID).min(1, TARGET_SAID).nullable(), by: z.string(TARGET_SAID).refine((d) => dayOf(d) === d, TARGET_SAID).nullable() }),
   reply: Folder,
 });
 

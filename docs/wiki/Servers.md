@@ -538,7 +538,8 @@ closed while they are away.
 A server with `--web-domain` also serves the pages its workspaces' members publish, to anyone with the link
 ([0268](../decisions/0268-pages-published-from-a-server.md)). **Publish…** in a document's ⋯ menu makes a
 page of it as it is now, at `https://<domain>/p/<id>`, read with no account; it stays as it was until
-**Update page**, and **Unpublish** takes it away for good. Whoever may say who reads a file
+**Update page**, and **Unpublish** takes it away for good. **Publish…** in a folder's menu makes one page of the whole folder, its book as
+its Export settings have it; only an admin may, and files only some people read are left out ([1159](../decisions/1159-twenty-more-open-questions-books-fonts-and-an-index.md)). Whoever may say who reads a file
 may publish it: an admin for the workspace's own files, whoever chose a space's readers (or the owner) for
 a file in one. In a sealed workspace the server holds nothing to make a page from: one of a reader's server devices on
 it (above) makes it while it runs, and until one does the page says to try again later. Nor does a server serve a

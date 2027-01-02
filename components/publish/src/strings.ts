@@ -7,7 +7,7 @@ export const S = {
   publish: 'Publish',
   asOf: (when: string, by: string) => `Published ${when} by ${by}.`,
   upToDate: 'Up to date.',
-  behind: (n: number) => (n === 1 ? 'The document has changed once since.' : n > 1 ? `The document has changed ${n >= 100 ? '100 or more' : n} times since.` : 'The document has changed since.'),
+  behind: (n: number) => (n === 1 ? 'Changed once since.' : n > 1 ? `Changed ${n >= 100 ? '100 or more' : n} times since.` : 'Changed since.'),
   update: 'Update page',
   unpublish: 'Unpublish',
   unpublishSure: 'Unpublish this page? Its link stops working for good.',

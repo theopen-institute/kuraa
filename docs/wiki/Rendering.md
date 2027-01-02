@@ -39,7 +39,11 @@ PDF (Typst, given the style's fonts as well as its own), an HTML page (its fonts
 after pandoc's own, its fonts embedded) and a Word file (its styles' fonts, sizes and line spacing, its page's size,
 margins and columns, page numbers in its footer; the fonts named, not embedded). A style or header that names a Word
 template gives Word that template's look instead. A setting a style has wrong, or one it does not know, is left out,
-and the render says so. R Markdown takes no style yet.
+and the render says so. R Markdown takes no style, nor a PDF made with LaTeX.
+
+**Kuraa's own fonts** (Literata, Inter, IBM Plex, Source Serif 4 and the others the app offers for writing) can be named
+without bringing their files: the first PDF that names one asks to download them, 16 MB, once ([1159](../decisions/1159-twenty-more-open-questions-books-fonts-and-an-index.md)). In
+other formats a font is named, and shows where the reader has it.
 
 **Choosing and editing a style**: Export's **Style** shows the one the document takes and chooses another,
 written in its header (`style:`), so its history says how it was exported: the workspace's default, one of the

@@ -19,9 +19,11 @@
 //   contents    `::: toc`: its headings, levels 1 to 3, not those `.unlisted` nor in a made div; in HTML, EPUB and
 //               Word a list of links, in a PDF Typst's outline (with page numbers);
 //   references  `::: {#refs}`: Pandoc's citeproc puts the bibliography there; what it holds, its title, put before it;
-//   a glossary  `::: glossary`: its definition list's terms in alphabetical order.
+//   a glossary  `::: glossary`: its definition list's terms in alphabetical order;
+//   an index    `::: index` (1159): the terms marked in the text (`[the harbour]{.index}`, listed under `entry` where it
+//               says one), in alphabetical order, each with its pages in a PDF, else a link to each of its places.
 //
-// One with nothing in it and no heading before it is given the title the editor shows: Contents, References.
+// One with nothing in it and no heading before it is given the title the editor shows: Contents, References, Index.
 import { DEFAULT_COLOURS } from '@kuraa-writer/theme-kit';
 import { BUILT_IN_CALLOUTS, calloutClass, type Callouts, type ShownCallout } from '@kuraa-writer/format-pandoc/contract';
 import type { LayoutFormat } from './layout.js';
@@ -113,7 +115,7 @@ function epigraph(attr: Attr, inner: Block[], format: LayoutFormat): Block[] {
   return [{ t: 'Div', c: [attr, [{ t: 'BlockQuote', c: body }]] }];
 }
 
-const MADE = ['toc', 'lof', 'lot', 'glossary'];
+const MADE = ['toc', 'lof', 'lot', 'glossary', 'index'];
 const isMade = (a: Attr) => a[0] === 'refs' || MADE.some((c) => a[1].includes(c));
 const plain = (inlines: Inline[]): string => inlines.map((i) => (i.t === 'Str' ? String(i.c) : i.t === 'Space' || i.t === 'SoftBreak' ? ' ' : i.t === 'Note' ? '' : Array.isArray(i.c) ? plain((i.c as unknown[]).filter((x): x is Inline[] => Array.isArray(x) && x.every((y) => y && typeof y === 'object' && 't' in (y as object))).flat()) : '')).join('');
 const title = (text: string, listed: boolean): Block => ({ t: 'Header', c: [1, ['', listed ? ['unnumbered'] : ['unnumbered', 'unlisted'], []], words(text)] });
@@ -158,8 +160,95 @@ function contents(heads: Heading[]): Block | null {
   return { t: 'BulletList', c: build(0, top)[0] };
 }
 
+/** One term of the index: what it is listed as, and its places, each by its id. */
+interface Term { term: string; places: string[] }
+
+const TERM_MARK = 'kuraa-index';
+const typstText = (text: string) => `"${text.replace(/[\\"]/g, '\\$&')}"`;
+
+/**
+ * The terms marked in the document (1159), in alphabetical order, each once however it is capitalised, its places given
+ * ids to be linked to. In a PDF, each place is marked for its page to be found: after it, and after the whole heading it
+ * is in, as a heading's words are written again in the contents and over the pages.
+ */
+function indexTerms(list: Block[], format: LayoutFormat): Term[] {
+  const terms = new Map<string, Term>();
+  let n = 0;
+  const mark = (attr: Attr, inner: Inline[]): string | null => {
+    const term = (kv(attr, 'entry') ?? plain(inner)).replace(/\s+/g, ' ').trim();
+    if (!term) return null;
+    const had = terms.get(term.toLowerCase()) ?? { term, places: [] };
+    terms.set(term.toLowerCase(), had);
+    const id = attr[0] || `index-${++n}`;
+    had.places.push(id);
+    return id;
+  };
+  const place = (id: string) => `#metadata(${typstText(id)})<${TERM_MARK}>`;
+  /** Everything in a piece of the tree, its spans marked; `held`: a heading's places, for after it. */
+  const walk = (x: unknown, held: string[] | null): unknown => {
+    if (Array.isArray(x)) {
+      return x.flatMap((y): unknown[] => {
+        const el = y && typeof y === 'object' && !Array.isArray(y) ? (y as El) : null;
+        // A picture's words are for those who do not see it, and a figure's its caption's again.
+        if (el?.t === 'Image') return [el];
+        if (el?.t === 'Header') {
+          const places: string[] = [];
+          const heading = walk(el, places);
+          return places.length ? [heading, rawBlock(places.map(place).join(''))] : [heading];
+        }
+        if (el?.t === 'Span' && (el.c as [Attr])[0][1].includes('index')) {
+          const [attr, inner] = el.c as [Attr, Inline[]];
+          const id = mark(attr, inner);
+          const span = { t: 'Span', c: [format === 'pdf' ? without(attr, 'entry') : [id ?? attr[0], attr[1], without(attr, 'entry')[2]], walk(inner, held)] };
+          if (!id || format !== 'pdf') return [span];
+          if (held) {
+            held.push(id);
+            return [span];
+          }
+          return [span, { t: 'RawInline', c: ['typst', place(id)] }];
+        }
+        return [walk(y, held)];
+      });
+    }
+    if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v, held)]));
+    return x;
+  };
+  list.splice(0, list.length, ...(walk(list, null) as Block[]));
+  return [...terms.values()].sort((a, b) => a.term.localeCompare(b.term, undefined, { sensitivity: 'base' }));
+}
+
+/** The index: each term, then the pages it is on, each once, linked to; or, where there are no pages, its places by number. */
+function index(terms: Term[], format: LayoutFormat): Block[] {
+  if (format !== 'pdf') {
+    return terms.map(({ term, places }) => ({
+      t: 'Para',
+      c: places.length === 1
+        ? [{ t: 'Link', c: [['', [], []], words(term), [`#${places[0]}`, '']] }]
+        : [...words(`${term},`), ...places.flatMap((id, i) => [...(i ? [{ t: 'Str', c: ',' }] : []), { t: 'Space' }, { t: 'Link', c: [['', [], []], words(String(i + 1)), [`#${id}`, '']] }])],
+    }));
+  }
+  if (!terms.length) return [];
+  // A place's page is its mark's; the last of a mark's, as a caption's words are written in the list of figures too.
+  return [rawBlock(`#context {
+  let pages(ids) = {
+    let seen = ()
+    for id in ids {
+      let at = query(<${TERM_MARK}>).filter(m => m.value == id)
+      if at.len() == 0 { continue }
+      let loc = at.last().location()
+      let page = numbering(if loc.page-numbering() == none { "1" } else { loc.page-numbering() }, ..counter(page).at(loc))
+      if not seen.map(s => s.first()).contains(page) { seen.push((page, loc)) }
+    }
+    seen.map(s => link(s.last(), s.first())).join(", ")
+  }
+  set par(hanging-indent: 1.5em, first-line-indent: 0em, justify: false)
+${terms.map(({ term, places }) => `  par[#${typstText(term)}, #pages((${places.map((id) => `${typstText(id)},`).join(' ')}))]`).join('\n')}
+}`)];
+}
+
 /** What the document makes, where it is written; its title, else the editor's where it has none. */
-function made(attr: Attr, inner: Block[], format: LayoutFormat, before: Block | undefined, heads: Heading[]): Block[] {
+function made(attr: Attr, inner: Block[], format: LayoutFormat, before: Block | undefined, o: Shaping): Block[] {
+  const { heads } = o;
   const untitled = !inner.length && before?.t !== 'Header';
   if (attr[0] === 'refs') {
     // citeproc fills the div; what it held goes before it.
@@ -169,6 +258,7 @@ function made(attr: Attr, inner: Block[], format: LayoutFormat, before: Block | 
     const list = format === 'pdf' ? rawBlock('#outline(title: none, depth: 3)') : contents(heads);
     return [{ t: 'Div', c: [attr, [...(untitled ? [title('Contents', false)] : []), ...inner, ...(list ? [list] : [])]] }];
   }
+  if (attr[1].includes('index')) return [{ t: 'Div', c: [attr, [...(untitled ? [title('Index', true)] : []), ...inner, ...index(o.terms, format)]] }];
   if (attr[1].includes('glossary')) {
     // Its terms in alphabetical order, each with its meanings.
     const sorted = inner.map((b) => (b.t === 'DefinitionList'
@@ -179,20 +269,20 @@ function made(attr: Attr, inner: Block[], format: LayoutFormat, before: Block | 
   return [{ t: 'Div', c: [attr, inner] }];
 }
 
-/** What the blocks are shaped with: the format, the document's headings, and the callout kinds there are. */
-interface Shaping { format: LayoutFormat; heads: Heading[]; callouts: Callouts }
+/** What the blocks are shaped with: the format, the document's headings, its index's terms, and the callout kinds there are. */
+interface Shaping { format: LayoutFormat; heads: Heading[]; terms: Term[]; callouts: Callouts }
 
 function blocks(list: Block[], o: Shaping): Block[] {
   return list.flatMap((b, i) => block(b, o, list[i - 1]));
 }
 
 function block(b: Block, o: Shaping, before?: Block): Block[] {
-  const { format, heads } = o;
+  const { format } = o;
   switch (b.t) {
     case 'Div': {
       const [attr, inner0] = b.c as [Attr, Block[]];
       const inner = blocks(inner0, o);
-      if (isMade(attr)) return made(attr, inner, format, before, heads);
+      if (isMade(attr)) return made(attr, inner, format, before, o);
       // Any kind by its class (0906): Quarto's, a component's, or one none here adds, as the editor reads it.
       const type = calloutClass(attr[1]);
       if (type) return callout(attr, inner, o.callouts.of(type), format);
@@ -218,5 +308,9 @@ function block(b: Block, o: Shaping, before?: Block): Block[] {
  * callout kinds those there are (0906: Quarto's alone where none is given).
  */
 export function shapeBlocks(tree: { blocks?: Block[] }, format: LayoutFormat, callouts: Callouts = BUILT_IN_CALLOUTS): void {
-  if (Array.isArray(tree.blocks)) tree.blocks = blocks(tree.blocks, { format, heads: headingsOf(tree.blocks), callouts });
+  if (!Array.isArray(tree.blocks)) return;
+  // The headings first: as they are, before the places of the index are marked.
+  const heads = headingsOf(tree.blocks);
+  const terms = JSON.stringify(tree.blocks).includes('"index"') ? indexTerms(tree.blocks, format) : [];
+  tree.blocks = blocks(tree.blocks, { format, heads, terms, callouts });
 }

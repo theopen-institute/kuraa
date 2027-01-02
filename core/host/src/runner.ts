@@ -278,7 +278,7 @@ export class Runner {
   }
 
   /** Queue code from a chunk of the document at `path`. */
-  run(path: string, req: { engine: Engine; code: string; header: string; chunk: ChunkRef; by: PresenceUser; id?: string }): RunRecord {
+  run(path: string, req: { engine: Engine; code: string; header: string; chunk: ChunkRef; by: PresenceUser; askedFrom?: string; id?: string }): RunRecord {
     return this.sessions.run(path, req);
   }
 

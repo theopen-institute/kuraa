@@ -60,9 +60,17 @@ export type { ResolvedLinks };
  * `request` asks (what that holds is the feature's to say: 0126). The core renders a folder (a path ending in `/`) by
  * asking the one that fills the slot (`compileFolder`), and keeps its outputs as for a document. A string says why
  * there is nothing to render.
+ *
+ * `request` null (1.3): as the folder's own settings have it, nobody asking anything of their own. `at` (1.3): the
+ * workspace as it was at a version (a book published: 1159), to read in place of it as it is now.
  */
 export interface CompileFolder {
-  compile(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
+  compile(folder: string, request: Json, format: string, at?: FilesAt): Promise<CompiledFolder | string>;
+}
+/** The workspace's files as they were at a version: their paths, and one's text. @since kuraa.compile-folder 1.3 */
+export interface FilesAt {
+  list(): Promise<string[]>;
+  read(path: string): Promise<string | null>;
 }
 /** `kuraa.compile-folder` 1.x, a contribution point: a folder compiled (0126), by the one that fills the slot (`compileFolder`). */
 export const COMPILE_FOLDER = contributionPoint<CompileFolder>('kuraa.compile-folder', 1);

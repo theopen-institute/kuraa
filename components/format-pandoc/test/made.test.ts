@@ -10,6 +10,7 @@ import { madeKind } from '../src/divs.js';
 import { citedKeys, madeEntries, madeSignature, untitled } from '../src/editor/made.js';
 import { definitionEnter, definitionRule } from '../src/editor/deflists.js';
 import { divOnEnter } from '../src/editor/blockdivs.js';
+import { toggleIndexed } from '../src/editor/looks.js';
 import { citationLabel, type Bibliography } from '../src/editor/citations.js';
 import { glossaryId as renderGlossaryId, KINDS } from '../../render-pandoc/src/crossrefs.js';
 
@@ -147,5 +148,25 @@ describe('definition lists, typed', () => {
     expect(left.selection.$from.parent.type.name).toBe('paragraph');
     expect(left.selection.$from.depth).toBe(1);
     expect(out(left.doc)).toBe('Entropy\n:   Disorder.\n');
+  });
+});
+
+describe('an index of the terms marked (1159)', () => {
+  const src = 'The [harbour]{.index}, an [old **boat**]{.index entry="Boats, old"}.\n\nThe [Harbour]{.index} again.\n\n::: index\n\n:::\n';
+
+  it('lists each once, in order, and how many times it is marked', () => {
+    const doc = parse(src);
+    expect(madeKind('index')).toBe('index');
+    expect(madeEntries(doc, 'index').map((e) => e.text)).toEqual(['Boats, old', 'harbour (2)']);
+    expect(doc.textBetween(madeEntries(doc, 'index')[1]!.pos!, madeEntries(doc, 'index')[1]!.pos! + 7)).toBe('harbour');
+    expect(out(doc)).toBe(src);
+  });
+
+  it('marks the words selected, and unmarks them, the span’s other classes kept', () => {
+    let state = EditorState.create({ doc: parse('A [lamp]{.red} here.\n') });
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 3, 7)));
+    state = run(state, toggleIndexed);
+    expect(out(state.doc)).toBe('A [lamp]{.red .index} here.\n');
+    expect(out(run(state, toggleIndexed).doc)).toBe('A [lamp]{.red} here.\n');
   });
 });

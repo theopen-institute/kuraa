@@ -14,6 +14,7 @@ import { keptInWorkspace, present, readPlain, utf8OrNull } from './feature-disk.
 import type { KnownFeature } from './feature-shape.js';
 import { componentBase, type ComponentPort } from './component-base.js';
 import type { PartLife } from './part-lifetime.js';
+import type { Turn } from './base/serial.js';
 import type { FeaturePort, HostFeatures } from './features.js';
 
 /**
@@ -81,6 +82,18 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
     // A file by its name, wherever it is (0088).
     const name = path.slice(path.lastIndexOf('/') + 1);
     return (f.names ?? []).some((n) => nameMatches(n, name)) ? { doc: null } : null;
+  };
+  /** One of its own files written (null: removed) and committed, saying what it changed; `doc`: the document it is beside. */
+  const writeOwn = async (turn: Turn, path: string, doc: string | null, before: string | null, text: string | null, by: Parameters<FeaturePort['commitPaths']>[3]) => {
+    const message = features.describe([{ path, before, after: text }])[0] ?? `${text === null ? 'Remove' : before === null ? 'Add' : 'Change'} ${path}`;
+    if (text === null) await features.removeOwn(path);
+    else await port.writeAtomic(port.resolvePath(path), text);
+    // A new file of its own that is no document's: where its folder's, or its document's, files go (0938, 1b), not
+    // onto the workspace's own branch whoever reads its folder.
+    const space = doc !== null ? port.spaceOf(doc) : text !== null && before === null ? await port.spaceForNewFile(path) : null;
+    if (text !== null && doc !== null && space && port.spaceOf(path) === null) await port.commitBeside(turn, space, path, message);
+    else if (text !== null && before === null && space && port.spaceOf(path) !== space) await port.commitIntoSpace(turn, space, [path], message);
+    else await port.commitPaths(turn, [path], message, by);
   };
   return {
     // What a person part is given too (0613 2G): services, contributions, downloads, credentials, the network,
@@ -207,19 +220,27 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       await port.serial(async (turn) => {
         await check();
         await port.requireWritable();
-        const abs = port.resolvePath(path);
-        const before = await readPlain(abs);
+        const before = await readPlain(port.resolvePath(path));
         if (before === text) return;
-        const by = creditFor(o?.by);
-        const message = features.describe([{ path, before, after: text }])[0] ?? `${text === null ? 'Remove' : before === null ? 'Add' : 'Change'} ${path}`;
-        if (text === null) await features.removeOwn(path);
-        else await port.writeAtomic(abs, text);
-        // A new file of its own that is no document's: where its folder's, or its document's, files go (0938, 1b), not
-        // onto the workspace's own branch whoever reads its folder.
-        const space = mine.doc !== null ? port.spaceOf(mine.doc) : text !== null && before === null ? await port.spaceForNewFile(path) : null;
-        if (text !== null && mine.doc !== null && space && port.spaceOf(path) === null) await port.commitBeside(turn, space, path, message);
-        else if (text !== null && before === null && space && port.spaceOf(path) !== space) await port.commitIntoSpace(turn, space, [path], message);
-        else await port.commitPaths(turn, [path], message, by);
+        await writeOwn(turn, path, mine.doc, before, text, creditFor(o?.by));
+      });
+    },
+    changeOwn: async (given, change) => {
+      live();
+      may('workspace.edit', `changes what you keep beside ${given}`);
+      const doc = featurePath(given);
+      const me = features.person();
+      if (doc === null || !f.room) throw new HttpError(400, `${f.label} keeps nothing in the room of ${given}`);
+      if (!me) throw new HttpError(409, 'Set your name in Settings first');
+      const path = ownFile(doc, f.room.companion, me, f.room.extension);
+      await port.serial(async (turn) => {
+        live();
+        if (!(await port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
+        if (await port.changeInRoom(doc, f.id, change)) return;
+        await port.requireWritable();
+        const before = await readPlain(port.resolvePath(path));
+        const text = change(before);
+        if (text !== before) await writeOwn(turn, path, doc, before, text, undefined);
       });
     },
     setHeader: async (given, fields, o) => {

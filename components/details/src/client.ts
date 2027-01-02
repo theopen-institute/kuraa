@@ -1,6 +1,7 @@
 // Document details' page part (0094, 0210; 0417 §3): its parts of the inspector (a document's synopsis; its label,
 // status and keywords, keywords as coloured tags; the workspace's own fields), a label's colour by each document in the
-// file tree (its label and status said on pointing: a file mark, `kuraa.file-marks`, 0417 §6), and its settings
+// file tree (its label and status said on pointing: a file mark, `kuraa.file-marks`, 0417 §6), the details of documents
+// chosen together, all at once (1159, on their menu), and its settings
 // (`shell.settings`): the label's and the status's names, the workspace's statuses, fields and colours. What those
 // settings say of the fields it gives other components too (`details.fields`, 1118).
 //
@@ -10,7 +11,7 @@
 // dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
 // details from its header, as its type reads it (`header.read`), never its nodes.
 import { createApp, defineAsyncComponent, watch, type Component } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, offer, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, KURAA_FILE_MARKS, offer, SHELL_MENUS_2, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
 import DetailsSection from './DetailsSection.vue';
 import FieldsSection from './FieldsSection.vue';
@@ -22,6 +23,7 @@ import STYLES from './styles.css?inline';
 
 // Loaded when first shown, not as the app starts (0910).
 const DetailsSettings = defineAsyncComponent(() => import('./DetailsSettings.vue'));
+const SeveralDetails = defineAsyncComponent(() => import('./SeveralDetails.vue'));
 
 /** A section drawn by a Vue component of its own, given this component's context and where it is. */
 const drawn = (ctx: PageContext, component: Component, more: Record<string, unknown> = {}) => (element: HTMLElement, here: InspectorHere) => {
@@ -29,6 +31,15 @@ const drawn = (ctx: PageContext, component: Component, more: Record<string, unkn
   app.mount(element);
   return () => app.unmount();
 };
+
+/** The details of several documents, in a dialog of their own (1159). */
+function showSeveral(ctx: PageContext, paths: readonly string[]): void {
+  ctx.window.dialog((element, shown) => {
+    const app = createApp(SeveralDetails, { ctx, paths, onClose: () => shown.close() });
+    app.mount(element);
+    return () => app.unmount();
+  }, { label: S.several(paths.length), testid: 'details-several', className: 'details-several', away: true });
+}
 
 /** Its sections of the inspector, each about a document whose type keeps a header (0123), the only ones with details. */
 function sections(ctx: PageContext): InspectorSection[] {
@@ -58,6 +69,12 @@ export const detailsPage = definePage('details', (ctx) => {
           if (!d?.label) return null;
           return { label: S.mark(namesOf(ctx), d.label, d.status), color: fields.labelColour(d.label), testid: `mark:label:${path}` };
         },
+      }),
+      // Documents chosen together (1159): their details, all at once.
+      contribute(SHELL_MENUS_2, {
+        fileMenu: (_path, together) => (together?.every((p) => hasDetails(ctx.files.typeOf(p)))
+          ? [{ label: S.severalMenu(together.length), testid: 'context:details', run: () => showSeveral(ctx, together) }]
+          : []),
       }),
       // The fields' names, the workspace's statuses, fields and colours, in Settings.
       contribute(SHELL_SETTINGS, {

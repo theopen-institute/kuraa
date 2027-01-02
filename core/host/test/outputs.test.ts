@@ -302,6 +302,13 @@ describe('whose clearing counts, and who a run is by (0978)', () => {
     expect((await b.out.runs(DOC)).map((r) => [r.id, r.by])).toEqual([['r1', { name: 'Ada', color: '#123456' }], ['r2', { name: 'Ada', color: '#123456' }]]);
     expect(b.changes.at(-1)!.added.map((r) => r.by.name)).toEqual(['Ada', 'Ada']);
 
+    // One A ran for C (1159): by C's person, on A's word; for a device no one here knows, by A's.
+    a.cache.push({ path: 'other.Rmd', runs: [run('r3', 'z', { path: 'other.Rmd', by, askedFrom: c.key }), run('r4', 'z', { path: 'other.Rmd', by, askedFrom: 'f'.repeat(64) })] });
+    await a.out.publishNow();
+    fetchInto(b, a);
+    await adopt(b, 'peer', a.key);
+    expect((await b.out.runs('other.Rmd')).map((r) => [r.id, r.by.name])).toEqual([['r3', 'Cy'], ['r4', 'Ada']]);
+
     // B clears r1: hidden on B, but its clearing counts nowhere else, as it happens or once published.
     expect(await b.out.hide(DOC, { label: null, index: 0, codeHash: 'x' })).toEqual(['r1']);
     expect((await b.out.runs(DOC)).map((r) => r.id)).toEqual(['r2']);

@@ -372,8 +372,8 @@ export class SharedOutputs {
         // Its outputs come once it finishes: any sent with it now are not kept (a device of this kuraa sends none).
         live.pending.set(run.id, { ...run, outputs: [] });
         live.sizes.set(run.id, size);
-        const by = await this.people([from]);
-        this.d.changed(run.path, [{ ...run, outputs: [], device: name, by: byOf(run, by.get(from), name) }], []);
+        const people = await this.people([from, run.askedFrom]);
+        this.d.changed(run.path, [{ ...run, outputs: [], device: name, by: byOf(run, from, people, name) }], []);
         return;
       }
       const wasPending = live.pending.delete(run.id);
@@ -439,14 +439,14 @@ export class SharedOutputs {
   /** Other devices' runs of a document under way, each saying which device. */
   async pending(path: string): Promise<RunRecord[]> {
     const names = new Map((await this.d.shelf.members()).map((m) => [m.key, m.name]));
-    const keys = [...this.live].filter(([, live]) => [...live.pending.values()].some((r) => r.path === path)).map(([key]) => key);
+    const keys = [...this.live].flatMap(([key, live]) => [...live.pending.values()].flatMap((r) => (r.path === path ? [key, r.askedFrom] : [])));
     const people = await this.people(keys);
     const out: RunRecord[] = [];
     for (const [key, live] of this.live) {
       for (const r of live.pending.values()) {
         if (r.path !== path) continue;
         const device = names.get(key) ?? key.slice(0, 8);
-        out.push({ ...r, device, by: byOf(r, people.get(key), device) });
+        out.push({ ...r, device, by: byOf(r, key, people, device) });
       }
     }
     return out;
@@ -553,9 +553,9 @@ export class SharedOutputs {
   }
 
   /** Each device's person's name (by its key), as the workspace's records know the device: who its runs are shown as by (0978). */
-  private async people(keys: Iterable<string>): Promise<Map<string, string | null>> {
+  private async people(keys: Iterable<string | undefined>): Promise<Map<string, string | null>> {
     const out = new Map<string, string | null>();
-    for (const key of keys) if (!out.has(key)) out.set(key, (await this.d.shelf.whose(key).catch(() => null))?.name || null);
+    for (const key of keys) if (key && !out.has(key)) out.set(key, (await this.d.shelf.whose(key).catch(() => null))?.name || null);
     return out;
   }
 
@@ -676,7 +676,7 @@ export class SharedOutputs {
       }
     }
     const blobs = await this.d.shelf.read([...wanted]);
-    const people = await this.people(shown.map((s) => s.key));
+    const people = await this.people(shown.flatMap((s) => [s.key, s.run.askedFrom]));
     return shown.map(({ run, key }) => {
       const outputs = run.outputs.map((o): ChunkOutput => {
         if (o.type !== 'image' || !('blob' in o)) return o;
@@ -686,7 +686,7 @@ export class SharedOutputs {
         return { ...image, data: bytes ? base64(bytes) : '' };
       });
       const device = names.get(key) ?? key.slice(0, 8);
-      return { ...run, outputs, device, by: byOf(run, people.get(key), device) };
+      return { ...run, outputs, device, by: byOf(run, key, people, device) };
     });
   }
 
@@ -748,10 +748,12 @@ export function liveRun(run: RunRecord): LiveFrame | null {
 }
 
 /**
- * Who a run of another device is shown as by (0978): its device's person, as the workspace's records know the device,
- * not the name it published; the device's name where it is no one's known (a server's). Its colour as published.
+ * Who a run of another device (`key`) is shown as by (0978): its device's person, as the workspace's records know the
+ * device, not the name it published; the device's name where it is no one's known (a server's). One it says it ran for
+ * another device (1159), on its word: that device's person. Its colour as published.
  */
-const byOf = (run: RunRecord, person: string | null | undefined, device: string): RunRecord['by'] => ({ name: person || device, color: run.by.color });
+const byOf = (run: RunRecord, key: string, people: ReadonlyMap<string, string | null>, device: string): RunRecord['by'] =>
+  ({ name: (run.askedFrom && people.get(run.askedFrom)) || people.get(key) || device, color: run.by.color });
 
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
 const base64 = (b: Uint8Array) => Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString('base64');
@@ -812,6 +814,7 @@ export function readRun(v: unknown, images: Map<string, string>, states: Set<str
     ms: typeof r.ms === 'number' ? r.ms : null,
   };
   if (isStr(r.engine)) run.engine = r.engine;
+  if (isStr(r.askedFrom) && /^[0-9a-f]{64}$/.test(r.askedFrom)) run.askedFrom = r.askedFrom;
   const basis = r.basis as Record<string, unknown> | undefined;
   if (basis && typeof basis === 'object' && isStr(basis.session) && Array.isArray(basis.steps)) {
     const steps = (basis.steps as Record<string, unknown>[]).filter((s) => s && typeof s === 'object' && (s.label === null || isStr(s.label)) && typeof s.index === 'number' && isStr(s.codeHash) && typeof s.complete === 'boolean');

@@ -1643,6 +1643,8 @@ interface FileChange {
      * history counts it against that file as it was in this commit, not as all new. @since kuraa.host 6.3
      */
     copiedFrom?: string;
+    /** Its text was cut from `copiedFrom`, which went on without it (`NewFile.split`). @since kuraa.host 6.18 */
+    split?: true;
     /**
      * Changed by a move alone: the file moved or renamed with its text as it was, or what the app changed in it as it moved
      * this file or another (its title, the links to what moved). @since kuraa.host 6.15
@@ -1942,6 +1944,11 @@ interface NewFile {
      * @since kuraa.host 6.3
      */
     copiedFrom?: string;
+    /**
+     * Its text was cut from `copiedFrom`, which goes on without it (0147: a document split), not copied: said in its
+     * commit, so that what is kept on that text can follow it. @since kuraa.host 6.18
+     */
+    split?: true;
 }
 /**
  * What every part of a feature is given (0417 §4), whether for a workspace or for its person: who it is, its log, its
@@ -2369,6 +2376,13 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
         path: string;
         text: string;
     }[]>;
+    /**
+     * Your own file beside a document changed (`change` is given its text as it is now, null where there is none, and
+     * gives what it is to be; null: none), whether or not the document is open: where it is, what its room holds of
+     * yours is changed, seen by everyone in it at once and written with it; else the file, as `write` does.
+     * @since kuraa.host 6.18
+     */
+    changeOwn(doc: string, change: (text: string | null) => string | null): Promise<void>;
     /** The document a companion file of this feature belongs to, or null. */
     documentOf(path: string): string | null;
     /**
@@ -2548,9 +2562,17 @@ interface RenderOf {
  * `request` asks (what that holds is the feature's to say: 0126). The core renders a folder (a path ending in `/`) by
  * asking the one that fills the slot (`compileFolder`), and keeps its outputs as for a document. A string says why
  * there is nothing to render.
+ *
+ * `request` null (1.3): as the folder's own settings have it, nobody asking anything of their own. `at` (1.3): the
+ * workspace as it was at a version (a book published: 1159), to read in place of it as it is now.
  */
 interface CompileFolder {
-    compile(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
+    compile(folder: string, request: Json, format: string, at?: FilesAt): Promise<CompiledFolder | string>;
+}
+/** The workspace's files as they were at a version: their paths, and one's text. @since kuraa.compile-folder 1.3 */
+interface FilesAt {
+    list(): Promise<string[]>;
+    read(path: string): Promise<string | null>;
 }
 /** `kuraa.compile-folder` 1.x, a contribution point: a folder compiled (0126), by the one that fills the slot (`compileFolder`). */
 declare const COMPILE_FOLDER: _kuraa_writer_feature_kit.ContributionPoint<CompileFolder>;
@@ -3050,7 +3072,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.17";
+    readonly 'kuraa.host': "6.18";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";
@@ -3063,7 +3085,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.rendered': "1.0";
     readonly 'kuraa.document-types': "1.0";
     readonly 'kuraa.workspaces': "1.0";
-    readonly 'kuraa.compile-folder': "1.2";
+    readonly 'kuraa.compile-folder': "1.3";
     readonly 'kuraa.new-document': "1.0";
     readonly 'kuraa.send-back': "1.0";
     readonly 'kuraa.moved-in': "1.0";
@@ -3091,4 +3113,4 @@ declare const SERVED: Readonly<{
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
 export { COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, GIT_SITES, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVER_PACES, SERVER_REQUEST_KIND, SERVER_WHO, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, broughtText, callRoute, commentMarks, defineHost, hostListed, route, serverRequest, serverRoute };
-export type { BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftBegun, DraftBy, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureNotifications, FeatureRoom, FileAt, FileChange, FolderText, GitSite, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonOffContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };
+export type { BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftBegun, DraftBy, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureNotifications, FeatureRoom, FileAt, FileChange, FilesAt, FolderText, GitSite, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonOffContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

@@ -5,7 +5,7 @@ area: editor
 # 0147 · Documents in documents
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0192](0192-one-page-tabs-and-beside.md), [0371](0371-documents-in-documents-off-by-default.md), [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).
+> Changed by [0192](0192-one-page-tabs-and-beside.md), [0371](0371-documents-in-documents-off-by-default.md), [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md) and [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).
 <!-- /made -->
 
 **Status: built** (where they are offered revised by [0192](0192-one-page-tabs-and-beside.md): none in the ⋯ menu; New document inside and Merge with next on a document's menu in the tree, Split at cursor at its keys, Join at the Text view's seams; a folder's own text, everywhere through the core; New document inside, a document
@@ -111,7 +111,7 @@ after one, and its folder's names in the tree's order), `GET text?path=` (a docu
   nor, from its host half, its own on a document open in a room. The trailer every split commits is in
   place for each device to find splits by; moving comments needs the annotations' room state to take
   them across, decided apart. Until then, comments on the text taken stay with the document split,
-  their passage no longer found there.
+  their passage no longer found there. *Done in [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).*
 - A document's images in its own folder (`report.md.files/`) copied to the new document's when split:
   its text still points to the old document's. *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*
 - Renaming a folder's text's title renaming the folder too (Rename… on its row renames the folder
@@ -122,4 +122,4 @@ after one, and its folder's names in the tree's order), `GET text?path=` (a docu
   *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md).*
 - A Scrivener project's documents with documents in them imported as folders with text (0116 makes
   their text the folder's first, untitled document). *Done in [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md).*
-- The top level's own text; a document set's (0142) folder text left out of its list.
+- The top level's own text; a document set's (0142) folder text left out of its list. *Decided against in [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).*

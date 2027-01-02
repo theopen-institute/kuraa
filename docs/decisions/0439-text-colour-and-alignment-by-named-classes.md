@@ -6,7 +6,7 @@ changes: [0194]
 # 0439 · Text colour, background and alignment: named classes on Pandoc's spans and divs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).
+> Changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) and [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-06): *"The key to markdown's design is that it is descriptive, not presentational. That
@@ -126,4 +126,4 @@ these classes, where before only backgrounds were kept, as highlights (0194). Ob
 
 - Any colour (a picker). *Decided against: a fixed colour does not follow the theme, so it is unreadable in light or in
   dark ([1115](1115-ten-more-open-questions-books-fields-and-gestures.md)).*
-- Names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu.
+- Names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu. *Done in [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md): a key for each menu (block colours in [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md)); decided against: names, sizes and fonts.*

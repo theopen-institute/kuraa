@@ -4,6 +4,10 @@ area: editor
 ---
 # 0499 · References, contents, lists and a glossary where they are written
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).
+<!-- /made -->
+
 Adds to [0040](0040-writing-in-the-editor.md) (citations), [0501](0501-numbered-figures-tables-and-equations.md)
 (lists of figures and tables) and [0498](0498-callouts-theorems-proofs-and-epigraphs.md) (divs of a kind of their
 own). What a document makes from itself (its bibliography, its contents, its lists, its glossary) placed where the
@@ -58,7 +62,7 @@ On Pandoc's tree, as 0501's and 0498's passes:
 
 ## 4. Not done
 
-- **No index** of terms with pages: a glossary lists meanings, not where words are used.
+- **No index** of terms with pages: a glossary lists meanings, not where words are used. *Done in [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).*
 - **No glossary built from terms marked in the text**: the glossary is written, and referred to. *Known limit.*
 - **Word's contents is a list of links, not Word's TOC field**: a field asks to be updated on opening, and its page
   numbers are Word's to make; the list reads the same everywhere but a PDF. *Decided against: a TOC field asks to be updated and its page numbers are Word's.*

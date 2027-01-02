@@ -71,4 +71,4 @@ licence. So a PDF is the same on every computer. A document asking for a font th
 ### Not yet
 
 - Fonts from the workspace, as copies the document's readers may read, like its images. *Done in [0471](0471-export-styles.md).*
-- typst.ts 0.8.0, when released.
+- typst.ts 0.8.0, when released. *Known limit: a dependency, taken when it is released ([1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md)).*

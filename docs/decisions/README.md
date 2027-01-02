@@ -45,7 +45,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 72 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 71 records
-- [The window](#the-window): 237 records, 4 replaced
+- [The window](#the-window): 238 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 177 records, 3 replaced
@@ -73,7 +73,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0055](0055-title-in-the-page.md) | A Pandoc document's title is shown, and typed, in the page | done |
 | [0056](0056-new-files-at-once.md) | New file makes a document at once; Rename… chooses the kind | done; changed by [0080](0080-tester-fixes.md), [0086](0086-plus-makes-files-and-folders.md), [0303](0303-a-new-document-starts-in-its-text.md) |
 | [0085](0085-a-tidier-shortcuts-sheet.md) | Markdown and shortcuts: one row for each thing | done |
-| [0094](0094-word-counts-and-document-details.md) | Word counts and document details | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0210](0210-the-inspector.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
+| [0094](0094-word-counts-and-document-details.md) | Word counts and document details | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0210](0210-the-inspector.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md), [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md) |
 | [0097](0097-starting-to-write.md) | Starting to write | done; changed by [0116](0116-importing.md), [0156](0156-the-sidebars-header.md), [0270](0270-an-untitled-document-called-by-when-it-was-made.md), [0303](0303-a-new-document-starts-in-its-text.md), [0378](0378-a-new-document-where-you-are.md) |
 | [0098](0098-task-lists.md) | Task lists | done |
 | [0102](0102-grid-tables.md) | Several lines in a table's cell: grid tables | done |
@@ -84,7 +84,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0130](0130-images-sized-and-placed-and-columns.md) | Images sized and placed, and columns | done |
 | [0132](0132-deleting-several-rows-at-once.md) | Deleting several rows of a table at once | done |
 | [0139](0139-a-new-documents-title-waits-for-the-person.md) | A new document's title waits for the person | done |
-| [0147](0147-documents-in-documents.md) | Documents in documents | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0371](0371-documents-in-documents-off-by-default.md), [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md) |
+| [0147](0147-documents-in-documents.md) | Documents in documents | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0371](0371-documents-in-documents-off-by-default.md), [1106](1106-small-open-items-the-easy-ones.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1155](1155-twenty-more-open-questions-web-pages-versions-and-first-words.md), [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md) |
 | [0159](0159-tables-on-prosemirror-tables.md) | Tables on prosemirror-tables | done; changed by [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) |
 | [0182](0182-links-between-documents.md) | Links between documents | done; changed by [0250](0250-a-link-shown-beside-the-cursor.md), [0983](0983-what-links-read-of-each-document-kept-between-starts.md) |
 | [0250](0250-a-link-shown-beside-the-cursor.md) | A link shown beside the cursor, with Open | done |
@@ -102,13 +102,13 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0371](0371-documents-in-documents-off-by-default.md) | Documents in documents off by default | done |
 | [0420](0420-lines-broken-simply.md) | Lines broken simply | done; changed by [0450](0450-no-hyphenation-on-screen.md) |
 | [0436](0436-others-quietly-in-the-margin.md) | Others in a document, quietly: a monogram in the margin, a caret only while they type | done; changed by [0920](0920-a-testers-sixth-round.md) |
-| [0439](0439-text-colour-and-alignment-by-named-classes.md) | Text colour, background and alignment: named classes on Pandoc's spans and divs | done; changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) |
+| [0439](0439-text-colour-and-alignment-by-named-classes.md) | Text colour, background and alignment: named classes on Pandoc's spans and divs | done; changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md) |
 | [0450](0450-no-hyphenation-on-screen.md) | No hyphenation on screen | done |
 | [0475](0475-a-dagitty-block-edited-from-its-drawing.md) | A DAGitty block, changed in its drawing | done; changed by [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) |
 | [0490](0490-peeks-over-the-page.md) | Peeks over the page: a side peek and a centre peek | done; changed by [0596](0596-a-links-one-peek.md), [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1016](1016-the-ways-of-opening-one-list.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md) |
 | [0495](0495-math-typeset-in-the-editor.md) | Math typeset in the editor | done; changed by [0523](0523-katex-scoped-as-the-page-is-built.md), [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) |
 | [0498](0498-callouts-theorems-proofs-and-epigraphs.md) | Callouts, theorems, proofs and epigraphs | done; changed by [0906](0906-callout-kinds-components-add.md) |
-| [0499](0499-references-contents-and-glossary-where-written.md) | References, contents, lists and a glossary where they are written | done |
+| [0499](0499-references-contents-and-glossary-where-written.md) | References, contents, lists and a glossary where they are written | done; changed by [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md) |
 | [0501](0501-numbered-figures-tables-and-equations.md) | Numbered figures, tables and equations, and references to them | done; changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md), [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md), [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md) |
 | [0505](0505-the-cursor-between-blocks.md) | The cursor between blocks | done |
 | [0510](0510-a-blocks-kind-cued.md) | A block's kind cued | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
@@ -134,7 +134,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) | The cursor at the end on opening; folders a drag opened, shut again | done; changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [1006](1006-the-iphones-reports-of-21-december.md), [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0920](0920-a-testers-sixth-round.md) | A tester's sixth round: five fixes | done |
 | [0987](0987-codes-on-a-phone-as-comments-are.md) | Codes on a phone as comments are, and a selection that leaves the margin alone | done; changed by [1121](1121-nothing-moves-as-it-opens.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) |
-| [1016](1016-the-ways-of-opening-one-list.md) | The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed | done; changed by [1026](1026-the-reports-of-25-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) |
+| [1016](1016-the-ways-of-opening-one-list.md) | The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed | done; changed by [1026](1026-the-reports-of-25-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md) |
 | [1019](1019-documents-open-as-formatted-text-or-source.md) | Documents open as formatted text, or as source | done; changed by [1105](1105-small-open-items-the-page.md) |
 | [1146](1146-two-typing-at-one-place.md) | Two people typing at one place each have their words whole | done |
 
@@ -513,6 +513,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1156](1156-twenty-more-open-questions-what-has-not-come-yet-and-one-bar-over-many.md) | Twenty more open questions: what has not come yet, and one bar over many documents | done |
 | [1157](1157-twenty-more-open-questions-documents-included-pictures-coded-and-devices-not-reached.md) | Twenty more open questions: documents included, pictures coded, and devices not reached | done; changed by [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md) |
 | [1158](1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md) | Twenty more open questions: exports whole, peeks by a key, and a newer page | done |
+| [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md) | Twenty more open questions: books by a day, in Kuraa's fonts, with an index, and published as one | done |
 
 ## Rendering, export and publishing
 
@@ -530,12 +531,12 @@ HTML, Word, PDF and EPUB, Export and Compile, export styles, and pages published
 | [0113](0113-typst-sealed-in-webassembly.md) | Typst sealed in WebAssembly | done; changed by [0135](0135-a-smaller-desktop-download.md) |
 | [0114](0114-export-is-the-one-item.md) | Export… is the one item | done; changed by [0796](0796-each-thing-once-in-the-palette.md), [0816](0816-export-is-a-dialog.md) |
 | [0126](0126-compile-joins-its-own-books.md) | Compile joins its own books | done |
-| [0268](0268-pages-published-from-a-server.md) | Pages published from a server, for anyone with the link | in progress; changed by [0966](0966-names-from-other-devices-taken-one-way.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) |
+| [0268](0268-pages-published-from-a-server.md) | Pages published from a server, for anyone with the link | in progress; changed by [0966](0966-names-from-other-devices-taken-one-way.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md) |
 | [0300](0300-renders-handed-to-where-webassembly-runs.md) | Renders handed to where WebAssembly runs | done |
 | [0328](0328-publish-a-feature.md) | Publish, a feature | done |
 | [0432](0432-published-pages-passwords-by-opaque-weighed.md) | Published pages' passwords by OPAQUE, weighed | proposed |
 | [0458](0458-your-name-in-files-you-export.md) | Your name in the files you export | done |
-| [0471](0471-export-styles.md) | Export styles: how a document looks to its readers, in every format | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
+| [0471](0471-export-styles.md) | Export styles: how a document looks to its readers, in every format | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md), [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md) |
 | [0484](0484-your-name-chosen-where-you-export.md) | Your name chosen where you export; Settings › You and Leave tidied | done; changed by [0772](0772-your-identity-says-where-it-is-kept.md) |
 | [0529](0529-compile-is-export.md) | Compile is Export | done; changed by [0796](0796-each-thing-once-in-the-palette.md) |
 | [0816](0816-export-is-a-dialog.md) | Export is a dialog | done |
@@ -564,7 +565,7 @@ Engines, environments and sandboxes, R sessions, chunks and their outputs, tools
 | [0548](0548-a-device-lists-what-it-can-run.md) | Settings › Host lists only what the device can run | done |
 | [0797](0797-what-runs-code-never-keeps-a-workspace-shut.md) | What runs code never keeps a workspace shut | done |
 | [0842](0842-a-sessions-state-named-and-kept.md) | A session's state named, and kept | done; changed by [1111](1111-ten-more-open-questions-answered-again.md) |
-| [0978](0978-whose-device-on-a-shelf.md) | Whose device on a shelf: a clearing counts where its person may change, a run shown as by them | done |
+| [0978](0978-whose-device-on-a-shelf.md) | Whose device on a shelf: a clearing counts where its person may change, a run shown as by them | done; changed by [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md) |
 
 ## Sync, history and backups
 
@@ -1356,7 +1357,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0221](0221-a-host-on-phones.md) | A host on phones | in progress; changed by [0944](0944-components-released-on-their-own.md) |
 | [0249](0249-what-the-audit-leaves-open.md) | What the audit of the core leaves open | in progress |
 | [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md), [0785](0785-a-voice-its-account-cannot-use.md), [0790](0790-read-aloud-marks-painted-over-the-text.md), [0810](0810-the-player-a-phone-holds.md), [0812](0812-kokoro-on-an-iphone.md), [0881](0881-kokoros-model-a-choice-for-the-device.md), [1082](1082-a-list-waits-five-seconds.md) |
-| [0268](0268-pages-published-from-a-server.md) | Pages published from a server, for anyone with the link | in progress; changed by [0966](0966-names-from-other-devices-taken-one-way.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md) |
+| [0268](0268-pages-published-from-a-server.md) | Pages published from a server, for anyone with the link | in progress; changed by [0966](0966-names-from-other-devices-taken-one-way.md), [1137](1137-ten-more-open-questions-windows-items-and-scrivener-folders.md), [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md) |
 | [0269](0269-languages-as-components.md) | Languages as components | in progress |
 | [0286](0286-kuraa-serving-clones.md) | Kuraa serving clones without the git program | proposed |
 | [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress; changed by [0780](0780-a-testers-third-round-small-faults.md) |

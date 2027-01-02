@@ -116,5 +116,5 @@ Kept states live as long as their session: Restart, a stop after an hour idle, o
 
 ## Later
 
-- Kept states saved to disk, as knitr's cache does, so they outlive a restart.
-- Which chunks use what another defines (knitr's `autodep`), to say "probably unaffected" of a chunk below a change.
+- Kept states saved to disk, as knitr's cache does, so they outlive a restart. *Decided against in [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).*
+- Which chunks use what another defines (knitr's `autodep`), to say "probably unaffected" of a chunk below a change. *Decided against in [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md).*

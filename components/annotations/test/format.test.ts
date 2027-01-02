@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INLINE_CLASS, aboutOf, areaSelector, authorOf, creatorColourOf, describePages, findPassage, fromCodePoints, isInline, isPage, isPoint, mergePages, ownedBy, readPage, resolvedIn, resolvingOf, selectorsFor, sentBack, toCodePoints, writePage, type Item } from '../src/format.js';
+import { INLINE_CLASS, aboutOf, areaSelector, authorOf, creatorColourOf, describePages, findPassage, fromCodePoints, isInline, isPage, isPoint, mergePages, ownedBy, putBack, readPage, resolvedIn, resolvingOf, selectorsFor, sentBack, takenWith, toCodePoints, writePage, type Item } from '../src/format.js';
 import { annotationsFeature } from '../src/index.js';
 import { overlaps } from '../src/kinds.js';
 
@@ -255,5 +255,33 @@ describe('an area of a picture (1152)', () => {
   it('is of no picture where it is outside it, or in pixels: about the file as a whole', () => {
     expect(aboutOf(on({ ...areaSelector({ x: 0, y: 0, w: 0, h: 0 }), value: 'xywh=percent:120,0,10,10' }))).toEqual({ kind: 'document' });
     expect(aboutOf(on({ ...areaSelector({ x: 0, y: 0, w: 0, h: 0 }), value: 'xywh=10,10,50,50' }))).toEqual({ kind: 'document' });
+  });
+});
+
+describe('a document split (1159)', () => {
+  const whole = 'The boats came in.\n\nThe harbour slept.\n\nThe boats went out.\n';
+  const [here, there] = ['The boats came in.\n', 'The harbour slept.\n\nThe boats went out.\n'];
+  const on = (id: string, words: string, last = false) => {
+    const at = last ? whole.lastIndexOf(words) : whole.indexOf(words);
+    return comment(id, id, undefined, { source: '../p01.md', selector: selectorsFor(whole, at, at + words.length) } as unknown as Item['target']);
+  };
+  const reply = (id: string, to: string) => comment(id, id, undefined, to);
+
+  it('takes the comments on the text taken, by what is around words that are in both, with their replies', () => {
+    const mine = [on('urn:uuid:a', 'boats'), on('urn:uuid:b', 'boats', true), reply('urn:uuid:c', 'urn:uuid:b'), reply('urn:uuid:d', 'urn:uuid:e'), reply('urn:uuid:f', 'urn:uuid:a')];
+    const others = [on('urn:uuid:e', 'harbour')];
+    expect(takenWith({ mine, others, gone: [], here, there })).toEqual(['urn:uuid:b', 'urn:uuid:c', 'urn:uuid:d']);
+  });
+
+  it('leaves one whose words are in neither, or about the document; and a reply goes after what has gone already', () => {
+    const lost = on('urn:uuid:a', 'boats came');
+    const mine = [lost, comment('urn:uuid:b', 'on it all'), reply('urn:uuid:c', 'urn:uuid:e')];
+    expect(takenWith({ mine, others: [], gone: [on('urn:uuid:e', 'harbour')], here: 'Nothing.\n', there })).toEqual(['urn:uuid:c']);
+  });
+
+  it('gives a comment back where its text is put back, and not before', () => {
+    const c = on('urn:uuid:b', 'harbour');
+    expect(putBack(c, here, there)).toBe(false);
+    expect(putBack(c, whole, there)).toBe(true);
   });
 });

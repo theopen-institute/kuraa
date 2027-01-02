@@ -206,7 +206,7 @@ dropped onto a document is nested in it (the one dropped onto becomes a folder w
 is not one yet). It is the tree's own: another navigation view, or the corkboard, has gestures of
 its own, and would offer a point of its own if others are to extend them.
 
-### `subdocuments.split`: what follows a split (host) *(waiting: step 3)*
+### `subdocuments.split`: what follows a split (host) *(not built: [1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md) has comments follow a split by its commit)*
 
 Offered by `@kuraa/subdocuments`. Splitting a document moves the text after the cursor into a new
 document. Comments on that text are each person's own file (`p01.md.annotations/@<id>.jsonld`,
@@ -256,7 +256,7 @@ splits among commits brought in (its `merge` event) as among its own.
 2. *Built.* `files.rows`, with `@kuraa/subdocuments` ([0147](0147-documents-in-documents.md)): the tree
    asks the contributions whether a row may be dropped onto a document's, shows it, and gives the drop
    to the first that takes it.
-3. *Waiting.* `subdocuments.split`, with `@kuraa/annotations`, and trailers in `FeatureHistory.log`.
+3. *Not built: comments follow a split without it ([1159](1159-twenty-more-open-questions-books-fonts-and-an-index.md)).* `subdocuments.split`, with `@kuraa/annotations`, and trailers in `FeatureHistory.log`.
    Building 0147 showed what the point alone cannot do: while a document is open, its comments are
    kept in its room and written by the room, so not even a person's own device can move them from a
    host half; and nobody's device can move anyone else's. Each split commits its trailer

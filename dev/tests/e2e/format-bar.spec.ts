@@ -135,3 +135,32 @@ test('the formatting bar over the text: bold and a heading level a click away, t
   await page.getByTestId('toggle-format-bar').click();
   await expect(bar).toBeVisible();
 });
+
+test('the colour and alignment menus by their keys, and a word marked for the index, which lists it (1159)', async ({ page }) => {
+  const path = `bar-keys-${Date.now().toString(36)}.md`;
+  const file = () => readFileSync(join(E2E.dir, path), 'utf8');
+  expect((await fetch(`${E2E.url}/api/files`, {
+    method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content: 'Tidewater rising.\n\n::: index\n\n:::\n' }),
+  })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Bar%20Keys&email=keys%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  const editor = page.getByTestId('editor');
+  await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
+  const word = editor.locator('p', { hasText: 'Tidewater' });
+  await expect(editor.getByTestId('made:index')).toContainText('No terms marked yet');
+
+  // The word at its start, taken by double click; the keys once the editor knows it, as the bar's Link shows.
+  await word.dblclick({ position: { x: 12, y: 10 } });
+  await expect(page.getByTestId('format-bar-top').getByTestId('format-bar:link')).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+Alt+Shift+x');
+  await expect(editor.getByTestId('made:index').locator('[data-pos]')).toHaveText(['Tidewater']);
+  await expect.poll(file, { timeout: 10_000 }).toContain('[Tidewater]{.index} rising.');
+
+  await page.keyboard.press('ControlOrMeta+Alt+Shift+c');
+  await page.getByTestId('colour:text:red').click();
+  await expect.poll(file, { timeout: 10_000 }).toMatch(/\[Tidewater\]\{[^}]*\.red[^}]*\} rising\./);
+  await page.keyboard.press('ControlOrMeta+Alt+Shift+a');
+  await expect(page.getByTestId('align-menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('align-menu')).toHaveCount(0);
+});

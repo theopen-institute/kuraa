@@ -622,12 +622,12 @@ export class SealedRefs {
       onto = { root: b.root, envelope };
       break;
     }
-    // A base, where there is none to begin on; or as the packs since come to as much as it (item 7), by a device that has
-    // read what is here. A whole pack from before bases were shared is none: the first is due at once.
+    // A base, where there is none to begin on; or as the packs since come to as much as it (item 7), or where it is to
+    // stand in for another's chain (standsInByBase), by a device that has read what is here. A whole pack from before bases were shared is none: the first is due at once.
     const least = this.ctx.wholeLeast?.() ?? WHOLE_LEAST;
     const mine = bases.find((b) => b.root === line?.root);
     const due = !onto && !fresh && mayBase
-      && (!mine || mine.since >= Math.max(await this.packBytes(sealed, mine.root), least) || (await this.mendsByBase(sealed, space, [...Object.values(refs), ...Object.values(data)])))
+      && (!mine || mine.since >= Math.max(await this.packBytes(sealed, mine.root), least) || (await this.standsInByBase(sealed, space, [...Object.values(refs), ...Object.values(data)])))
       && !(await this.readsOn(sealed, space));
     if (!due) this.baseAt.delete(space);
     const whole = !onto && (fresh || (due && this.baseNow(space)));
@@ -2212,21 +2212,30 @@ export class SealedRefs {
   }
 
   /**
-   * Whether a base made now of what `want` reaches would stand in for another's chain damaged here: waited for long
-   * enough, in no sound base yet, and all of its work read here. One not all read is not: a base would not hold it.
+   * Whether a base made now of what `want` reaches would stand in for another's chain: one damaged here, waited for long
+   * enough; or one whose signer is no longer in, or reads the space no more (1162): a carrier takes it no more, so what
+   * others' packs build on is missing wherever it was not held before. In no sound base yet, and all of its work read
+   * here. One not all read is not: a base would not hold it.
    */
-  private async mendsByBase(sealed: Repository, space: string, want: string[]): Promise<boolean> {
+  private async standsInByBase(sealed: Repository, space: string, want: string[]): Promise<boolean> {
     let holds: Map<string, number> | null = null;
-    for (const [name, d] of Object.entries(this.damaged)) {
-      const m = CHAIN.exec(name);
-      if (!m || m[1] !== space || m[2] === this.ctx.myKey() || !this.waitedOut(d)) continue;
-      const tip = await this.tipAt(sealed, `${SEALED_REFS}${name}`);
-      const seq = tip ? await this.numberOf(sealed, name, tip) : null;
-      if (seq === null || (await this.heldByBase(sealed, space, m[2]!, tip!))) continue;
+    for (const { name: ref, oid: tip } of await sealed.refs(`${SEALED_REFS}${space}/`)) {
+      const name = ref.slice(SEALED_REFS.length);
+      const device = CHAIN.exec(name)?.[2];
+      if (!device || device === this.ctx.myKey()) continue;
+      const d = this.damaged[name];
+      if (!(d ? this.waitedOut(d) : await this.signerOut(device, space))) continue;
+      const seq = await this.numberOf(sealed, name, tip);
+      if (seq === null || (await this.heldByBase(sealed, space, device, tip))) continue;
       holds ??= await this.holding(space, want);
-      if ((holds.get(m[2]!) ?? -1) >= seq) return true;
+      if ((holds.get(device) ?? -1) >= seq) return true;
     }
     return false;
+  }
+
+  /** Whether a chain's signer is out, or reads the space no more, as far as can be told: what a carrier takes no more (notTaken). */
+  private async signerOut(device: string, space: string): Promise<boolean> {
+    return !this.ctx.reads(device, space) && (await this.ctx.keeps(device, space)) !== null;
   }
 
   /** The damaged chains no device has mended for a while, nor a sound base stands in for, for Health: whose, and since when. */

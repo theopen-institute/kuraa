@@ -18,7 +18,7 @@
       "features": ["subdocuments"]
     },
     "requires": {
-      "kuraa.host": "6.13",
+      "kuraa.host": "6.18",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.9",
       "kuraa.page.window": "1.0",

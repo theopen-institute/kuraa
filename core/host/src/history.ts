@@ -36,6 +36,13 @@ export const COPIED_TRAILER = 'Kuraa-Copied';
 export const copiedTrailer = (from: string, to: string): string => `${COPIED_TRAILER}: ${JSON.stringify(from)} ${JSON.stringify(to)}`;
 const COPIED = new RegExp(String.raw`^${COPIED_TRAILER}: ("(?:[^"\\]|\\.)*") ("(?:[^"\\]|\\.)*")\s*$`, 'gm');
 
+/**
+ * A document split (0147): the one its text was cut from, and the one it went to, a path each. Beside the copy's: an
+ * app that knows only copies counts the words against what they were cut from, as it did.
+ */
+export const SPLIT_TRAILER = 'Kuraa-Split';
+export const splitTrailer = (from: string, to: string): string => `${SPLIT_TRAILER}: ${from} -> ${to}`;
+
 /** The copies a commit's message says it made, in its trailers: each copy's path, and the file it was copied from. */
 export function copiesIn(message: string): Map<string, string> {
   const paragraphs = message.trimEnd().split(/\n\s*\n/);
@@ -121,9 +128,11 @@ export function gitHistory(git: Repository, most = LOG_MOST): FeatureHistory {
         // What each says of itself: the copies it made (0604), and that it is a move (0222), where all it changed is the
         // move's (1154).
         const copies = new Map<string, Map<string, string>>();
+        const says = new Map<string, string[]>();
         const moves = new Set<string>();
         for (const c of await git.commits(todo)) {
           copies.set(c.oid, copiesIn(c.message));
+          says.set(c.oid, c.message.split('\n'));
           if (saysMoved(c.message)) moves.add(c.oid);
         }
         for (const id of todo) {
@@ -131,7 +140,8 @@ export function gitHistory(git: Repository, most = LOG_MOST): FeatureHistory {
             const change: FileChange = { from: c.from ?? (c.old ? c.path : null), to: c.new ? c.path : null };
             const copiedFrom = change.from === null && change.to !== null ? copies.get(id)?.get(change.to) : undefined;
             const moved = change.from !== null && change.to !== null && (moves.has(id) || (change.from !== change.to && !!c.old && c.old.oid === c.new?.oid));
-            return { ...change, ...(copiedFrom ? { copiedFrom } : {}), ...(moved ? { moved } : {}) };
+            const split = !!copiedFrom && says.get(id)!.includes(splitTrailer(copiedFrom, change.to!));
+            return { ...change, ...(copiedFrom ? { copiedFrom } : {}), ...(split ? { split } : {}), ...(moved ? { moved } : {}) };
           }));
         }
       });

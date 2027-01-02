@@ -273,6 +273,28 @@ export class RoomLife {
     }
   }
 
+  /** What this host's person keeps with a feature beside an open document, changed in its room (`ctx.changeOwn`); false where it is not open. */
+  async changeOwn(path: string, feature: string, change: (text: string | null) => string | null): Promise<boolean> {
+    const open = () => [...this.port.rooms().values()].find((r) => r.path === path && this.port.relay().isOpen(r.room));
+    const before = open();
+    if (!before) return false;
+    // Their own there first, from their file, where their map was not begun yet.
+    await this.seedOpenRooms(before);
+    const changing = await this.host.features.ownChange(feature, path, change);
+    const rec = open();
+    if (!rec) return false;
+    const content = roomContent(rec.type.schema);
+    const view = this.port.relay().features(rec.room, content);
+    if (!changing || !view) return true;
+    const doc = this.current(rec);
+    const changed = changing(rec.type, doc, this.parsedOf(rec, doc), view, rec.mine);
+    if (!changed) return true;
+    this.port.relay().updateFeature(rec.room, content, feature, changed.person, changed.changes);
+    // Written with the room, as what its clients change is.
+    this.onClientChange(rec.room, null, true);
+    return true;
+  }
+
   /** The room's current document: from the relay, or the state it is to open or holds unwritten, or the file as last seen. */
   current(rec: RoomRecord) {
     const live = this.port.relay().read(rec.room, roomContent(rec.type.schema));

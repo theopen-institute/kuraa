@@ -121,6 +121,14 @@ function imageIn(blocks: Block[]): { attr: Attr; alt: Inline[] } | null {
   return real.length === 1 && real[0]!.t === 'Image' ? { attr: (real[0]!.c as [Attr, Inline[]])[0], alt: (real[0]!.c as [Attr, Inline[]])[1] } : null;
 }
 
+/** A caption's or a title's words written again elsewhere (a list, a reference): without its notes, and no place of the index (1159). */
+const saidAgain = (words: Inline[]): Inline[] =>
+  (JSON.parse(JSON.stringify(words), (_, v: unknown) => {
+    const el = v as { t?: string; c?: [Attr, Inline[]] } | null;
+    if (el?.t === 'Span' && el.c?.[0][1].includes('index')) el.c[0] = ['', el.c[0][1].filter((x) => x !== 'index'), el.c[0][2].filter(([k]) => k !== 'entry')];
+    return v;
+  }) as Inline[]).filter((x) => x.t !== 'Note');
+
 /** Words put before a caption's first paragraph (a figure's, a table's: `[short, long blocks]`). */
 function prefixCaption(caption: [unknown, Block[]], said: Inline[]): void {
   const blocks = caption[1];
@@ -323,7 +331,7 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
               const prefix = word(`${n.kind}-prefix`, KINDS[n.kind]!);
               // What has no number says itself: a glossary's term (0499), a section's title (1117).
               const text = !n.number
-                ? (JSON.parse(JSON.stringify(n.caption)) as Inline[]).filter((y) => y.t !== 'Note')
+                ? saidAgain(n.caption)
                 : words(x.citationMode.t === 'SuppressAuthor' || !prefix ? number : `${prefix} ${number}`);
               // Typst refuses a link to a label it does not have, and the labels Pandoc gives it are not all there.
               out.push(o.format === 'pdf' ? { t: 'Span', c: [['', [], []], text] } : { t: 'Link', c: [['', [], []], text, [`#${n.id}`, '']] });
@@ -366,7 +374,7 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
     return {
       t: 'BulletList',
       c: items.map((n) => {
-        const said = [...words(`${title(kind)} ${n.number}${delim}`), { t: 'Space' }, ...n.caption.filter((x) => x.t !== 'Note')];
+        const said = [...words(`${title(kind)} ${n.number}${delim}`), { t: 'Space' }, ...saidAgain(n.caption)];
         return [{ t: 'Plain', c: o.format === 'pdf' ? said : [{ t: 'Link', c: [['', [], []], said, [`#${n.id}`, '']] }] }];
       }),
     };

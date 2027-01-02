@@ -3,7 +3,7 @@
 // else of the computer reachable, by pandoc or by a document's own Typst.
 // Skipped where the programs have not been fetched (dev/scripts/fetch-render-tools.mjs).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -543,6 +543,29 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     const pdf = await render(doc(MADE), 'pdf');
     expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
     expect(readFileSync(join(scratch, 'out', 'document.typ'), 'utf8')).toContain('#outline(title: none, depth: 3)');
+  });
+
+  // 1159: an index of the terms marked in the text, where it is written.
+  const INDEXED = '::: toc\n:::\n\n::: lof\n:::\n\n```{=typst}\n#pagebreak()\n```\n\n# The [harbour]{.index}\n\nAn [*old* boat]{.index entry="Boats, old"}, and a [Zephyr]{.index}.\n\n'
+    + '```{=typst}\n#pagebreak()\n```\n\nThe [Harbour]{.index} again, and the [harbour]{.index}.\n\n![A [lamp]{.index}](art/pixel.png){#fig-lamp}\n\nSee @fig-lamp.\n\n::: index\n:::\n';
+
+  it('makes an index of the terms marked, in order, each once: links to its places, in HTML', async () => {
+    const page = readFileSync((await render(doc(INDEXED), 'html')).file!, 'utf8').replace(/\s+/g, ' ');
+    const made = page.slice(page.indexOf('>Index</h1>'));
+    expect(made).toMatch(/<p><a href="#index-\d">Boats, old<\/a><\/p> <p>harbour, <a href="#index-1">1<\/a>, <a href="#index-\d">2<\/a>, <a href="#index-\d">3<\/a><\/p> <p><a href="#index-\d">lamp<\/a><\/p> <p><a href="#index-\d">Zephyr<\/a><\/p>/);
+    // Each place once, though a heading and a caption are written again in the lists.
+    for (let n = 1; n <= 6; n++) expect(page.match(new RegExp(`id="index-${n}"`, 'g'))).toHaveLength(1);
+    expect(page).not.toContain('id="index-7"');
+    expect(page).not.toContain('data-entry');
+  });
+
+  it.skipIf(!typstParts())('gives the index its pages in a PDF, each once', async () => {
+    const pdf = await render(doc(INDEXED), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+    expect(typ).toContain('par[#"Boats, old", #pages(("index-2",))]');
+    expect(typ).toMatch(/par\[#"harbour", #pages\(\("index-1", "index-\d", "index-\d",\)\)\]/);
+    if (process.env.KURAA_KEEP_PDF) copyFileSync(pdf.file!, process.env.KURAA_KEEP_PDF);
   });
 
   // 0439: text colours, backgrounds and alignment by named classes, in each format.

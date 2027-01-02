@@ -2105,7 +2105,7 @@ export class Host implements HostPorts, HostServed {
     return this.making.replaceFolder(folder, files, o);
   }
 
-  createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+  createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; split?: true; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     return this.making.createFiles(files, o);
   }
 
@@ -2428,6 +2428,7 @@ export class Host implements HostPorts, HostServed {
         else if (this.changes) this.changes.feature(feature, message);
         else for (const rec of this.desk.records.values()) this.broadcast(rec, m);
       },
+      changeInRoom: (p, id, change) => this.desk.life.changeOwn(p, id, change),
       roomOpen: (p) => this.desk.records.ofPath(p).some((r) => !!this.relay && this.relay.isOpen(r.room)),
       person: () => this.personId(),
     };

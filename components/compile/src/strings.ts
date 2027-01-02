@@ -52,6 +52,8 @@ export const S = {
   total: (words: number, target: number | null) => `${words.toLocaleString()}${target ? ` / ${target.toLocaleString()}` : ''} ${words === 1 && !target ? 'word' : 'words'}`,
   target: 'Target for the book, in words',
   noTarget: 'None',
+  targetDate: 'Reach it by',
+  aDay: (n: number) => `${n.toLocaleString()} ${n === 1 ? 'word' : 'words'} a day`,
   empty: 'No documents in it yet.',
   inBook: 'In the book',
   outWithFolder: 'Left out with the folder it is in',

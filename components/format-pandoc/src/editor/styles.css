@@ -331,3 +331,5 @@
 .format-pandoc-doc .format-pandoc-made-unknown { color: var(--warn); }
 .format-pandoc-doc .format-pandoc-made-empty { color: var(--muted); font-style: italic; }
 .format-pandoc-doc .format-pandoc-div[data-classes~="glossary"] dt { font-weight: 700; }
+/* A term marked for the index (1159): said quietly, as it is the writer's alone. */
+.format-pandoc-bracketed-span[data-classes~="index"] { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }

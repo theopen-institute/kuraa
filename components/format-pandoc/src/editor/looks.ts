@@ -8,16 +8,16 @@ import { findWrapping } from 'prosemirror-transform';
 import { TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart } from './icons.js';
 import type { IconNode } from '@kuraa-writer/prosemirror-kit';
 import { placeBy } from '@kuraa-writer/feature-ui';
+import { isIndexed, withIndexed } from '../indexed.js';
 import { ALIGNS, ALIGN_NAMES, COLOURS, COLOUR_NAMES, alignOf, colourOf, withAlign, withColour, type Align, type Colour, type ColourKind } from '../looks.js';
 
 const spanAttrs = (marks: readonly Mark[], span: Mark['type']): string => String(span.isInSet(marks)?.attrs.attrs ?? '');
 
 /**
- * Set a colour of a kind over the selection, or take it away (null): a class of the span each stretch of it is in, the
- * span's other classes and attributes kept, the span gone where nothing is left of it. With nothing selected, on what
- * is typed next, as bold is.
+ * The span each stretch of the selection is in changed, by its attributes: its others kept, the span gone where nothing
+ * is left of it. With nothing selected, on what is typed next, as bold is.
  */
-export function setColour(kind: ColourKind, colour: Colour | null): Command {
+function changeSpan(change: (attrs: string) => string): Command {
   return (state, dispatch) => {
     const span = state.schema.marks.span;
     if (!span) return false;
@@ -26,7 +26,7 @@ export function setColour(kind: ColourKind, colour: Colour | null): Command {
       if (!$from.parent.inlineContent || !$from.parent.type.allowsMarkType(span)) return false;
       if (dispatch) {
         const marks = state.storedMarks ?? $from.marks();
-        const next = withColour(spanAttrs(marks, span), kind, colour);
+        const next = change(spanAttrs(marks, span));
         const set = span.removeFromSet(marks);
         dispatch(state.tr.setStoredMarks(next ? span.create({ attrs: next }).addToSet(set) : set));
       }
@@ -40,7 +40,7 @@ export function setColour(kind: ColourKind, colour: Colour | null): Command {
       can = true;
       const a = Math.max(pos, from);
       const b = Math.min(pos + node.nodeSize, to);
-      const next = withColour(spanAttrs(node.marks, span), kind, colour);
+      const next = change(spanAttrs(node.marks, span));
       tr.removeMark(a, b, span);
       if (next) tr.addMark(a, b, span.create({ attrs: next }));
       return false;
@@ -49,6 +49,22 @@ export function setColour(kind: ColourKind, colour: Colour | null): Command {
     return can;
   };
 }
+
+/** Set a colour of a kind over the selection, or take it away (null): a class of the span each stretch of it is in. */
+export const setColour = (kind: ColourKind, colour: Colour | null): Command => changeSpan((raw) => withColour(raw, kind, colour));
+
+/** The words selected marked as a term of the index (1159), or no longer where they are. */
+export const toggleIndexed: Command = (state, dispatch, view) => {
+  const span = state.schema.marks.span;
+  const { from, to, empty } = state.selection;
+  if (!span || empty) return false;
+  let marked = true;
+  state.doc.nodesBetween(from, to, (node) => {
+    if (node.isText && !isIndexed(spanAttrs(node.marks, span))) marked = false;
+    return !node.isInline;
+  });
+  return changeSpan((raw) => withIndexed(raw, !marked))(state, dispatch, view);
+};
 
 /** The colour of a kind where the cursor is, or over all of what is selected: null for none, undefined for several. */
 export function colourAt(state: EditorState, kind: ColourKind): Colour | null | undefined {

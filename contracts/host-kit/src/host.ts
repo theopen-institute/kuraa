@@ -261,6 +261,8 @@ export interface FileChange {
    * history counts it against that file as it was in this commit, not as all new. @since kuraa.host 6.3
    */
   copiedFrom?: string;
+  /** Its text was cut from `copiedFrom`, which went on without it (`NewFile.split`). @since kuraa.host 6.18 */
+  split?: true;
   /**
    * Changed by a move alone: the file moved or renamed with its text as it was, or what the app changed in it as it moved
    * this file or another (its title, the links to what moved). @since kuraa.host 6.15
@@ -537,6 +539,11 @@ export interface NewFile {
    * @since kuraa.host 6.3
    */
   copiedFrom?: string;
+  /**
+   * Its text was cut from `copiedFrom`, which goes on without it (0147: a document split), not copied: said in its
+   * commit, so that what is kept on that text can follow it. @since kuraa.host 6.18
+   */
+  split?: true;
 }
 
 /**
@@ -903,6 +910,13 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
   companionOf(doc: string, o?: { person?: string; suffix?: string; extension?: string }): string;
   /** Everyone's own files beside a document that this device holds, with their text. */
   companions(doc: string, suffix?: string): Promise<{ person: string; path: string; text: string }[]>;
+  /**
+   * Your own file beside a document changed (`change` is given its text as it is now, null where there is none, and
+   * gives what it is to be; null: none), whether or not the document is open: where it is, what its room holds of
+   * yours is changed, seen by everyone in it at once and written with it; else the file, as `write` does.
+   * @since kuraa.host 6.18
+   */
+  changeOwn(doc: string, change: (text: string | null) => string | null): Promise<void>;
   /** The document a companion file of this feature belongs to, or null. */
   documentOf(path: string): string | null;
   /**

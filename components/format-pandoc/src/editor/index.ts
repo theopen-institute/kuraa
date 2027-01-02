@@ -34,6 +34,7 @@ import { crossrefPlugin } from './crossrefs.js';
 import { includePlugin } from './includes.js';
 import { calloutsOf, divOnEnterWith } from './blockdivs.js';
 import { definitionEnter, definitionRule } from './deflists.js';
+import { openAlignMenu, openColourMenu, toggleIndexed } from './looks.js';
 
 export { arrangeNotes } from './notes.js';
 export { pandocHeaderFields } from '../header.js';
@@ -319,6 +320,10 @@ export function pandocKeys(schema: Schema, ctx: EditorContext, ext: PandocEditor
     'Mod-[': lift,
     'Mod-Alt-c': setBlockType(n.code_block!),
     'Mod-Alt-t': insertTable,
+    // Word's keys for an index entry, and the colour and alignment menus beside them (1159).
+    'Mod-Alt-Shift-x': toggleIndexed,
+    'Mod-Alt-Shift-c': openColourMenu,
+    'Mod-Alt-Shift-a': openAlignMenu,
     ...notes.keys,
     Enter: chainCommands(...(notes.enter ? [notes.enter] : []), fenceOnEnter(schema, ext), columnsOnEnter, divOnEnterWith(() => calloutsOf(ctx)), mathOnEnter(schema), ...tableEnter, definitionEnter, splitTask(splitListItem(n.list_item!))),
     'Shift-Enter': chainCommands(
@@ -365,7 +370,7 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: TEXT, does: 'Code', type: '`code`', keys: ['Mod-e'] },
   { group: TEXT, does: 'Link', type: '[text](url)', keys: ['Mod-k', 'Mod-Shift-k'], note: '{Mod-Click} opens it' },
   { group: TEXT, does: 'Subscript, superscript', type: 'H~2~O x^2^', note: 'or x^2 and a space' },
-  { group: TEXT, does: 'Colour, background', type: '[words]{.red}', note: 'or .red-background; nine colours; or the formatting bar’s Colour' },
+  { group: TEXT, does: 'Colour, background', type: '[words]{.red}', keys: ['Mod-Alt-Shift-c'], note: 'or .red-background; nine colours; or the formatting bar’s Colour' },
 
   { group: BLOCKS, does: 'Heading 1, 2, 3', type: '# ## ###', keys: ['Mod-Alt-1', 'Mod-Alt-2', 'Mod-Alt-3'] },
   { group: BLOCKS, does: 'Plain paragraph', keys: ['Mod-Alt-0'] },
@@ -375,7 +380,7 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: BLOCKS, does: 'Block quote', type: '> ', keys: ['Mod-Shift-.'] },
   { group: BLOCKS, does: 'Code block', type: '```', enter: true, keys: ['Mod-Alt-c'], note: '```python for a language' },
   { group: BLOCKS, does: 'Line across the page', type: '---' },
-  { group: BLOCKS, does: 'Centred, right, justified', type: '::: text-center', enter: true, note: 'or text-right, text-justify; or the formatting bar’s Alignment' },
+  { group: BLOCKS, does: 'Centred, right, justified', type: '::: text-center', enter: true, keys: ['Mod-Alt-Shift-a'], note: 'or text-right, text-justify; or the formatting bar’s Alignment' },
   { group: BLOCKS, does: 'Note, tip, warning, caution, important', type: '::: note', enter: true, note: 'a box in its colour; click its title to change it; or the formatting bar’s Box' },
   { group: BLOCKS, does: 'Theorem, lemma, definition, …', type: '::: theorem', enter: true, note: 'numbered, and referred to as @thm-…; corollary, proposition, conjecture, example, exercise, solution, remark, algorithm too' },
   { group: BLOCKS, does: 'Proof', type: '::: proof', enter: true, note: 'ended with ∎' },
@@ -386,6 +391,8 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: INSERT, does: 'Contents here', type: '::: contents', enter: true, note: 'the headings, listed where it is: ::: toc' },
   { group: INSERT, does: 'List of figures, of tables', type: '::: figures', enter: true, note: 'or ::: tables; ::: lof and ::: lot in the file' },
   { group: INSERT, does: 'Glossary', type: '::: glossary', enter: true, note: 'its terms and meanings, sorted in renders; refer to a term as @gls-term' },
+  { group: INSERT, does: 'Term for the index', type: '[words]{.index}', keys: ['Mod-Alt-Shift-x'], note: 'listed under other words with entry="Harbour"' },
+  { group: INSERT, does: 'Index here', type: '::: index', enter: true, note: 'the terms marked, with their pages in a PDF' },
 
   { group: INSERT, does: 'Footnote', type: '[^label]', keys: ['Mod-Alt-f'] },
   { group: INSERT, does: 'Inline note', type: '^[text]' },

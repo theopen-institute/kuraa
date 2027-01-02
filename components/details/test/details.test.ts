@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
-import { COLOURS, detailsOfText, hasDetails, isEmpty, colourOf, keywordsOf, labelColour, readColours } from '../src/details.js';
+import { COLOURS, detailsOfText, hasDetails, inCommon, isEmpty, colourOf, keywordsOf, labelColour, readColours, type Details } from '../src/details.js';
 import { chosenNames, fieldNames, ownFields } from '../src/settings.js';
 
 /** A type whose header is a line of `key=value` pairs (0123: any type's header will do). */
@@ -53,5 +53,13 @@ describe('a document’s details (0094)', () => {
     const settings = { names: { status: 'Stage' }, fields: [{ key: 'pov', name: 'Point of view', type: 'text' }, { key: 'label', name: 'Mine', type: 'text' }] };
     expect(ownFields(settings).map((f) => f.key)).toEqual(['pov']);
     expect(fieldNames(settings)).toEqual({ pov: 'Point of view', status: 'Stage' });
+  });
+});
+
+describe('what several documents’ details have in common (1159)', () => {
+  const d = (more: Partial<Details>): Details => ({ synopsis: null, label: null, status: null, keywords: [], ...more });
+  it('is what they all have, and says where they differ', () => {
+    expect(inCommon([d({ label: 'Scene', status: 'Done', keywords: ['a', 'b'] }), d({ label: 'Scene', keywords: ['b', 'c'] })])).toEqual({ label: 'Scene', status: undefined, keywords: ['b'] });
+    expect(inCommon([undefined, d({ keywords: ['a'] })])).toEqual({ label: null, status: null, keywords: [] });
   });
 });

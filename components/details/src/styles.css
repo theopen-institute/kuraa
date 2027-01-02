@@ -40,3 +40,8 @@
 .details-colour-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .details-colour-row select { width: auto; flex: none; }
 .details-colour-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Several documents' details, in a dialog (1159). */
+.details-several { display: grid; gap: var(--sp-12); width: min(360px, calc(100vw - 32px)); padding: var(--sp-16); }
+.details-several-title { margin: 0; font-size: var(--fs-16); }
+.details-several-foot { display: flex; justify-content: flex-end; }

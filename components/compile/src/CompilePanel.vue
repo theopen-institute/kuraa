@@ -11,12 +11,12 @@
 // a separator, a Word template, a cover; whether a folder's documents' titles
 // are headings; 1115: figures numbered by chapter, a document as front matter;
 // 1116: how a chapter's number is written, its top folders as parts; 1134: only
-// documents of some statuses) are kept as each is changed.
+// documents of some statuses; 1159: the day its target is to be reached by) are kept as each is changed.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import type { Json } from '@kuraa-writer/feature-kit';
 import { KURAA_RENDERS, type PageContext, type RenderInfo, type RenderState, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import type { BookContent, CompileRequest } from './compiling.js';
-import { excludedBy, excludedPaths, FORMATS, frontMatterPaths, NUMBERINGS, noHeadingPaths, noTitlesPaths, type CompileFormat, type Numbering } from './settings.js';
+import { excludedBy, excludedPaths, FORMATS, frontMatterPaths, NUMBERINGS, noHeadingPaths, noTitlesPaths, wordsADay, type CompileFormat, type Numbering } from './settings.js';
 import { CONTENTS, FILES, FRONT, HEADING, INCLUDE, SETTINGS, TARGET, TITLES, type CompileSettings } from './routes.js';
 import { known, load, settingsOf, target } from './store.js';
 import { S } from './strings.js';
@@ -211,14 +211,23 @@ const total = computed(() => outline.value.reduce((n, r) => n + (r.kind === 'doc
 const bookTarget = computed(() => (folder.value === null ? null : settingsOf(folder.value)?.target ?? null));
 const targetField = ref('');
 watch(bookTarget, (t) => (targetField.value = t ? String(t) : ''), { immediate: true });
-async function saveTarget() {
-  const f = folder.value;
-  if (f === null) return;
+/** The day it is to be reached by (1159), and the words a day that reach it. */
+const bookDate = computed(() => (folder.value === null ? null : settingsOf(folder.value)?.targetDate ?? null));
+const aDay = computed(() => {
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  return bookTarget.value && bookDate.value ? wordsADay(total.value, bookTarget.value, bookDate.value, today) : null;
+});
+function saveTarget() {
   const n = Number(targetField.value.replace(/[,_ ]/g, ''));
   const target = Number.isFinite(n) && n >= 1 ? Math.round(n) : null;
-  if (target === bookTarget.value) return;
+  void keepTarget(target, target === null ? null : bookDate.value);
+}
+async function keepTarget(target: number | null, by: string | null) {
+  const f = folder.value;
+  if (f === null || (target === bookTarget.value && by === bookDate.value)) return;
   try {
-    await ctx.route(TARGET, { body: { folder: f, target } });
+    await ctx.route(TARGET, { body: { folder: f, target, by } });
   } catch (e) {
     error.value = ctx.explain(e).text;
   }
@@ -496,11 +505,15 @@ onBeforeUnmount(() => {
             <span>{{ S.target }}</span>
             <input v-model="targetField" type="text" inputmode="numeric" :placeholder="S.noTarget" :disabled="busy" data-testid="compile-target" @change="saveTarget" @keydown.enter="saveTarget" />
           </label>
+          <label v-if="bookTarget" class="compile-field compile-target">
+            <span>{{ S.targetDate }}</span>
+            <input type="date" :value="bookDate ?? ''" :disabled="busy" data-testid="compile-target-date" @change="keepTarget(bookTarget, ($event.target as HTMLInputElement).value || null)" />
+          </label>
         </div>
         <div class="compile-contents">
           <div class="compile-contents-head">
             <span>{{ S.contents }}</span>
-            <span class="compile-total" data-testid="compile-total">{{ S.total(total, bookTarget) }}</span>
+            <span class="compile-total" data-testid="compile-total">{{ S.total(total, bookTarget) }}<template v-if="aDay"> · {{ S.aDay(aDay) }}</template></span>
           </div>
           <div v-if="bookTarget" class="compile-progress"><span :style="{ width: `${Math.min(100, Math.round((total / bookTarget) * 100))}%` }" /></div>
           <fieldset v-if="statusChoices.length" class="compile-formats" :disabled="busy">

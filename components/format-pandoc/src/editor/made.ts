@@ -1,5 +1,6 @@
 // What a document makes, drawn where it is written (0499): its references (`::: {#refs}`, where Pandoc puts the
-// bibliography), its contents (`::: toc`), and its lists of figures and tables (`::: lof`, `::: lot`). What the div
+// bibliography), its contents (`::: toc`), its lists of figures and tables (`::: lof`, `::: lot`), and the index of the
+// terms marked in it (`::: index`, 1159). What the div
 // holds is its title, edited as text; with nothing in it and no heading before it, the title renders give it is shown
 // in its place. The list is drawn after it, not edited, and drawn again as the document changes (the numbers'
 // decoration, crossrefs.ts, tells the view when, by `madeSignature`); a click on an entry goes to it.
@@ -11,11 +12,12 @@ import { parseAttrs } from '../attributes.js';
 import { readCitation } from '../citations.js';
 import { crossrefKind, crossrefsOf, crossrefWordsOf } from '../crossrefs.js';
 import { MADE_TITLES, divKind, madeKind, type MadeKind } from '../divs.js';
+import { indexTerms } from '../indexed.js';
 import { classesOf } from '../looks.js';
 import { bibliographyOf, describeEntry, type Bibliography } from './citations.js';
 
 /** The kinds drawn by `MadeView`: a glossary is its own definition list, drawn as written. */
-export const LISTED: readonly MadeKind[] = ['refs', 'toc', 'lof', 'lot'];
+export const LISTED: readonly MadeKind[] = ['refs', 'toc', 'lof', 'lot', 'index'];
 
 export const isListed = (attrs: string): boolean => {
   const k = madeKind(attrs);
@@ -66,6 +68,7 @@ export function madeEntries(doc: PMNode, kind: MadeKind, bib?: Bibliography): Ma
     const want = kind === 'lof' ? 'fig' : 'tbl';
     return [...crossrefsOf(doc).values()].filter((r) => r.kind === want && !r.sub).map((r) => ({ text: `${words.title(r.kind)} ${r.number}${r.caption ? `${words.delim} ${r.caption}` : ''}`, level: 1, pos: r.pos }));
   }
+  if (kind === 'index') return indexTerms(doc).map((t) => ({ text: t.times > 1 ? `${t.term} (${t.times})` : t.term, level: 1, pos: t.pos }));
   if (kind !== 'refs') return [];
   const keys = citedKeys(doc);
   const known = keys.map((key) => ({ key, e: bib?.entries.get(key) })).filter((x) => x.e);
@@ -157,6 +160,7 @@ export class MadeView implements NodeView {
         toc: 'No headings yet: the contents will be listed here.',
         lof: 'No numbered figures yet: they will be listed here.',
         lot: 'No numbered tables yet: they will be listed here.',
+        index: 'No terms marked yet: words marked [so]{.index} will be listed here.',
         glossary: '',
       }[this.kind]));
       return;

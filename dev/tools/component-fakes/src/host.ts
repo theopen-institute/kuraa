@@ -489,6 +489,15 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       const wanted = suffix ?? f?.room?.companion ?? suffixes[0];
       return [...files].filter(([p]) => documentOf(p, wanted ? [wanted] : suffixes) === doc).map(([path, text]) => ({ person: path.slice(path.lastIndexOf('/@') + 2, path.lastIndexOf('/@') + 66), path, text }));
     },
+    changeOwn: async (doc, change) => {
+      check('workspace.edit', `changes what you keep beside ${doc}`);
+      const path = ctx.companionOf(doc);
+      const text = change(files.get(path) ?? null);
+      if (text === (files.get(path) ?? null)) return;
+      if (text === null) files.delete(path);
+      else files.set(path, text);
+      commit([path], `Change ${path}`);
+    },
     documentOf: (path) => documentOf(path, suffixes),
     // Any feature's companion, as the host knows them (here, its own), or a document's own files (0109: `a.md.files/`).
     belongsTo: (path) => documentOf(path, suffixes) ?? /^(.*?[^/]\.[A-Za-z0-9]{1,12})\.files\//.exec(path)?.[1] ?? null,

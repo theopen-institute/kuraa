@@ -14,6 +14,18 @@ export const IMAGE_MIME: Record<ImageType, string> = {
   png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
 };
 
+/** Video and sound a browser plays, by extension: shown in a document's text as an image is written. @since kuraa.format 4.24 */
+export const MEDIA_MIME: Record<string, string> = {
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', ogv: 'video/ogg',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac',
+};
+
+/** What a file written as an image is (`![A walk](walk.mp4)`), by its name: one played, a PDF, or null, an image. @since kuraa.format 4.24, feature-kit 7.5 */
+export function mediaKind(src: string): 'video' | 'audio' | 'pdf' | null {
+  const ext = /\.([a-z0-9]+)(?:[?#].*)?$/i.exec(src)?.[1]?.toLowerCase() ?? '';
+  return ext === 'pdf' ? 'pdf' : ((Object.hasOwn(MEDIA_MIME, ext) ? MEDIA_MIME[ext]!.split('/')[0] : null) as 'video' | 'audio' | null);
+}
+
 /** The largest image that may be kept in a workspace (after its details are removed and it is made smaller, if it is). @since feature-kit 5.0 */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 

@@ -254,7 +254,9 @@ was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decis
 **Files…**, in the document's ⋯ menu where it keeps any, lists them: open one by its name, or **Remove** it, with **Undo**
 beside ([1109](../decisions/1109-ten-more-open-questions-answered.md)). A file of any other kind (a PDF, a spreadsheet) pasted
 or dropped in the text is kept there too, and linked where you put it ([1111](../decisions/1111-ten-more-open-questions-answered-again.md)). Opened from its link on a device
-it has not reached yet, it is said to be on its way.
+it has not reached yet, it is said to be on its way. A video or sound put in so shows as a box with its name: press it to
+play it there. A web page and an e-book made from the document play it too; a PDF and a Word file have its name. Write a PDF as
+an image is written, `![The chart](chart.pdf)`, for a box that opens it ([1160](../decisions/1160-formats-and-files-closed-video-sheets-pages-and-versions.md)).
 A picture added any other way (dropped onto a folder, imported, or in a Notion export, a Scrivener project or a Word
 file) is kept the same way, known by what it is whatever its name: a PNG, JPEG, GIF, WebP or SVG, a phone's HEIC or
 AVIF photo and a TIFF scan, without where it was taken, the camera or when. A camera's raw file, whose details cannot be
@@ -495,16 +497,16 @@ that lays out a page (a CV's, a form's: cells joined, lists in cells) as the par
 ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and back out: the Comments panel's **Export to Word with
 comments** saves a document as Word with its comments and their replies as Word's own threads, those resolved marked so, each on its words
 ([0216](../decisions/0216-comments-exported-to-word.md)), and a book's Export its documents' ([0999](../decisions/0999-a-books-comments-in-word.md)); a Scrivener project its binder's folders and documents in order (a document with others in it, a folder with that text of its own, where **Documents in documents** is on), with each one's synopsis,
-label, status and keywords, what goes in its book and its title, author and target for its book, its
+label, status, keywords and your own fields, its word target, what goes in its book and its title, author, target and deadline for its book, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on; those written in the line, on the word before them) and its footnotes, linked or in the line, as footnotes ([0116](../decisions/0116-importing.md), [1134](../decisions/1134-ten-more-open-questions-lists-chapters-and-openings.md)).
 A Notion export (as HTML, or Markdown & CSV; its .zip or its folder) gets its pages as documents, a page with
 pages in it as a folder with its own text, each database as a document set whose columns are its
-properties (their kinds guessed from a Markdown & CSV export's values), the links between its pages kept, a page's emoji its document's icon, and its cover its header art ([0194](../decisions/0194-importing-from-notion.md), [0200](../decisions/0200-notion-markdown-and-csv.md)).
+properties (their kinds guessed from a Markdown & CSV export's values), the links between its pages kept (a relation's too, [1160](../decisions/1160-formats-and-files-closed-video-sheets-pages-and-versions.md)), a page's emoji its document's icon, and its cover its header art ([0194](../decisions/0194-importing-from-notion.md), [0200](../decisions/0200-notion-markdown-and-csv.md)).
 Where its dates are written like 05/01/2024 and nothing in the export says whether the day or the month comes first,
 Import asks ([0957](../decisions/0957-notion-dates-day-or-month-first.md)).
 An Obsidian vault (or any folder of Markdown notes; its folder or a .zip of it) comes as it is, each
-note keeping its properties, its `[[links]]` made links that follow the note, a note embedded on a line of its own included there ([1158](../decisions/1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md)), its embedded images
+note keeping its properties, its `[[links]]` made links that follow the note (one to a block, to the heading it is under), a note embedded on a line of its own included there ([1158](../decisions/1158-twenty-more-open-questions-exports-whole-peeks-by-a-key-and-a-newer-page.md)), its embedded images
 among its own files, and its callouts, highlights and comments in pandoc's Markdown
 ([0197](../decisions/0197-importing-from-obsidian.md)). Other components may bring kinds of their own to Import (`@kuraa-writer/import/contract`).
 
@@ -1102,7 +1104,8 @@ and drawn over its pages in everyone's colours; a comment's mark opens its threa
 which lists them, each opened at its passage. Where coding is on, it is coded as a document is: **Code** in the same menu
 codes a passage, and **# Code the PDF** at its foot the PDF as a whole; each code drawn over its passage in its colour, a
 click there offering what a coding's tag offers in a document ([decision 0511](../decisions/0511-coding-pdfs.md)). Each comment in that panel has its replies, and **Reply** ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)), and **Newest first** orders the list by when each was made ([1155](../decisions/1155-twenty-more-open-questions-web-pages-versions-and-first-words.md)). A PDF opens where you left it in its tab, at its page and zoom
-([decision 0214](../decisions/0214-reading-pdfs.md)). **Quote**, in the right-click menu of a passage selected in it, puts the
+([decision 0214](../decisions/0214-reading-pdfs.md)). **Copy link to this page**, in its right-click menu, is pasted in a document as a link
+that opens the PDF there ([1160](../decisions/1160-formats-and-files-closed-video-sheets-pages-and-versions.md)). **Quote**, in the right-click menu of a passage selected in it, puts the
 words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long
 passage a block quote); the PDF's reference is the one its name says (`smith2020.pdf`), else the one chosen the first time,
 kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.md)). A PDF opened from the **Library** is quoted
@@ -1113,7 +1116,8 @@ folder to add them there (or choose them with the folder's **Add images…**), t
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
 document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). A saved web page (`.html`) opens as the page it was, nothing in it run or asked of the web, its links opening in your browser, its code by **Source** on its **⋯** menu ([1155](../decisions/1155-twenty-more-open-questions-web-pages-versions-and-first-words.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. It is drawn as it prints, without the grey lines an editor draws around a table that has no borders, and in its own fonts: those this computer has, or those Google Fonts has openly, fetched once (a document waits a few seconds for them at most) ([0765](../decisions/0765-office-documents-drawn-as-printed-in-their-own-fonts.md)); the fetching is turned off on the page of **Office documents** in Settings › Components, those fetched before still used ([1109](../decisions/1109-ten-more-open-questions-answered.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, find words in it (⌘F), make its type smaller or larger (**A− A+**), and choose its font and how wide its lines are ([1152](../decisions/1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md)) and its page's colour, sepia among them ([1154](../decisions/1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md)); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
 highlighted, commented on, coded, quoted and read aloud as a PDF's is, from the right-click menu of a passage you select, each kept
-by its chapter and its words ([decision 0693](../decisions/0693-books-and-office-documents-read-aloud.md)); an Office document's right-click menu has Cut, Copy and Paste,
+by its chapter and its words ([decision 0693](../decisions/0693-books-and-office-documents-read-aloud.md)); an Office document's bar adds, names, moves and deletes
+a spreadsheet's sheets, and moves a presentation's slides ([1160](../decisions/1160-formats-and-files-closed-video-sheets-pages-and-versions.md)); its right-click menu has Cut, Copy and Paste,
 then Read Aloud ([decision 0794](../decisions/0794-a-shown-files-right-click-menu.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its text ([decision 0303](../decisions/0303-a-new-document-starts-in-its-text.md)),
 its title above it; when you leave it, its filename is made from the title you typed
@@ -1266,4 +1270,5 @@ actually said behind **Details** ([decision 0044](../decisions/0044-polish.md)).
 A past version opened from **History** (shown by its date and who made it) can be compared with the
 document now (**Compare with now**: changed paragraphs, the words in them marked) or restored
 (**Restore this version…**: an edit like any other, which everyone sees and ⌘Z undoes;
-[0043](../decisions/0043-past-versions.md)).
+[0043](../decisions/0043-past-versions.md)). A PDF, a picture and an Office file have **History** in their ⋯ menu too: a version is
+shown in the file's place, to read, and restored, the version it takes the place of kept ([1160](../decisions/1160-formats-and-files-closed-video-sheets-pages-and-versions.md)).

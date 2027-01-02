@@ -21,6 +21,7 @@
 // runs for a host that runs none (0300: programs.ts); this is the same either way.
 import { appendFile, lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
+import { mediaKind } from '@kuraa-writer/feature-kit/workspace';
 import { writeWordThreads, type RenderFormat, type RenderRequest, type RenderResult, type RendererContext, type WordThread } from '@kuraa-writer/run-kit';
 import { headerOf, headerOptions } from './header.js';
 import { alignWordStyles, layOut, type LayoutFormat } from './layout.js';
@@ -193,6 +194,13 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     const target = c[2]?.[0] ?? '';
     // Data, or a block's drawing copied in above.
     if (target.startsWith('data:') || [...drawn.values()].includes(target)) continue;
+    // A video or sound plays in a page and an e-book; elsewhere, as a PDF everywhere, its words are in its place (1160).
+    const media = mediaKind(target);
+    if (media && (media === 'pdf' || (ext !== 'html' && ext !== 'epub'))) {
+      n.t = 'Span';
+      n.c = [c[0], (c[1] as unknown[]).length ? c[1] : [{ t: 'Str', c: posix.basename(target).replaceAll('%20', ' ') }]];
+      continue;
+    }
     const at = await provide(target);
     if (at) c[2][0] = at;
     else {

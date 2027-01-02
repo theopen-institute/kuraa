@@ -33,6 +33,7 @@ const boxes: FormatService = {
       routes: [
         { method: 'POST', path: 'echo', handle: (r) => ({ json: { body: r.body, person: r.person, q: r.query.get('q') } }) },
         { method: 'GET', path: 'read', handle: async (r) => ({ json: { text: Buffer.from(await ctx.read(r.query.get('path')!)).toString() } }) },
+        { method: 'GET', path: 'read-at', handle: async (r) => ({ json: { text: Buffer.from(await ctx.readAt({ commit: r.query.get('commit')!, path: r.query.get('path')! })).toString() } }) },
         { method: 'POST', path: 'write', handle: async (r) => {
           const b = r.body as { path: string; text: string };
           await ctx.write(b.path, new TextEncoder().encode(b.text), { message: `Edit ${b.path}`, by: r.person });
@@ -142,6 +143,32 @@ describe('format services (0219)', () => {
     // Never a file of another kind.
     expect((await post('/api/formats/box/write', { path: 'notes.md', text: 'x' })).status).toBe(500);
     expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toBe('# Notes\n');
+  });
+
+  it('reads a past version, and a file shown as it is made what it was in one (1160)', async () => {
+    const first = git(dir, 'rev-parse', 'HEAD');
+    await post('/api/formats/box/write', { path: 'a.box', text: 'second' });
+    const at = (commit: string, path: string) => api(`/api/formats/box/read-at?commit=${commit}&path=${path}`);
+    expect(await (await at(first, 'a.box')).json()).toEqual({ text: 'first' });
+    // Only of its type, where it was there.
+    expect((await at(first, 'notes.md')).status).toBe(500);
+    expect((await at(first, 'b.box')).status).toBe(500);
+    expect((await at('HEAD', 'a.box')).status).toBe(500);
+    handed.length = 0;
+    const restore = (commit: string, body: object) => api(`/api/history/${commit}/restore`, { method: 'POST', body: JSON.stringify(body) });
+    const r = await restore(first, { path: 'a.box', was: 'a.box', by: { name: 'Alice', email: 'alice@example.org' } });
+    expect(r.status).toBe(200);
+    // What is open of it let go of first, so that it is not written over what was restored.
+    expect(handed).toEqual([['a.box', true]]);
+    expect(readFileSync(join(dir, 'a.box'), 'utf8')).toBe('first');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Restore an earlier version of a.box');
+    expect(git(dir, 'log', '-1', '--format=%B')).toContain('Co-authored-by: Alice <alice@example.org>');
+    // A document's text is its room's; a version it was not in has nothing to give.
+    expect((await restore(first, { path: 'notes.md', was: 'notes.md' })).status).toBe(409);
+    expect((await restore(first, { path: 'a.box', was: 'b.box' })).status).toBe(404);
+    // Where what was typed in it could not be written, nothing is restored over it.
+    cannotWrite = 'the disk is full';
+    expect((await restore(first, { path: 'a.box', was: 'a.box' })).ok).toBe(false);
   });
 
   it('does only what its component’s manifest says it may: writes with workspace.edit, downloads with network (1000 K4)', async () => {

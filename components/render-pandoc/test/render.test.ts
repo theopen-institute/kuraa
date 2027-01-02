@@ -96,6 +96,23 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     if (jobs) expect(new Set(jobs.jobs.map((j) => j.program))).toEqual(new Set(['pandoc']));
   });
 
+  it('plays a video in a page and an e-book, and has its words elsewhere, as a PDF’s everywhere (1160)', async () => {
+    writeFileSync(join(ws, 'novel', 'art', 'tide.mp4'), 'a video');
+    writeFileSync(join(ws, 'novel', 'art', 'chart.pdf'), '%PDF-');
+    const input = doc('![The tide](art/tide.mp4)\n\nSee ![](art/chart.pdf) here.\n');
+    const html = await render(input, 'html');
+    const page = readFileSync(html.file!, 'utf8');
+    expect(page).toMatch(/<video\s[^>]*src="data:video\/mp4;base64,/);
+    expect(page).toContain('chart.pdf');
+    expect(page).not.toContain('<embed');
+    const word = await render(input, 'docx');
+    expect(word.message).toBe('Rendered to Word.');
+    expect(entries(word.file!).filter((e) => e.startsWith('word/media/'))).toEqual([]);
+    expect(unzip(word.file!, 'word/document.xml')).toMatch(/The tide[^]*chart\.pdf/);
+    const epub = await render(input, 'epub');
+    expect(entries(epub.file!).some((e) => /^EPUB\/media\/.*\.mpg4$/.test(e))).toBe(true);
+  });
+
   it('names the author it is given in each file\'s details, printed nowhere, where the document names none (0458, 1000 M5)', async () => {
     const named = async (text: string, format: RenderFormat, author = 'Ada "$&" <L> \\ & co') => {
       const input = doc(text);

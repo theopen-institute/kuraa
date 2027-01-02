@@ -5,7 +5,7 @@ area: formats
 # 0543 · An image copied
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md).
+> Changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1150](1150-ten-more-open-questions-pictures-codes-and-licences.md) and [1160](1160-formats-and-files-closed-video-sheets-pages-and-versions.md).
 <!-- /made -->
 
 **Status: built.** Asked for by the owner (2026-12-08): *"When an image in a page is selected, it should be possible to
@@ -72,6 +72,7 @@ workspace's file, so a file changed since the copy is taken as another's.
 - **Tried in a browser's tests only** (Chromium, WebKit, Firefox, the clipboard stood in for), not yet in the desktop
   app against other apps. Should WebKit's clipboard drop the `data-kuraa-image` attribute from the HTML it was given,
   a paste into Kuraa would take the picture on the clipboard as any pasted picture, through the dialog: a copy of the
-  file, not the file.
+  file, not the file. *Done in [1160](1160-formats-and-files-closed-video-sheets-pages-and-versions.md), by a test of the desktop app that CI runs.*
 - Whether the desktop app's **Edit › Copy** clicked with the pointer counts as the person's gesture for WebKit's
-  Clipboard API as ⌘C does: if it does not, it puts the HTML and Markdown on the clipboard, not the picture.
+  Clipboard API as ⌘C does: if it does not, it puts the HTML and Markdown on the clipboard, not the picture. *The test of
+  [1160](1160-formats-and-files-closed-video-sheets-pages-and-versions.md) says which, in CI's report.*

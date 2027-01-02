@@ -116,6 +116,22 @@ test('a spreadsheet: its headers, sheets and cells; a cell typed in and saved ba
   await expect(doc.getByTestId('office-sheet-1')).toHaveAttribute('aria-current', 'true');
   await expect(doc.getByTestId('office-formula')).toHaveValue('Low tide');
 
+  // Its sheets (1160): one added after the one shown, named in its tab, moved left, and another taken away.
+  const tabs = doc.getByTestId('office-sheets').getByRole('button');
+  await doc.getByTestId('office-new-sheet').click();
+  await expect(tabs).toHaveText(['Tides', 'Notes', 'Sheet3']);
+  await expect(doc.getByTestId('office-sheet-2')).toHaveAttribute('aria-current', 'true');
+  await doc.getByTestId('office-rename-sheet').click();
+  await doc.getByTestId('office-sheet-name').fill('Moorings');
+  await doc.getByTestId('office-sheet-name').press('Enter');
+  await expect(tabs).toHaveText(['Tides', 'Notes', 'Moorings']);
+  await doc.getByTestId('office-sheet-left').click();
+  await expect(tabs).toHaveText(['Tides', 'Moorings', 'Notes']);
+  await doc.getByTestId('office-sheet-2').click();
+  await expect(doc.getByTestId('office-sheet-2')).toHaveAttribute('aria-current', 'true');
+  await doc.getByTestId('office-delete-sheet').click();
+  await expect(tabs).toHaveText(['Tides', 'Moorings']);
+
   // Saved at once: still Excel's (a zip), with what was typed, committed.
   await doc.getByTestId('office-input').focus();
   await save(page);
@@ -125,6 +141,8 @@ test('a spreadsheet: its headers, sheets and cells; a cell typed in and saved ba
   const sheet = execFileSync('unzip', ['-p', join(E2E.dir, path), 'xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml'], { encoding: 'utf8' });
   expect(sheet).toContain('Breakwater');
   expect(sheet).toMatch(/<v>8<\/v>/);
+  const book = execFileSync('unzip', ['-p', join(E2E.dir, path), 'xl/workbook.xml'], { encoding: 'utf8' });
+  expect([...book.matchAll(/<sheet [^>]*?name="([^"]*)"/g)].map((m) => m[1])).toEqual(['Tides', 'Moorings']);
   expect(lastCommit(path)).toBe(`Edit ${path.slice(path.lastIndexOf('/') + 1)}`);
   expect(errors).toEqual([]);
 });
@@ -153,6 +171,11 @@ test('a presentation: its slides drawn small beside the one shown; a slide added
   await expect(doc.getByTestId('office-slide-2')).toHaveAttribute('aria-current', 'true');
   await expect(list.locator('img[src^="blob:"]')).toHaveCount(3, { timeout: 30_000 });
   await expect(doc.getByTestId('office-status')).toHaveText('Edited', { timeout: 15_000 });
+  // The boats moved before the harbour (1160).
+  await doc.getByTestId('office-slide-1').click();
+  await expect(doc.getByTestId('office-slide-1')).toHaveAttribute('aria-current', 'true');
+  await doc.getByTestId('office-slide-up').click();
+  await expect(doc.getByTestId('office-slide-0')).toHaveAttribute('title', 'Slide 1: Boats');
 
   // Saved at once: still OpenDocument's, with three slides, committed.
   await doc.getByTestId('office-input').focus();
@@ -160,6 +183,7 @@ test('a presentation: its slides drawn small beside the one shown; a slide added
   await expect(doc.getByTestId('office-status')).toHaveText('Saved', { timeout: 30_000 });
   const content = execFileSync('unzip', ['-p', join(E2E.dir, path), 'content.xml'], { encoding: 'utf8' });
   expect(content.match(/<draw:page /g)).toHaveLength(3);
+  expect(content.indexOf('Boats on the mud')).toBeLessThan(content.indexOf('The harbour at low tide'));
   expect(lastCommit(path)).toBe(`Edit ${path.slice(path.lastIndexOf('/') + 1)}`);
   expect(errors).toEqual([]);
 });

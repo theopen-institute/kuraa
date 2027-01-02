@@ -45,7 +45,7 @@ import { accountRoutes } from './account-routes.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
 import { outsideLinkRoutes } from './outside-links.js';
-import { writingRoutes } from './writing.js';
+import { fileHeaders, writingRoutes } from './writing.js';
 import { openFileRoutes } from './open-files.js';
 import { FormatServices } from './format-services.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
@@ -66,7 +66,7 @@ import { healthOf, historyFiles } from './health.js';
 export interface HostServed {
   readonly token: string;
   readonly requests: RequestGate;
-  readonly formatServices: Pick<FormatServices, 'route'>;
+  readonly formatServices: Pick<FormatServices, 'route' | 'restore'>;
   readonly sharedName: string | null;
   readonly syncNotYet: boolean;
   components(): Promise<ComponentsInfo>;
@@ -575,9 +575,16 @@ const historyRoutes: Route[] = [
     // As it is, byte for byte: a picture's too (1084).
     const bytes = await host.git.fileAt(params.commit, path);
     if (bytes === null) throw new HttpError(404, 'Not found at that commit');
-    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff' });
+    // A document's as text; any other file as the file itself is served.
+    res.writeHead(200, host.typeFor(path) ? { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff' } : fileHeaders(path));
     res.end(bytes);
     return SENT;
+  }),
+
+  served(HISTORY.restore, async ({ host, body: read, params }) => {
+    const { path, was, by } = await read(body({ path: given('path'), was: given('was'), by: opaque }));
+    await host.formatServices.restore(path, { commit: params.commit, path: was }, personOf(by));
+    return { path: host.relPath(path) };
   }),
 ];
 

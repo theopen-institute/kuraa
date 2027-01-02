@@ -138,6 +138,13 @@ export function workspacePath(docPath: string, written: string): string | null {
   return parts.length ? parts.join('/') : null;
 }
 
+/**
+ * On a link copied from a file of the workspace (1160: a PDF's page), as HTML: the file's path in the workspace and the
+ * place in it (`sources/smith.pdf#page=12`), which a document it is pasted in writes from where it is.
+ * @since feature-kit 7.5
+ */
+export const COPIED_LINK = 'data-kuraa-link';
+
 /** How the document at `docPath` writes the workspace path `path`: relative to the document's folder, with `/`. @since feature-kit 5.0 */
 export function relativeTarget(docPath: string, path: string): string {
   const from = docPath.split('/').slice(0, -1);

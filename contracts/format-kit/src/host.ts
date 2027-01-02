@@ -3,7 +3,7 @@
 // a provider contract: one service per shown type, nothing interchangeable, so no broker; the format's own host half,
 // as `merge` is what the host does for a document type's files. Given in the format's host half:
 // `defineFormat({ type, service })`, made here. Host halves alone import it.
-import type { Acknowledgment, Format } from './index.js';
+import type { Acknowledgment, FileVersion, Format } from './index.js';
 
 /**
  * What a service fetches when it is first needed (0219: LibreOffice), kept once per computer: declared as a feature's
@@ -56,6 +56,12 @@ export interface FormatServiceContext {
   isOfType(path: string): boolean;
   /** A file's bytes: a plain file in the workspace, never through a link, nor in .git. Rejects, in words for people. */
   read(path: string): Promise<Uint8Array>;
+  /**
+   * A file's bytes as they were in a commit of its history, by its path then, for a past version shown
+   * (`FormatViewContext.version`). Rejects, in words for people, where it was not there.
+   * @since kuraa.format 4.24
+   */
+  readAt(version: FileVersion): Promise<Uint8Array>;
   /** Whether this host's person may change a file (a member who may only read it may not). */
   canWrite(path: string): Promise<boolean>;
   /**
@@ -82,9 +88,11 @@ export interface FormatServiceSession {
    * file under a folder; '' the whole workspace's): what was changed in it here is written to it first, and with `close`
    * it is let go of here too, as the other program may change it, whoever has it open told. Nothing for a file it does
    * not have open. Rejects, in words for people, where what was changed could not be written: it is then still open here.
+   * `why` (since 4.24): said to whoever has it open as it is let go of, where it is not another app's to use (a past
+   * version restored, 1160).
    * @since kuraa.format 4.20
    */
-  handOver?(path: string, o: { close: boolean }): Promise<void>;
+  handOver?(path: string, o: { close: boolean; why?: string }): Promise<void>;
   close?(): void | Promise<void>;
 }
 

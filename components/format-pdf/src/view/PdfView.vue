@@ -622,6 +622,15 @@ async function reveal(from: number) {
   span?.scrollIntoView({ block: 'center' });
 }
 
+/** A page brought to the top (1160: a link to it). */
+async function goToPage(page: number) {
+  await laid;
+  if (!gone) goTo({ page, at: 0, zoom: zoom.value });
+}
+
+/** How a page is numbered in the PDF where it says, else its place in it. */
+const pageName = (page: number) => labels?.[page - 1] || String(page);
+
 function clearSelection() {
   window.getSelection()?.removeAllRanges();
   say(null);
@@ -639,7 +648,7 @@ function pageLabel(offset: number): string | null {
   return labels[pageAt(model, offset) - 1]?.trim() || null;
 }
 
-defineExpose({ reveal, clearSelection, markRect, pageLabel, speech });
+defineExpose({ reveal, goToPage, pageName, clearSelection, markRect, pageLabel, speech });
 
 onMounted(async () => {
   document.addEventListener('selectionchange', selectionChanged);

@@ -1479,6 +1479,9 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../../core/kernel
+      linkedom:
+        specifier: ^0.18.15
+        version: 0.18.15
 
   components/menu-bar:
     dependencies:

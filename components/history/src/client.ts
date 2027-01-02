@@ -37,6 +37,8 @@ export const historyPage = definePage('history', (ctx) => ({
       place: { region: 'beside' },
       about: 'document',
       versions: true,
+      // A PDF's, a picture's, a Word file's too (1160).
+      shown: true,
       opens: {},
       mount(element, surface) {
         const app = createApp(HistoryPanel, { ctx, surface });
@@ -47,6 +49,7 @@ export const historyPage = definePage('history', (ctx) => ({
     contribute(SHELL_MENUS_2, {
       commands: [{ id: SAVE, label: S.saveVersion, about: 'document', run: (doc) => void (doc && saveVersion(ctx, doc.path)) }],
       documentMenu: () => [{ command: SURFACE, testid: 'menu-history' }, { command: SAVE, testid: 'menu-save-version' }],
+      shownMenu: () => [{ command: SURFACE, testid: 'menu-history' }],
     }),
   ],
   styles: STYLES,

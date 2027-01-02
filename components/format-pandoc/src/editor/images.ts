@@ -9,13 +9,14 @@
 // put one there to find out), and anything else (file:, javascript:) does not.
 import type { ImageToAdd } from '@kuraa-writer/format-kit';
 import { DRAGGED_FILE, FILES_TOLD, UNDO_STEP, type EditorContext } from '@kuraa-writer/prosemirror-kit';
-import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/format-kit';
+import { IMAGE_MIME, MAX_IMAGE_BYTES, mediaKind } from '@kuraa-writer/format-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Command } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from 'prosemirror-view';
 import { InputRule } from 'prosemirror-inputrules';
 import { safeUrl } from '../schema.js';
 import { attrValue, cssLength, described, formatAttrs, imageAlign, imageCrop, imageRotation, MIN_CROP_LEFT, parseAttrs, turnedCrop, withAttr, withImageAlign, withImageCrop, withImageRotation, type ImageAlign, type ImageCrop } from '../attributes.js';
+import { MediaView } from './media.js';
 import { relativeTarget, workspacePath } from './paths.js';
 import type { CopiedImage } from '../copiedImage.js';
 import { asShown, copiedAlong, copiedImage, fingerprint, pictureFile, sayImage } from './imageCopy.js';
@@ -210,6 +211,19 @@ export function draggedCrop(start: ImageCrop, grip: CropGrip, dx: number, dy: nu
   return c;
 }
 
+/**
+ * A right-click on an image (0791), as on the text: it is selected, and the text's menu is for it. Not on a touch screen,
+ * nor with ⇧, which gives the browser's own.
+ */
+export function menuFor(e: MouseEvent, view: EditorView, pos: number | undefined, ctx: EditorContext): void {
+  if (!ctx.ui.textMenu || e.shiftKey || (e as PointerEvent).pointerType === 'touch' || pos === undefined) return;
+  e.preventDefault();
+  const { state } = view;
+  if (!(state.selection instanceof NodeSelection && state.selection.from === pos)) view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
+  view.focus();
+  ctx.ui.textMenu({ x: e.clientX, y: e.clientY }, []);
+}
+
 class ImageView implements NodeView {
   dom: HTMLElement;
   /** What shows of the image: all of it, or what its crop leaves (the rest hidden, the file whole). */
@@ -270,17 +284,7 @@ class ImageView implements NodeView {
       e.preventDefault();
       this.describe();
     });
-    // A right-click on it (0791), as on the text: it is selected, and the text's menu is for it. Not on a touch screen,
-    // nor with ⇧, which gives the browser's own.
-    this.dom.addEventListener('contextmenu', (e) => {
-      const pos = this.getPos();
-      if (!ctx.ui.textMenu || e.shiftKey || (e as PointerEvent).pointerType === 'touch' || pos === undefined) return;
-      e.preventDefault();
-      const { state } = view;
-      if (!(state.selection instanceof NodeSelection && state.selection.from === pos)) view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
-      view.focus();
-      ctx.ui.textMenu({ x: e.clientX, y: e.clientY }, []);
-    });
+    this.dom.addEventListener('contextmenu', (e) => menuFor(e, view, this.getPos(), ctx));
     if (view.editable) this.addControls();
     this.render();
   }
@@ -797,7 +801,7 @@ class ImageView implements NodeView {
   }
 
   update(node: PMNode): boolean {
-    if (node.type !== this.node.type) return false;
+    if (node.type !== this.node.type || mediaOf(node, this.ctx)) return false;
     this.node = node;
     this.render();
     return true;
@@ -843,7 +847,19 @@ export function imagePlacement(): Plugin {
 }
 
 export function imageViews(ctx: EditorContext): Record<string, NodeViewConstructor> {
-  return { image: (node, view, getPos) => new ImageView(node, view, getPos, ctx) };
+  return {
+    image: (node, view, getPos) => {
+      const path = mediaOf(node, ctx);
+      return path ? new MediaView(node, view, getPos, ctx, path) : new ImageView(node, view, getPos, ctx);
+    },
+  };
+}
+
+/** The workspace's file an image names that is not a picture (1160): a video, sound, a PDF; null for any other image. */
+function mediaOf(node: PMNode, ctx: EditorContext): string | null {
+  const src = String(node.attrs.src);
+  const source = mediaKind(src) ? imageSource(ctx.path, src) : null;
+  return source?.kind === 'workspace' ? source.path : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -926,7 +942,7 @@ async function addImages(view: EditorView, ctx: EditorContext, files: File[], po
 
 /**
  * Keep files that are not images with the document (1111), where they were put: each one of its own files, linked from
- * the text by its name, in order.
+ * the text by its name, in order; a video or sound, to be played there (1160).
  */
 async function linkFiles(view: EditorView, ctx: EditorContext, files: File[], pos: number): Promise<void> {
   const keep = ctx.files?.uploadFile;
@@ -945,7 +961,7 @@ async function linkFiles(view: EditorView, ctx: EditorContext, files: File[], po
       const kept = ctx.path ? workspacePath(ctx.path, src) : null;
       if (kept) tellFile(ctx.presence, kept);
       const { schema, tr } = view.state;
-      const linked = schema.text(file.name, [link.create({ href: src })]);
+      const linked = plays(src) && schema.nodes.image ? schema.nodes.image.create({ src, alt: altOf(file, file.name) }) : schema.text(file.name, [link.create({ href: src })]);
       view.dispatch(tr.replaceWith(at, at, put++ ? [schema.text(' '), linked] : linked).setMeta(UNDO_STEP, true));
     } catch (e) {
       ctx.ui.notify?.(`Could not add ${file.name}: ${(e as Error).message}`, 'warn');
@@ -954,8 +970,10 @@ async function linkFiles(view: EditorView, ctx: EditorContext, files: File[], po
   if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(uploadsKey, { remove: { id } }));
 }
 
-/** A file of the workspace a document shows as an image, by its name (an SVG too, though it opens as text: 0209). */
-const IMAGE_FILE = /[^/]\.(png|jpe?g|gif|webp|svg|avif)$/i;
+/** A file of the workspace a document shows as an image, by its name (an SVG too, though it opens as text: 0209), or plays (1160). */
+const shownInText = (path: string) => /[^/]\.(png|jpe?g|gif|webp|svg|avif)$/i.test(path) || plays(path);
+/** Whether a file's name says it is a video or sound (1160). */
+const plays = (path: string) => ['video', 'audio'].includes(mediaKind(path) ?? '');
 
 /**
  * Put an image of the workspace in the document whose path is `docPath` (0209: one dragged from the file list and
@@ -964,7 +982,7 @@ const IMAGE_FILE = /[^/]\.(png|jpe?g|gif|webp|svg|avif)$/i;
  */
 export function insertFile(docPath: string | undefined) {
   return (path: string, at?: number): Command | null => {
-    if (!docPath || !IMAGE_FILE.test(path)) return null;
+    if (!docPath || !shownInText(path)) return null;
     return (state, dispatch) => {
       const image = state.schema.nodes.image;
       if (!image) return false;

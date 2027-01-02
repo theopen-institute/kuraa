@@ -1347,7 +1347,7 @@ declare const POINTS: Readonly<{
     readonly 'shown.places': "1.1";
     readonly 'shown.view': "1.5";
     readonly 'kuraa.file-marks': "1.1";
-    readonly 'shell.menus': "2.4";
+    readonly 'shell.menus': "2.5";
     readonly 'shell.settings': "1.3";
     readonly 'shell.tabs': "2.7";
     readonly 'shell.document-surface': "1.1";
@@ -2961,6 +2961,12 @@ interface ShellMenus {
     help?: HelpItem[];
     /** Entries for the open document's ⋯ menu, in its group, made as the menu opens. */
     documentMenu?(document: DocumentMenuContext): FeatureMenuEntry[];
+    /**
+     * Entries for the ⋯ menu of a file shown as it is (a PDF, a picture, an office document), by its path: a surface's
+     * command there is one that says `shown`.
+     * @since shell.menus 2.5
+     */
+    shownMenu?(path: string): FeatureMenuEntry[];
     /**
      * Entries for a file's right-click menu, or a folder's (its path ending in `/`). `together`: on a row chosen with
      * others (0150), all of them, in the tree's order; an entry about one file alone is then not for them. An app before

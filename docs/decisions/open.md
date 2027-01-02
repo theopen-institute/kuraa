@@ -8,10 +8,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-145 not decided and 253 left for later, in 218 records.
+137 not decided and 247 left for later, in 212 records.
 
 - [Writing in the editor](#writing-in-the-editor): 1
-- [Formats and files](#formats-and-files): 18
+- [Formats and files](#formats-and-files): 4
 - [Reading and research](#reading-and-research): 59
 - [The window](#the-window): 37
 - [Rendering, export and publishing](#rendering-export-and-publishing): 2
@@ -32,31 +32,11 @@ not listed. See the [index](README.md) for the records themselves.
 
 ## Formats and files
 
-### [0109](0109-a-documents-own-files.md) A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
-
-*Later* ([Not done](0109-a-documents-own-files.md#not-done)):
-
-- Including other documents (Quarto's `{{< include _methods.qmd >}}`), and the other kinds of embedded file (PDF, data, video) with their own handling in the editor: later, each through `references` and the folder.
-
-### [0116](0116-importing.md) Importing Word documents and Scrivener projects
-
-*Later* ([Not yet](0116-importing.md#not-yet)):
-
-- Collections (saved searches and lists), custom metadata, and document targets.
-
 ### [0194](0194-importing-from-notion.md) Importing from Notion
 
 *Later* ([Not yet](0194-importing-from-notion.md#not-yet)):
 
 - Text colours, page icons and covers, comments, and Notion's database views (only a list is made).
-- A relation as links rather than titles, and people as more than names.
-
-### [0197](0197-importing-from-obsidian.md) Importing from Obsidian
-
-*Later* ([Not yet](0197-importing-from-obsidian.md#not-yet)):
-
-- Notes shown inside notes (transclusion), and links to blocks.
-- Ulysses' and Bear's exports.
 
 ### [0199](0199-word-comments-imported.md) A Word document's comments imported
 
@@ -68,37 +48,13 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0213-search-finds-text-in-pdfs.md#not-decided)):
 
-- Reading on a thread of its own: pdf.js reads on the host's thread; one page of a heavy PDF can hold it for a moment.
 - Scanned PDFs, whose pages are pictures: no text without recognising it (OCR).
-- Other shown types, and a PDF's text anywhere else (words counted, links to a passage).
-
-### [0219](0219-office-documents.md) Office documents, opened and edited by LibreOffice
-
-*Not decided* ([Not decided](0219-office-documents.md#not-decided)):
-
-- Which formats beyond these (`.doc`, `.xls`, `.ppt`, `.rtf`: LibreOffice opens them, but saving back into them loses more); a spreadsheet's sheets added, renamed and moved from their tabs; a presentation's slides…
-- Comments (0082) on an office document, and its text in Search.
-- The engine in the page, and choosing where it runs.
-- An office document's own versions in History.
 
 ### [0543](0543-an-image-copied.md) An image copied
 
 *Not decided* ([Not decided](0543-an-image-copied.md#not-decided)):
 
-- Tried in a browser's tests only (Chromium, WebKit, Firefox, the clipboard stood in for), not yet in the desktop app against other apps.
 - Whether the desktop app's Edit › Copy clicked with the pointer counts as the person's gesture for WebKit's Clipboard API as ⌘C does: if it does not, it puts the HTML and Markdown on the clipboard, not the picture.
-
-### [0683](0683-word-files-in-fixed-colours-and-drawn-as-typed.md) Word files in fixed colours, drawn as typed, their layout tables read
-
-*Later* ([Not done](0683-word-files-in-fixed-colours-and-drawn-as-typed.md#not-done)):
-
-- A table with joined cells kept as a table: the editor's tables have no spans (0159).
-
-### [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) Office documents drawn as printed, in their own fonts
-
-*Not decided* ([Not decided](0765-office-documents-drawn-as-printed-in-their-own-fonts.md#not-decided)):
-
-- Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here.
 
 ## Reading and research
 

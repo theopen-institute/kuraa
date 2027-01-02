@@ -1016,6 +1016,43 @@ test('Edit › Undo in the menu bar: the text’s where it is typed, else the la
   }
 });
 
+// eslint-disable-next-line no-empty-pattern -- as above.
+test('Edit › Copy on an image puts it on the system’s clipboard, as Kuraa reads it back (0543)', async ({}, info) => {
+  // This computer's own clipboard is written to: on a runner alone, not over what someone has copied.
+  test.skip(process.platform !== 'darwin' || !process.env.CI, 'a Mac’s, and only in CI: it replaces what is on the clipboard');
+  const dir = makeRepo();
+  writeFileSync(join(dir, 'dot.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+  writeFileSync(join(dir, 'notes.md'), `${NOTES}\n![A dot](dot.png)\n`);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'A dot');
+  const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
+  const clipboard = (kind: string) => execFileSync('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); const d = $.NSPasteboard.generalPasteboard.dataForType('${kind}'); d.isNil() ? '' : ObjC.unwrap(d.base64EncodedStringWithOptions(0))`], { encoding: 'utf8' }).trim();
+  const text = (kind: string) => Buffer.from(clipboard(kind), 'base64').toString('utf8');
+  try {
+    await openNotes(app);
+    await app.waitFor(inPage(`return !!document.querySelector('[data-testid="image"] img')?.naturalWidth;`));
+    await app.evaluate(inPage(`
+      const image = document.querySelector('[data-testid="image"]');
+      image.closest('[contenteditable="true"]').focus();
+      getSelection().selectAllChildren(image.parentElement);
+      const b = image.getBoundingClientRect();
+      for (const type of ['mousedown', 'mouseup', 'click']) image.querySelector('img').dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }));
+      return true;
+    `));
+    await app.waitFor(inPage(`return !!document.querySelector('[data-testid="image"].ProseMirror-selectednode');`));
+    await app.copy();
+    await expect.poll(() => text('public.utf8-plain-text')).toBe('![A dot](dot.png)');
+    await expect.poll(() => text('public.html')).toContain('data-kuraa-image');
+    // Whether WebKit takes the picture too from a menu's copy, said in the report: what 0543 leaves open.
+    await expect.poll(() => clipboard('public.png') !== '', { timeout: 5_000 }).toBe(true).then(
+      () => info.annotations.push({ type: 'the picture', description: 'on the clipboard' }),
+      () => info.annotations.push({ type: 'the picture', description: 'not on the clipboard: HTML and Markdown alone' }),
+    );
+  } finally {
+    await app.quit();
+  }
+});
+
 test('the system’s voices (a Mac’s), for reading aloud: a passage rendered with its marks, and a document read with each word marked (0254)', async () => {
   test.skip(process.platform !== 'darwin', 'Only a Mac’s voices are offered yet (0254).');
   const dir = makeRepo();

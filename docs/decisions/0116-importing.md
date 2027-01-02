@@ -6,7 +6,7 @@ changes: [0097]
 # 0116 · Importing Word documents and Scrivener projects
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0571](0571-import-adds-any-file-and-create-in-plus.md) and [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).
+> Changed by [0571](0571-import-adds-any-file-and-create-in-plus.md), [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) and [1160](1160-formats-and-files-closed-video-sheets-pages-and-versions.md).
 <!-- /made -->
 
 *Since [0194](0194-importing-from-notion.md):* other components bring kinds of their own to Import,
@@ -141,6 +141,6 @@ document at once, written when something is written in it (0097).
 - Scrivener's inline annotations and inline footnotes (kept in the text itself, as coloured or marked
   text), which come as their words. *Done in [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md).*
 - Word's own comments: *since [0199](0199-word-comments-imported.md), each a comment on the words it was on.* *Done in [0199](0199-word-comments-imported.md).*
-- Collections (saved searches and lists), custom metadata, and document targets.
+- Collections (saved searches and lists), custom metadata, and document targets. *Done in [1160](1160-formats-and-files-closed-video-sheets-pages-and-versions.md); decided against: collections.*
 - Scrivener 1 projects (`.scriv` without a `.scrivx`), and Word's old `.doc` files (save as `.docx`). *Known limit.*
 - Importing Markdown folders (Obsidian, Ulysses): *since [0197](0197-importing-from-obsidian.md), an Obsidian vault or any folder of Markdown notes, its links and embeds made Kuraa's.* *Done in [0197](0197-importing-from-obsidian.md).*

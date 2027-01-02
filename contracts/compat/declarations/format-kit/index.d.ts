@@ -140,6 +140,12 @@ declare const WORKSPACE_BIBLIOGRAPHY = ".kuraa/references.json";
  * @since feature-kit 5.0
  */
 declare function workspacePath(docPath: string, written: string): string | null;
+/**
+ * On a link copied from a file of the workspace (1160: a PDF's page), as HTML: the file's path in the workspace and the
+ * place in it (`sources/smith.pdf#page=12`), which a document it is pasted in writes from where it is.
+ * @since feature-kit 7.5
+ */
+declare const COPIED_LINK = "data-kuraa-link";
 /** How the document at `docPath` writes the workspace path `path`: relative to the document's folder, with `/`. @since feature-kit 5.0 */
 declare function relativeTarget(docPath: string, path: string): string;
 
@@ -185,6 +191,10 @@ declare function interchangeOf(type: Pick<DocumentType, 'interchange' | 'toPando
 type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
 /** Each image type's MIME type. @since feature-kit 5.0 */
 declare const IMAGE_MIME: Record<ImageType, string>;
+/** Video and sound a browser plays, by extension: shown in a document's text as an image is written. @since kuraa.format 4.24 */
+declare const MEDIA_MIME: Record<string, string>;
+/** What a file written as an image is (`![A walk](walk.mp4)`), by its name: one played, a PDF, or null, an image. @since kuraa.format 4.24, feature-kit 7.5 */
+declare function mediaKind(src: string): 'video' | 'audio' | 'pdf' | null;
 /** The largest image that may be kept in a workspace (after its details are removed and it is made smaller, if it is). @since feature-kit 5.0 */
 declare const MAX_IMAGE_BYTES: number;
 /** A kind of detail an image file can carry beyond its picture. @since kuraa.format 4.6 */
@@ -821,7 +831,7 @@ declare function versionParts(version: PointVersion): {
 
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.23";
+    readonly 'kuraa.format': "4.24";
     readonly 'kuraa.block': "1.2";
 }>;
 /**
@@ -1042,6 +1052,11 @@ interface WorkspaceFiles {
     /** An address an `<img>` can show a workspace image at (made for this page, not shared); null if there is none. */
     imageUrl(path: string): Promise<string | null>;
     /**
+     * An address a `<video>` or an `<audio>` can play a file of the workspace at, the file fetched whole; null if there is
+     * none. Absent on a page before it. @since kuraa.format 4.24
+     */
+    mediaUrl?(path: string): Promise<string | null>;
+    /**
      * A workspace image's file as it is, its bytes (0543: an image copied, given to other apps as its picture and known
      * again by them when pasted); null if there is none, or it is not an image. Absent on a page of 4.2 or older.
      * @since kuraa.format 4.3
@@ -1256,6 +1271,18 @@ interface FormatViewContext {
      * @since shown.view 1.3
      */
     top?(): HTMLElement | null;
+    /**
+     * The past version of the file shown in its place (1160): its commit, and its path then. `file` gives that version's
+     * bytes. A view that shows the file by its service asks that for the version (`FormatServiceContext.readAt`), and
+     * offers nothing that changes it. Absent for the file as it is.
+     * @since kuraa.format 4.24
+     */
+    version?: FileVersion;
+}
+/** A file as it was in a commit of its history (1160): the commit, and the file's path in it. @since kuraa.format 4.24 */
+interface FileVersion {
+    commit: string;
+    path: string;
 }
 /**
  * A page of a file shown, as a layer over it is given it (`FormatViewContext.layer`, 0426 H9): an element of its own
@@ -1324,6 +1351,12 @@ interface FilePlaces {
     onMarkClick(fn: (layer: string, id: string, rect: DOMRect) => void): () => void;
     /** Bring a place into view: done once it is drawn there, where the view says so (a promise). */
     reveal(offset: number): void | Promise<void>;
+    /**
+     * Bring a place a link names into view (1160), as `fragment` says places: `page=12`, a PDF's page. Nothing for one it
+     * does not know.
+     * @since kuraa.format 4.24
+     */
+    revealFragment?(value: string): void | Promise<void>;
     /** Where a mark is on the screen, while it is drawn (0214: a comment opened from a list, its card put beside it); else null. */
     markRect?(layer: string, id: string): DOMRect | null;
     /**
@@ -1534,5 +1567,5 @@ declare function defineFormat<F extends Format>(format: F): F;
 /** Whether something a component gives is a format (defineFormat): a type with an id, and no id of its own (a feature's). */
 declare function isFormat(v: unknown): v is Format;
 
-export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, DOC_SCHEME, FORMAT_API_MINOR, FORMAT_API_VERSION, ICON_FIELD, IMAGE_DETAILS, IMAGE_MIME, MAX_IMAGE_BYTES, ORIGINAL, POINTS, SERVED, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, diff3, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, hunksBy, iconValue, interchangeOf, isBlockRenderer, isFormat, matches, matchesBy, mergeWords, relativeTarget, serviceToken, sniffImage, sourceMapOf, untitledName, versionParts, wordTokens, workspacePath };
-export type { Acknowledgment, AcknowledgmentGroup, AreaMark, BlockDrawing, BlockEditOptions, BlockEditing, BlockRenderOptions, BlockRenderer, CleanedImage, CleanedType, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentIcon, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, EditorUi, FileArea, FileAreas, FileIcon, FileMenuItem, FilePlaces, FileSelection, Format, FormatMenuItem, FormatPage, FormatPageContext, FormatType, FormatView, FormatViewContext, HeaderField, HeaderForm, HeaderFormContext, HeaderWords, HighlightLanguage, HighlightStream, ImageDetail, ImageToAdd, ImageType, MergeResult, MergeSide, NodeAttributes, OpenDocumentHeader, PageLayer, ParsedDocument, PassageMark, PointVersion, Reference, ServiceOffer, ServiceToken, ShownGlyph, ShownGlyphPage, ShownPage, ShownProperties, ShownText, ShownType, SourceMap, Spelling, WorkspaceFiles };
+export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, COPIED_LINK, DOC_SCHEME, FORMAT_API_MINOR, FORMAT_API_VERSION, ICON_FIELD, IMAGE_DETAILS, IMAGE_MIME, MAX_IMAGE_BYTES, MEDIA_MIME, ORIGINAL, POINTS, SERVED, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, diff3, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, hunksBy, iconValue, interchangeOf, isBlockRenderer, isFormat, matches, matchesBy, mediaKind, mergeWords, relativeTarget, serviceToken, sniffImage, sourceMapOf, untitledName, versionParts, wordTokens, workspacePath };
+export type { Acknowledgment, AcknowledgmentGroup, AreaMark, BlockDrawing, BlockEditOptions, BlockEditing, BlockRenderOptions, BlockRenderer, CleanedImage, CleanedType, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentIcon, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, EditorUi, FileArea, FileAreas, FileIcon, FileMenuItem, FilePlaces, FileSelection, FileVersion, Format, FormatMenuItem, FormatPage, FormatPageContext, FormatType, FormatView, FormatViewContext, HeaderField, HeaderForm, HeaderFormContext, HeaderWords, HighlightLanguage, HighlightStream, ImageDetail, ImageToAdd, ImageType, MergeResult, MergeSide, NodeAttributes, OpenDocumentHeader, PageLayer, ParsedDocument, PassageMark, PointVersion, Reference, ServiceOffer, ServiceToken, ShownGlyph, ShownGlyphPage, ShownPage, ShownProperties, ShownText, ShownType, SourceMap, Spelling, WorkspaceFiles };

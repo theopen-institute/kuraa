@@ -475,7 +475,7 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     const start = git(dir, 'rev-parse', 'main');
     const on = async (changes: Parameters<ReturnType<typeof repositoryAt>['commitFiles']>[0]['changes'], message: string) => (await repositoryAt(dir).commitFiles({ base: start, changes, message }))!.commit;
     const text = readFileSync(join(dir, 'notes.md'), 'utf8');
-    // The document renamed, and its comments' folder with it, as a host does though none is there yet.
+    // The document renamed, and its comments' folder with it, and said.
     const moves = `Rename\n\n${movedTrailer('notes.md', 'tide.md')}\n${movedTrailer('notes.md.annotations', 'tide.md.annotations')}\n`;
     const renamed = await on([{ path: 'notes.md', content: null }, { path: 'tide.md', content: text }], moves);
     const files = async (x: string, y: string) => {
@@ -486,6 +486,13 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     const replied = await on([{ path: 'notes.md.annotations/@bo.jsonld', content: '{}\n' }], 'A reply');
     expect(await files(renamed, replied)).toEqual(['gone.md', 'tide.md', 'tide.md.annotations/@bo.jsonld']);
     expect(await renamesFollowed(repositoryAt(dir), renamed, replied)).toEqual(new Map([['notes.md.annotations/@bo.jsonld', 'tide.md.annotations/@bo.jsonld']].map(([a, b]) => [a, [b]])));
+    // None there as it was renamed, and so nothing said of it (1165); renamed twice; and a file whose name only begins so.
+    const once = await on([{ path: 'notes.md', content: null }, { path: 'tide.md', content: text }], `Rename\n\n${movedTrailer('notes.md', 'tide.md')}\n`);
+    expect(await files(once, replied)).toEqual(['gone.md', 'tide.md', 'tide.md.annotations/@bo.jsonld']);
+    const twice = (await repositoryAt(dir).commitFiles({ base: once, changes: [{ path: 'tide.md', content: null }, { path: 'field/log.md', content: text }], message: `Move\n\n${movedTrailer('tide.md', 'field/log.md')}\n` }))!.commit;
+    expect(await files(twice, replied)).toEqual(['field/log.md', 'field/log.md.annotations/@bo.jsonld', 'gone.md']);
+    const other = await on([{ path: 'notes.mdx/a.md', content: 'Its own.\n' }, { path: 'notes.md.bak.md', content: 'Its own.\n' }], 'Another');
+    expect(await files(once, other)).toEqual(['gone.md', 'notes.md.bak.md', 'notes.mdx/a.md', 'tide.md']);
     // Not to be changed by who made it: it comes in nowhere.
     const kept = await mergeCommits(repositoryAt(dir), renamed, replied, { ...opts, keeps: new Map([['notes.md.annotations/@bo.jsonld', null], ['tide.md.annotations/@bo.jsonld', null]]) });
     expect(git(dir, 'ls-tree', '-r', '--name-only', kept.commit)).not.toContain('@bo');

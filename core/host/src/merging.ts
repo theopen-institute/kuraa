@@ -55,7 +55,8 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 //    a file one side added in a folder the other moved goes where the folder went (1142).
 // 15: a file both sides changed is merged from the latest version both had of it, where they had one alike since their
 //    common ancestor, not from the ancestor's (1164, lastAlike).
-export const MERGE_VERSION = 15;
+// 16: a folder kept beside a file that moved goes with it though the move says nothing of it, none being there then (1165).
+export const MERGE_VERSION = 16;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,
@@ -428,14 +429,22 @@ function lastAlike(git: Repository, ctx: MergeContext): (names: string[]) => Pro
 /**
  * Files one side (`o`) added in a folder the other (`s`) moved, by the moves its commits say, each with where the folder
  * went (1142): a reply made as its document is renamed, whose comments' folder went with it. The folder one of the
- * base's, or beside a file of it (its comments', none there before), gone from where it was; and nothing at the new name.
+ * base's, or beside a file of it (its comments', none there before, and so perhaps not said: 1165), gone from where it was; and nothing at the new name.
  */
 async function addedInMoved(git: Repository, s: Map<string, Change>, o: Map<string, Change>, side: string | undefined, bases: string[] | undefined): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const gone = [...s].filter(([, c]) => c.old && !c.new).map(([p]) => p);
   const added = [...o].filter(([p, c]) => !c.old && c.new && !s.has(p)).map(([p]) => p);
   if (!side || !bases || !gone.length || !added.length) return out;
-  const moves = (await recordedMoves(git, side, bases)).filter(([f]) => gone.some((p) => p.startsWith(`${f}/`) || f.startsWith(`${p}.`)));
+  const said = await recordedMoves(git, side, bases);
+  const moves = said.filter(([f]) => gone.some((p) => p.startsWith(`${f}/`) || f.startsWith(`${p}.`)));
+  // And what is kept beside a file that went, where there was none of it yet for the move to say (1165): named after it.
+  for (const f of gone) {
+    const to = added.some((p) => p.startsWith(`${f}.`)) ? followMoves(f, said) : null;
+    for (const folder of to ? new Set(added.filter((p) => p.startsWith(`${f}.`) && p.includes('/', f.length)).map((p) => p.slice(0, p.indexOf('/', f.length)))) : []) {
+      if (!moves.some(([m]) => m === folder)) moves.push([folder, `${to}${folder.slice(f.length)}`]);
+    }
+  }
   const there = async (path: string) => (await git.list(side, { paths: [path], mayFail: true })).length > 0;
   for (const p of added) {
     const folders = moves.filter(([f]) => p.startsWith(`${f}/`));

@@ -260,7 +260,7 @@ describe.skipIf(!BEFORE).concurrent('your devices on two versions at once', () =
         const said = [`Ana:${ana} and waited for the tide`, `Ben:${ben} so we slept in the boat`, '{{< include parts.md >}}'];
         await until(() => JSON.stringify([whole(a), whole(b)]), (t) => t === JSON.stringify([said, said]), 30_000, 'the same text on both');
         const file = (d: Device, ws: string) => d.get(`/w/${ws}/api/files?path=notes.md`).then((r) => (typeof r.body === 'string' ? r.body : null));
-        await until(async () => [await file(laptop, id), await file(old, there)], ([x, y]) => x !== null && x === y && said.slice(0, 2).every((t) => x.split(t).length === 2), 60_000, 'the same file on both, each passage once');
+        await until(async () => [await file(laptop, id), await file(old, there)], ([x, y]) => typeof x === 'string' && x === y && said.slice(0, 2).every((t) => x.split(t).length === 2), 60_000, 'the same file on both, each passage once');
       } finally {
         a.destroy();
         b.destroy();

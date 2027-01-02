@@ -599,7 +599,8 @@ test('two windows write in one document: each shows what the other types, both a
     await expect.poll(async () => (await app.windows()).some((w) => w.startsWith('window-'))).toBe(true);
     const own = (await app.windows()).find((w) => w.startsWith('window-'))!;
     await app.waitFor(inPage(`return ($t('status')?.textContent ?? '').includes('Connected') && !!$t('editor')?.textContent.includes('The tide');`), { timeout: 40_000, window: own });
-    const text = (window?: string) => app.evaluate<string>(inPage(`return $t('editor').textContent;`), window);
+    // The paragraph's own text: a button over the text (Comment) is in the editor too, in whichever window shows it.
+    const text = (window?: string) => app.evaluate<string>(inPage(`return [...$t('editor').querySelectorAll('p')].find((p) => p.textContent.includes('The tide'))?.textContent ?? '';`), window);
 
     // In the same paragraph, at once.
     await Promise.all([typeAtEnd(app, 'The tide', ' From the main window.'), typeAtEnd(app, 'The tide', ' From its own window.', own)]);

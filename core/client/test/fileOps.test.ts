@@ -38,16 +38,16 @@ function aHost(id: string) {
   return { host, calls, hold: () => (holding = true), answerOne: () => held.shift()?.({ undo: 'held' }) };
 }
 
-function twoWorkspaces() {
+function twoWorkspaces(more: TreeFile[] = [], over: Parameters<typeof testShellState>[0] = {}) {
   const a = aHost('a');
   const b = aHost('b');
   const api = shallowRef(a.host);
   const chosen = ref<string | null>('a');
   const chosenRows = ref<string[] | null>(null);
   const orders = ref<Record<string, string[]>>({});
-  const files: TreeFile[] = [{ path: 'x.md', type: null }, { path: 'y.md', type: null }, { path: 'f/z.md', type: null }, { path: 'g/w.md', type: null }];
+  const files: TreeFile[] = [{ path: 'x.md', type: null }, { path: 'y.md', type: null }, { path: 'f/z.md', type: null }, { path: 'g/w.md', type: null }, ...more];
   const refreshTree = vi.fn(async () => undefined);
-  const state = testShellState({ api, chosen, refreshTree });
+  const state = testShellState({ api, chosen, refreshTree, ...over });
   const o = {
     api: () => api.value,
     files: () => files,
@@ -73,7 +73,7 @@ function twoWorkspaces() {
     permissions: () => undefined,
     addFiles: () => undefined,
     reveal: () => undefined,
-  } satisfies FileOpsOptions;
+  } as FileOpsOptions;
   const d = fileDialogs(o);
   const scope = effectScope();
   const ops = scope.run(() => fileOperations(o, d, state))!;
@@ -82,7 +82,7 @@ function twoWorkspaces() {
     api.value = id === 'a' ? a.host : b.host;
     await nextTick();
   };
-  return { a, b, state, d, ops, open, files, chosenRows, orders, refreshTree, stop: () => scope.stop() };
+  return { a, b, o, state, d, ops, open, files, chosenRows, orders, refreshTree, stop: () => scope.stop() };
 }
 
 describe('Move to…', () => {
@@ -149,6 +149,28 @@ describe('a file action answered after another workspace was chosen', () => {
     expect(w.ops.undo()).toBe(true);
     await vi.waitFor(() => expect(w.a.calls).toEqual(['delete x.md', 'restore undo-x.md']));
     w.stop();
+  });
+});
+
+describe('a new document left with a title', () => {
+  const left = async (may?: boolean) => {
+    const path = ref<string | null>(null);
+    const w = twoWorkspaces([{ path: 'untitled-20270102t1322z-43se7.md', type: 'pandoc', title: 'The tide' }], { path });
+    if (may !== undefined) w.o.mayMakeIn = async () => may;
+    path.value = 'untitled-20270102t1322z-43se7.md';
+    await nextTick();
+    path.value = 'x.md';
+    await nextTick();
+    await new Promise((r) => setTimeout(r));
+    w.stop();
+    return w.a.calls;
+  };
+  it('is named after it', async () => {
+    expect(await left()).toEqual(['move untitled-20270102t1322z-43se7.md the-tide.md']);
+    expect(await left(true)).toEqual(['move untitled-20270102t1322z-43se7.md the-tide.md']);
+  });
+  it('keeps its name where the person only reads it (found by the people sim)', async () => {
+    expect(await left(false)).toEqual([]);
   });
 });
 

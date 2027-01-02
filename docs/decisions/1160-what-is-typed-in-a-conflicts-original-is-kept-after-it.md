@@ -45,3 +45,6 @@ still be lost, until both have it.
 - Where the base has no conflict and only one side has one, what that side typed in its original cannot be told from what
   was there: it stays in the original, and goes as a version is chosen. Only an editor without 3 puts it there. *Known
   limit.*
+- Two devices that each made a conflict of one passage from a different text, where the base has none: which text was there
+  and which was typed cannot be told, so the shorter is the original, and what the longer has besides comes as a
+  paragraph after the conflict, rather than be lost. *Known limit.*

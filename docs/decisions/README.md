@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 238 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 177 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 178 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 223 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
@@ -749,7 +749,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1110](1110-your-settings-on-random-histories.md) | Your settings on random histories, and what does not hold | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [1125](1125-what-the-people-sim-found-mended.md) | What the people sim found, mended: words kept as the leading device goes, and thirteen more | done; changed by [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md), [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md), [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md) |
 | [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) | A DHT node kept once, and a meeting place announced as someone comes | done |
-| [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) | A conflict is a set of versions, never one within another | done |
+| [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) | A conflict is a set of versions, never one within another | done; changed by [1160](1160-what-is-typed-in-a-conflicts-original-is-kept-after-it.md) |
 | [1128](1128-a-server-joins-sealed-at-once-and-the-welcome-keeps-asking.md) | A server joins a sealed workspace at once, and the welcome keeps asking for your workspaces | done |
 | [1132](1132-what-was-done-last-given-to-a-server-on-closing.md) | What was done last is given to a server before Kuraa closes | done; changed by [1140](1140-what-was-asked-or-written-last-is-kept.md) |
 | [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) | A device that stops keeps only what was edited on it, and edits kept go with a file renamed | done |
@@ -759,6 +759,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1141](1141-a-document-both-renamed-alike-merged-as-one.md) | A document both renamed alike is merged as one (merge version 14) | done |
 | [1142](1142-what-one-side-went-on-with-follows-the-other.md) | A comment made as its document is renamed goes with it, and a paragraph typed on in is one | done |
 | [1151](1151-a-change-undone-in-a-folder.md) | A change undone in a folder, and a pack that never ended | done |
+| [1160](1160-what-is-typed-in-a-conflicts-original-is-kept-after-it.md) | What is typed in a conflict's original is kept, after the conflict | done |
 
 ## Identity, keys and permissions
 

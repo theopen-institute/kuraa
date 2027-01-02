@@ -5,6 +5,10 @@ changes: [0025, 0247, 0892]
 ---
 # 1127 · A conflict is a set of versions, never one within another
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1160](1160-what-is-typed-in-a-conflicts-original-is-kept-after-it.md).
+<!-- /made -->
+
 > The people sim's third run ([1119](1119-people-simulated.md), [1125](1125-what-the-people-sim-found-mended.md)): two
 > people typed at the end of one document while their devices were in two sessions of it. In half a minute one conflict
 > became 920, and a sentence was lost. The owner: *"fix all remaining bugs observed"*.

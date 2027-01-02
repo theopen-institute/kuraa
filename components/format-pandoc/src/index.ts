@@ -78,8 +78,9 @@ export const PANDOC_VERSION = 11;
  * 2: an emptied document's blocks deleted, not changed; blocks both sides put in at one place both kept (0892).
  * 3: a passage in conflict changed again: its versions go on in it, no conflict within a conflict (1127).
  * 4: a block both put in that one side typed on in is one, the longer (1142).
+ * 5: what a side typed in a conflict's original comes after the conflict; what is beside a conflict is merged apart (1160).
  */
-const PANDOC_MERGE_VERSION = 4;
+const PANDOC_MERGE_VERSION = 5;
 
 export function createPandocType(ext?: PandocExtension): DocumentType {
   const nodes: Record<string, NodeSpec> = { ...pandocNodes };

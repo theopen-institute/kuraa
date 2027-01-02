@@ -92,6 +92,42 @@ describe('an annotation file that is no page as it stands', () => {
   });
 });
 
+describe('an annotation on a passage, as its room is saved', () => {
+  const ID = 'urn:uuid:a';
+  const BEFORE = 'We came by night. Nobody met us.\n';
+  const at = (text: string, exact: string): [number, number] => [text.indexOf(exact), text.indexOf(exact) + exact.length];
+  const on = (text: string, exact: string, styleClass?: string) => comment(ID, 'hm', undefined, { source: '../p01.md', ...(styleClass ? { styleClass } : {}), selector: selectorsFor(text, ...at(text, exact)) } as unknown as Item['target']);
+  /** Its person's file as the room writes it over `companion`, its passage at `place` in the text now (null: gone). */
+  const saved = (companion: Item, item: Item, text: string, place: [number, number] | null) => {
+    const write = annotationsFeature.room!.write;
+    const input = { path: 'p01.md', person: ME, entries: { [ID]: { item, from: 0, to: 1 } }, removed: [], companion: writePage([companion], ME), text, sourceMap: { toText: (p: number) => p }, positionOf: (end: number) => (place ? place[end]! : null) };
+    return readPage(write(input as unknown as Parameters<typeof write>[0]))[0]!;
+  };
+
+  it('is named as the text has it now, whatever it was named by last', () => {
+    const was = on(BEFORE, 'by night');
+    const now = 'We came late, by a dark night. Nobody met us.\n';
+    const item = saved(was, was, now, at(now, 'by a dark night'));
+    expect(aboutOf(item)).toMatchObject({ kind: 'passage', exact: 'by a dark night' });
+    expect(findPassage(now, aboutOf(item) as Parameters<typeof findPassage>[1])).toMatchObject({ from: now.indexOf('by a dark night') });
+  });
+
+  it('is shown in the margin or in the text as last said, its passage there or gone', () => {
+    const inline = on(BEFORE, 'by night', INLINE_CLASS);
+    const margin = on(BEFORE, 'by night');
+    for (const place of [at(BEFORE, 'by night'), null]) {
+      expect(isInline(saved(inline, margin, BEFORE, place))).toBe(false);
+      expect(isInline(saved(margin, inline, BEFORE, place))).toBe(true);
+    }
+  });
+
+  it('keeps the place its file named last where its text is gone', () => {
+    const later = 'We came late, by a dark night.\n';
+    const item = saved(on(later, 'by a dark night'), on(BEFORE, 'by night'), 'We came.\n', null);
+    expect(aboutOf(item)).toMatchObject({ kind: 'passage', exact: 'by a dark night' });
+  });
+});
+
 describe('who made an annotation (0136)', () => {
   const BO = 'b'.repeat(64);
   const known = (names: { [id: string]: string }) => (id: string) => names[id] ?? null;

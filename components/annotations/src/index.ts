@@ -160,18 +160,20 @@ export const annotationsFeature = defineHost({
         if (e.from !== undefined && e.to !== undefined && !e.lost) {
           const from = positionOf(e.from);
           const to = positionOf(e.to);
+          // What else its target says (an inline comment's styleClass, say) kept: only where it is, renamed.
+          const said = item.target && typeof item.target === 'object' && !Array.isArray(item.target) ? item.target : {};
+          const last = items.get(id);
           if (from !== null && to !== null && (to > from || (to === from && isPoint(aboutOf(e.item))))) {
             // A point: one place in the text, after what is before it.
             const start = sourceMap.toText(from, to === from ? -1 : 1);
             const end = to === from ? start : sourceMap.toText(to, -1);
-            // What else its target says (an inline comment's styleClass, say) kept: only where it is, renamed.
-            const was = item.target && typeof item.target === 'object' && !Array.isArray(item.target) ? item.target : {};
-            item = { ...item, target: { ...was, source: sourceOf(path), selector: selectorsFor(text, start, end) } };
+            item = { ...item, target: { ...said, source: sourceOf(path), selector: selectorsFor(text, start, end) } };
+          } else if (last && aboutOf(last)?.kind === 'passage' && aboutOf(item)?.kind === 'passage') {
+            // Its text gone: its place as it was named last, to be found again or placed anew (by the file, written while
+            // it was there: the room's is as it was when it came).
+            const named = last.target as Item;
+            item = { ...item, target: { ...said, source: named.source!, selector: named.selector! } };
           }
-          // Its text gone: kept as it was named last, to be found again or placed anew (by the file, written while it was
-          // there: the room's is as it was when it came).
-          const last = items.get(id);
-          if (last && aboutOf(last)?.kind === 'passage' && aboutOf(item)?.kind === 'passage') item = { ...item, target: last.target! };
         }
         items.set(id, item);
       }

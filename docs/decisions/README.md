@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 238 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 182 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 183 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 224 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
@@ -266,7 +266,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0991](0991-what-each-commit-changed-kept-between-starts.md) | What each commit changed kept between starts, by Khaani | done |
 | [0999](0999-a-books-comments-in-word.md) | A book's comments in Word | done; changed by [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) |
 | [1082](1082-a-list-waits-five-seconds.md) | A list from outside waits five seconds | done |
-| [1120](1120-others-comments-go-with-their-document.md) | Others' comments go with their document, and come back with it | done |
+| [1120](1120-others-comments-go-with-their-document.md) | Others' comments go with their document, and come back with it | done; changed by [1166](1166-a-document-kept-is-kept-with-its-comments.md) |
 | [1124](1124-your-codes-found-elsewhere-brought.md) | Your codes found in another workspace, brought by themselves | done |
 
 ## The window
@@ -604,7 +604,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0151](0151-the-git-a-server-runs.md) | The git a server runs | done |
 | [0158](0158-merges-and-filenames-in-any-script.md) | Merges and filenames in any script | done; changed by [0946](0946-file-names-in-the-titles-own-script.md) |
 | [0208](0208-what-a-kuraa-must-know.md) | What a Kuraa must know to change a workspace | done; changed by [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) |
-| [0222](0222-kuraa-makes-its-own-merges.md) | Kuraa makes its own merges (merge version 8) | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0960](0960-links-to-private-files.md), [1141](1141-a-document-both-renamed-alike-merged-as-one.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md), [1164](1164-merged-from-the-latest-version-both-had.md) |
+| [0222](0222-kuraa-makes-its-own-merges.md) | Kuraa makes its own merges (merge version 8) | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0960](0960-links-to-private-files.md), [1141](1141-a-document-both-renamed-alike-merged-as-one.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md), [1164](1164-merged-from-the-latest-version-both-had.md), [1166](1166-a-document-kept-is-kept-with-its-comments.md) |
 | [0224](0224-git-through-an-interface.md) | Git through an interface of Kuraa's own | done |
 | [0227](0227-libgit2-in-the-host.md) | libgit2 in the host | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0769](0769-packs-that-leave-past-versions-out.md) |
 | [0229](0229-the-merger-of-three.md) | Of three devices, work a merger holds is left to it | done; changed by [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) |
@@ -764,6 +764,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1162](1162-a-removed-devices-work-held-by-a-whole-pack-at-once.md) | A removed device's work, held by a whole pack at once | done |
 | [1164](1164-merged-from-the-latest-version-both-had.md) | A file is merged from the latest version both sides had of it | done |
 | [1165](1165-a-first-comment-follows-its-document.md) | A document's first comment follows it to its new name | done |
+| [1166](1166-a-document-kept-is-kept-with-its-comments.md) | A document kept though someone deleted it is kept with its comments | done |
 
 ## Identity, keys and permissions
 

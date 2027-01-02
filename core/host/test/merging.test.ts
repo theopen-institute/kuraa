@@ -470,6 +470,26 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     expect(clash.conflicts).toEqual([{ path: 'north.md', count: 1 }]);
   });
 
+  it('keeps a document one side deleted and the other changed with the comments that were beside it (1166)', async () => {
+    const dir = repo();
+    const on = async (base: string, changes: Parameters<ReturnType<typeof repositoryAt>['commitFiles']>[0]['changes']) => (await repositoryAt(dir).commitFiles({ base, changes, message: 'A change' }))!.commit;
+    const [ada, bo, cy] = ['ada', 'bo', 'cy'].map((n) => `notes.md.annotations/@${n}.jsonld`) as [string, string, string];
+    const start = await on(git(dir, 'rev-parse', 'main'), [...[ada, bo, cy].map((path) => ({ path, content: `{"by":"${path}"}\n` })), { path: 'notes.mdx/a.md', content: 'Its own.\n' }]);
+    const files = async (x: string, y: string) => {
+      const r = await mergeCommits(repositoryAt(dir), x, y, opts);
+      expect((await mergeCommits(repositoryAt(dir), y, x, opts)).commit).toBe(r.commit);
+      return git(dir, 'ls-tree', '-r', '--name-only', r.commit).split('\n').filter((p) => p.startsWith('notes'));
+    };
+    // Deleted with its comments, in two commits as a host does it; and a folder whose name only begins so.
+    const deleted = await on(await on(start, [{ path: 'notes.md', content: null }, { path: ada, content: null }]), [bo, cy, 'notes.mdx/a.md'].map((path) => ({ path, content: null })));
+    const text = readFileSync(join(dir, 'notes.md'), 'utf8');
+    const changed = await on(start, [{ path: 'notes.md', content: `${text}\nAnd on.\n` }]);
+    expect(await files(deleted, changed)).toEqual(['notes.md', ada, bo, cy]);
+    // A comment the one who changed it took out is out; nobody changed it: gone, with all that was beside it.
+    expect(await files(deleted, await on(changed, [{ path: cy, content: null }]))).toEqual(['notes.md', ada, bo]);
+    expect(await files(deleted, await on(start, [{ path: 'gone.md', content: null }]))).toEqual([]);
+  });
+
   it('puts what one side added in a folder the other moved where the folder went (1142)', async () => {
     const dir = repo();
     const start = git(dir, 'rev-parse', 'main');

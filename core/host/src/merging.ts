@@ -56,7 +56,8 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 // 15: a file both sides changed is merged from the latest version both had of it, where they had one alike since their
 //    common ancestor, not from the ancestor's (1164, lastAlike).
 // 16: a folder kept beside a file that moved goes with it though the move says nothing of it, none being there then (1165).
-export const MERGE_VERSION = 16;
+// 17: a file one side deleted, kept as the other changed it, is kept with what was beside it (1166).
+export const MERGE_VERSION = 17;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,
@@ -555,6 +556,17 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
       // A link or submodule on either side: the first side's.
       if (x.oid === y.oid || !isFile(x.mode) || !isFile(y.mode) || (old && !isFile(old.mode))) result.set(path, { mode, oid: x.oid });
       else toMerge.push({ path, old, a: x, b: y, mode });
+    }
+  }
+
+  // A file kept though one side deleted it, the other having changed it, is kept with what was beside it (1166: a
+  // document's comments, in folders named after it), which that side deleted with it and no one else touched.
+  for (const [mine, other] of [[d1, d2], [d2, d1]] as const) {
+    const kept = [...mine].filter(([path, c]) => c.old && !c.new && other.get(path)?.new && result.get(path)).map(([path]) => path);
+    if (!kept.length) continue;
+    for (const [path, c] of mine) {
+      if (!c.old || c.new || result.get(path) || ctx.keeps.has(path) || (other.has(path) && !other.get(path)!.new)) continue;
+      if (kept.some((k) => path.startsWith(`${k}.`) && path.includes('/', k.length))) result.set(path, c.old);
     }
   }
 

@@ -1165,6 +1165,8 @@ button.device-tag:disabled { cursor: progress; }
   /* A phone's width (0349): what is typed and its keys wrap, as the row's own words do, not past the sheet's edge. */
   .help-does, .help-cue { padding-right: var(--sp-8); }
   .help-cue, .help-keys { white-space: normal; }
+  /* A key said in words (Ctrl+Alt+Shift+C, on Android and in a narrow window) is as wide as a third of a phone: it wraps after a +. */
+  .help-keys kbd, .help-slot { display: inline-block; white-space: normal; }
   .help-cue code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 .no-workspace kbd { margin-left: 4px; }

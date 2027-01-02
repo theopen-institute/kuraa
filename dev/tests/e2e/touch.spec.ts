@@ -1502,6 +1502,8 @@ test('held and then moved, a row is dragged (0347): its menu gone, a copy follow
 
 test('the page alone left on a touch screen (0349): Done at its upper right, where the ⋯ was; a sheet leaves the sidebar\'s button at the top (0994); the shortcuts\' help no wider than the screen', async ({ page }) => {
   const id = Date.now().toString(36);
+  // An Android phone, whose keys are said in words (Ctrl+Alt+Shift+C): wider than a Mac's, whatever this runs on.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'Linux armv81' }));
   const path = `alone-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Alone ${id}\n---\n\nJust the page.\n` }) })).status).toBe(201);
   await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
@@ -1544,11 +1546,16 @@ test('the page alone left on a touch screen (0349): Done at its upper right, whe
   await page.getByTestId('menu-help').tap();
   const sheet = page.locator('.modal.help-sheet');
   await expect(sheet).toBeVisible();
-  const past = await sheet.evaluate((el) => {
+  const past = () => sheet.evaluate((el) => {
     const right = el.getBoundingClientRect().right;
     return [...el.querySelectorAll('.help-row > *')].filter((c) => c.getBoundingClientRect().right > right + 1).map((c) => c.textContent);
   });
-  expect(past).toEqual([]);
+  await expect(sheet.locator('kbd', { hasText: 'Ctrl+Alt+Shift+C' })).toBeVisible();
+  expect(await past()).toEqual([]);
+  // Nor as they are changed.
+  await page.getByTestId('help-change').tap();
+  await expect(sheet.getByTestId('help-slot').first()).toBeVisible();
+  expect(await past()).toEqual([]);
 });
 
 test('a document in a peek on a phone (1006): its bar\'s × under a finger, no way back drawn in it, and its top kept as its pictures come; in the file tree, a folder\'s name starts where a file\'s does', async ({ page }) => {

@@ -64,6 +64,8 @@ function keyLabels(keys: string[] = []): string[] {
   return keys.map((k) => keyLabel(k));
 }
 
+/** A key's label in the parts it may wrap between, where the sheet is narrow: after each + (Ctrl+Alt+Shift+C), but for a + that is the key itself. */
+const wraps = (label: string): string[] => label.match(/[^+]*\+(?=.)|.+$/g) ?? [label];
 /** A note with the keys it names in braces ({Mod-Click}) shown for this system; other braces ({r label}) as they are. */
 const noteText = (item: HelpItem) => item.note?.replace(/\{((?:Mod|Ctrl|Alt|Shift)-[^}]+)\}/g, (_, k: string) => keyLabel(k));
 
@@ -287,10 +289,10 @@ function refocus(id: string) {
                     @blur="recording?.slot.id === s.id && (recording = null)"
                   >
                     <template v-if="recording?.slot.id === s.id">{{ h.pressKeys }}</template>
-                    <kbd v-else-if="s.keys">{{ keyLabel(s.keys) }}</kbd>
+                    <kbd v-else-if="s.keys"><template v-for="(p, n) in wraps(keyLabel(s.keys))" :key="n"><wbr v-if="n">{{ p }}</template></kbd>
                     <template v-else>{{ h.noKeys }}</template>
                   </button>
-                  <kbd v-else class="help-fixed" :title="h.fixed">{{ keyLabel(s.keys) }}</kbd>
+                  <kbd v-else class="help-fixed" :title="h.fixed"><template v-for="(p, n) in wraps(keyLabel(s.keys))" :key="n"><wbr v-if="n">{{ p }}</template></kbd>
                 </template>
                 <button
                   v-if="item.slots.some(changed)"
@@ -305,7 +307,7 @@ function refocus(id: string) {
               <td v-else class="help-keys">
                 <template v-for="(k, j) in keyLabels(item.keys)" :key="k">
                   <span v-if="j" class="help-or" :aria-label="S.help.or">/</span>
-                  <kbd :class="{ 'help-fixed': changing }" :title="changing ? h.fixed : undefined">{{ k }}</kbd>
+                  <kbd :class="{ 'help-fixed': changing }" :title="changing ? h.fixed : undefined"><template v-for="(p, n) in wraps(k)" :key="n"><wbr v-if="n">{{ p }}</template></kbd>
                 </template>
               </td>
             </tr>

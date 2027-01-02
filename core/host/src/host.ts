@@ -1532,7 +1532,7 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Stage and commit the given paths. Returns the commit, or null if nothing changed (committer.ts). */
-  commitPaths(turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean; onBase?: OnBase } = {}): Promise<string | null> {
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean; onBase?: OnBase; placed?: boolean; moved?: readonly (readonly [string, string])[] } = {}): Promise<string | null> {
     return this.commits.commitPaths(turn, paths, message, coAuthors, extra, o);
   }
 
@@ -1568,11 +1568,14 @@ export class Host implements HostPorts, HostServed {
   /**
    * The space a new file is made into: its document's, where it is one of a document's own files (`report.md.files/…`,
    * 0109) and the document is in a space, so that nothing made for a private file is on the workspace's own branch
-   * (0938, step 1b); else where its folder says (0069: Peers.spaceForNew).
+   * (0938, step 1b); else where its folder says (0069: Peers.spaceForNew). What a feature keeps beside a document (0082)
+   * goes where the document is, the workspace's own too (1163): a document everyone reads may be in a folder fewer do.
    */
   async spaceForNewFile(path: string): Promise<string | null> {
     const doc = documentOfFiles(path);
     const space = doc !== null ? this.spaceOf(doc) : null;
+    const beside = this.features.documentOf(path);
+    if (beside !== null && (this.spaceOf(beside) ?? (await this.git.has(`HEAD:${beside}`)))) return this.spaceOf(beside);
     return space ?? (this.peers ? await this.peers.spaceForNew(path) : null);
   }
 

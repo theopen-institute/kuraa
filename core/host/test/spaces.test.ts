@@ -178,6 +178,40 @@ describe('a space’s files', () => {
     await until(() => git(dir, 'status', '--porcelain') === '', 10_000, 'nothing left uncommitted');
   });
 
+  it('made in a folder fewer read and given a title or a field before their first commit are in their space alone (1163)', async () => {
+    const { h, dir } = await workspace([], { ...FAST, idleCommitMs: 60_000, maxCommitMs: 120_000 });
+    const change = async (path: string, body: object) => expect((await api(h, '/api/files', { method: 'PATCH', body: JSON.stringify({ from: path, to: path, ...body }) })).status).toBe(200);
+    const c = await open(h, 'plans/party.md', { draft: true });
+    c.write(pandocMarkdown.parse('The surprise is on Friday.\n').doc);
+    await until(() => existsSync(join(dir, 'plans/party.md')), 15_000, 'the document written');
+    await change('plans/party.md', { title: 'The surprise' });
+    expect(files(dir, spaceRef(dir))).toEqual(['plans/party.md']);
+    expect(git(dir, 'show', `${spaceRef(dir)}:plans/party.md`)).toContain('title: The surprise');
+    // And whatever else commits a file no commit has yet.
+    writeFileSync(join(dir, 'plans/menu.md'), '# Menu\n');
+    writeFileSync(join(dir, 'open.md'), '# Open\n');
+    await h.host.serial((turn) => h.host.commitPaths(turn, ['plans/menu.md', 'open.md'], 'Menus'));
+    expect(files(dir, spaceRef(dir))).toEqual(['plans/menu.md', 'plans/party.md']);
+    expect(files(dir, 'HEAD')).toContain('open.md');
+    expect(git(dir, 'log', '--format=%H', 'HEAD', '--', 'plans/')).toBe('');
+  });
+
+  it('put by another program in a folder within one fewer read, or moved into one, go to its readers alone though no commit had them before the move (1163)', async () => {
+    // Nothing made outside the app is committed of itself while this runs.
+    const { h, dir } = await workspace([], { ...FAST, outsideCommitMs: 120_000 });
+    await make(h, 'plans/party.md', '# Party\n');
+    await make(h, 'notes/open.md', '# Open\n');
+    const move = async (from: string, to: string) => expect((await api(h, '/api/files', { method: 'PATCH', body: JSON.stringify({ from, to }) })).status).toBe(200);
+    mkdirSync(join(dir, 'plans/food'));
+    writeFileSync(join(dir, 'plans/food/cake.md'), '# Cake\n');
+    await move('plans/food', 'food');
+    writeFileSync(join(dir, 'notes/guests.md'), '# Guests\n');
+    await move('notes/guests.md', 'plans/guests.md');
+    expect(files(dir, spaceRef(dir))).toEqual(['food/cake.md', 'plans/guests.md', 'plans/party.md']);
+    expect(git(dir, 'log', '--format=%H', 'HEAD', '--', 'plans/', 'food', 'notes/guests.md')).toBe('');
+    expect(files(dir, 'HEAD')).toContain('notes/open.md');
+  });
+
   it('renamed take what is kept beside them in the same commit, others’ own files too, which may move only so (1139)', async () => {
     const { h, dir, bo } = await workspace([marksFeature]);
     expect((await api(h, '/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on: true, by: ADA }) })).status).toBe(200);

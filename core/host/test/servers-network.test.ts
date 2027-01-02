@@ -457,9 +457,11 @@ describe('a server in a workspace (0099)', () => {
     // Never by the clock: let go of by both once a base of Ada's, made since, says it holds it.
     const roots = (dir: string) => git(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'sealed.git'), 'rev-list', '--first-parent', `refs/sealed/${space}/${adas}`).split('\n').at(-1);
     const root = roots(dirA);
-    const { ctx } = a.host.peers!.node.sealedRefs as unknown as { ctx: SealedRefsContext };
+    const { ctx, baseAt } = a.host.peers!.node.sealedRefs as unknown as { ctx: SealedRefsContext; baseAt: Map<string, number> };
     ctx.wholeLeast = () => 0;
     ctx.baseWait = () => 0;
+    // Due since Bo's chain is taken no more (1162), at a moment within five minutes chosen then: now, here.
+    baseAt.clear();
     for (const n of [1, 2, 3]) {
       const was = chainOf(dirA, adas, space);
       writeFileSync(join(dirA, 'plan.md'), `# The plan\n\nOn Friday. Bo brings cake.\n\n${crypto.randomBytes(2000).toString('hex')} ${n}\n`);

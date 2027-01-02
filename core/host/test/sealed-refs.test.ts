@@ -2,7 +2,7 @@
 // repository of their own, each part sealed by the space's epoch key; a whole pack first, thin packs on it, and a whole
 // pack again once they come to as much, the previous whole pack kept on sealed-before.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -31,6 +31,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   keysOf.clear();
   notReading.clear();
+  takenOut.clear();
   epochs.clear();
 });
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@x', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@x' } }).trim();
@@ -38,6 +39,8 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 /** Whose each device's key is here, and whether its person reads: what a taking device knows of the policy. */
 const keysOf = new Map<string, string>();
 const notReading = new Set<string>();
+/** Devices taken out whose person reads on: their chains kept where they are, and taken by no carrier. */
+const takenOut = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
@@ -74,7 +77,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     myKey: () => device,
     log: (m) => void said.push(m),
     signingKeyOf: async (d) => keysOf.get(d) ?? null,
-    reads: (d) => !notReading.has(d),
+    reads: (d) => !notReading.has(d) && !takenOut.has(d),
     readOnce: async () => false,
     keeps: async (d) => (o.cannotTell?.value ? null : !notReading.has(d)),
     again: () => void (again.count += 1),
@@ -1709,6 +1712,48 @@ describe('one full copy of a space, shared by its chains (0868)', () => {
     await bo.refs.heard(older);
     expect(asked).toBe(0);
     close(ada, bo, server, cy);
+  });
+
+  it.each([['taken out, its person reading on', takenOut], ['of someone who reads no more', notReading]])('make a base that stands in for the chain of a device %s, so that whoever was off then reads on through a server (1162)', async (_how, out) => {
+    const [mac, tablet, phone, server] = [workspace(BO), workspace(), workspace(CY), workspace(SERVER, { readsNothing: true })];
+    mac.commit('plan.md', 'p\n');
+    await append(mac);
+    for (const w of [tablet, phone]) {
+      await fetchAll(w, mac);
+      takeOver(w, mac);
+    }
+    // The tablet's work in the Mac's, whose packs build on the tablet's; then the tablet's chain begun again, so the one named before is kept no more.
+    tablet.commit('t1.md', 't\n');
+    await append(tablet);
+    await fetchAll(mac, tablet);
+    takeOver(mac, tablet);
+    mac.commit('m1.md', 'm\n');
+    await append(mac);
+    tablet.signInAgain();
+    tablet.commit('t2.md', 't\n');
+    await append(tablet);
+    await fetchAll(mac, tablet);
+    merge(mac, tablet);
+    await append(mac);
+    const root = await rootOf(mac, BO);
+    out.add(DEVICE);
+    await mac.refs.letGoOfUnread();
+    const has = (w: W) => spawnSync('git', ['cat-file', '-e', head(mac)], { cwd: w.dir }).status === 0;
+    await fetchAll(server, mac);
+    await fetchAll(phone, server);
+    expect(has(phone)).toBe(false);
+    // Nothing moved since, and little was written: made all the same, holding the tablet's work, and once.
+    await append(mac);
+    const base = await rootOf(mac, BO);
+    expect(base).not.toBe(root);
+    expect(await says(mac, base)).toContain(`Kuraa-Sealed-Holds: ${DEVICE} `);
+    mac.commit('m2.md', 'm\n');
+    await append(mac);
+    expect(await rootOf(mac, BO)).toBe(base);
+    await fetchAll(server, mac);
+    await fetchAll(phone, server);
+    expect(has(phone)).toBe(true);
+    close(mac, tablet, phone, server);
   });
 
   it('go on by packs where the next cannot be made, tried again later', async () => {

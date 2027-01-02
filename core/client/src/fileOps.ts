@@ -646,7 +646,9 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     const to = pathForTitle(title, extension, folder, [...paths.value, ...names], path);
     if (to === path || !paths.value.includes(path)) return;
     names.add(to);
-    if (!(await act(() => o.api().renameFile(path, to), selected()))) names.delete(to);
+    // Left by someone who only reads it (0508): its name is for those who write it to give, and nothing is said.
+    if (!(await mayOffer(folder.replace(/\/$/, ''))) || made.api !== o.api()) return void names.delete(to);
+    if (!(await act(() => made.api.renameFile(path, to), selected()))) names.delete(to);
   }
 
   /** The place New document after… (1115) asked for, while its dialog is open: right after `name` in its folder. */

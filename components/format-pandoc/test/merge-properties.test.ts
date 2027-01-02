@@ -86,6 +86,22 @@ describe('merging documents, whatever was done', () => {
     }), { numRuns: RUNS, seed: SEED + 3 });
   });
 
+  it('has once a passage both put in, whatever each then did before and after it, and is the same either way round (1161)', () => {
+    const cs = fc.tuple(changes, changes);
+    const distinct = fc.uniqueArray(paragraph, { minLength: 1, maxLength: 10 });
+    fc.assert(fc.property(distinct, fc.nat(), cs, cs, (o, at, a, b) => {
+      const k = at % (o.length + 1);
+      const both = ['Both of us wrote of the herons.', 'And of the bridge, later on.'];
+      const side = ([before, after]: [Change[], Change[]], who: string) => [...changed(o.slice(0, k), before, who), ...both, ...changed(o.slice(k), after, who)];
+      const [x, y] = [side(a, 'Ada'), side(b, 'Bo')];
+      const r = merge(o, x, y);
+      for (const p of both) expect(r.text.split(p)).toHaveLength(2);
+      const turned = merge(o, y, x, [BO, ADA]);
+      expect(turned.conflicts).toBe(r.conflicts);
+      if (!r.conflicts) expect(turned.text).toBe(r.text);
+    }), { numRuns: RUNS, seed: SEED + 6 });
+  });
+
   it('merges paragraphs rewrapped on one side with words changed on the other, to the other’s words', () => {
     const wrap = (p: string, every: number) => p.split(' ').map((w, k, all) => (k === all.length - 1 ? w : `${w}${(k + 1) % every ? ' ' : '\n'}`)).join('');
     fc.assert(fc.property(document, changes, fc.integer({ min: 1, max: 4 }), (o, cb, every) => {

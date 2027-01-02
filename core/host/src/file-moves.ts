@@ -169,6 +169,8 @@ function companionsOf(host: MovesHost, { from, to, isFolder, caseOnly }: Move): 
 /** Move one on disk, in the turn, with what is kept beside it: what moved, itself first. */
 async function moveOnDisk(turn: Turn, host: MovesHost, move: Move): Promise<(readonly [string, string])[]> {
   const { from, to, isFolder, caseOnly } = move;
+  // Looked for again, in the turn: gone since it was planned, moved or deleted here or on another device (1161).
+  if (!lexists(host.resolvePath(from, { link: 'self' }))) throw new HttpError(404, 'No such file or folder');
   if (isFolder) await host.dropRoomsUnder(turn, from, to);
   else await host.dropRoom(turn, from, to);
   // Looked for now, in the turn: a comment made a moment before is written as its room closes (1125).

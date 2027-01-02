@@ -481,6 +481,50 @@ function putIn(x: readonly Block[], y: readonly Block[]): Block[] {
   return y.filter((_, i) => m[i]! < 0);
 }
 
+type Blocks = [o: readonly Block[], x: readonly Block[], y: readonly Block[]];
+/**
+ * A passage changed on both sides, split at the first block both put in alike (1161), which comes once: a passage two
+ * devices each commit from one session is one, though one of them has gone on to delete or change what is beside it.
+ * The base's blocks stay on the side of it where either side still has them; one neither has goes where there is a block
+ * most like it (as what this block was, where it is that one), else where both have something else in its place. Null where there is no such block, or they cross.
+ */
+function atBothPut(o: readonly Block[], x: readonly Block[], y: readonly Block[]): { before: Blocks; put: Block; after: Blocks } | null {
+  if (!o.length) return null;
+  const m = matchesBy(x, y, byKey);
+  const i = x.findIndex((z, k) => m[k]! >= 0 && !o.some((b) => b.key === z.key));
+  if (i < 0) return null;
+  const j = m[i]!;
+  let [lo, hi] = [0, o.length];
+  // What each side alone has there, before it and after it.
+  const own: { before: Block[]; after: Block[] }[] = [];
+  for (const [side, at] of [[x, i], [y, j]] as const) {
+    const there = matchesBy(o, side, byKey);
+    there.forEach((t, k) => {
+      if (t >= 0 && t < at) lo = Math.max(lo, k + 1);
+      if (t > at) hi = Math.min(hi, k);
+    });
+    const alone = side.map((_, k) => !there.includes(k) && !(side === x ? m[k]! >= 0 : m.includes(k)));
+    own.push({ before: side.filter((_, k) => k < at && alone[k]), after: side.filter((_, k) => k > at && alone[k]) });
+  }
+  if (lo > hi) return null;
+  const likest = (b: Block, where: 'before' | 'after') => Math.max(0, ...own.flatMap((s) => s[where]).map((z) => likeness(b, z)));
+  /** How well the base's blocks there fit: those up to `c` before it, `taken` (0 or 1) as what it was, the others after it. */
+  const fit = (c: number, taken: number) => o.slice(lo, hi).reduce((n, b, k) => n + (taken && lo + k === c ? likeness(b, x[i]!) : likest(b, lo + k < c ? 'before' : 'after')), 0);
+  let [cut, taken] = [own.every((s) => s.after.length) && !own.every((s) => s.before.length) ? lo : hi, 0];
+  for (const t of [0, 1]) for (let c = lo; c + t <= hi; c++) if (fit(c, t) > fit(cut, taken)) [cut, taken] = [c, t];
+  return {
+    before: [o.slice(0, cut), x.slice(0, i), y.slice(0, j)],
+    put: x[i]!,
+    after: [o.slice(cut + taken), x.slice(i + 1), y.slice(j + 1)],
+  };
+}
+
+/** How alike two blocks are, 0 to 1: the words they share, of those of the longer. */
+function likeness(p: Block, q: Block): number {
+  const [a, b] = [p, q].map((z) => new Set(z.key.split(/\s+/))) as [Set<string>, Set<string>];
+  return p.kind === q.kind ? [...a].filter((w) => b.has(w)).length / Math.max(a.size, b.size) : 0;
+}
+
 export function createMerge(parse: (text: string) => ParsedDocument) {
   const read = (text: string): { leading: string; blocks: Block[] } => {
     // A blank document has no blocks (0892): emptied, every block is deleted, not one changed to nothing.
@@ -576,15 +620,22 @@ export function createMerge(parse: (text: string) => ParsedDocument) {
           pieces.push(yaml.text);
           continue;
         }
-        // Changed in place on both sides (no block added or removed): merge block by block,
-        // so a conflict holds only the blocks that clash.
-        if (o.length === x.length && x.length === y.length) {
+        // Changed in place on both sides (no block added or removed, what both have alike in one place): merge block by
+        // block, so a conflict holds only the blocks that clash.
+        if (o.length === x.length && x.length === y.length && matchesBy(x, y, byKey).every((t, i) => t < 0 || t === i)) {
           for (let i = 0; i < o.length; i++) {
             const [bo, bx, by] = [[o[i]!], [x[i]!], [y[i]!]];
             const changed = bx[0]!.key !== by[0]!.key && bx[0]!.key !== bo[0]!.key && by[0]!.key !== bo[0]!.key;
             if (changed && [bo, bx, by].every((bs) => onlyConflict(bs) === 0)) mergeBlocks(bo, bx, by);
             else pieces.push((changed ? versionsMerged(passagesOf(bo, bx, by, sides), blocksOf) : null) ?? mergeGroup(bo, bx, by) ?? conflictBlock(x[i]!.key, y[i]!.key, sides, o[i]!.key));
           }
+          continue;
+        }
+        const split = atBothPut(o, x, y);
+        if (split) {
+          mergeBlocks(...split.before);
+          pieces.push(split.put.text);
+          mergeBlocks(...split.after);
           continue;
         }
         const versions = versionsMerged(passagesOf(o, x, y, sides), blocksOf);

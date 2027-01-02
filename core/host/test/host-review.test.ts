@@ -346,6 +346,15 @@ describe('what the review of the host found', () => {
     expect(existsSync(join(dir, 'other.md'))).toBe(false);
   });
 
+  it('answers a rename of what another has just renamed as a file not there, not as a fault (1161)', async () => {
+    await start();
+    const rename = (to: string) => api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'other.md', to }) });
+    const statuses = (await Promise.all([rename('one.md'), rename('two.md')])).map((r) => r.status);
+    expect(statuses.sort()).toEqual([200, 404]);
+    expect([existsSync(join(dir, 'one.md')), existsSync(join(dir, 'two.md'))].filter(Boolean)).toHaveLength(1);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
   /** Work from elsewhere: a clone of the workspace as committed, changed there, and fetched here (as a device's or an online copy's is). */
   const elsewhere = (change: (clone: string) => void, message = 'From elsewhere'): string => {
     const clone = mkdtempSync(join(tmpdir(), 'kuraa-review-else-'));

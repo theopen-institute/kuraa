@@ -5,6 +5,10 @@ changes: [0222, 0892, 1125]
 ---
 # 1142 · A comment made as its document is renamed goes with it, and a paragraph typed on in is one
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1161](1161-what-two-devices-both-put-in-comes-once.md).
+<!-- /made -->
+
 > Two things the people sim ([1119](1119-people-simulated.md)) found in its first evening with
 > [1141](1141-a-document-both-renamed-alike-merged-as-one.md), both in how two sides of a history are merged.
 

@@ -113,6 +113,27 @@ describe('merging documents', () => {
     expect(both(doc('One.', 'Yes.'), doc('One.', 'Yes. And we said so.'))).toBe(doc('One.', 'Yes.', 'Yes. And we said so.'));
   });
 
+  it('has once a passage both sides put in where one of them deleted or changed what is beside it (1161)', () => {
+    const o = doc('One.', 'Everyone we asked would not speak about the bridge.');
+    const put = ['Our survey counted fewer herons each year.', 'The second interview agreed about the date.'];
+    const both = (a: string, b: string, want: string) => {
+      expect(merge(o, a, b)).toEqual({ text: want, conflicts: 0 });
+      expect(pandocMarkdown.merge!(o, b, a, [sides[1], sides[0]])).toEqual({ text: want, conflicts: 0 });
+    };
+    const bridge = 'Everyone we asked would not speak about the bridge.';
+    // As the people sim had it: one session's words committed by both devices, then one deletes the paragraph before.
+    both(doc('One.', bridge, ...put), doc('One.', ...put), doc('One.', ...put));
+    both(doc('One.', ...put, bridge), doc('One.', ...put), doc('One.', ...put));
+    // Put in something else there, or after it, on the one side or the other.
+    both(doc('One.', bridge, ...put, 'Ada’s.'), doc('One.', 'Bo’s.', ...put), doc('One.', 'Bo’s.', ...put, 'Ada’s.'));
+    // Changed on one side, deleted on the other: kept, changed, and the passage once.
+    both(doc('One.', `${bridge} Or so they said.`, ...put), doc('One.', ...put), doc('One.', `${bridge} Or so they said.`, ...put));
+    // A clash beside it is the clash alone.
+    const r = merge(o, doc('One.', 'Nobody we asked would speak of it.', ...put, 'Ada’s.'), doc('One.', 'Everyone spoke about the old road.', ...put));
+    expect(r.conflicts).toBe(1);
+    for (const p of put) expect(r.text.split(p)).toHaveLength(2);
+  });
+
   it('reads an emptied document as every block deleted: changed on the other side, kept changed (0892)', () => {
     const changed = doc('# Notes', 'One, changed.', 'Two.');
     expect(merge(base, changed, '')).toEqual({ text: changed, conflicts: 0 });

@@ -9,13 +9,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 not listed. See the [index](README.md) for the records themselves.
 
 137 not decided and 247 left for later, in 212 records.
+145 not decided and 254 left for later, in 219 records.
 
 - [Writing in the editor](#writing-in-the-editor): 1
 - [Formats and files](#formats-and-files): 4
 - [Reading and research](#reading-and-research): 59
 - [The window](#the-window): 37
 - [Rendering, export and publishing](#rendering-export-and-publishing): 2
-- [Sync, history and backups](#sync-history-and-backups): 76
+- [Sync, history and backups](#sync-history-and-backups): 77
 - [Identity, keys and permissions](#identity-keys-and-permissions): 84
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 25
 - [Components and the core](#components-and-the-core): 39
@@ -783,6 +784,12 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](1142-what-one-side-went-on-with-follows-the-other.md#not-decided)):
 
 - A paragraph both put in, and both typed on in: they begin alike and end differently, and are still kept as two.
+
+### [1160](1160-what-is-typed-in-a-conflicts-original-is-kept-after-it.md) What is typed in a conflict's original is kept, after the conflict
+
+*Later* ([Later](1160-what-is-typed-in-a-conflicts-original-is-kept-after-it.md#later)):
+
+- Where the base has no conflict and only one side has one, what that side typed in its original cannot be told from what was there: it stays in the original, and goes as a version is chosen.
 
 ## Identity, keys and permissions
 

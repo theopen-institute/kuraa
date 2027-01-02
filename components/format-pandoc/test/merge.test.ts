@@ -1,4 +1,5 @@
 // Merging documents by blocks and words; conflicts kept as conflict blocks.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { diff3, hunksBy, matchesBy, mergeLines, type MergeSide } from '@kuraa-writer/kernel';
 import { conflictBlock, countConflicts, pandocMarkdown } from '../src/index.js';
@@ -110,6 +111,44 @@ describe('merging documents', () => {
     expect(both(doc('One.', 'The council counted few', 'Ada’s.'), doc('One.', 'The council counted fewer herons.'))).toBe(doc('One.', 'The council counted fewer herons.', 'Ada’s.'));
     // A word or two alike is chance: both kept.
     expect(both(doc('One.', 'Yes.'), doc('One.', 'Yes. And we said so.'))).toBe(doc('One.', 'Yes.', 'Yes. And we said so.'));
+  });
+
+  it('has once a passage both sides put in where one of them deleted or changed what is beside it (1161)', () => {
+    const o = doc('One.', 'Everyone we asked would not speak about the bridge.');
+    const put = ['Our survey counted fewer herons each year.', 'The second interview agreed about the date.'];
+    const both = (a: string, b: string, want: string) => {
+      expect(merge(o, a, b)).toEqual({ text: want, conflicts: 0 });
+      expect(pandocMarkdown.merge!(o, b, a, [sides[1], sides[0]])).toEqual({ text: want, conflicts: 0 });
+    };
+    const bridge = 'Everyone we asked would not speak about the bridge.';
+    // As the people sim had it: one session's words committed by both devices, then one deletes the paragraph before.
+    both(doc('One.', bridge, ...put), doc('One.', ...put), doc('One.', ...put));
+    both(doc('One.', ...put, bridge), doc('One.', ...put), doc('One.', ...put));
+    // Put in something else there, or after it, on the one side or the other.
+    both(doc('One.', bridge, ...put, 'Ada’s.'), doc('One.', 'Bo’s.', ...put), doc('One.', 'Bo’s.', ...put, 'Ada’s.'));
+    // Changed on one side, deleted on the other: kept, changed, and the passage once.
+    both(doc('One.', `${bridge} Or so they said.`, ...put), doc('One.', ...put), doc('One.', `${bridge} Or so they said.`, ...put));
+    // A clash beside it is the clash alone.
+    const r = merge(o, doc('One.', 'Nobody we asked would speak of it.', ...put, 'Ada’s.'), doc('One.', 'Everyone spoke about the old road.', ...put));
+    expect(r.conflicts).toBe(1);
+    for (const p of put) expect(r.text.split(p)).toHaveLength(2);
+  });
+
+  it('holds in a clash only the paragraph both typed on in, not what each did before and after it (1164)', () => {
+    const [list, winter, road] = ['The old ferry kept a list.', 'It remembered the winter.', 'The road was made later.'];
+    const [a, b] = [doc('One.', `${winter} So did we.`, road, 'Ada’s.'), doc('One.', list, `${winter} Nobody agreed.`, 'Bo’s.', 'Bo’s too.')];
+    const r = merge(doc('One.', list, winter, road), a, b);
+    expect(r.conflicts).toBe(1);
+    const [before, clash, after] = [r.text.slice(0, r.text.indexOf('::::')), r.text.slice(r.text.indexOf('::::'), r.text.lastIndexOf('::::')), r.text.slice(r.text.lastIndexOf('::::') + 5)];
+    expect(before.trim()).toBe('One.');
+    expect(clash.match(/^(?![:\s]).+$/gm)).toEqual([`${winter} So did we.`, `${winter} Nobody agreed.`, winter]);
+    expect(after.trim().split('\n\n').sort()).toEqual(['Ada’s.', 'Bo’s too.', 'Bo’s.'].sort());
+    // As many blocks on all three, and not one in its place.
+    const same = merge(doc('One.', list, winter, road), a, doc('One.', list, `${winter} Nobody agreed.`, 'Bo’s.'));
+    expect(same.conflicts).toBe(1);
+    expect(same.text.split(winter)).toHaveLength(4);
+    for (const put of ['So did we.', 'Nobody agreed.', 'Ada’s.', 'Bo’s.']) expect(same.text.split(put)).toHaveLength(2);
+    for (const out of [list, road]) expect(same.text).not.toContain(out);
   });
 
   it('reads an emptied document as every block deleted: changed on the other side, kept changed (0892)', () => {
@@ -300,5 +339,75 @@ describe('a passage in conflict changed again (1127)', () => {
     }
     a = merge3(base, a, b).text;
     expect(versions(a).sort()).toEqual([`Ada: ${at('Ada', rounds).trimEnd()}`, `Bo: ${at('Bo', rounds).trimEnd()}`]);
+  });
+});
+
+describe('what is typed in a conflict’s original (1160)', () => {
+  const by = (who: string) => ({ by: who, commit: `${who.toLowerCase()}000000` });
+  const both = (o: string, a: string, b: string) => {
+    const [one, two] = [pandocMarkdown.merge!(o, a, b, [by('Ada'), by('Bo')]).text, pandocMarkdown.merge!(o, b, a, [by('Bo'), by('Ada')]).text];
+    // The same whichever side is first, but for the order of the versions.
+    expect(two.split('\n').sort()).toEqual(one.split('\n').sort());
+    return one;
+  };
+  const conflict = (ada: string, bo: string, original: string) => conflictBlock(ada, bo, [by('Ada'), by('Bo')], original);
+  const kept = conflict('The council measured', 'The council mentions', 'The council m');
+  const o = doc('First.', kept);
+  const inOriginal = (...paras: string[]) => conflict('The council measured', 'The council mentions', ['The council m', ...paras].join('\n\n'));
+
+  it('comes after the conflict, as two people typed at the end of a document that ended in one (the people sim, 2027-01-02)', () => {
+    const at = (name: string) => readFileSync(new URL(`fixtures/typed-in-original/${name}.md`, import.meta.url), 'utf8');
+    const text = both(at('base'), at('emil'), at('dora'));
+    const refs = ['xq3xpg', 'tzzjqr', 'wnmhqv', 'm2kkhm', 'hgtvr4', 'tr34qh', 'kk3hnx', 'hmvm9v'];
+    const after = text.slice(text.lastIndexOf('\n::::\n'));
+    for (const ref of refs) expect(after.split(`(ref ${ref})`), ref).toHaveLength(2);
+    expect(text).toContain('::: {.original}\nThe old ferry remembered the winter di\n:::\n::::\n');
+  });
+
+  it('stays whichever version is chosen on the other side', () => {
+    expect(both(o, doc('First.', inOriginal('Ada typed this.')), doc('First.', 'The council mentions'))).toBe(doc('First.', 'The council mentions', 'Ada typed this.'));
+  });
+
+  it('comes as the paragraph it changed, where it was typed in the original’s own', () => {
+    const text = both(o, doc('First.', kept.replace('council m\n', 'council may say.\n')), doc('First.', kept.replace('mentions', 'mentions a list.')));
+    expect(text).toBe(doc('First.', conflict('The council measured', 'The council mentions a list.', 'The council m'), 'The council may say.'));
+  });
+
+  it('is there once where both have it, one of them typed on', () => {
+    const text = both(o, doc('First.', inOriginal('The tide came at night')), doc('First.', inOriginal('The tide came at night, and went.')));
+    expect(text).toBe(doc('First.', kept, 'The tide came at night, and went.'));
+  });
+
+  it('leaves what is written beside a conflict beside it, not in each of its versions', () => {
+    const a = doc('First.', kept.replace('measured', 'measured the tide.'));
+    const b = doc('First.', kept.replace('mentions', 'mentions a list.'), 'Bo went on below.');
+    expect(both(o, a, b)).toBe(doc('First.', conflict('The council measured the tide.', 'The council mentions a list.', 'The council m'), 'Bo went on below.'));
+  });
+
+  it('comes after its own conflict, where two beside each other are changed on both sides', () => {
+    const other = conflict('Ada counted.', 'Bo counted.', 'Someone counted.');
+    const a = doc(inOriginal('Ada typed this.'), other.replace('Ada counted.', 'Ada counted herons.'));
+    const b = doc(kept.replace('mentions', 'mentions a list.'), conflict('Ada counted.', 'Bo counted.', 'Someone counted.\n\nBo typed this.'));
+    expect(both(doc(kept, other), a, b)).toBe(doc(kept.replace('mentions', 'mentions a list.'), 'Ada typed this.', other.replace('Ada counted.', 'Ada counted herons.'), 'Bo typed this.'));
+  });
+
+  it('has each sentence once, as two people write on in the original, their commits crossing again and again', () => {
+    const says = { Ada: 'The tide came at night, and the north wall was left out of the figure.', Bo: 'My grandmother kept a list of the boats, before the road was made.' };
+    const at = (who: 'Ada' | 'Bo', n: number) => says[who].slice(0, 20 + n * 6).trimEnd();
+    // Written on where it is by now: in the original, or after the conflict.
+    const goesOn = (text: string, who: 'Ada' | 'Bo', n: number) => {
+      const was = n ? `\n${at(who, n - 1)}\n` : '\nThe council m\n';
+      expect(text.split(was), `${who} ${n}`).toHaveLength(2);
+      return text.replace(was, n ? `\n${at(who, n)}\n` : `${was}\n${at(who, 0)}\n`);
+    };
+    let base = o;
+    let [a, b] = [base, base];
+    for (let n = 0; n < 8; n += 2) {
+      const [a1, b1] = [goesOn(a, 'Ada', n), goesOn(b, 'Bo', n)];
+      const [a2, b2] = [goesOn(a1, 'Ada', n + 1), goesOn(b1, 'Bo', n + 1)];
+      const met = both(base, a1, b1);
+      [base, a, b] = [met, both(a1, a2, met), both(b1, b2, met)];
+    }
+    expect(both(base, a, b)).toBe(doc('First.', kept, at('Bo', 7), at('Ada', 7)));
   });
 });

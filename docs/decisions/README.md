@@ -48,8 +48,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 238 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 177 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 223 records, 11 replaced
+- [Sync, history and backups](#sync-history-and-backups): 183 records, 3 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 224 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 80 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 82 records
@@ -267,7 +267,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0991](0991-what-each-commit-changed-kept-between-starts.md) | What each commit changed kept between starts, by Khaani | done |
 | [0999](0999-a-books-comments-in-word.md) | A book's comments in Word | done; changed by [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) |
 | [1082](1082-a-list-waits-five-seconds.md) | A list from outside waits five seconds | done |
-| [1120](1120-others-comments-go-with-their-document.md) | Others' comments go with their document, and come back with it | done |
+| [1120](1120-others-comments-go-with-their-document.md) | Others' comments go with their document, and come back with it | done; changed by [1166](1166-a-document-kept-is-kept-with-its-comments.md) |
 | [1124](1124-your-codes-found-elsewhere-brought.md) | Your codes found in another workspace, brought by themselves | done |
 
 ## The window
@@ -605,7 +605,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0151](0151-the-git-a-server-runs.md) | The git a server runs | done |
 | [0158](0158-merges-and-filenames-in-any-script.md) | Merges and filenames in any script | done; changed by [0946](0946-file-names-in-the-titles-own-script.md) |
 | [0208](0208-what-a-kuraa-must-know.md) | What a Kuraa must know to change a workspace | done; changed by [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) |
-| [0222](0222-kuraa-makes-its-own-merges.md) | Kuraa makes its own merges (merge version 8) | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0960](0960-links-to-private-files.md), [1141](1141-a-document-both-renamed-alike-merged-as-one.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md) |
+| [0222](0222-kuraa-makes-its-own-merges.md) | Kuraa makes its own merges (merge version 8) | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0960](0960-links-to-private-files.md), [1141](1141-a-document-both-renamed-alike-merged-as-one.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md), [1164](1164-merged-from-the-latest-version-both-had.md), [1166](1166-a-document-kept-is-kept-with-its-comments.md) |
 | [0224](0224-git-through-an-interface.md) | Git through an interface of Kuraa's own | done |
 | [0227](0227-libgit2-in-the-host.md) | libgit2 in the host | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0769](0769-packs-that-leave-past-versions-out.md) |
 | [0229](0229-the-merger-of-three.md) | Of three devices, work a merger holds is left to it | done; changed by [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) |
@@ -713,7 +713,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) | A device whose git is busy leads no session | done |
 | [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) | A merger that merges nothing is passed over | done |
 | [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) | Pairing words of your own go through your relays, and a link with no server says so | done; changed by [0876](0876-the-invite-and-move-pages-say-less.md) |
-| [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | in progress; changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md), [1079](1079-a-phone-open-for-seconds-still-syncs.md), [1081](1081-history-read-through-a-little-at-a-time.md) |
+| [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | in progress; changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md), [1079](1079-a-phone-open-for-seconds-still-syncs.md), [1081](1081-history-read-through-a-little-at-a-time.md), [1162](1162-a-removed-devices-work-held-by-a-whole-pack-at-once.md) |
 | [0892](0892-merge-version-12-fewer-conflicts-kept.md) | Merge version 12: fewer conflicts kept for nothing | done; changed by [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md), [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md) |
 | [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md) | Merge version 13: a change both made taken once where a word repeats | done |
 | [0896](0896-behind-since-the-oldest-work-it-lacks.md) | Behind since the oldest work it lacks | done |
@@ -750,7 +750,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1110](1110-your-settings-on-random-histories.md) | Your settings on random histories, and what does not hold | done; changed by [1134](1134-ten-more-open-questions-lists-chapters-and-openings.md) |
 | [1125](1125-what-the-people-sim-found-mended.md) | What the people sim found, mended: words kept as the leading device goes, and thirteen more | done; changed by [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md), [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md), [1142](1142-what-one-side-went-on-with-follows-the-other.md), [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md) |
 | [1126](1126-a-dht-node-kept-once-and-places-announced-at-once.md) | A DHT node kept once, and a meeting place announced as someone comes | done |
-| [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) | A conflict is a set of versions, never one within another | done |
+| [1127](1127-a-conflict-is-a-set-of-versions-never-one-within-another.md) | A conflict is a set of versions, never one within another | done; changed by [1160](1160-what-is-typed-in-a-conflicts-original-is-kept-after-it.md) |
 | [1128](1128-a-server-joins-sealed-at-once-and-the-welcome-keeps-asking.md) | A server joins a sealed workspace at once, and the welcome keeps asking for your workspaces | done |
 | [1132](1132-what-was-done-last-given-to-a-server-on-closing.md) | What was done last is given to a server before Kuraa closes | done; changed by [1140](1140-what-was-asked-or-written-last-is-kept.md) |
 | [1136](1136-a-device-that-stops-keeps-only-its-own-edits.md) | A device that stops keeps only what was edited on it, and edits kept go with a file renamed | done |
@@ -758,8 +758,14 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) | A document in a space is renamed as any other is | done |
 | [1140](1140-what-was-asked-or-written-last-is-kept.md) | What was written last goes before you leave, and what was asked for is copied after a stop | done |
 | [1141](1141-a-document-both-renamed-alike-merged-as-one.md) | A document both renamed alike is merged as one (merge version 14) | done |
-| [1142](1142-what-one-side-went-on-with-follows-the-other.md) | A comment made as its document is renamed goes with it, and a paragraph typed on in is one | done |
+| [1142](1142-what-one-side-went-on-with-follows-the-other.md) | A comment made as its document is renamed goes with it, and a paragraph typed on in is one | done; changed by [1161](1161-what-two-devices-both-put-in-comes-once.md), [1165](1165-a-first-comment-follows-its-document.md) |
 | [1151](1151-a-change-undone-in-a-folder.md) | A change undone in a folder, and a pack that never ended | done |
+| [1160](1160-what-is-typed-in-a-conflicts-original-is-kept-after-it.md) | What is typed in a conflict's original is kept, after the conflict | done |
+| [1161](1161-what-two-devices-both-put-in-comes-once.md) | What two devices both put in comes once, whatever is changed beside it | done; changed by [1164](1164-merged-from-the-latest-version-both-had.md) |
+| [1162](1162-a-removed-devices-work-held-by-a-whole-pack-at-once.md) | A removed device's work, held by a whole pack at once | done |
+| [1164](1164-merged-from-the-latest-version-both-had.md) | A file is merged from the latest version both sides had of it | done |
+| [1165](1165-a-first-comment-follows-its-document.md) | A document's first comment follows it to its new name | done |
+| [1166](1166-a-document-kept-is-kept-with-its-comments.md) | A document kept though someone deleted it is kept with its comments | done |
 
 ## Identity, keys and permissions
 
@@ -787,7 +793,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0066](0066-permissions-without-a-centre.md) | Who may read and change what, without a centre | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0072](0072-ranks-devices-and-changes-not-kept.md), [0075](0075-review-fixes.md), [0110](0110-the-owner-reads-everything.md), [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md), [0975](0975-the-gate-and-commits-bound-to-their-workspace.md), [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md), [1148](1148-kept-out-while-they-were-out.md) |
 | [0067](0067-permissions-from-the-document.md) | A document's permissions, from its ⋯ menu | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0646](0646-a-documents-permissions-in-its-settings.md) |
 | [0068](0068-people-and-their-computers.md) | People, with their computers; one's own removed by oneself | done; changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0111](0111-people-first.md) |
-| [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done; changed by [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md) |
+| [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done; changed by [1139](1139-a-document-in-a-space-is-renamed-as-any-other-is.md), [1163](1163-what-no-commit-has-yet-goes-where-its-folder-says.md) |
 | [0070](0070-an-owner.md) | An owner, above the admins | done; changed by [0942](0942-a-handover-is-final.md), [0979](0979-a-handover-the-identitys-own-act.md) |
 | [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md), [0830](0830-your-servers-carry-your-settings-sealed.md), [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md), [1084](1084-changes-not-kept-said-wherever-you-are.md) |
 | [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | done; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md), [0769](0769-packs-that-leave-past-versions-out.md), [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0778](0778-every-workspace-sealed-without-asking.md), [0829](0829-carrying-apart-from-past-versions.md), [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0868](0868-sealed-packs-on-refs-of-their-own.md), [0914](0914-a-workspace-unsealed-by-its-owners-choice.md), [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [1014](1014-a-line-earns-its-place.md), [1041](1041-a-persons-key-and-three-acts.md), [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md) |
@@ -1001,6 +1007,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1144](1144-back-before-their-leaving-was-heard.md) | Someone back before their leaving was heard stays | done |
 | [1145](1145-told-of-a-removal-while-away.md) | Told of a removal while away | done |
 | [1148](1148-kept-out-while-they-were-out.md) | Kept out while they were out | done |
+| [1163](1163-what-no-commit-has-yet-goes-where-its-folder-says.md) | What no commit has yet goes where its folder says, whoever saves it | done |
 
 ## Hosts, hubs and servers
 
@@ -1378,7 +1385,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | in progress; changed by [0881](0881-kokoros-model-a-choice-for-the-device.md) |
 | [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) | The iPhone's keyboard, and its folders as the app starts | in progress; changed by [1090](1090-settings-asked-for-as-they-open.md) |
-| [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | in progress; changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md), [1079](1079-a-phone-open-for-seconds-still-syncs.md), [1081](1081-history-read-through-a-little-at-a-time.md) |
+| [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | in progress; changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md), [1079](1079-a-phone-open-for-seconds-still-syncs.md), [1081](1081-history-read-through-a-little-at-a-time.md), [1162](1162-a-removed-devices-work-held-by-a-whole-pack-at-once.md) |
 | [0873](0873-a-site-linked-whole.md) | A site linked whole: Sites, and Ghost | in progress; changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md), [1085](1085-once-each-and-said-plainly.md), [1086](1086-connections-a-line-each.md), [1108](1108-ten-open-questions-answered.md), [1152](1152-twenty-more-open-questions-pictures-commented-and-files-opened-elsewhere.md) |
 | [0878](0878-workspace-parameters.md) | Workspace parameters | in progress; changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md), [1108](1108-ten-open-questions-answered.md), [1154](1154-twenty-more-open-questions-search-by-picture-licences-and-what-was-not-kept.md) |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [1014](1014-a-line-earns-its-place.md), [1071](1071-a-copy-made-with-its-whole-history.md), [1074](1074-a-workspaces-separate-copies-shown.md), [1077](1077-a-backup-of-its-own-for-each-copy.md) |

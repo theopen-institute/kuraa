@@ -110,6 +110,12 @@ function conflictIn(block: string): { versions: Version[]; original: string } | 
   return versions.length ? { versions, original: parts.find((p) => isOriginalAttrs(p.attrs))?.inner.trimEnd() ?? '' } : null;
 }
 
+/** Where the one conflict among some blocks is; -1 where there is none, or more than one. */
+function onlyConflict(blocks: readonly Block[]): number {
+  const at = blocks.flatMap((b, i) => (conflictIn(b.key) ? [i] : []));
+  return at.length === 1 ? at[0]! : -1;
+}
+
 const byOf = (v: Version) => /\bby="([^"]*)"/.exec(v.attrs)?.[1] ?? '';
 
 /** Count the conflict blocks in a document's text. */
@@ -401,12 +407,13 @@ const byCodeUnit = (p: string, q: string) => (p < q ? -1 : p > q ? 1 : 0);
 
 /**
  * A passage as one side has it, as versions (1127): what it says, or, where a conflict is kept in it, each version of
- * that, with what is beside it; one a conflict within a version holds is a version like the others.
+ * that, with what is beside it; one a conflict within a version holds is a version like the others. And what they started
+ * from: with what is beside it (null where there is no conflict), and as the conflict alone has it (`within`).
  */
-function versionsOf(blocks: readonly Block[], attrs: string): { versions: Version[]; original: string | null } {
+function versionsOf(blocks: readonly Block[], attrs: string): { versions: Version[]; original: string | null; within: string } {
   const inside = blocks.map((b) => conflictIn(b.key));
   const at = inside.findIndex((c) => c !== null);
-  if (at < 0) return { versions: [{ attrs, text: blocks.map((b) => b.key).join('\n\n') }], original: null };
+  if (at < 0) return { versions: [{ attrs, text: blocks.map((b) => b.key).join('\n\n') }], original: null, within: '' };
   // Several conflicts in the passage: each person's version of all of them.
   const said = (i: number, by: string, k: number) => {
     const c = inside[i];
@@ -418,7 +425,7 @@ function versionsOf(blocks: readonly Block[], attrs: string): { versions: Versio
     const within = divsWithin(text);
     return within ? versionsOf(within, v.attrs).versions : [{ attrs: v.attrs, text }];
   });
-  return { versions, original: whole((i) => (inside[i] ? inside[i].original : blocks[i]!.key)) };
+  return { versions, original: whole((i) => (inside[i] ? inside[i].original : blocks[i]!.key)), within: whole((i) => inside[i]?.original ?? '') };
 }
 
 /** A text that is a conflict block alone, as that block; null for any other. */
@@ -428,10 +435,11 @@ const divsWithin = (text: string): Block[] | null => (conflictIn(text) ? [{ text
  * A passage in conflict that is changed again (1127): its versions and the other side's, each once, less those one side
  * has gone on from (there before, and no longer on that side). So a version goes on in its place, one chosen is chosen,
  * and a conflict is never kept within another, which doubled it each time two devices met while both wrote on. Two
- * versions of one person's are one where their words merge. Null where no side has a conflict there.
+ * versions of one person's are one where their words merge. The original stays as it first was: a paragraph a side has put in
+ * it, or changed in it, comes after the passage (1160), where it stays whichever version is chosen. Null where no side
+ * has a conflict there.
  */
-function versionsMerged(o: readonly Block[], x: readonly Block[], y: readonly Block[], sides: [MergeSide, MergeSide]): string | null {
-  const [vo, vx, vy] = [versionsOf(o, ''), versionsOf(x, versionAttrs(sides[0])), versionsOf(y, versionAttrs(sides[1]))];
+function versionsMerged([vo, vx, vy]: Passages, blocksOf: (text: string) => Block[]): string | null {
   if (vo.original === null && vx.original === null && vy.original === null) return null;
   const has = (s: { versions: readonly Version[] }, text: string) => s.versions.some((v) => v.text === text);
   const kept: Version[] = [];
@@ -445,9 +453,92 @@ function versionsMerged(o: readonly Block[], x: readonly Block[], y: readonly Bl
       else kept[same] = { attrs: v.attrs, text: one };
     }
   }
-  if (!kept.length) return '';
-  if (kept.length === 1) return kept[0]!.text;
-  return blockOf(kept, vo.original ?? vx.original ?? vy.original ?? '');
+  const first = firstOriginal([vo, vx, vy]);
+  const there = blocksOf(vo.within);
+  const [px, py] = [vx, vy].map((v) => putIn(there, putIn(blocksOf(first.within), blocksOf(v.within)))) as [Block[], Block[]];
+  const passage = kept.length > 1 ? blockOf(kept, first.original ?? '') : (kept[0]?.text ?? '');
+  return [passage, ...bothPut(px, py).map((t) => t.trimEnd())].filter((t) => t.trim()).join('\n\n');
+}
+
+type Passage = ReturnType<typeof versionsOf>;
+/** A passage as the base has it, and as each side does. */
+type Passages = [Passage, Passage, Passage];
+const passagesOf = (o: readonly Block[], x: readonly Block[], y: readonly Block[], sides: [MergeSide, MergeSide]): Passages =>
+  [versionsOf(o, ''), versionsOf(x, versionAttrs(sides[0])), versionsOf(y, versionAttrs(sides[1]))];
+
+/**
+ * What the versions started from as it first was (1160): the shortest the three have, as it only grows, by what is typed
+ * in it; the base's where two are as short, else the first of them by its text, whichever side has it.
+ */
+function firstOriginal([o, x, y]: Passages): Passage {
+  const all = [o, ...[x, y].sort((p, q) => byCodeUnit(p.within, q.within))].filter((p) => p.within.trim());
+  return all.reduce((p, q) => (q.within.length < p.within.length ? q : p), all[0] ?? o);
+}
+
+/** The blocks of `y` that are not in `x`, in their order. */
+function putIn(x: readonly Block[], y: readonly Block[]): Block[] {
+  const m = matchesBy(y, x, byKey);
+  return y.filter((_, i) => m[i]! < 0);
+}
+
+type Blocks = [o: readonly Block[], x: readonly Block[], y: readonly Block[]];
+/**
+ * A passage changed on both sides, split at the first block both put in alike (1161), which comes once: a passage two
+ * devices each commit from one session is one, though one of them has gone on to delete or change what is beside it.
+ * The base's blocks stay on the side of it where either side still has them; one neither has goes where there is a block
+ * most like it (as what this block was, where it is that one), else where both have something else in its place. Null where there is no such block, or they cross.
+ */
+function atBothPut(o: readonly Block[], x: readonly Block[], y: readonly Block[]): { before: Blocks; put: Block; after: Blocks } | null {
+  if (!o.length) return null;
+  const m = matchesBy(x, y, byKey);
+  const i = x.findIndex((z, k) => m[k]! >= 0 && !o.some((b) => b.key === z.key));
+  if (i < 0) return null;
+  const j = m[i]!;
+  let [lo, hi] = [0, o.length];
+  // What each side alone has there, before it and after it.
+  const own: { before: Block[]; after: Block[] }[] = [];
+  for (const [side, at] of [[x, i], [y, j]] as const) {
+    const there = matchesBy(o, side, byKey);
+    there.forEach((t, k) => {
+      if (t >= 0 && t < at) lo = Math.max(lo, k + 1);
+      if (t > at) hi = Math.min(hi, k);
+    });
+    const alone = side.map((_, k) => !there.includes(k) && !(side === x ? m[k]! >= 0 : m.includes(k)));
+    own.push({ before: side.filter((_, k) => k < at && alone[k]), after: side.filter((_, k) => k > at && alone[k]) });
+  }
+  if (lo > hi) return null;
+  const likest = (b: Block, where: 'before' | 'after') => Math.max(0, ...own.flatMap((s) => s[where]).map((z) => likeness(b, z)));
+  /** How well the base's blocks there fit: those up to `c` before it, `taken` (0 or 1) as what it was, the others after it. */
+  const fit = (c: number, taken: number) => o.slice(lo, hi).reduce((n, b, k) => n + (taken && lo + k === c ? likeness(b, x[i]!) : likest(b, lo + k < c ? 'before' : 'after')), 0);
+  let [cut, taken] = [own.every((s) => s.after.length) && !own.every((s) => s.before.length) ? lo : hi, 0];
+  for (const t of [0, 1]) for (let c = lo; c + t <= hi; c++) if (fit(c, t) > fit(cut, taken)) [cut, taken] = [c, t];
+  return {
+    before: [o.slice(0, cut), x.slice(0, i), y.slice(0, j)],
+    put: x[i]!,
+    after: [o.slice(cut + taken), x.slice(i + 1), y.slice(j + 1)],
+  };
+}
+
+/**
+ * A passage changed on both sides, split at the first of the base's blocks that each side still has whole and only typed
+ * on in (1164): what is before it and after it is merged apart from what each put at its end. Null where there is none.
+ */
+function atBothTypedOn(o: readonly Block[], x: readonly Block[], y: readonly Block[]): { before: Blocks; on: Blocks; after: Blocks } | null {
+  if (o.length === 1 && x.length === 1 && y.length === 1) return null;
+  const wentOn = (b: Block, side: readonly Block[]) => side.flatMap((z, k) => (z.key === b.key || typedOn(b, z) === z ? [k] : []));
+  for (const [i, b] of o.entries()) {
+    const [xs, ys] = [wentOn(b, x), wentOn(b, y)];
+    if (xs.length !== 1 || ys.length !== 1) continue;
+    const [j, k] = [xs[0]!, ys[0]!];
+    return { before: [o.slice(0, i), x.slice(0, j), y.slice(0, k)], on: [[b], [x[j]!], [y[k]!]], after: [o.slice(i + 1), x.slice(j + 1), y.slice(k + 1)] };
+  }
+  return null;
+}
+
+/** How alike two blocks are, 0 to 1: the words they share, of those of the longer. */
+function likeness(p: Block, q: Block): number {
+  const [a, b] = [p, q].map((z) => new Set(z.key.split(/\s+/))) as [Set<string>, Set<string>];
+  return p.kind === q.kind ? [...a].filter((w) => b.has(w)).length / Math.max(a.size, b.size) : 0;
 }
 
 export function createMerge(parse: (text: string) => ParsedDocument) {
@@ -461,6 +552,8 @@ export function createMerge(parse: (text: string) => ParsedDocument) {
     });
     return { leading: p.blocks.length ? text.slice(0, p.blocks[0]!.from) : text, blocks };
   };
+
+  const blocksOf = (text: string) => read(text).blocks;
 
   return function merge(baseText: string, aText: string, bText: string, sides: [MergeSide, MergeSide]): MergeResult {
     if (aText === bText) return { text: aText, conflicts: countConflicts(aText) };
@@ -512,41 +605,73 @@ export function createMerge(parse: (text: string) => ParsedDocument) {
       }
       return null;
     };
-    for (const chunk of diff3(second.o, second.y, first.y, byKey)) {
-      if ('ok' in chunk) {
-        for (const x of chunk.ok) pieces.push(x.text);
-        continue;
-      }
-      const { base: o, a: x, b: y } = chunk.conflict;
-      // Deleted on one side, changed on the other: keep it, changed.
-      if (!x.length || !y.length) {
-        pieces.push(...(x.length ? x : y).map((z) => z.text));
-        continue;
-      }
-      if (x.length === 1 && y.length === 1 && x[0]!.kind === 'front_matter' && y[0]!.kind === 'front_matter') {
-        const yaml = mergeYaml(o.length === 1 ? o[0]!.key : '', x[0]!.key, y[0]!.key, sides);
-        yamlConflicts += yaml.conflicts;
-        pieces.push(yaml.text);
-        continue;
-      }
-      // Changed in place on both sides (no block added or removed): merge block by block,
-      // so a conflict holds only the blocks that clash.
-      if (o.length === x.length && x.length === y.length) {
-        for (let i = 0; i < o.length; i++) {
-          const [bo, bx, by] = [[o[i]!], [x[i]!], [y[i]!]];
-          const changed = bx[0]!.key !== by[0]!.key && bx[0]!.key !== bo[0]!.key && by[0]!.key !== bo[0]!.key;
-          pieces.push((changed ? versionsMerged(bo, bx, by, sides) : null) ?? mergeGroup(bo, bx, by) ?? conflictBlock(x[i]!.key, y[i]!.key, sides, o[i]!.key));
+    const mergeBlocks = (go: readonly Block[], gx: readonly Block[], gy: readonly Block[]): void => {
+      for (const chunk of diff3(go, gx, gy, byKey)) {
+        if ('ok' in chunk) {
+          for (const x of chunk.ok) pieces.push(x.text);
+          continue;
         }
-        continue;
+        const { base: o, a: x, b: y } = chunk.conflict;
+        // Deleted on one side, changed on the other: keep it, changed.
+        if (!x.length || !y.length) {
+          pieces.push(...(x.length ? x : y).map((z) => z.text));
+          continue;
+        }
+        // One conflict there on all three: what is before it and after it is merged apart (1160), not taken into its
+        // versions, and what is typed in its original as what is after it.
+        const at = [o, x, y].map(onlyConflict) as [number, number, number];
+        if (at.every((i) => i >= 0)) {
+          const all = passagesOf([o[at[0]]!], [x[at[1]]!], [y[at[2]]!], sides);
+          const { original, within } = firstOriginal(all);
+          const first = blocksOf(within);
+          const typed = all.map((v) => putIn(first, blocksOf(v.within)).map((z) => ({ ...z, text: separated(z.text) })));
+          mergeBlocks(o.slice(0, at[0]), x.slice(0, at[1]), y.slice(0, at[2]));
+          pieces.push(versionsMerged(all.map((v) => ({ ...v, original, within })) as Passages, blocksOf) ?? '');
+          mergeBlocks([...typed[0]!, ...o.slice(at[0] + 1)], [...typed[1]!, ...x.slice(at[1] + 1)], [...typed[2]!, ...y.slice(at[2] + 1)]);
+          continue;
+        }
+        if (x.length === 1 && y.length === 1 && x[0]!.kind === 'front_matter' && y[0]!.kind === 'front_matter') {
+          const yaml = mergeYaml(o.length === 1 ? o[0]!.key : '', x[0]!.key, y[0]!.key, sides);
+          yamlConflicts += yaml.conflicts;
+          pieces.push(yaml.text);
+          continue;
+        }
+        // A block both only typed on in, and where: none in another place than it was, where the blocks are changed in place.
+        const on = atBothTypedOn(o, x, y);
+        const inPlace = !on || on.before.every((bs) => bs.length === on.before[0].length);
+        // Changed in place on both sides (no block added or removed, what both have alike in one place): merge block by
+        // block, so a conflict holds only the blocks that clash.
+        if (inPlace && o.length === x.length && x.length === y.length && matchesBy(x, y, byKey).every((t, i) => t < 0 || t === i)) {
+          for (let i = 0; i < o.length; i++) {
+            const [bo, bx, by] = [[o[i]!], [x[i]!], [y[i]!]];
+            const changed = bx[0]!.key !== by[0]!.key && bx[0]!.key !== bo[0]!.key && by[0]!.key !== bo[0]!.key;
+            if (changed && [bo, bx, by].every((bs) => onlyConflict(bs) === 0)) mergeBlocks(bo, bx, by);
+            else pieces.push((changed ? versionsMerged(passagesOf(bo, bx, by, sides), blocksOf) : null) ?? mergeGroup(bo, bx, by) ?? conflictBlock(x[i]!.key, y[i]!.key, sides, o[i]!.key));
+          }
+          continue;
+        }
+        const split = atBothPut(o, x, y);
+        if (split) {
+          mergeBlocks(...split.before);
+          pieces.push(split.put.text);
+          mergeBlocks(...split.after);
+          continue;
+        }
+        const versions = versionsMerged(passagesOf(o, x, y, sides), blocksOf);
+        if (versions !== null) {
+          pieces.push(versions);
+          continue;
+        }
+        const whole = mergeGroup(o, x, y) ?? besideEachOther(o, x, y);
+        // A clash holds what clashes: not a block both only typed on in with what is past it.
+        if (whole === null && on) {
+          for (const part of [on.before, on.on, on.after]) mergeBlocks(...part);
+          continue;
+        }
+        pieces.push(whole ?? conflictBlock(joined(x), joined(y), sides, joined(o)));
       }
-      const versions = versionsMerged(o, x, y, sides);
-      if (versions !== null) {
-        pieces.push(versions);
-        continue;
-      }
-      const whole = mergeGroup(o, x, y) ?? besideEachOther(o, x, y);
-      pieces.push(whole ?? conflictBlock(joined(x), joined(y), sides, joined(o)));
-    }
+    };
+    mergeBlocks(second.o, second.y, first.y);
     let out = a.leading;
     for (const p of pieces) {
       // Looking only at the end: a pattern anchored there would rescan the whole text for each piece.

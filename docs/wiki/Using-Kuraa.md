@@ -297,7 +297,8 @@ or move into it, to change its TeX, drawn beneath as you type; one in a line too
 `\newcommand` in its math or its header's `header-includes`
 ([decision 0495](../decisions/0495-math-typeset-in-the-editor.md)). ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
 the next conflict; clicking a file's conflict count opens it at the first
-([decision 0040](../decisions/0040-writing-in-the-editor.md)). An empty document says how to start,
+([decision 0040](../decisions/0040-writing-in-the-editor.md)). In a conflict, each version can be typed in; what they started from can't, and the cursor goes on
+to after the conflict ([decision 1160](../decisions/1160-what-is-typed-in-a-conflicts-original-is-kept-after-it.md)). An empty document says how to start,
 and ⌘/ (Ctrl+/), the menu, or the desktop app's Help menu lists everything that can be typed and
 pressed, from the same tables the editor binds its keys from
 ([decision 0044](../decisions/0044-polish.md)).

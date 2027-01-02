@@ -169,6 +169,8 @@ function companionsOf(host: MovesHost, { from, to, isFolder, caseOnly }: Move): 
 /** Move one on disk, in the turn, with what is kept beside it: what moved, itself first. */
 async function moveOnDisk(turn: Turn, host: MovesHost, move: Move): Promise<(readonly [string, string])[]> {
   const { from, to, isFolder, caseOnly } = move;
+  // Looked for again, in the turn: gone since it was planned, moved or deleted here or on another device (1161).
+  if (!lexists(host.resolvePath(from, { link: 'self' }))) throw new HttpError(404, 'No such file or folder');
   if (isFolder) await host.dropRoomsUnder(turn, from, to);
   else await host.dropRoom(turn, from, to);
   // Looked for now, in the turn: a comment made a moment before is written as its room closes (1125).
@@ -220,7 +222,7 @@ async function moveAll(host: MovesHost, moves: readonly Move[], o: { title?: str
     const refs = await host.rewriteReferences(turn, pairs, mayChange);
     left = refs.left;
     // Said in the commit (0222), so a merge takes another device's change to the file to where it went, though the move changed it too.
-    return host.commitPaths(turn, [...pairs.flat(), ...refs.changed], o.message, o.by ?? [], pairs.map(([a, b]) => movedTrailer(a, b)), onBase ? { onBase } : {});
+    return host.commitPaths(turn, [...pairs.flat(), ...refs.changed], o.message, o.by ?? [], pairs.map(([a, b]) => movedTrailer(a, b)), { moved: pairs, ...(onBase ? { onBase } : {}) });
   });
   if (host.peers) for (const m of done) await host.peers.moved(m.from, m.to, m.isFolder);
   // The orders follow (0093): the new name where the old was, or out of one folder's and at the start of another's (0306).

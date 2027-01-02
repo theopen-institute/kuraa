@@ -300,6 +300,62 @@ describe('Kuraa’s own merges (0222)', () => {
     const r = await both(dir, x, y);
     expect(r.conflicts).toEqual([{ path: 'list.txt', count: 1 }]);
   });
+
+  describe('merges a file from the latest version both sides had of it (1164)', () => {
+    const body = (...ps: string[]) => `${ps.join('\n\n')}\n`;
+    const [start, ferry, winter, road] = ['We met in March.', 'The old ferry kept a list.', 'It remembered the winter.', 'The road was made later.'];
+    const text = (dir: string, c: string, path = 'notes.md') => show(dir, `${c}:${path}`);
+    /** What was written together, in a commit of each side's own; then what each made of it alone. */
+    const session = (more: Record<string, string> = {}) => {
+      const dir = repo();
+      const base = git(dir, 'rev-parse', 'main');
+      const from = make(dir, [base], 'Ada', { 'notes.md': body(start) });
+      const together = { 'notes.md': body(start, ferry, winter, road) };
+      return { dir, from, ada: make(dir, [from], 'Ada', together), bo: make(dir, [from], 'Bo', { ...together, ...more }) };
+    };
+
+    it('so what was written together comes once, and what one then took out of it stays out', async () => {
+      const { dir, ada, bo } = session({ 'bo.md': 'Bo’s own.\n' });
+      const a = make(dir, [ada], 'Ada', { 'notes.md': body(start, `${winter} So did we.`, road, 'The log said so.') });
+      const b = make(dir, [bo], 'Bo', { 'notes.md': body(start, ferry, `${winter} Nobody agreed.`, 'The bridge came first.') });
+      const r = await both(dir, a, b);
+      const merged = text(dir, r.commit);
+      // What both typed on in, each its own way, is theirs to choose: that alone.
+      expect(r.conflicts).toEqual([{ path: 'notes.md', count: 1 }]);
+      expect(merged.slice(0, merged.indexOf('::::')).trim()).toBe(start);
+      expect(merged).not.toContain(ferry);
+      expect(merged).not.toContain(road);
+      for (const own of ['So did we.', 'Nobody agreed.', 'The log said so.', 'The bridge came first.']) expect(merged).toContain(own);
+    });
+
+    it('under the name one side gave it since, and a file the other left as both had it deleted', async () => {
+      const { dir, ada, bo } = session({ 'bo.md': 'Bo’s own.\n' });
+      const moved = make(dir, [ada], 'Ada', { 'notes.md': null, 'ferry.md': body(start, winter, road) }, [], `Rename\n\n${movedTrailer('notes.md', 'ferry.md')}`);
+      const b = make(dir, [bo], 'Bo', { 'notes.md': body(start, ferry, winter, `${road} Long after.`) });
+      const r = await both(dir, moved, b);
+      expect(r.conflicts).toEqual([]);
+      expect(text(dir, r.commit, 'ferry.md')).toBe(body(start, winter, `${road} Long after.`).trimEnd());
+      const gone = make(dir, [ada], 'Ada', { 'notes.md': null });
+      expect(files(dir, (await both(dir, gone, bo)).commit)).not.toContain('notes.md');
+      // Changed since, it stays, as it did.
+      expect(files(dir, (await both(dir, gone, b)).commit)).toContain('notes.md');
+    });
+
+    it('the one furthest into both, where one went back to an earlier; not one a merge kept out', async () => {
+      const { dir, from, ada, bo } = session({ 'bo.md': 'Bo’s own.\n' });
+      const on = { 'notes.md': body(start, ferry, winter, road, 'More, together.') };
+      const back = make(dir, [make(dir, [ada], 'Ada', on)], 'Ada', { 'notes.md': body(start, ferry, winter, road) });
+      const b = make(dir, [make(dir, [bo], 'Bo', on)], 'Bo', { 'notes.md': body(`${start} In the rain.`, ferry, winter, road, 'More, together.') });
+      expect(text(dir, (await both(dir, back, b)).commit)).toBe(body(`${start} In the rain.`, ferry, winter, road).trimEnd());
+      // Bo's version merged by Ada, and not taken (0066): what Bo made of it since is a change to what Ada has.
+      const own = make(dir, [from], 'Ada', { 'ada.md': 'Ada’s own.\n' });
+      const refused = make(dir, [own, bo], 'Ada', {});
+      const cy = make(dir, [make(dir, [from], 'Cy', { 'notes.md': body(start, ferry, winter, road), 'cy.md': 'Cy’s own.\n' })], 'Cy', { 'notes.md': body(start, ferry, winter, road, 'Cy wrote on.') });
+      const r = await both(dir, make(dir, [refused], 'Ada', { 'notes.md': body(`${start} In the sun.`) }), cy);
+      expect(text(dir, r.commit)).toContain('In the sun.');
+      expect(text(dir, r.commit)).toContain(ferry);
+    });
+  });
 });
 
 describe('merges whatever this computer’s git settings (0025)', () => {
@@ -414,12 +470,32 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     expect(clash.conflicts).toEqual([{ path: 'north.md', count: 1 }]);
   });
 
+  it('keeps a document one side deleted and the other changed with the comments that were beside it (1166)', async () => {
+    const dir = repo();
+    const on = async (base: string, changes: Parameters<ReturnType<typeof repositoryAt>['commitFiles']>[0]['changes']) => (await repositoryAt(dir).commitFiles({ base, changes, message: 'A change' }))!.commit;
+    const [ada, bo, cy] = ['ada', 'bo', 'cy'].map((n) => `notes.md.annotations/@${n}.jsonld`) as [string, string, string];
+    const start = await on(git(dir, 'rev-parse', 'main'), [...[ada, bo, cy].map((path) => ({ path, content: `{"by":"${path}"}\n` })), { path: 'notes.mdx/a.md', content: 'Its own.\n' }]);
+    const files = async (x: string, y: string) => {
+      const r = await mergeCommits(repositoryAt(dir), x, y, opts);
+      expect((await mergeCommits(repositoryAt(dir), y, x, opts)).commit).toBe(r.commit);
+      return git(dir, 'ls-tree', '-r', '--name-only', r.commit).split('\n').filter((p) => p.startsWith('notes'));
+    };
+    // Deleted with its comments, in two commits as a host does it; and a folder whose name only begins so.
+    const deleted = await on(await on(start, [{ path: 'notes.md', content: null }, { path: ada, content: null }]), [bo, cy, 'notes.mdx/a.md'].map((path) => ({ path, content: null })));
+    const text = readFileSync(join(dir, 'notes.md'), 'utf8');
+    const changed = await on(start, [{ path: 'notes.md', content: `${text}\nAnd on.\n` }]);
+    expect(await files(deleted, changed)).toEqual(['notes.md', ada, bo, cy]);
+    // A comment the one who changed it took out is out; nobody changed it: gone, with all that was beside it.
+    expect(await files(deleted, await on(changed, [{ path: cy, content: null }]))).toEqual(['notes.md', ada, bo]);
+    expect(await files(deleted, await on(start, [{ path: 'gone.md', content: null }]))).toEqual([]);
+  });
+
   it('puts what one side added in a folder the other moved where the folder went (1142)', async () => {
     const dir = repo();
     const start = git(dir, 'rev-parse', 'main');
     const on = async (changes: Parameters<ReturnType<typeof repositoryAt>['commitFiles']>[0]['changes'], message: string) => (await repositoryAt(dir).commitFiles({ base: start, changes, message }))!.commit;
     const text = readFileSync(join(dir, 'notes.md'), 'utf8');
-    // The document renamed, and its comments' folder with it, as a host does though none is there yet.
+    // The document renamed, and its comments' folder with it, and said.
     const moves = `Rename\n\n${movedTrailer('notes.md', 'tide.md')}\n${movedTrailer('notes.md.annotations', 'tide.md.annotations')}\n`;
     const renamed = await on([{ path: 'notes.md', content: null }, { path: 'tide.md', content: text }], moves);
     const files = async (x: string, y: string) => {
@@ -430,6 +506,13 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     const replied = await on([{ path: 'notes.md.annotations/@bo.jsonld', content: '{}\n' }], 'A reply');
     expect(await files(renamed, replied)).toEqual(['gone.md', 'tide.md', 'tide.md.annotations/@bo.jsonld']);
     expect(await renamesFollowed(repositoryAt(dir), renamed, replied)).toEqual(new Map([['notes.md.annotations/@bo.jsonld', 'tide.md.annotations/@bo.jsonld']].map(([a, b]) => [a, [b]])));
+    // None there as it was renamed, and so nothing said of it (1165); renamed twice; and a file whose name only begins so.
+    const once = await on([{ path: 'notes.md', content: null }, { path: 'tide.md', content: text }], `Rename\n\n${movedTrailer('notes.md', 'tide.md')}\n`);
+    expect(await files(once, replied)).toEqual(['gone.md', 'tide.md', 'tide.md.annotations/@bo.jsonld']);
+    const twice = (await repositoryAt(dir).commitFiles({ base: once, changes: [{ path: 'tide.md', content: null }, { path: 'field/log.md', content: text }], message: `Move\n\n${movedTrailer('tide.md', 'field/log.md')}\n` }))!.commit;
+    expect(await files(twice, replied)).toEqual(['field/log.md', 'field/log.md.annotations/@bo.jsonld', 'gone.md']);
+    const other = await on([{ path: 'notes.mdx/a.md', content: 'Its own.\n' }, { path: 'notes.md.bak.md', content: 'Its own.\n' }], 'Another');
+    expect(await files(once, other)).toEqual(['gone.md', 'notes.md.bak.md', 'notes.mdx/a.md', 'tide.md']);
     // Not to be changed by who made it: it comes in nowhere.
     const kept = await mergeCommits(repositoryAt(dir), renamed, replied, { ...opts, keeps: new Map([['notes.md.annotations/@bo.jsonld', null], ['tide.md.annotations/@bo.jsonld', null]]) });
     expect(git(dir, 'ls-tree', '-r', '--name-only', kept.commit)).not.toContain('@bo');

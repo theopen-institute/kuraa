@@ -66,6 +66,7 @@ export const KEYS = {
   lineStart: MAC ? 'Meta+ArrowLeft' : 'Home',
   lineEnd: MAC ? 'Meta+ArrowRight' : 'End',
   docStart: MAC ? 'Meta+ArrowUp' : 'Control+Home',
+  docEnd: MAC ? 'Meta+ArrowDown' : 'Control+End',
   paragraphUp: MAC ? 'Alt+ArrowUp' : 'Control+ArrowUp',
   selectAll: MAC ? 'Meta+a' : 'Control+a',
 };

@@ -6,7 +6,7 @@
 // the document is edited as usual, and so are the versions themselves.
 import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { Fragment, type Node as PMNode, type ResolvedPos } from 'prosemirror-model';
-import { Plugin, TextSelection, type Command } from 'prosemirror-state';
+import { Plugin, Selection, TextSelection, type Command } from 'prosemirror-state';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import { isConflictAttrs, isOriginalAttrs, isVersionAttrs } from '../merge.js';
 import { classesOf } from '../looks.js';
@@ -111,6 +111,84 @@ export function cursorInOwnVersion(ctx: Pick<EditorContext, 'isRemote'>): Plugin
       const last = before.slice(to.n);
       const $to = state.doc.resolve(to.at);
       return last && !last.includes('\ufffc') && !conflictAround(was) && $to.parentOffset === $to.parent.content.size ? tr.insertText(last) : tr;
+    },
+  });
+}
+
+/** The cursor between two blocks: the editor's gap cursor, by its name (its library is the editor's: tables.ts); null where it cannot be there. */
+function gapAt(doc: PMNode, pos: number): Selection | null {
+  try {
+    return Selection.fromJSON(doc, { type: 'gapcursor', pos });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where a cursor in a conflict but in none of its versions goes instead (1160): just after the conflict, in the text that
+ * is next, or, where none is (a document that ends in the conflict), beside it, where typing starts a paragraph; `back`,
+ * the end of the last version. Null for any other place.
+ */
+function outOfOriginal(doc: PMNode, $at: ResolvedPos, back: (after: number) => boolean): Selection | null {
+  const depth = conflictAround($at);
+  if (!depth) return null;
+  const within = $at.depth > depth ? $at.node(depth + 1) : null;
+  if (within && !(within.type.name === DIV && isOriginalAttrs(String(within.attrs.attrs)))) return null;
+  const after = $at.after(depth);
+  if (back(after)) {
+    let end: number | null = null;
+    $at.node(depth).forEach((child, offset) => {
+      if (isVersionAttrs(String(child.attrs.attrs))) end = $at.start(depth) + offset + child.nodeSize;
+    });
+    const last = end === null ? null : Selection.findFrom(doc.resolve(end), -1, true);
+    if (last) return last;
+  }
+  const $after = doc.resolve(after);
+  return $after.nodeAfter?.isTextblock ? TextSelection.create(doc, after + 1) : gapAt(doc, after) ?? Selection.findFrom($after, 1, true);
+}
+
+/**
+ * In a conflict, only its versions are typed in (1160): a cursor put in what both started from, or between the versions,
+ * goes on to just after the conflict, and back into the last version as the keys bring it there from after the
+ * conflict. What was typed there went as a version was chosen. Its text can be selected, to copy: a cursor a press puts
+ * there goes on as the press ends, which may be dragging over it.
+ */
+export function cursorOutOfOriginal(): Plugin {
+  let pressed = false;
+  return new Plugin({
+    view: (view) => {
+      const ended = () => {
+        if (!pressed) return;
+        pressed = false;
+        if (view.state.selection.empty && conflictAround(view.state.selection.$head)) view.dispatch(view.state.tr.setMeta('pointer', true));
+      };
+      const page = view.dom.ownerDocument;
+      for (const e of ['mouseup', 'dragend']) page.addEventListener(e, ended);
+      return { destroy: () => ['mouseup', 'dragend'].forEach((e) => page.removeEventListener(e, ended)) };
+    },
+    props: {
+      handleDOMEvents: { mousedown: () => void (pressed = true) },
+      // Typed before the editor was told of the cursor's place (at once after a key that moved it), or over text selected.
+      handleTextInput: (view, from, _to, text) => {
+        const { state } = view;
+        const to = outOfOriginal(state.doc, state.doc.resolve(from), (after) => state.selection.head >= after);
+        if (!to) return false;
+        const tr = state.tr;
+        if (to instanceof TextSelection) tr.insertText(text, to.head);
+        else {
+          const block = to.$head.parent.contentMatchAt(to.$head.index()).defaultType?.create(null, state.schema.text(text));
+          if (!block) return true;
+          tr.insert(to.head, block);
+        }
+        view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(to.head + text.length + (to instanceof TextSelection ? 0 : 1)))).scrollIntoView());
+        return true;
+      },
+    },
+    appendTransaction: (trs, old, state) => {
+      if (!state.selection.empty || pressed) return null;
+      const byKeys = !trs.some((t) => t.docChanged || t.getMeta('pointer'));
+      const to = outOfOriginal(state.doc, state.selection.$head, (after) => byKeys && old.selection.head >= after);
+      return to ? state.tr.setSelection(to) : null;
     },
   });
 }

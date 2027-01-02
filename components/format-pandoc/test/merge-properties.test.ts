@@ -26,14 +26,15 @@ const reworded = (p: string, at: number, by: string) => {
   return `${ws.join(' ')}.`;
 };
 
-/** Changes to a document's paragraphs: some taken out, some put in (each new), some reworded. */
-type Change = { kind: 'out' | 'in' | 'reword'; at: number; n: number };
-const changes = fc.array(fc.record({ kind: fc.constantFrom<Change['kind']>('out', 'in', 'reword'), at: fc.double({ min: 0, max: 1, noNaN: true }), n: fc.nat(999) }), { maxLength: 4 });
+/** Changes to a document's paragraphs: some taken out, some put in (each new), some reworded, some typed on in. */
+type Change = { kind: 'out' | 'in' | 'reword' | 'on'; at: number; n: number };
+const changes = fc.array(fc.record({ kind: fc.constantFrom<Change['kind']>('out', 'in', 'reword', 'on'), at: fc.double({ min: 0, max: 1, noNaN: true }), n: fc.nat(999) }), { maxLength: 4 });
 function changed(paras: readonly string[], cs: readonly Change[], who: string): string[] {
   const out = [...paras];
   for (const c of cs) {
     const i = Math.min(out.length, Math.floor(c.at * (out.length + 1)));
     if (c.kind === 'in') out.splice(i, 0, `${who} wrote this, ${c.n}.`);
+    else if (c.kind === 'on' && i < out.length) out[i] += ` Then ${who}${c.n} went on.`;
     else if (i < out.length) out.splice(i, 1, ...(c.kind === 'reword' ? [reworded(out[i]!, c.at, `${who}${c.n}`)] : []));
   }
   return out;
@@ -86,6 +87,22 @@ describe('merging documents, whatever was done', () => {
     }), { numRuns: RUNS, seed: SEED + 3 });
   });
 
+  it('has once a passage both put in, whatever each then did before and after it, and is the same either way round (1161)', () => {
+    const cs = fc.tuple(changes, changes);
+    const distinct = fc.uniqueArray(paragraph, { minLength: 1, maxLength: 10 });
+    fc.assert(fc.property(distinct, fc.nat(), cs, cs, (o, at, a, b) => {
+      const k = at % (o.length + 1);
+      const both = ['Both of us wrote of the herons.', 'And of the bridge, later on.'];
+      const side = ([before, after]: [Change[], Change[]], who: string) => [...changed(o.slice(0, k), before, who), ...both, ...changed(o.slice(k), after, who)];
+      const [x, y] = [side(a, 'Ada'), side(b, 'Bo')];
+      const r = merge(o, x, y);
+      for (const p of both) expect(r.text.split(p)).toHaveLength(2);
+      const turned = merge(o, y, x, [BO, ADA]);
+      expect(turned.conflicts).toBe(r.conflicts);
+      if (!r.conflicts) expect(turned.text).toBe(r.text);
+    }), { numRuns: RUNS, seed: SEED + 6 });
+  });
+
   it('merges paragraphs rewrapped on one side with words changed on the other, to the other’s words', () => {
     const wrap = (p: string, every: number) => p.split(' ').map((w, k, all) => (k === all.length - 1 ? w : `${w}${(k + 1) % every ? ' ' : '\n'}`)).join('');
     fc.assert(fc.property(document, changes, fc.integer({ min: 1, max: 4 }), (o, cb, every) => {
@@ -94,5 +111,30 @@ describe('merging documents, whatever was done', () => {
       expect(r.conflicts).toBe(0);
       expect(r.text.split(/\s+/).filter(Boolean)).toEqual(doc(b).split(/\s+/).filter(Boolean));
     }), { numRuns: RUNS, seed: SEED + 4 });
+  });
+
+  it('loses nothing either side typed in, beside or within a conflict, the original least of all, and is the same either way round (1160)', () => {
+    type Where = 'before' | 'mine' | 'original' | 'its own' | 'after';
+    const typed = fc.array(fc.record({ where: fc.constantFrom<Where>('before', 'mine', 'original', 'its own', 'after'), n: fc.nat(99) }), { maxLength: 4 });
+    type Typed = { where: Where; n: number }[];
+    /** A document with a conflict in it, as `who` has it once each of `ts` is typed where it says. */
+    const withTyped = (who: string, ts: Typed) => {
+      const at = (w: Where) => ts.filter((t) => t.where === w).map((t) => `${who} typed this, ${t.n}.`);
+      const version = (name: string) => [`The council ${name} says so.`, ...(name === who ? at('mine') : [])];
+      const original = `The council m${at('its own').map((t) => ` ${t}`).join('')}`;
+      const block = [`::: {.version by="ada"}\n${version('ada').join('\n\n')}\n:::`, `::: {.version by="bo"}\n${version('bo').join('\n\n')}\n:::`, `::: {.original}\n${[original, ...at('original')].join('\n\n')}\n:::`].join('\n\n');
+      return ['First.', ...at('before'), `:::: {.conflict}\n${block}\n::::`, ...at('after')];
+    };
+    fc.assert(fc.property(typed, typed, (ta, tb) => {
+      const [o, a, b] = [withTyped('no one', []), withTyped('ada', ta), withTyped('bo', tb)];
+      const one = merge(o, a, b, [ADA, BO]).text;
+      const two = merge(o, b, a, [BO, ADA]).text;
+      expect(two.split('\n').sort()).toEqual(one.split('\n').sort());
+      expect(countConflicts(one)).toBe(1);
+      for (const put of [...a, ...b].join('\n').match(/(?:ada|bo) typed this, \d+\./g) ?? []) expect(one).toContain(put);
+      // What both began with is kept as it was, where both changed the conflict.
+      const conflictOf = (d: string[]) => d.find((z) => z.startsWith(':::: '))!;
+      if (conflictOf(a) !== conflictOf(o) && conflictOf(b) !== conflictOf(o) && conflictOf(a) !== conflictOf(b)) expect(one.slice(one.indexOf('{.original}'), one.indexOf('\n::::\n'))).not.toMatch(/(?:ada|bo) typed/);
+    }), { numRuns: RUNS, seed: SEED + 5 });
   });
 });

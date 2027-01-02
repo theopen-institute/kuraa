@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { pandocMarkdown } from '../src/index.js';
-import { cursorInOwnVersion } from '../src/editor/conflicts.js';
+import { cursorInOwnVersion, cursorOutOfOriginal } from '../src/editor/conflicts.js';
 
 const read = (text: string) => pandocMarkdown.parse(text).doc;
 const conflict = (own: string) => read(`::::: {.conflict}\n::: {.version by="Ada"}\n${own}\n:::\n\n::: {.version by="Bo"}\nThe council mentions boats.\n:::\n\n::: {.original}\nThe council m\n:::\n:::::\n`);
@@ -30,5 +30,30 @@ describe('a conflict come over the passage being typed in', () => {
   });
   it('puts back nothing someone else took out of a conflict there already', () => {
     expect(met(conflict('The tide by hand'), '', conflict('The tide'))).toEqual({ paragraph: 'The tide', at: 'The tide'.length });
+  });
+});
+
+describe('the cursor put in what a conflict started from (1160)', () => {
+  const doc = read(`First.\n\n${pandocMarkdown.serialize(conflict('The tide by hand'), pandocMarkdown.parse(''))}\nAfter.\n`);
+  const at = (text: string, end = false) => {
+    let pos = 0;
+    doc.descendants((n, p) => void (n.isTextblock && n.textContent === text && (pos = p + 1 + (end ? n.content.size : 0))));
+    return pos;
+  };
+  const moved = (from: number, to: number, head = to) => {
+    let state = EditorState.create({ doc, plugins: [cursorOutOfOriginal()] });
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from)));
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, to, head)));
+    return [state.selection.anchor, state.selection.head];
+  };
+  it('goes on to after the conflict', () => {
+    expect(moved(at('First.'), at('The council m', true))).toEqual([at('After.'), at('After.')]);
+  });
+  it('goes back into the last version, come back from after it', () => {
+    expect(moved(at('After.'), at('The council m', true))).toEqual([at('The council mentions boats.', true), at('The council mentions boats.', true)]);
+  });
+  it('stays in a version, and where text is selected to copy', () => {
+    expect(moved(at('First.'), at('The tide by hand', true))).toEqual([at('The tide by hand', true), at('The tide by hand', true)]);
+    expect(moved(at('First.'), at('The council m'), at('The council m', true))).toEqual([at('The council m'), at('The council m', true)]);
   });
 });

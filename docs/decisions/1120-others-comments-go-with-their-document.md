@@ -5,6 +5,10 @@ changes: [0082, 0824]
 ---
 # 1120 · Others' comments go with their document, and come back with it
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1166](1166-a-document-kept-is-kept-with-its-comments.md).
+<!-- /made -->
+
 > The people sim of 31 December (three people, thirty-three days) left twelve folders such as
 > `tide-tables-955.md.annotations` in everyone's file list: a document deleted took only its deleter's own comments with
 > it, as [0082](0082-annotations.md) had decided. Asked whether others' should go too, the owner: *"Yes, remove others'

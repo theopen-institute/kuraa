@@ -8,6 +8,7 @@ import { type Peers, POLICY_TRAILER, sameName, WORKSPACE_TRAILER } from './peers
 import { PERSON_TRAILER } from './history.js';
 import type { Repository } from './repository.js';
 import { signCommitObject } from './signing.js';
+import { lstat } from 'node:fs/promises';
 import { isThereAsync } from './base/files.js';
 import type { GitState } from './git-state.js';
 import type { Turn } from './base/serial.js';
@@ -19,6 +20,8 @@ export interface CommitterHost {
   readonly git: Repository;
   readonly spaces: Spaces;
   readonly peers: Peers | null;
+  /** The space a file not in git yet goes into (0069); null for everyone's. */
+  spaceForNewFile(path: string): Promise<string | null>;
   readonly features: Pick<HostFeatures, 'emit'>;
   /** Throw where nothing may be written: as `at` says, where given (git's state as just read), else as read now. */
   requireWritable(at?: GitState): Promise<void>;
@@ -102,20 +105,69 @@ export class Committer {
   }
 
   /**
+   * Commit those of `paths` (a folder: what is in it) in no commit yet that fewer are to read into their space (1163), as
+   * their folder says; what `moved` and was in none where it was, as that folder says first. Returns as commitSpaces does.
+   */
+  private async commitNew(paths: string[], message: string, o: { told?: boolean; at?: GitState; always?: boolean; moved?: readonly (readonly [string, string])[] }): Promise<{ rest: string[]; commit: string | null }> {
+    if (!this.host.peers) return { rest: paths, commit: null };
+    const files: string[] = [];
+    for (const path of paths) {
+      const abs = this.host.resolvePath(path, { link: 'self' });
+      // eslint-disable-next-line kuraa/read-not-absent -- gone: nothing of it to commit here (commitPaths looks again)
+      const st = await lstat(abs).catch(() => null);
+      if (st?.isDirectory()) files.push(...(await this.host.git.files({ others: true, paths: [path] })));
+      else if (st) files.push(path);
+    }
+    // Where each was before the move it is committed with.
+    const before = (f: string) => {
+      const pair = o.moved?.find(([, to]) => f === to || f.startsWith(`${to}/`));
+      return pair ? `${pair[0]}${f.slice(pair[1].length)}` : f;
+    };
+    const asked = [...new Set(files.flatMap((f) => [f, before(f)]))];
+    const held = new Set(asked.length ? (await this.host.git.list('HEAD', { recursive: true, paths: asked, mayFail: true })).map((e) => e.path) : []);
+    const bySpace = new Map<string, string[]>();
+    for (const f of files) {
+      const was = before(f);
+      if (held.has(f) || held.has(was)) continue;
+      const space = (was === f ? null : await this.host.spaceForNewFile(was)) ?? (await this.host.spaceForNewFile(f));
+      if (space) bySpace.set(space, [...(bySpace.get(space) ?? []), f]);
+    }
+    let commit: string | null = null;
+    for (const [id, own] of bySpace) {
+      const branch = o.at ? o.at.branch : await this.branchName();
+      if (!branch) throw new Error('No branch is checked out');
+      const made = await this.host.spaces.commit(id, branch, own.map((path) => ({ path })), message, (raw) => this.signRaw(raw), o.always ? { always: true } : {});
+      if (!made) continue;
+      commit = made;
+      this.committed(made, own, `${message.split('\n')[0]} (in a space)`, { checkedOut: true, told: o.told });
+    }
+    const gone = new Set([...bySpace.values()].flat());
+    return { rest: paths.filter((p) => !gone.has(p)), commit };
+  }
+
+  /**
    * Stage and commit the given paths. Returns the commit, or null if nothing changed. `told`: the pages were told of
    * them as they changed on the disk (0373), and are not told again: a PDF shown would be drawn afresh, its bytes the same.
    * `at`: where git is, as the caller has just read it (a room's save: read once for its write and commit, 0613 2H).
    * `always`: made even where nothing changed since the last commit (a named version, 0922), so it is in the history.
    * `onBase`: what the workspace's own commit says instead, message and trailers, where `message` and `extra` name what
    * some of its readers may not read (a move of a file in a space, 0960); the spaces' commits say `message`.
+   * A file in no commit yet goes where its folder says (1163), whoever asks: one made a moment ago in a folder fewer read
+   * is in no space yet, and what is once on the workspace's own branch everyone has for good. Not where its caller has
+   * said who reads it (`placed`: given to everyone); what `moved` was in a commit where it was stays with who read it.
    */
-  async commitPaths(_turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean; onBase?: OnBase } = {}): Promise<string | null> {
+  async commitPaths(_turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean; onBase?: OnBase; placed?: boolean; moved?: readonly (readonly [string, string])[] } = {}): Promise<string | null> {
     // Never in the middle of a git operation, or with no branch checked out.
     await this.host.requireWritable(o.at);
     // A space's files, in its own history (0066); the rest, the workspace's own.
     const full = withTrailers(message, coAuthors, [...extra, ...(await this.trailersHere(coAuthors))]);
     const spaced = await this.commitSpaces(paths, full, o);
     paths = spaced.rest;
+    if (!o.placed) {
+      const fresh = await this.commitNew(paths, full, o);
+      paths = fresh.rest;
+      spaced.commit = fresh.commit ?? spaced.commit;
+    }
     if (!paths.length) return spaced.commit;
     const said = o.onBase ? withTrailers(o.onBase.message, coAuthors, [...o.onBase.extra, ...(await this.trailersHere(coAuthors))]) : full;
     // A path neither here nor in git (a merge took it away while its room was open) has nothing to commit, and git would refuse it.
